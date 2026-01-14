@@ -1,0 +1,186 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { MainLayout } from '@/components/layout/MainLayout';
+import { Button } from '@/components/ui/button';
+import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
+import { useAuth } from '@/lib/contexts/AuthContext';
+import { Bell, Trash2, User, ArrowLeft } from 'lucide-react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { formatDistanceToNow } from 'date-fns';
+
+interface Notification {
+    _id: string;
+    type: 'follow';
+    from: {
+        _id: string;
+        username: string;
+        displayName: string;
+        avatar?: string;
+    };
+    read: boolean;
+    createdAt: string;
+}
+
+export default function NotificationsPage() {
+    const { token, user: currentUser } = useAuth();
+    const router = useRouter();
+    const [notifications, setNotifications] = useState<Notification[]>([]);
+    const [loading, setLoading] = useState(true);
+
+    const fetchNotifications = async () => {
+        if (!token) return;
+        try {
+            const response = await fetch('/api/notifications', {
+                headers: {
+                    Authorization: `Bearer ${token}`
+                }
+            });
+            if (response.ok) {
+                const data = await response.json();
+                setNotifications(data.notifications);
+            }
+        } catch (error) {
+            console.error('Failed to fetch notifications:', error);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const clearNotifications = async () => {
+        if (!token) return;
+        try {
+            const response = await fetch('/api/notifications', {
+                method: 'DELETE',
+                headers: {
+                    Authorization: `Bearer ${token}`
+                }
+            });
+            if (response.ok) {
+                setNotifications([]);
+            }
+        } catch (error) {
+            console.error('Failed to clear notifications:', error);
+        }
+    };
+
+    useEffect(() => {
+        if (token) {
+            fetchNotifications();
+        } else {
+            setLoading(false);
+        }
+    }, [token]);
+
+    if (!currentUser && !loading) {
+        return (
+            <MainLayout>
+                <div className="flex flex-col items-center justify-center min-h-[50vh] p-8 text-center space-y-4">
+                    <div className="h-20 w-20 rounded-full bg-card flex items-center justify-center mb-4">
+                        <Bell className="h-10 w-10 text-muted-foreground" />
+                    </div>
+                    <h2 className="text-2xl font-bold text-foreground">Sign in to see notifications</h2>
+                    <p className="text-muted-foreground max-w-sm">
+                        Join the community to get updates on your stories and when people follow you.
+                    </p>
+                    <Link href="/login">
+                        <Button className="rounded-full px-8 bg-primary hover:bg-primary/90 text-primary-foreground font-bold">
+                            Sign In
+                        </Button>
+                    </Link>
+                </div>
+            </MainLayout>
+        );
+    }
+
+    return (
+        <MainLayout>
+            <div className="flex flex-col min-h-screen">
+                {/* Sticky Header */}
+                <header className="sticky top-0 z-30 bg-background/80 backdrop-blur-md border-b border-border flex items-center justify-between px-4 py-3">
+                    <div className="flex items-center gap-6">
+                        <Button
+                            variant="ghost"
+                            size="icon"
+                            className="rounded-full h-9 w-9 xl:hidden"
+                            onClick={() => router.back()}
+                        >
+                            <ArrowLeft className="h-5 w-5" />
+                        </Button>
+                        <h1 className="text-xl font-bold text-foreground">Notifications</h1>
+                    </div>
+                    {notifications.length > 0 && (
+                        <Button
+                            variant="ghost"
+                            size="icon"
+                            className="rounded-full text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                            onClick={clearNotifications}
+                            title="Clear all"
+                        >
+                            <Trash2 className="h-5 w-5" />
+                        </Button>
+                    )}
+                </header>
+
+                {/* Notifications List */}
+                <div className="flex-1">
+                    {loading ? (
+                        <div className="p-8 text-center">
+                            <p className="text-muted-foreground animate-pulse">Loading notifications...</p>
+                        </div>
+                    ) : notifications.length > 0 ? (
+                        <div className="divide-y divide-border">
+                            {notifications.map((notification) => (
+                                <Link
+                                    key={notification._id}
+                                    href={`/profile/${notification.from.username}`}
+                                    className="block p-4 hover:bg-card/50 transition-colors"
+                                >
+                                    <div className="flex gap-4">
+                                        <div className="mt-1">
+                                            <div className="h-8 w-8 rounded-full bg-primary flex items-center justify-center text-primary-foreground">
+                                                {notification.type === 'follow' && <User className="h-4 w-4 fill-current" />}
+                                            </div>
+                                        </div>
+                                        <div className="flex-1 space-y-1">
+                                            <div className="flex items-center gap-2">
+                                                <Avatar className="h-8 w-8 border border-border">
+                                                    <AvatarImage src={notification.from.avatar} />
+                                                    <AvatarFallback className="bg-primary/10 text-primary font-bold">
+                                                        {notification.from.displayName.charAt(0).toUpperCase()}
+                                                    </AvatarFallback>
+                                                </Avatar>
+                                                <div className="flex flex-wrap items-baseline gap-x-1">
+                                                    <span className="font-bold text-foreground">
+                                                        {notification.from.displayName}
+                                                    </span>
+                                                    <span className="text-muted-foreground">
+                                                        followed you
+                                                    </span>
+                                                </div>
+                                            </div>
+                                            <p className="text-xs text-muted-foreground">
+                                                {formatDistanceToNow(new Date(notification.createdAt), { addSuffix: true })}
+                                            </p>
+                                        </div>
+                                    </div>
+                                </Link>
+                            ))}
+                        </div>
+                    ) : (
+                        <div className="flex flex-col items-center justify-center p-12 text-center space-y-3">
+                            <div className="h-16 w-16 rounded-full bg-card/50 flex items-center justify-center">
+                                <Bell className="h-8 w-8 text-muted-foreground/50" />
+                            </div>
+                            <h3 className="text-lg font-bold text-foreground">No notifications yet</h3>
+                            <p className="text-muted-foreground max-w-xs">
+                                When you get notifications, they'll show up here.
+                            </p>
+                        </div>
+                    )}
+                </div>
+            </div>
+        </MainLayout>
+    );
+}

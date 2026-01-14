@@ -1,0 +1,97 @@
+'use client';
+
+import { useState } from 'react';
+
+import { MainLayout } from '@/components/layout/MainLayout';
+import { StoryList } from '@/components/stories/StoryList';
+import { useAuth } from '@/lib/contexts/AuthContext';
+import { Sparkles, Settings2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import Link from 'next/link';
+
+export default function HomePage() {
+    const { user } = useAuth();
+
+    const [activeTab, setActiveTab] = useState<'foryou' | 'following'>('foryou');
+    // For You tab maps to 'trending' filter for now
+    const currentFilter = activeTab === 'foryou' ? 'trending' : 'following';
+
+    return (
+        <MainLayout>
+            <div className="flex flex-col min-h-screen">
+                {/* Sticky Header */}
+                <header className="sticky top-0 z-30 bg-background/80 backdrop-blur-md border-b border-border">
+                    <div className="px-4 py-4 flex items-center justify-between">
+                        <h1 className="text-xl font-bold text-foreground">Home</h1>
+                        <Sparkles className="h-5 w-5 text-primary" />
+                    </div>
+
+                    <div className="flex border-b border-border">
+                        <button
+                            onClick={() => setActiveTab('foryou')}
+                            className={`flex-1 px-4 py-4 text-[15px] font-bold transition-colors relative group ${activeTab === 'foryou' ? 'text-foreground' : 'text-muted-foreground hover:bg-card/50'}`}
+                        >
+                            <span>For you</span>
+                            {activeTab === 'foryou' && (
+                                <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-14 h-1 bg-primary rounded-full" />
+                            )}
+                        </button>
+                        {/* Only show Following tab when user is logged in */}
+                        {user && (
+                            <button
+                                onClick={() => setActiveTab('following')}
+                                className={`flex-1 px-4 py-4 text-[15px] font-bold transition-colors relative group ${activeTab === 'following' ? 'text-foreground' : 'text-muted-foreground hover:bg-card/50'}`}
+                            >
+                                Following
+                                {activeTab === 'following' && (
+                                    <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-14 h-1 bg-primary rounded-full" />
+                                )}
+                            </button>
+                        )}
+                    </div>
+                </header>
+
+                {/* Hero Section (Only if not logged in or as a small banner) */}
+                {!user && (
+                    <section className="p-6 border-b border-border bg-card/20">
+                        <div className="space-y-4">
+                            <div className="inline-flex items-center gap-2 bg-primary/10 border border-primary/20 rounded-full px-3 py-1">
+                                <Sparkles className="h-3 w-3 text-primary" />
+                                <span className="text-xs font-medium text-primary uppercase tracking-wider">Join the Universe</span>
+                            </div>
+                            <h2 className="text-3xl font-black text-foreground tracking-tight">
+                                Where Stories Branch Into Infinite Universes
+                            </h2>
+                            <p className="text-muted-foreground leading-relaxed">
+                                Every reader becomes a co-author. Create, branch, and explore stories together.
+                            </p>
+                            <div className="flex gap-3 pt-2">
+                                <Button asChild className="bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-full">
+                                    <Link href="/explore">
+                                        Explore Now
+                                    </Link>
+                                </Button>
+                                <Button asChild variant="outline" className="border-border rounded-full font-bold">
+                                    <Link href="/create">
+                                        Start Creating
+                                    </Link>
+                                </Button>
+                            </div>
+                        </div>
+                    </section>
+                )}
+
+                {/* Feed */}
+                <div className="flex-1">
+                    <div className="p-4 border-b border-border">
+                        <h2 className="text-lg font-bold text-foreground flex items-center gap-2">
+                            {activeTab === 'foryou' ? 'Trending Now' : 'From Authors You Follow'}
+                        </h2>
+                    </div>
+                    {/* Key change forces re-render when switching tabs */}
+                    <StoryList key={activeTab} filter={currentFilter} />
+                </div>
+            </div>
+        </MainLayout>
+    );
+}

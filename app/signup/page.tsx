@@ -1,0 +1,160 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { MainLayout } from '@/components/layout/MainLayout';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { useAuth } from '@/lib/contexts/AuthContext';
+import { useRouter } from 'next/navigation';
+import Link from 'next/link';
+import { Flame } from 'lucide-react';
+
+export default function SignupPage() {
+    const { signup, user } = useAuth();
+    const router = useRouter();
+    const [username, setUsername] = useState('');
+    const [email, setEmail] = useState('');
+    const [displayName, setDisplayName] = useState('');
+    const [password, setPassword] = useState('');
+    const [confirmPassword, setConfirmPassword] = useState('');
+    const [error, setError] = useState('');
+    const [loading, setLoading] = useState(false);
+
+    useEffect(() => {
+        if (user) {
+            router.push('/');
+        }
+    }, [user, router]);
+
+    const handleSubmit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        setError('');
+
+        if (password !== confirmPassword) {
+            setError('Passwords do not match');
+            return;
+        }
+
+        if (password.length < 8) {
+            setError('Password must be at least 8 characters');
+            return;
+        }
+
+        setLoading(true);
+
+        try {
+            await signup(username, email, password, displayName);
+            router.push('/');
+        } catch (err: any) {
+            setError(err.message || 'Failed to create account. Please try again.');
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    return (
+        <MainLayout>
+            <div className="flex flex-col items-center justify-center min-h-[90vh] px-4 py-12">
+                <div className="w-full max-w-md space-y-8">
+                    <div className="text-center">
+                        <Link href="/" className="inline-block">
+                            <Flame className="h-12 w-12 text-primary mx-auto mb-4" />
+                        </Link>
+                        <h1 className="text-3xl font-black text-foreground tracking-tight">Join Kostry</h1>
+                        <p className="text-muted-foreground mt-2">Create your account to start branching stories</p>
+                    </div>
+
+                    <form onSubmit={handleSubmit} className="mt-8 space-y-5 bg-card/30 p-8 rounded-2xl border border-border backdrop-blur-sm">
+                        <div className="space-y-4">
+                            <div className="space-y-2">
+                                <Label htmlFor="username" className="text-sm font-bold text-foreground">Username</Label>
+                                <Input
+                                    id="username"
+                                    type="text"
+                                    placeholder="storyteller123"
+                                    value={username}
+                                    onChange={(e) => setUsername(e.target.value)}
+                                    required
+                                    minLength={3}
+                                    maxLength={30}
+                                    className="bg-background border-border h-11 rounded-full px-5"
+                                />
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="displayName" className="text-sm font-bold text-foreground">Display Name</Label>
+                                <Input
+                                    id="displayName"
+                                    type="text"
+                                    placeholder="Your Name"
+                                    value={displayName}
+                                    onChange={(e) => setDisplayName(e.target.value)}
+                                    required
+                                    className="bg-background border-border h-11 rounded-full px-5"
+                                />
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="email" className="text-sm font-bold text-foreground">Email Address</Label>
+                                <Input
+                                    id="email"
+                                    type="email"
+                                    placeholder="name@example.com"
+                                    value={email}
+                                    onChange={(e) => setEmail(e.target.value)}
+                                    required
+                                    className="bg-background border-border h-11 rounded-full px-5"
+                                />
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="password" className="text-sm font-bold text-foreground">Password</Label>
+                                <Input
+                                    id="password"
+                                    type="password"
+                                    placeholder="••••••••"
+                                    value={password}
+                                    onChange={(e) => setPassword(e.target.value)}
+                                    required
+                                    minLength={8}
+                                    className="bg-background border-border h-11 rounded-full px-5"
+                                />
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="confirmPassword" className="text-sm font-bold text-foreground">Confirm Password</Label>
+                                <Input
+                                    id="confirmPassword"
+                                    type="password"
+                                    placeholder="••••••••"
+                                    value={confirmPassword}
+                                    onChange={(e) => setConfirmPassword(e.target.value)}
+                                    required
+                                    className="bg-background border-border h-11 rounded-full px-5"
+                                />
+                            </div>
+                        </div>
+
+                        {error && (
+                            <div className="text-sm text-destructive bg-destructive/10 p-4 rounded-xl border border-destructive/20 font-medium">
+                                {error}
+                            </div>
+                        )}
+
+                        <Button
+                            type="submit"
+                            className="w-full h-12 bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-full text-lg shadow-lg shadow-primary/20 mt-4"
+                            disabled={loading}
+                        >
+                            {loading ? 'Creating account...' : 'Sign Up'}
+                        </Button>
+
+                        <div className="text-center text-[15px] text-muted-foreground mt-4">
+                            Already have an account?{' '}
+                            <Link href="/login" className="text-primary font-bold hover:underline">
+                                Log in
+                            </Link>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </MainLayout>
+    );
+}

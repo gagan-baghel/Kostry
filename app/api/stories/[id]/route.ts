@@ -1,0 +1,181 @@
+import { NextRequest, NextResponse } from 'next/server';
+import connectDB from '@/lib/mongodb';
+import Story from '@/lib/models/Story';
+import Chapter from '@/lib/models/Chapter';
+import { getAuthUser } from '@/lib/middleware/auth';
+
+export async function GET(
+    request: NextRequest,
+    context: { params: Promise<{ id: string }> }
+) {
+    try {
+        await connectDB();
+
+        const params = await context.params;
+        const mongoose = await import('mongoose');
+
+        const id = params.id;
+
+        let story = null;
+
+        // Try finding by ID first if it looks like an ObjectId
+        if (mongoose.isValidObjectId(id)) {
+            story = await Story.findById(id)
+                .populate('author', 'username displayName avatar bio')
+                .lean();
+        }
+
+        // If not found by ID (or not a valid ID), try finding by slug
+        if (!story) {
+            story = await Story.findOne({ slug: id })
+                .populate('author', 'username displayName avatar bio')
+                .lean();
+        }
+
+        if (!story) {
+            return NextResponse.json(
+                { error: 'Story not found' },
+                { status: 404 }
+            );
+        }
+
+        // Get first chapter
+        const firstChapter = await Chapter.findOne({
+            story: story._id,
+            branchId: '1',
+        }).lean();
+
+        return NextResponse.json({
+            story,
+            firstChapter,
+        });
+    } catch (error: any) {
+        console.error('Get story error:', error);
+        return NextResponse.json(
+            { error: 'Failed to fetch story' },
+            { status: 500 }
+        );
+    }
+}
+
+export async function PUT(
+    request: NextRequest,
+    context: { params: Promise<{ id: string }> }
+) {
+    try {
+        await connectDB();
+
+        const params = await context.params;
+        const user = await getAuthUser(request);
+        if (!user) {
+            return NextResponse.json(
+                { error: 'Authentication required' },
+                { status: 401 }
+            );
+        }
+
+        const story = await Story.findById(params.id);
+
+        if (!story) {
+            return NextResponse.json(
+                { error: 'Story not found' },
+                { status: 404 }
+            );
+        }
+
+        // Check if user is the author
+        if (story.author.toString() !== user._id.toString()) {
+            return NextResponse.json(
+                { error: 'Only the author can update this story' },
+                { status: 403 }
+            );
+        }
+
+        const body = await request.json();
+        const { title, description, genre, coverImage, status } = body;
+
+        // Update story
+        if (title) story.title = title;
+        if (description) story.description = description;
+        if (genre) story.genre = genre;
+        if (coverImage !== undefined) story.coverImage = coverImage;
+        if (status) story.status = status;
+
+        await story.save();
+
+        const updatedStory = await Story.findById(story._id)
+            .populate('author', 'username displayName avatar')
+            .lean();
+
+        return NextResponse.json({ story: updatedStory });
+    } catch (error: any) {
+        console.error('Update story error:', error);
+        return NextResponse.json(
+            { error: 'Failed to update story' },
+            { status: 500 }
+        );
+    }
+}
+
+export async function DELETE(
+    request: NextRequest,
+    context: { params: Promise<{ id: string }> }
+) {
+    try {
+        await connectDB();
+
+        const params = await context.params;
+        const user = await getAuthUser(request);
+        if (!user) {
+            return NextResponse.json(
+                { error: 'Authentication required' },
+                { status: 401 }
+            );
+        }
+
+        const story = await Story.findById(params.id);
+
+        if (!story) {
+            return NextResponse.json(
+                { error: 'Story not found' },
+                { status: 404 }
+            );
+        }
+
+        // Check if user is the author
+        if (story.author.toString() !== user._id.toString()) {
+            return NextResponse.json(
+                { error: 'Only the author can archive this story' },
+                { status: 403 }
+            );
+        }
+
+        // Check if story has branches
+        const chapterCount = await Chapter.countDocuments({ story: params.id });
+
+        if (chapterCount > 1) {
+            // Archive instead of delete
+            story.status = 'archived';
+            await story.save();
+
+            return NextResponse.json({
+                message: 'Story archived (cannot delete stories with branches)',
+                story,
+            });
+        }
+
+        // Can delete if only has Chapter 1
+        await Story.findByIdAndDelete(params.id);
+        await Chapter.deleteMany({ story: params.id });
+
+        return NextResponse.json({
+            message: 'Story deleted successfully',
+        });
+    } catch (error: any) {
+        console.error('Delete story error:', error);
+        return NextResponse.json(
+            { error: 'Failed to delete story' },
+            { status: 500 }
+        );
+    }
+}
