@@ -1,0 +1,430 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import { MainLayout } from '@/components/layout/MainLayout';
+import { Button } from '@/components/ui/button';
+import { BookOpen, GitBranch, Heart, User, Calendar, Share2, MoreHorizontal, ArrowLeft, Bookmark } from 'lucide-react';
+import Link from 'next/link';
+import { useAuth } from '@/lib/contexts/AuthContext';
+import { cn } from '@/lib/utils';
+
+interface Story {
+    _id: string;
+    title: string;
+    description: string;
+    genre: string;
+    tags?: string[];
+    author: {
+        _id: string;
+        username: string;
+        displayName: string;
+    };
+    stats: {
+        totalChapters: number;
+        totalBranches: number;
+        totalReads: number;
+        totalLikes: number;
+    };
+    createdAt: string;
+    slug?: string;
+}
+
+interface Chapter {
+    _id: string;
+    chapterNumber: string;
+    title: string;
+    slug: string;
+    branchType: 'canonical' | 'fanfiction';
+    author: {
+        displayName: string;
+    };
+    createdAt: string;
+}
+
+export default function StoryPage() {
+    const params = useParams();
+    const router = useRouter();
+    const storySlug = params.slug as string;
+
+    const [story, setStory] = useState<Story | null>(null);
+    const [chapters, setChapters] = useState<Chapter[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [liked, setLiked] = useState(false);
+    const [bookmarked, setBookmarked] = useState(false);
+    const { user, token } = useAuth();
+
+    useEffect(() => {
+        fetchStory();
+        fetchChapters();
+    }, [storySlug]);
+
+    useEffect(() => {
+        if (story && user && token) {
+            checkLikeStatus();
+            checkBookmarkStatus();
+        }
+    }, [story, user, token]);
+
+    const fetchStory = async () => {
+        try {
+            const response = await fetch(`/api/stories/${storySlug}`);
+            if (response.ok) {
+                const data = await response.json();
+                setStory(data.story);
+            }
+        } catch (error) {
+            console.error('Failed to fetch story:', error);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const fetchChapters = async () => {
+        try {
+            const response = await fetch(`/api/stories/${storySlug}/chapters`);
+            if (response.ok) {
+                const data = await response.json();
+                setChapters(data.chapters);
+            }
+        } catch (error) {
+            console.error('Failed to fetch chapters:', error);
+        }
+    };
+
+    const checkLikeStatus = async () => {
+        if (!story?._id || !token) return;
+        try {
+            const response = await fetch(`/api/likes/check?storyId=${story._id}`, {
+                headers: { Authorization: `Bearer ${token}` },
+            });
+            if (response.ok) {
+                const data = await response.json();
+                setLiked(data.liked);
+            }
+        } catch (error) {
+            console.error('Failed to check like status:', error);
+        }
+    };
+
+    const checkBookmarkStatus = async () => {
+        if (!story?._id || !token) return;
+        try {
+            const response = await fetch(`/api/bookmarks/check?storyId=${story._id}`, {
+                headers: { Authorization: `Bearer ${token}` },
+            });
+            if (response.ok) {
+                const data = await response.json();
+                setBookmarked(data.bookmarked);
+            }
+        } catch (error) {
+            console.error('Failed to check bookmark status:', error);
+        }
+    };
+
+    const handleLike = async () => {
+        if (!token || !story) return;
+
+        // Optimistic update
+        const previousLiked = liked;
+        const previousLikesCount = story.stats.totalLikes;
+
+        setLiked(!previousLiked);
+        setStory(prev => prev ? {
+            ...prev,
+            stats: {
+                ...prev.stats,
+                totalLikes: previousLiked ? prev.stats.totalLikes - 1 : prev.stats.totalLikes + 1
+            }
+        } : null);
+
+        try {
+            const response = await fetch('/api/likes', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${token}`,
+                },
+                body: JSON.stringify({ storyId: story._id }),
+            });
+
+            if (response.ok) {
+                const data = await response.json();
+                setLiked(data.liked);
+                // Refetch to get accurate count
+                fetchStory();
+            } else {
+                // Rollback on error
+                setLiked(previousLiked);
+                setStory(prev => prev ? {
+                    ...prev,
+                    stats: {
+                        ...prev.stats,
+                        totalLikes: previousLikesCount
+                    }
+                } : null);
+            }
+        } catch (error) {
+            console.error('Failed to like story:', error);
+            // Rollback on error
+            setLiked(previousLiked);
+            setStory(prev => prev ? {
+                ...prev,
+                stats: {
+                    ...prev.stats,
+                    totalLikes: previousLikesCount
+                }
+            } : null);
+        }
+    };
+
+    const handleBookmark = async () => {
+        if (!token || !story) return;
+        try {
+            const response = await fetch('/api/bookmarks', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${token}`,
+                },
+                body: JSON.stringify({ storyId: story._id }),
+            });
+            if (response.ok) {
+                const data = await response.json();
+                setBookmarked(data.bookmarked);
+            }
+        } catch (error) {
+            console.error('Failed to bookmark story:', error);
+        }
+    };
+
+    const handleShare = async () => {
+        if (navigator.share) {
+            try {
+                await navigator.share({
+                    title: story?.title,
+                    text: `Read "${story?.title}" on Kostry`,
+                    url: window.location.href,
+                });
+            } catch (err) {
+                console.error('Share failed:', err);
+            }
+        } else {
+            navigator.clipboard.writeText(window.location.href);
+        }
+    };
+
+    if (loading) {
+        return (
+            <MainLayout>
+                <div className="p-20 text-center">
+                    <p className="text-muted-foreground animate-pulse">Loading universe...</p>
+                </div>
+            </MainLayout>
+        );
+    }
+
+    if (!story) {
+        return (
+            <MainLayout>
+                <div className="p-20 text-center space-y-4">
+                    <h1 className="text-2xl font-bold text-foreground">Universe not found</h1>
+                    <Button onClick={() => router.push('/explore')} variant="outline" className="border-border">
+                        Return to Explore
+                    </Button>
+                </div>
+            </MainLayout>
+        );
+    }
+
+    return (
+        <MainLayout>
+            <div className="flex flex-col min-h-screen">
+                {/* Sticky Header */}
+                <header className="sticky top-0 z-30 bg-background/80 backdrop-blur-md border-b border-border flex items-center px-4 py-2 gap-8">
+                    <Button
+                        variant="ghost"
+                        size="icon"
+                        className="rounded-full h-9 w-9"
+                        onClick={() => router.back()}
+                    >
+                        <ArrowLeft className="h-5 w-5" />
+                    </Button>
+                    <div>
+                        <h1 className="text-lg font-bold text-foreground leading-tight">Story</h1>
+                        <p className="text-xs text-muted-foreground">{story.stats.totalChapters} chapters</p>
+                    </div>
+                </header>
+
+                <div className="p-4 space-y-6">
+                    {/* Story Details Card */}
+                    <div className="space-y-4">
+                        <div className="flex items-center gap-2">
+                            <span className="px-2 py-0.5 rounded-full bg-primary/10 border border-primary/20 text-primary text-[10px] uppercase tracking-wider font-black">
+                                {story.genre}
+                            </span>
+                            {(story.tags || []).map((tag) => (
+                                <span key={tag} className="px-2 py-0.5 rounded-full bg-card border border-border text-muted-foreground text-[10px] uppercase tracking-wider font-bold">
+                                    #{tag}
+                                </span>
+                            ))}
+                        </div>
+
+                        <h1 className="text-3xl font-black text-foreground tracking-tight leading-tight">
+                            {story.title}
+                        </h1>
+
+                        <p className="text-[17px] text-foreground/80 leading-relaxed font-serif">
+                            {story.description}
+                        </p>
+
+                        <div className="flex items-center justify-between py-4 border-y border-border">
+                            <Link
+                                href={`/profile/${story.author?.username}`}
+                                className="flex items-center gap-3 group"
+                            >
+                                <div className="h-10 w-10 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center text-xs font-black text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-all">
+                                    {(story.author?.displayName || story.author?.username || 'A').charAt(0).toUpperCase()}
+                                </div>
+                                <div>
+                                    <div className="text-foreground font-black text-[15px] group-hover:underline">{story.author?.displayName || story.author?.username || 'Unknown Author'}</div>
+                                    <div className="text-xs text-muted-foreground">@{story.author?.username}</div>
+                                </div>
+                            </Link>
+
+                            <div className="flex gap-2">
+                                <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className={cn(
+                                        "rounded-full h-9 w-9 transition-colors",
+                                        liked ? "text-red-500 bg-red-500/10" : "text-muted-foreground hover:text-red-500 hover:bg-red-500/10"
+                                    )}
+                                    onClick={handleLike}
+                                >
+                                    <Heart className={cn("h-5 w-5", liked && "fill-current")} />
+                                </Button>
+                                <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className={cn(
+                                        "rounded-full h-9 w-9 transition-colors",
+                                        bookmarked ? "text-amber-500 bg-amber-500/10" : "text-muted-foreground hover:text-amber-500 hover:bg-amber-500/10"
+                                    )}
+                                    onClick={handleBookmark}
+                                >
+                                    <Bookmark className={cn("h-5 w-5", bookmarked && "fill-current")} />
+                                </Button>
+                                <Button variant="ghost" size="icon" className="rounded-full h-9 w-9 text-muted-foreground hover:text-primary hover:bg-primary/10" onClick={handleShare}>
+                                    <Share2 className="h-5 w-5" />
+                                </Button>
+                            </div>
+                        </div>
+
+                        <div className="flex gap-6 text-[14px]">
+                            <div className="flex gap-1.5 items-center">
+                                <span className="font-black text-foreground">{story.stats.totalReads}</span>
+                                <span className="text-muted-foreground tracking-tight">Reads</span>
+                            </div>
+                            <div className="flex gap-1.5 items-center">
+                                <span className="font-black text-foreground">{story.stats.totalLikes}</span>
+                                <span className="text-muted-foreground tracking-tight">Likes</span>
+                            </div>
+                            <div className="flex gap-1.5 items-center">
+                                <span className="font-black text-foreground">{story.stats.totalBranches}</span>
+                                <span className="text-muted-foreground tracking-tight">Branches</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Chapters Section */}
+                    <div className="space-y-4 pt-4">
+                        <div className="flex items-center justify-between px-1">
+                            <h2 className="text-xl font-black text-foreground flex items-center gap-2">
+                                <BookOpen className="h-5 w-5 text-primary" />
+                                Chapters
+                            </h2>
+                            <div className="flex gap-2">
+                                <Link href={`/stories/${story.slug || story._id}/tree`}>
+                                    <Button variant="ghost" size="sm" className="text-muted-foreground hover:bg-card gap-1.5 font-bold h-8 rounded-full px-4 text-xs">
+                                        <GitBranch className="h-3.5 w-3.5" />
+                                        Visual Tree
+                                    </Button>
+                                </Link>
+                                <Link href={`/stories/${story.slug || story._id}/universe`}>
+                                    <Button variant="ghost" size="sm" className="text-primary hover:bg-primary/10 gap-1.5 font-bold h-8 rounded-full px-4 text-xs">
+                                        <GitBranch className="h-3.5 w-3.5" />
+                                        View Universe
+                                    </Button>
+                                </Link>
+
+                            </div>
+                        </div>
+
+                        <div className="space-y-3">
+                            {chapters.map((chapter) => (
+                                <Link key={chapter._id} href={`/stories/${storySlug}/chapters/${chapter.slug || chapter._id}`}>
+                                    <div className="group relative rounded-2xl border border-border bg-card/30 hover:bg-card/50 transition-all duration-300 p-5">
+                                        <div className="flex items-center justify-between gap-4">
+                                            <div className="space-y-2 flex-1">
+                                                <div className="flex items-center gap-2">
+                                                    <span className={cn(
+                                                        "px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-widest border",
+                                                        chapter.branchType === 'canonical'
+                                                            ? "bg-foreground text-background border-foreground"
+                                                            : "bg-primary/10 text-primary border-primary/20"
+                                                    )}>
+                                                        Ch. {chapter.chapterNumber}
+                                                    </span>
+                                                    <span className="text-[11px] text-muted-foreground font-bold">
+                                                        {new Date(chapter.createdAt).toLocaleDateString()}
+                                                    </span>
+                                                </div>
+                                                <h3 className="text-lg font-black text-foreground group-hover:text-primary transition-colors">
+                                                    {chapter.title}
+                                                </h3>
+                                                <div className="flex items-center gap-1.5">
+                                                    <span className="text-xs text-muted-foreground">Contribution by</span>
+                                                    <span className="text-xs text-foreground font-bold">{chapter.author.displayName}</span>
+                                                </div>
+                                            </div>
+                                            <div className="h-8 w-8 rounded-full border border-border flex items-center justify-center text-muted-foreground group-hover:border-primary group-hover:text-primary transition-all">
+                                                <ChevronRight className="h-4 w-4" />
+                                            </div>
+                                        </div>
+                                    </div>
+                                </Link>
+                            ))}
+
+                            {chapters.length === 0 && (
+                                <div className="flex flex-col items-center justify-center py-20 border border-dashed border-border rounded-2xl bg-card/10">
+                                    <BookOpen className="h-10 w-10 text-muted-foreground/20 mb-4" />
+                                    <p className="text-muted-foreground text-[15px]">The first page is yet to be written.</p>
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </MainLayout>
+    );
+}
+
+function ChevronRight(props: any) {
+    return (
+        <svg
+            {...props}
+            xmlns="http://www.w3.org/2000/svg"
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+        >
+            <path d="m9 18 6-6-6-6" />
+        </svg>
+    );
+}
