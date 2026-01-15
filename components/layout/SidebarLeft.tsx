@@ -49,7 +49,7 @@ export function SidebarLeft() {
     });
 
     return (
-        <aside className="w-full flex flex-col h-screen sticky top-0 py-4 px-2 lg:px-4 border-r border-border">
+        <aside className="w-full flex flex-col h-screen sticky top-0 py-4 px-2 lg:px-4 border-r border-border overflow-y-auto scrollbar-hide">
             {/* Logo */}
             <Link href="/" className="mb-6 px-4">
                 <div className="flex items-center gap-2 group">

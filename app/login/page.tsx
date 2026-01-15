@@ -41,19 +41,19 @@ export default function LoginPage() {
 
     return (
         <MainLayout>
-            <div className="flex flex-col items-center justify-center min-h-[80vh] px-4">
-                <div className="w-full max-w-md space-y-8">
+            <div className="flex flex-col items-center justify-center min-h-[85vh] px-3 sm:px-4">
+                <div className="w-full max-w-md space-y-4 sm:space-y-6">
                     <div className="text-center">
                         <Link href="/" className="inline-block">
                             <Flame className="h-12 w-12 text-primary mx-auto mb-4" />
                         </Link>
                         <h1 className="text-3xl font-black text-foreground tracking-tight">Welcome Back</h1>
-                        <p className="text-muted-foreground mt-2">Log in to your account to continue</p>
+                        <p className="text-muted-foreground mt-2 text-sm">Log in to your account to continue</p>
                     </div>
 
-                    <form onSubmit={handleSubmit} className="mt-8 space-y-6 bg-card/30 p-8 rounded-2xl border border-border backdrop-blur-sm">
-                        <div className="space-y-4">
-                            <div className="space-y-2">
+                    <form onSubmit={handleSubmit} className="space-y-3 sm:space-y-4 bg-card/30 p-4 sm:p-6 rounded-2xl border border-border backdrop-blur-sm">
+                        <div className="space-y-3">
+                            <div className="space-y-1.5">
                                 <Label htmlFor="email" className="text-sm font-bold text-foreground">Email Address</Label>
                                 <Input
                                     id="email"
@@ -62,16 +62,11 @@ export default function LoginPage() {
                                     value={email}
                                     onChange={(e) => setEmail(e.target.value)}
                                     required
-                                    className="bg-background border-border h-12 rounded-full px-6"
+                                    className="bg-background border-border h-11 rounded-xl px-4"
                                 />
                             </div>
-                            <div className="space-y-2">
-                                <div className="flex items-center justify-between">
-                                    <Label htmlFor="password" className="text-sm font-bold text-foreground">Password</Label>
-                                    <Link href="/forgot-password" className="text-xs text-primary hover:underline">
-                                        Forgot password?
-                                    </Link>
-                                </div>
+                            <div className="space-y-1.5">
+                                <Label htmlFor="password" className="text-sm font-bold text-foreground">Password</Label>
                                 <Input
                                     id="password"
                                     type="password"
@@ -79,32 +74,50 @@ export default function LoginPage() {
                                     value={password}
                                     onChange={(e) => setPassword(e.target.value)}
                                     required
-                                    className="bg-background border-border h-12 rounded-full px-6"
+                                    className="bg-background border-border h-11 rounded-xl px-4"
                                 />
                             </div>
                         </div>
 
                         {error && (
-                            <div className="text-sm text-destructive bg-destructive/10 p-4 rounded-xl border border-destructive/20 font-medium">
+                            <div className="text-sm text-destructive bg-destructive/10 p-3 rounded-xl border border-destructive/20 font-medium">
                                 {error}
                             </div>
                         )}
 
                         <Button
                             type="submit"
-                            className="w-full h-12 bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-full text-lg shadow-lg shadow-primary/20"
+                            className="w-full h-11 bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-xl text-base shadow-lg shadow-primary/20"
                             disabled={loading}
                         >
                             {loading ? 'Logging in...' : 'Log In'}
                         </Button>
 
-                        <div className="text-center text-[15px] text-muted-foreground">
-                            Don't have an account?{' '}
-                            <Link href="/signup" className="text-primary font-bold hover:underline">
-                                Sign up
+                        {/* OR Divider */}
+                        <div className="relative py-2">
+                            <div className="absolute inset-0 flex items-center">
+                                <div className="w-full border-t border-border"></div>
+                            </div>
+                            <div className="relative flex justify-center text-xs uppercase">
+                                <span className="bg-card/30 px-2 text-muted-foreground font-bold">OR</span>
+                            </div>
+                        </div>
+
+                        {/* Forgot Password Link */}
+                        <div className="text-center">
+                            <Link href="/forgot-password" className="text-sm text-foreground hover:text-primary font-medium transition-colors">
+                                Forgot password?
                             </Link>
                         </div>
                     </form>
+
+                    {/* Sign Up Link */}
+                    <div className="text-center text-sm text-muted-foreground bg-card/20 p-4 rounded-xl border border-border/50">
+                        Don't have an account?{' '}
+                        <Link href="/signup" className="text-primary font-bold hover:underline">
+                            Sign up
+                        </Link>
+                    </div>
                 </div>
             </div>
         </MainLayout>

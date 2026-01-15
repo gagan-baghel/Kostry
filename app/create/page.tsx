@@ -138,7 +138,7 @@ export default function CreateStoryPage() {
                     </div>
                 </header>
 
-                <div className="p-4 space-y-8">
+                <div className="p-3 sm:p-4 space-y-3 sm:space-y-6">
                     {/* Stepper Progress Bar */}
                     <div className="h-1 w-full bg-border rounded-full overflow-hidden">
                         <div
@@ -150,8 +150,8 @@ export default function CreateStoryPage() {
                     <div className="relative">
                         {/* Step 1: Story Details */}
                         {step === 1 && (
-                            <form onSubmit={handleNext} className="space-y-6 animate-in slide-in-from-left-4 fade-in duration-300">
-                                <div className="space-y-5">
+                            <form onSubmit={handleNext} className="space-y-4 sm:space-y-6 animate-in slide-in-from-left-4 fade-in duration-300">
+                                <div className="space-y-3 sm:space-y-5">
                                     <div className="space-y-2">
                                         <Label htmlFor="title" className="text-[13px] font-bold text-muted-foreground ml-1">STORY TITLE</Label>
                                         <Input
@@ -227,8 +227,8 @@ export default function CreateStoryPage() {
 
                         {/* Step 2: First Chapter */}
                         {step === 2 && (
-                            <div className="space-y-6 animate-in slide-in-from-right-4 fade-in duration-300">
-                                <div className="space-y-5">
+                            <div className="space-y-4 sm:space-y-6 animate-in slide-in-from-right-4 fade-in duration-300">
+                                <div className="space-y-3 sm:space-y-5">
                                     <div className="space-y-2">
                                         <Label htmlFor="chapterTitle" className="text-[13px] font-bold text-muted-foreground ml-1">CHAPTER TITLE</Label>
                                         <Input
