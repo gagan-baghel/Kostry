@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useState, ReactNode, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/contexts/AuthContext';
 import {
     Menu,
@@ -83,14 +83,13 @@ export function MobileMenu() {
     const { isOpen, closeMenu } = useMobileMenu();
     const [searchQuery, setSearchQuery] = useState('');
     const pathname = usePathname();
-    const searchParams = useSearchParams();
     const router = useRouter();
     const { user, logout } = useAuth();
 
     // Close menu when route changes
     useEffect(() => {
         closeMenu();
-    }, [pathname, searchParams, closeMenu]);
+    }, [pathname, closeMenu]);
 
     const handleLogout = () => {
         logout();

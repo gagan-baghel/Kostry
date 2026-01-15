@@ -14,6 +14,9 @@ import { RecommendedUsers } from '@/components/layout/RecommendedUsers';
 
 import { MainLayout } from '@/components/layout/MainLayout';
 
+// Force dynamic rendering to prevent build-time prerendering
+export const dynamic = 'force-dynamic';
+
 export default function ProfileSettingsPage() {
     const router = useRouter();
     const { user, token } = useAuth();

@@ -13,6 +13,9 @@ import { cn } from '@/lib/utils';
 
 const GENRES = ['Fantasy', 'Sci-Fi', 'Mystery', 'Romance', 'Horror', 'Adventure', 'Thriller', 'Drama'];
 
+// Force dynamic rendering to prevent build-time prerendering
+export const dynamic = 'force-dynamic';
+
 export default function CreateStoryPage() {
     const router = useRouter();
     const { user, token } = useAuth();

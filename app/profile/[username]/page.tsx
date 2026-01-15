@@ -28,6 +28,9 @@ import { useFollow } from '@/lib/contexts/FollowContext';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
+// Force dynamic rendering to prevent build-time prerendering
+export const dynamic = 'force-dynamic';
+
 interface UserProfile {
     _id: string;
     username: string;
