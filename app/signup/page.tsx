@@ -55,19 +55,19 @@ export default function SignupPage() {
 
     return (
         <MainLayout>
-            <div className="flex flex-col items-center justify-center min-h-[90vh] px-4 py-12">
-                <div className="w-full max-w-md space-y-8">
+            <div className="flex flex-col items-center justify-center min-h-[90vh] px-3 sm:px-4 py-6 sm:py-8">
+                <div className="w-full max-w-md space-y-4 sm:space-y-6">
                     <div className="text-center">
                         <Link href="/" className="inline-block">
                             <Flame className="h-12 w-12 text-primary mx-auto mb-4" />
                         </Link>
                         <h1 className="text-3xl font-black text-foreground tracking-tight">Join Kostry</h1>
-                        <p className="text-muted-foreground mt-2">Create your account to start branching stories</p>
+                        <p className="text-muted-foreground mt-2 text-sm">Create your account to start branching stories</p>
                     </div>
 
-                    <form onSubmit={handleSubmit} className="mt-8 space-y-5 bg-card/30 p-8 rounded-2xl border border-border backdrop-blur-sm">
-                        <div className="space-y-4">
-                            <div className="space-y-2">
+                    <form onSubmit={handleSubmit} className="space-y-3 sm:space-y-4 bg-card/30 p-4 sm:p-6 rounded-2xl border border-border backdrop-blur-sm">
+                        <div className="space-y-2.5 sm:space-y-3">
+                            <div className="space-y-1.5">
                                 <Label htmlFor="username" className="text-sm font-bold text-foreground">Username</Label>
                                 <Input
                                     id="username"
@@ -78,10 +78,10 @@ export default function SignupPage() {
                                     required
                                     minLength={3}
                                     maxLength={30}
-                                    className="bg-background border-border h-11 rounded-full px-5"
+                                    className="bg-background border-border h-10 rounded-xl px-4"
                                 />
                             </div>
-                            <div className="space-y-2">
+                            <div className="space-y-1.5">
                                 <Label htmlFor="displayName" className="text-sm font-bold text-foreground">Display Name</Label>
                                 <Input
                                     id="displayName"
@@ -90,10 +90,10 @@ export default function SignupPage() {
                                     value={displayName}
                                     onChange={(e) => setDisplayName(e.target.value)}
                                     required
-                                    className="bg-background border-border h-11 rounded-full px-5"
+                                    className="bg-background border-border h-10 rounded-xl px-4"
                                 />
                             </div>
-                            <div className="space-y-2">
+                            <div className="space-y-1.5">
                                 <Label htmlFor="email" className="text-sm font-bold text-foreground">Email Address</Label>
                                 <Input
                                     id="email"
@@ -102,10 +102,10 @@ export default function SignupPage() {
                                     value={email}
                                     onChange={(e) => setEmail(e.target.value)}
                                     required
-                                    className="bg-background border-border h-11 rounded-full px-5"
+                                    className="bg-background border-border h-10 rounded-xl px-4"
                                 />
                             </div>
-                            <div className="space-y-2">
+                            <div className="space-y-1.5">
                                 <Label htmlFor="password" className="text-sm font-bold text-foreground">Password</Label>
                                 <Input
                                     id="password"
@@ -115,10 +115,10 @@ export default function SignupPage() {
                                     onChange={(e) => setPassword(e.target.value)}
                                     required
                                     minLength={8}
-                                    className="bg-background border-border h-11 rounded-full px-5"
+                                    className="bg-background border-border h-10 rounded-xl px-4"
                                 />
                             </div>
-                            <div className="space-y-2">
+                            <div className="space-y-1.5">
                                 <Label htmlFor="confirmPassword" className="text-sm font-bold text-foreground">Confirm Password</Label>
                                 <Input
                                     id="confirmPassword"
@@ -127,32 +127,43 @@ export default function SignupPage() {
                                     value={confirmPassword}
                                     onChange={(e) => setConfirmPassword(e.target.value)}
                                     required
-                                    className="bg-background border-border h-11 rounded-full px-5"
+                                    className="bg-background border-border h-10 rounded-xl px-4"
                                 />
                             </div>
                         </div>
 
                         {error && (
-                            <div className="text-sm text-destructive bg-destructive/10 p-4 rounded-xl border border-destructive/20 font-medium">
+                            <div className="text-sm text-destructive bg-destructive/10 p-3 rounded-xl border border-destructive/20 font-medium">
                                 {error}
                             </div>
                         )}
 
                         <Button
                             type="submit"
-                            className="w-full h-12 bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-full text-lg shadow-lg shadow-primary/20 mt-4"
+                            className="w-full h-11 bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-xl text-base shadow-lg shadow-primary/20 mt-3"
                             disabled={loading}
                         >
                             {loading ? 'Creating account...' : 'Sign Up'}
                         </Button>
 
-                        <div className="text-center text-[15px] text-muted-foreground mt-4">
-                            Already have an account?{' '}
-                            <Link href="/login" className="text-primary font-bold hover:underline">
-                                Log in
-                            </Link>
+                        {/* OR Divider */}
+                        <div className="relative py-2">
+                            <div className="absolute inset-0 flex items-center">
+                                <div className="w-full border-t border-border"></div>
+                            </div>
+                            <div className="relative flex justify-center text-xs uppercase">
+                                <span className="bg-card/30 px-2 text-muted-foreground font-bold">OR</span>
+                            </div>
                         </div>
                     </form>
+
+                    {/* Login Link */}
+                    <div className="text-center text-sm text-muted-foreground bg-card/20 p-4 rounded-xl border border-border/50">
+                        Already have an account?{' '}
+                        <Link href="/login" className="text-primary font-bold hover:underline">
+                            Log in
+                        </Link>
+                    </div>
                 </div>
             </div>
         </MainLayout>

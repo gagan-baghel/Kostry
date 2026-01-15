@@ -32,7 +32,7 @@ export function SidebarRight() {
     }, []);
 
     return (
-        <aside className="w-full flex flex-col h-screen sticky top-0 py-4 px-4 space-y-6 overflow-y-auto hidden lg:flex border-l border-border">
+        <aside className="w-full flex flex-col h-screen sticky top-0 py-4 px-4 space-y-6 overflow-y-auto scrollbar-hide hidden lg:flex border-l border-border">
             {/* Search Bar - Standard X Layout has search at the top of Right Sidebar if not in header */}
             {/* But the user asked for a sticky search bar in the center col header. So I'll skip it here unless it feels better. */}
 

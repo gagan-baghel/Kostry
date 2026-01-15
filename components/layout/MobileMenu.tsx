@@ -1,8 +1,8 @@
 'use client';
 
-import { createContext, useContext, useState, ReactNode } from 'react';
+import { createContext, useContext, useState, ReactNode, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/lib/contexts/AuthContext';
 import {
     Menu,
@@ -38,14 +38,17 @@ const MobileMenuContext = createContext<MobileMenuContextType | undefined>(undef
 export function MobileMenuProvider({ children }: { children: ReactNode }) {
     const [isOpen, setIsOpen] = useState(false);
 
+    const openMenu = useCallback(() => setIsOpen(true), []);
+    const closeMenu = useCallback(() => setIsOpen(false), []);
+
+    const value = useMemo(() => ({
+        isOpen,
+        openMenu,
+        closeMenu,
+    }), [isOpen, openMenu, closeMenu]);
+
     return (
-        <MobileMenuContext.Provider
-            value={{
-                isOpen,
-                openMenu: () => setIsOpen(true),
-                closeMenu: () => setIsOpen(false),
-            }}
-        >
+        <MobileMenuContext.Provider value={value}>
             {children}
         </MobileMenuContext.Provider>
     );
@@ -80,8 +83,14 @@ export function MobileMenu() {
     const { isOpen, closeMenu } = useMobileMenu();
     const [searchQuery, setSearchQuery] = useState('');
     const pathname = usePathname();
+    const searchParams = useSearchParams();
     const router = useRouter();
     const { user, logout } = useAuth();
+
+    // Close menu when route changes
+    useEffect(() => {
+        closeMenu();
+    }, [pathname, searchParams, closeMenu]);
 
     const handleLogout = () => {
         logout();
@@ -180,7 +189,10 @@ export function MobileMenu() {
                                         <Link
                                             key={item.label}
                                             href={item.href}
-                                            onClick={closeMenu}
+                                            onClick={() => {
+                                                // Only close manually if we are already on the page
+                                                if (isActive) closeMenu();
+                                            }}
                                             className={cn(
                                                 "flex items-center justify-between py-3 transition-colors",
                                                 !isLast && "border-b border-border/50",

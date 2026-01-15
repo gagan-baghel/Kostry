@@ -173,7 +173,7 @@ export default function ProfileSettingsPage() {
                     </div>
                 </header>
 
-                <div className="p-4 space-y-8">
+                <div className="p-3 sm:p-4 space-y-3 sm:space-y-6">
                     {/* Profile Information Section */}
                     <div className="space-y-6">
                         <div className="flex items-center gap-3">
@@ -183,7 +183,7 @@ export default function ProfileSettingsPage() {
                             <h2 className="text-xl font-bold text-foreground">Profile</h2>
                         </div>
 
-                        <form onSubmit={handleSubmit} className="space-y-6 bg-card/30 border border-border p-6 rounded-2xl">
+                        <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-6 bg-card/30 border border-border p-4 sm:p-6 rounded-2xl">
                             <div className="space-y-2">
                                 <Label htmlFor="displayName" className="text-sm font-semibold">Display Name</Label>
                                 <Input
@@ -213,7 +213,7 @@ export default function ProfileSettingsPage() {
                                 </div>
                             </div>
 
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
                                 <div className="space-y-2">
                                     <Label htmlFor="location" className="text-sm font-semibold flex items-center gap-1.5">
                                         <MapPin className="h-3 w-3" />
@@ -276,7 +276,7 @@ export default function ProfileSettingsPage() {
                             <h2 className="text-xl font-bold text-foreground">Security</h2>
                         </div>
 
-                        <form onSubmit={handlePasswordSubmit} className="space-y-6 bg-card/30 border border-border p-6 rounded-2xl">
+                        <form onSubmit={handlePasswordSubmit} className="space-y-4 sm:space-y-6 bg-card/30 border border-border p-4 sm:p-6 rounded-2xl">
                             <div className="space-y-2">
                                 <Label htmlFor="currentPassword" className="text-sm font-semibold">Current Password</Label>
                                 <Input
@@ -291,7 +291,7 @@ export default function ProfileSettingsPage() {
                                 />
                             </div>
 
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
                                 <div className="space-y-2">
                                     <Label htmlFor="newPassword" className="text-sm font-semibold">New Password</Label>
                                     <Input

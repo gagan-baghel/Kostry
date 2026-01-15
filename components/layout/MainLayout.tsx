@@ -13,7 +13,7 @@ interface MainLayoutProps {
 export function MainLayout({ children, rightSidebar }: MainLayoutProps) {
     return (
         <>
-            <div className="min-h-screen bg-background flex justify-center">
+            <div className="min-h-screen sm:h-screen sm:overflow-hidden bg-background flex justify-center">
                 <div className="flex w-full sm:max-w-[1300px]">
                     {/* Left Sidebar - Hidden on mobile */}
                     <div className="hidden sm:flex flex-col w-[80px] xl:w-[275px] shrink-0">
@@ -21,7 +21,7 @@ export function MainLayout({ children, rightSidebar }: MainLayoutProps) {
                     </div>
 
                     {/* Center Feed - Full width on mobile, constrained on desktop */}
-                    <main className="flex-1 w-full max-w-full sm:max-w-[600px] sm:border-r border-border min-h-screen overflow-x-hidden">
+                    <main className="flex-1 w-full min-w-0 sm:max-w-[600px] sm:border-r border-border min-h-screen sm:h-screen overflow-y-auto overflow-x-hidden custom-scrollbar pb-20 sm:pb-0">
                         {children}
                     </main>
 
