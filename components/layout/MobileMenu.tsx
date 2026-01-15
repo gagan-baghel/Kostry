@@ -91,13 +91,15 @@ export function MobileMenu() {
         closeMenu();
     }, [pathname, closeMenu]);
 
-    const handleLogout = () => {
+    // PERFORMANCE: Memoize handleLogout to prevent recreation on every render
+    const handleLogout = useCallback(() => {
         logout();
         closeMenu();
         router.push('/');
-    };
+    }, [logout, closeMenu, router]);
 
-    const menuSections = [
+    // PERFORMANCE: Memoize menuSections to prevent recreation on every render
+    const menuSections = useMemo(() => [
         {
             title: 'Your account',
             items: [
@@ -131,7 +133,7 @@ export function MobileMenu() {
                 { label: 'Terms of Service', icon: FileText, href: '/terms', requiresAuth: false },
             ]
         }
-    ];
+    ], []);
 
     if (!isOpen) return null;
 

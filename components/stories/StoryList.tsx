@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { StoryCard } from './StoryCard';
 import { StoryCardSkeleton } from '@/components/skeletons/StoryCardSkeleton';
 
@@ -38,11 +38,8 @@ export function StoryList({ filter = 'trending', genre, authorId, search }: Stor
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
 
-    useEffect(() => {
-        fetchStories();
-    }, [filter, genre, authorId, search, token]);
-
-    const fetchStories = async () => {
+    // PERFORMANCE: Memoize fetchStories to prevent recreation on every render
+    const fetchStories = useCallback(async () => {
         try {
             setLoading(true);
             const params = new URLSearchParams();
@@ -72,7 +69,11 @@ export function StoryList({ filter = 'trending', genre, authorId, search }: Stor
         } finally {
             setLoading(false);
         }
-    };
+    }, [filter, genre, authorId, search, token]);
+
+    useEffect(() => {
+        fetchStories();
+    }, [fetchStories]);
 
     if (loading) {
         return (

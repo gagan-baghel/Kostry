@@ -24,24 +24,26 @@ interface ChapterMobileActionsProps {
 
 export function ChapterMobileActions({ stats, actions }: ChapterMobileActionsProps) {
     return (
-        <div className="sm:hidden fixed bottom-16 left-0 right-0 z-40 p-3 bg-background/95 backdrop-blur-md border-t border-border">
-            <div className="flex justify-around items-center max-w-md mx-auto">
-                <ActionButton
-                    icon={Heart}
-                    label={stats.likes.toString()}
-                    active={stats.liked}
-                    onClick={actions.handleLike}
-                />
-                <ActionButton
-                    icon={MessageCircle}
-                    label={stats.comments.toString()}
-                    onClick={() => document.getElementById('comments')?.scrollIntoView({ behavior: 'smooth' })}
-                />
-                <ActionButton
-                    icon={Bookmark}
-                    active={stats.bookmarked}
-                    onClick={actions.handleBookmark}
-                />
+        <div className="sm:hidden w-full py-2 my-6 border-y border-white/5">
+            <div className="flex justify-between items-center px-2">
+                <div className="flex items-center gap-6">
+                    <ActionButton
+                        icon={Heart}
+                        label={stats.likes.toString()}
+                        active={stats.liked}
+                        onClick={actions.handleLike}
+                    />
+                    <ActionButton
+                        icon={MessageCircle}
+                        label={stats.comments.toString()}
+                        onClick={() => document.getElementById('comments')?.scrollIntoView({ behavior: 'smooth' })}
+                    />
+                    <ActionButton
+                        icon={Bookmark}
+                        active={stats.bookmarked}
+                        onClick={actions.handleBookmark}
+                    />
+                </div>
                 <ActionButton icon={Share2} onClick={actions.handleShare} />
             </div>
         </div>
@@ -53,13 +55,13 @@ function ActionButton({ icon: Icon, label, active, onClick }: { icon: any, label
         <button
             onClick={onClick}
             className={`
-                flex flex-col items-center gap-1 transition-colors duration-200
+                flex items-center gap-2 transition-colors duration-200
                 ${active ? 'text-amber-500' : 'text-white/60 hover:text-white'}
             `}
         >
-            <Icon className={`h-6 w-6 ${active ? 'fill-current' : ''}`} />
+            <Icon className={`h-5 w-5 ${active ? 'fill-current' : ''}`} />
             {label && (
-                <span className="text-[10px] font-medium">
+                <span className="text-xs font-medium">
                     {label}
                 </span>
             )}

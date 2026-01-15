@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState, useCallback, useRef } from 'react';
+import React, { createContext, useContext, useState, useCallback, useRef, useMemo } from 'react';
 import { useAuth } from './AuthContext';
 
 interface FollowChangeData {
@@ -140,18 +140,20 @@ export function FollowProvider({ children }: { children: React.ReactNode }) {
         setVersion(0);
     }, []);
 
+    // PERFORMANCE: Memoize context value to prevent all consumers from re-rendering
+    // when the object reference changes but values haven't
+    const contextValue = useMemo(() => ({
+        followingMap,
+        isFollowing,
+        toggleFollow,
+        setFollowStatus,
+        clearFollowState,
+        subscribeToFollowChanges,
+        version
+    }), [followingMap, isFollowing, toggleFollow, setFollowStatus, clearFollowState, subscribeToFollowChanges, version]);
+
     return (
-        <FollowContext.Provider
-            value={{
-                followingMap,
-                isFollowing,
-                toggleFollow,
-                setFollowStatus,
-                clearFollowState,
-                subscribeToFollowChanges,
-                version
-            }}
-        >
+        <FollowContext.Provider value={contextValue}>
             {children}
         </FollowContext.Provider>
     );

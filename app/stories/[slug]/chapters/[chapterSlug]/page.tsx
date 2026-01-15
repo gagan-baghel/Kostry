@@ -63,19 +63,19 @@ export default function ChapterPage() {
                     fontSize={fontSize}
                     storySlug={storySlug}
                     readCount={chapter.stats?.reads || 0}
+                    branches={branches}
+                    user={user}
+                    stats={{
+                        likes: chapter.stats?.likes || 0,
+                        comments: chapter.stats?.comments || 0,
+                        reads: chapter.stats?.reads || 0,
+                        liked,
+                        bookmarked
+                    }}
+                    actions={actions}
                 />
             </div>
 
-            <ChapterMobileActions
-                stats={{
-                    likes: chapter.stats?.likes || 0,
-                    comments: chapter.stats?.comments || 0,
-                    reads: chapter.stats?.reads || 0,
-                    liked,
-                    bookmarked
-                }}
-                actions={actions}
-            />
         </MainLayout>
     );
 }

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useAuth } from '@/lib/contexts/AuthContext';
 import { useReadTracking } from './useReadTracking';
 
@@ -40,18 +40,8 @@ export function useChapter(storyId: string, chapterId: string) {
     // Track chapter read
     useReadTracking('chapter', chapter?._id || null, !loading && !!chapter);
 
-    useEffect(() => {
-        fetchChapter();
-    }, [chapterId]);
-
-    useEffect(() => {
-        if (chapter?._id && user && token) {
-            checkBookmarkStatus();
-            checkLikeStatus();
-        }
-    }, [chapter?._id, user, token]);
-
-    const fetchChapter = async () => {
+    // PERFORMANCE: Memoize fetchChapter to prevent recreation on every render
+    const fetchChapter = useCallback(async () => {
         try {
             const response = await fetch(`/api/chapters/${chapterId}`);
             if (response.ok) {
@@ -64,9 +54,53 @@ export function useChapter(storyId: string, chapterId: string) {
         } finally {
             setLoading(false);
         }
-    };
+    }, [chapterId]);
 
-    const handleLike = async () => {
+    useEffect(() => {
+        fetchChapter();
+    }, [fetchChapter]);
+
+    // PERFORMANCE: Memoize checkLikeStatus to prevent recreation on every render
+    const checkLikeStatus = useCallback(async () => {
+        if (!chapter?._id || !token) return;
+        try {
+            const response = await fetch(`/api/likes/check?chapterId=${chapter._id}`, {
+                headers: { Authorization: `Bearer ${token}` },
+            });
+            if (response.ok) {
+                const data = await response.json();
+                setLiked(data.liked);
+            }
+        } catch (error) {
+            console.error('Failed to check like status:', error);
+        }
+    }, [chapter?._id, token]);
+
+    // PERFORMANCE: Memoize checkBookmarkStatus to prevent recreation on every render
+    const checkBookmarkStatus = useCallback(async () => {
+        if (!chapter?._id || !token) return;
+        try {
+            const response = await fetch(`/api/bookmarks/check?chapterId=${chapter._id}`, {
+                headers: { Authorization: `Bearer ${token}` },
+            });
+            if (response.ok) {
+                const data = await response.json();
+                setBookmarked(data.bookmarked);
+            }
+        } catch (error) {
+            console.error('Failed to check bookmark status:', error);
+        }
+    }, [chapter?._id, token]);
+
+    useEffect(() => {
+        if (chapter?._id && user && token) {
+            checkBookmarkStatus();
+            checkLikeStatus();
+        }
+    }, [chapter?._id, user, token, checkBookmarkStatus, checkLikeStatus]);
+
+    // PERFORMANCE: Memoize handleLike to prevent recreation on every render
+    const handleLike = useCallback(async () => {
         if (!token) return; // Should show login modal
         if (!chapter) return;
 
@@ -99,8 +133,7 @@ export function useChapter(storyId: string, chapterId: string) {
 
             const data = await response.json();
             setLiked(data.liked);
-            // Refetch to get accurate count
-            fetchChapter();
+            // PERFORMANCE: Removed redundant fetchChapter() call - optimistic update is sufficient
         } catch (error) {
             console.error('Failed to toggle like:', error);
             setLiked(previousLiked);
@@ -112,39 +145,10 @@ export function useChapter(storyId: string, chapterId: string) {
                 }
             } : null);
         }
-    };
+    }, [token, chapter, liked]);
 
-    const checkLikeStatus = async () => {
-        if (!chapter?._id || !token) return;
-        try {
-            const response = await fetch(`/api/likes/check?chapterId=${chapter._id}`, {
-                headers: { Authorization: `Bearer ${token}` },
-            });
-            if (response.ok) {
-                const data = await response.json();
-                setLiked(data.liked);
-            }
-        } catch (error) {
-            console.error('Failed to check like status:', error);
-        }
-    };
-
-    const checkBookmarkStatus = async () => {
-        if (!chapter?._id || !token) return;
-        try {
-            const response = await fetch(`/api/bookmarks/check?chapterId=${chapter._id}`, {
-                headers: { Authorization: `Bearer ${token}` },
-            });
-            if (response.ok) {
-                const data = await response.json();
-                setBookmarked(data.bookmarked);
-            }
-        } catch (error) {
-            console.error('Failed to check bookmark status:', error);
-        }
-    };
-
-    const handleBookmark = async () => {
+    // PERFORMANCE: Memoize handleBookmark to prevent recreation on every render
+    const handleBookmark = useCallback(async () => {
         if (!token || !chapter) return;
         try {
             const response = await fetch('/api/bookmarks', {
@@ -162,9 +166,10 @@ export function useChapter(storyId: string, chapterId: string) {
         } catch (error) {
             console.error('Failed to bookmark chapter:', error);
         }
-    };
+    }, [token, chapter]);
 
-    const handleShare = async () => {
+    // PERFORMANCE: Memoize handleShare to prevent recreation on every render
+    const handleShare = useCallback(async () => {
         if (navigator.share) {
             try {
                 await navigator.share({
@@ -178,7 +183,14 @@ export function useChapter(storyId: string, chapterId: string) {
         } else {
             navigator.clipboard.writeText(window.location.href);
         }
-    };
+    }, [chapter?.title]);
+
+    // PERFORMANCE: Memoize actions object to prevent recreation on every render
+    const actions = useMemo(() => ({
+        handleLike,
+        handleBookmark,
+        handleShare
+    }), [handleLike, handleBookmark, handleShare]);
 
     return {
         chapter,
@@ -188,10 +200,6 @@ export function useChapter(storyId: string, chapterId: string) {
         bookmarked,
         fontSize,
         setFontSize,
-        actions: {
-            handleLike,
-            handleBookmark,
-            handleShare
-        }
+        actions
     };
 }

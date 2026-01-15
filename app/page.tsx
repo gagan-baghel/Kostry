@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useCallback } from 'react';
 
 import { MainLayout } from '@/components/layout/MainLayout';
 import { StoryList } from '@/components/stories/StoryList';
@@ -13,6 +13,11 @@ export default function HomePage() {
     const { user } = useAuth();
 
     const [activeTab, setActiveTab] = useState<'foryou' | 'following'>('foryou');
+
+    // PERFORMANCE: Memoize tab handlers to prevent recreation on every render
+    const handleForYouClick = useCallback(() => setActiveTab('foryou'), []);
+    const handleFollowingClick = useCallback(() => setActiveTab('following'), []);
+
     // For You tab maps to 'trending' filter for now
     const currentFilter = activeTab === 'foryou' ? 'trending' : 'following';
 
@@ -28,7 +33,7 @@ export default function HomePage() {
 
                     <div className="flex border-b border-border">
                         <button
-                            onClick={() => setActiveTab('foryou')}
+                            onClick={handleForYouClick}
                             className={`flex-1 px-3 sm:px-4 py-3 sm:py-4 text-sm sm:text-[15px] font-bold transition-colors relative group ${activeTab === 'foryou' ? 'text-foreground' : 'text-muted-foreground hover:bg-card/50'}`}
                         >
                             <span>For you</span>
@@ -39,7 +44,7 @@ export default function HomePage() {
                         {/* Only show Following tab when user is logged in */}
                         {user && (
                             <button
-                                onClick={() => setActiveTab('following')}
+                                onClick={handleFollowingClick}
                                 className={`flex-1 px-3 sm:px-4 py-3 sm:py-4 text-sm sm:text-[15px] font-bold transition-colors relative group ${activeTab === 'following' ? 'text-foreground' : 'text-muted-foreground hover:bg-card/50'}`}
                             >
                                 Following

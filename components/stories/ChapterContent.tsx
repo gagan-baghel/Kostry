@@ -1,20 +1,39 @@
 'use client';
 
+import { useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { CommentThread } from '@/components/comments/CommentThread';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, Eye } from 'lucide-react';
 import Link from 'next/link';
+import { NavigationBottomSheet } from './NavigationBottomSheet';
+import { NavigationFAB } from './NavigationFAB';
+import { ChapterMobileActions } from './ChapterMobileActions';
 
 interface ChapterContentProps {
     chapter: any;
     fontSize: string;
     storySlug: string;
     readCount?: number;
+    branches?: any[];
+    user?: any;
+    stats?: any;
+    actions?: any;
 }
 
-export function ChapterContent({ chapter, fontSize, storySlug, readCount = 0 }: ChapterContentProps) {
+export function ChapterContent({
+    chapter,
+    fontSize,
+    storySlug,
+    readCount = 0,
+    branches = [],
+    user,
+    stats,
+    actions
+}: ChapterContentProps) {
+    const [isNavOpen, setIsNavOpen] = useState(false);
+
     if (!chapter) return null;
 
     return (
@@ -132,12 +151,32 @@ export function ChapterContent({ chapter, fontSize, storySlug, readCount = 0 }: 
                     <div className="h-px bg-gradient-to-r from-transparent via-white/10 to-transparent w-full"></div>
                 </div>
 
+                {/* Mobile Actions (Inline) */}
+                {stats && actions && (
+                    <ChapterMobileActions stats={stats} actions={actions} />
+                )}
+
                 {/* Comments Section */}
                 <div id="comments" className="mt-6 sm:mt-12">
                     <h3 className="text-lg sm:text-xl font-serif text-white/90 mb-4 sm:mb-6">Discussion</h3>
                     <CommentThread targetType="chapter" targetId={chapter._id} />
                 </div>
             </div>
+
+            {/* Mobile Navigation FAB + Bottom Sheet */}
+            <NavigationFAB
+                onClick={() => setIsNavOpen(true)}
+                branchCount={branches.length}
+            />
+
+            <NavigationBottomSheet
+                isOpen={isNavOpen}
+                onClose={() => setIsNavOpen(false)}
+                chapter={chapter}
+                branches={branches}
+                storySlug={storySlug}
+                user={user}
+            />
         </div>
     );
 }
