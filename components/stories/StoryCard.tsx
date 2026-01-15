@@ -3,7 +3,7 @@ import { BookOpen, GitBranch, Heart, Eye, Bookmark, Share2 } from 'lucide-react'
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useAuth } from '@/lib/contexts/AuthContext';
 
 interface StoryCardProps {
@@ -30,7 +30,9 @@ interface StoryCardProps {
     compact?: boolean;
 }
 
-export function StoryCard({ story, compact = false }: StoryCardProps) {
+// PERFORMANCE: Wrap in React.memo to prevent re-renders when props haven't changed
+// This is critical for list performance - prevents all cards from re-rendering when one changes
+const StoryCardComponent = ({ story, compact = false }: StoryCardProps) => {
     const router = useRouter();
     const { user, token } = useAuth();
     const [liked, setLiked] = useState(false);
@@ -74,7 +76,8 @@ export function StoryCard({ story, compact = false }: StoryCardProps) {
         }
     };
 
-    const handleLike = async (e: React.MouseEvent) => {
+    // PERFORMANCE: Memoize handleLike to prevent recreation on every render
+    const handleLike = useCallback(async (e: React.MouseEvent) => {
         e.stopPropagation();
 
         // Redirect to login if not authenticated
@@ -114,9 +117,10 @@ export function StoryCard({ story, compact = false }: StoryCardProps) {
             setLiked(previousLiked);
             setLikeCount(previousCount);
         }
-    };
+    }, [user, token, router, liked, likeCount, story._id]);
 
-    const handleBookmark = async (e: React.MouseEvent) => {
+    // PERFORMANCE: Memoize handleBookmark to prevent recreation on every render
+    const handleBookmark = useCallback(async (e: React.MouseEvent) => {
         e.stopPropagation();
 
         // Redirect to login if not authenticated
@@ -142,9 +146,10 @@ export function StoryCard({ story, compact = false }: StoryCardProps) {
         } catch (error) {
             console.error('Failed to bookmark story:', error);
         }
-    };
+    }, [user, token, router, story._id]);
 
-    const handleShare = async (e: React.MouseEvent) => {
+    // PERFORMANCE: Memoize handleShare to prevent recreation on every render
+    const handleShare = useCallback(async (e: React.MouseEvent) => {
         e.stopPropagation();
         const url = `${window.location.origin}/stories/${story.slug || story._id}`;
 
@@ -161,19 +166,21 @@ export function StoryCard({ story, compact = false }: StoryCardProps) {
         } else {
             navigator.clipboard.writeText(url);
         }
-    };
+    }, [story.slug, story._id, story.title]);
 
-    const timeAgo = (date: string) => {
-        const seconds = Math.floor((new Date().getTime() - new Date(date).getTime()) / 1000);
+    // PERFORMANCE: Memoize timeAgo computation to avoid recalculating on every render
+    const timeAgoText = useMemo(() => {
+        const seconds = Math.floor((new Date().getTime() - new Date(story.createdAt).getTime()) / 1000);
         if (seconds < 60) return 'just now';
         if (seconds < 3600) return `${Math.floor(seconds / 60)}m`;
         if (seconds < 86400) return `${Math.floor(seconds / 3600)}h`;
         return `${Math.floor(seconds / 86400)}d`;
-    };
+    }, [story.createdAt]);
 
-    const handleCardClick = () => {
+    // PERFORMANCE: Memoize handleCardClick to prevent recreation on every render
+    const handleCardClick = useCallback(() => {
         router.push(`/stories/${story.slug || story._id}`);
-    };
+    }, [router, story.slug, story._id]);
 
     return (
         <div
@@ -212,7 +219,7 @@ export function StoryCard({ story, compact = false }: StoryCardProps) {
                     </Link>
                     <span className="text-muted-foreground font-normal truncate">@{story.author?.username || 'unknown'}</span>
                     <span className="text-muted-foreground">·</span>
-                    <span className="text-muted-foreground hover:underline whitespace-nowrap">{timeAgo(story.createdAt)}</span>
+                    <span className="text-muted-foreground hover:underline whitespace-nowrap">{timeAgoText}</span>
                 </div>
 
                 {/* Title */}
@@ -303,4 +310,7 @@ export function StoryCard({ story, compact = false }: StoryCardProps) {
             </div>
         </div >
     );
-}
+};
+
+// PERFORMANCE: Export memoized version with shallow prop comparison
+export const StoryCard = React.memo(StoryCardComponent);

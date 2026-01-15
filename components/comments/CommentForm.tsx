@@ -12,6 +12,7 @@ interface CommentFormProps {
     parentComment?: string;
     onCommentAdded?: () => void;
     placeholder?: string;
+    compact?: boolean;
 }
 
 export function CommentForm({
@@ -19,7 +20,8 @@ export function CommentForm({
     targetId,
     parentComment,
     onCommentAdded,
-    placeholder = "Add a comment..."
+    placeholder = "Add a comment...",
+    compact = false
 }: CommentFormProps) {
     const { user, token } = useAuth();
     const [content, setContent] = useState('');
@@ -75,33 +77,45 @@ export function CommentForm({
 
     if (!user) {
         return (
-            <div className="bg-card/30 rounded-lg p-4 text-center text-sm text-muted-foreground">
+            <div className="bg-card/30 rounded-lg p-3 sm:p-4 text-center text-xs sm:text-sm text-muted-foreground">
                 Please log in to comment
             </div>
         );
     }
 
     return (
-        <form onSubmit={handleSubmit} className="space-y-3">
+        <form onSubmit={handleSubmit} className={compact ? "space-y-2" : "space-y-3"}>
             <Textarea
                 value={content}
                 onChange={(e) => setContent(e.target.value)}
                 placeholder={placeholder}
-                rows={3}
-                className="bg-background/50"
+                rows={compact ? 2 : 3}
+                className={compact ? "bg-background/50 text-sm" : "bg-background/50"}
                 disabled={loading}
             />
             {error && (
-                <p className="text-sm text-red-500">{error}</p>
+                <p className="text-xs sm:text-sm text-red-500">{error}</p>
             )}
-            <div className="flex justify-end">
+            <div className="flex justify-end gap-2">
+                {compact && (
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => onCommentAdded && onCommentAdded()}
+                        className="text-xs"
+                    >
+                        Cancel
+                    </Button>
+                )}
                 <Button
                     type="submit"
                     disabled={loading || content.trim().length === 0}
+                    size={compact ? "sm" : "default"}
                     className="bg-amber-500 hover:bg-amber-600 text-black"
                 >
-                    <Send className="h-4 w-4 mr-2" />
-                    {loading ? 'Posting...' : 'Post Comment'}
+                    <Send className={compact ? "h-3 w-3 mr-1.5" : "h-4 w-4 mr-2"} />
+                    {loading ? 'Posting...' : compact ? 'Reply' : 'Post Comment'}
                 </Button>
             </div>
         </form>

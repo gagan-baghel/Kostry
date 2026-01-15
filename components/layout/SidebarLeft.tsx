@@ -1,5 +1,6 @@
 'use client';
 
+import React, { useMemo } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
@@ -26,12 +27,14 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { cn } from '@/lib/utils';
 
-export function SidebarLeft() {
+// PERFORMANCE: Wrap in React.memo to prevent re-renders when auth/pathname haven't changed
+export const SidebarLeft = React.memo(function SidebarLeft() {
     const pathname = usePathname();
     const router = useRouter();
     const { user, logout } = useAuth();
 
-    const navItems = [
+    // PERFORMANCE: Memoize navItems to prevent recreation on every render
+    const navItems = useMemo(() => [
         { label: 'Home', icon: Home, href: '/', requiresAuth: false },
         { label: 'Explore', icon: Search, href: '/explore', requiresAuth: false },
         { label: 'Notifications', icon: Bell, href: '/notifications', requiresAuth: true },
@@ -39,14 +42,14 @@ export function SidebarLeft() {
         { label: 'Dashboard', icon: GitBranch, href: '/dashboard/merge-requests', requiresAuth: true },
         { label: 'Profile', icon: User, href: user ? `/profile/${user.username}` : '/login', requiresAuth: true },
         { label: 'Login', icon: LogIn, href: '/login', requiresAuth: false, guestOnly: true },
-    ];
+    ], [user]);
 
-    // Filter nav items based on authentication
-    const visibleNavItems = navItems.filter(item => {
+    // PERFORMANCE: Memoize visibleNavItems to prevent filtering on every render
+    const visibleNavItems = useMemo(() => navItems.filter(item => {
         if (item.requiresAuth && !user) return false;
         if (item.guestOnly && user) return false;
         return true;
-    });
+    }), [navItems, user]);
 
     return (
         <aside className="w-full flex flex-col h-screen sticky top-0 py-4 px-2 lg:px-4 border-r border-border overflow-y-auto scrollbar-hide">
@@ -136,4 +139,4 @@ export function SidebarLeft() {
             )}
         </aside>
     );
-}
+});

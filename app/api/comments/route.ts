@@ -25,12 +25,13 @@ export async function GET(request: NextRequest) {
             targetId,
         };
 
-        // If parentComment is provided, get replies; otherwise get top-level comments
+        // If parentComment is provided, get only direct replies to that comment
+        // Otherwise, get ALL comments for this target (for building the tree)
         if (parentComment) {
             query.parentComment = parentComment;
-        } else {
-            query.parentComment = { $exists: false };
         }
+        // Note: We removed the "else" clause that filtered out nested comments
+        // This allows the frontend to build the complete comment tree
 
         const comments = await Comment.find(query)
             .populate('author', 'username displayName avatar')

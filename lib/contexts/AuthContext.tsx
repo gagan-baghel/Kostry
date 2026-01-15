@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 
 interface User {
     id: string;
@@ -33,18 +33,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const [token, setToken] = useState<string | null>(null);
     const [loading, setLoading] = useState(true);
 
-    useEffect(() => {
-        // Check for stored token on mount
-        const storedToken = localStorage.getItem('kostry_token');
-        if (storedToken) {
-            setToken(storedToken);
-            fetchUser(storedToken);
-        } else {
-            setLoading(false);
-        }
-    }, []);
-
-    const fetchUser = async (authToken: string) => {
+    // PERFORMANCE: Memoize fetchUser to prevent recreation on every render
+    const fetchUser = useCallback(async (authToken: string) => {
         try {
             const response = await fetch('/api/auth/me', {
                 headers: {
@@ -67,9 +57,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         } finally {
             setLoading(false);
         }
-    };
+    }, []);
 
-    const login = async (email: string, password: string) => {
+    useEffect(() => {
+        // Check for stored token on mount
+        const storedToken = localStorage.getItem('kostry_token');
+        if (storedToken) {
+            setToken(storedToken);
+            fetchUser(storedToken);
+        } else {
+            setLoading(false);
+        }
+    }, [fetchUser]);
+
+    // PERFORMANCE: Memoize login to prevent recreation on every render
+    const login = useCallback(async (email: string, password: string) => {
         const response = await fetch('/api/auth/login', {
             method: 'POST',
             headers: {
@@ -87,9 +89,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setUser(data.user);
         setToken(data.token);
         localStorage.setItem('kostry_token', data.token);
-    };
+    }, []);
 
-    const signup = async (
+    // PERFORMANCE: Memoize signup to prevent recreation on every render
+    const signup = useCallback(async (
         username: string,
         email: string,
         password: string,
@@ -112,26 +115,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setUser(data.user);
         setToken(data.token);
         localStorage.setItem('kostry_token', data.token);
-    };
+    }, []);
 
-    const logout = () => {
+    // PERFORMANCE: Memoize logout to prevent recreation on every render
+    const logout = useCallback(() => {
         setUser(null);
         setToken(null);
         localStorage.removeItem('kostry_token');
-    };
+    }, []);
+
+    // PERFORMANCE: Memoize context value to prevent all consumers from re-rendering
+    // when the object reference changes but values haven't
+    const contextValue = useMemo(() => ({
+        user,
+        token,
+        loading,
+        login,
+        signup,
+        logout,
+        isAuthenticated: !!user,
+    }), [user, token, loading, login, signup, logout]);
 
     return (
-        <AuthContext.Provider
-            value={{
-                user,
-                token,
-                loading,
-                login,
-                signup,
-                logout,
-                isAuthenticated: !!user,
-            }}
-        >
+        <AuthContext.Provider value={contextValue}>
             {children}
         </AuthContext.Provider>
     );

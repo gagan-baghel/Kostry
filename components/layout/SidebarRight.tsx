@@ -1,5 +1,6 @@
 'use client';
 
+import React, { useState, useEffect, useCallback } from 'react';
 import { WhoToFollow } from '@/components/explore/WhoToFollow';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { TrendingUniverseSkeleton } from '@/components/skeletons/TrendingUniverseSkeleton';
@@ -7,30 +8,30 @@ import { TrendingUp, MessageSquare } from 'lucide-react';
 import Link from 'next/link';
 import { useAuth } from '@/lib/contexts/AuthContext';
 
-import { useState, useEffect } from 'react';
-
-export function SidebarRight() {
+// PERFORMANCE: Wrap in React.memo to prevent re-renders when props haven't changed
+export const SidebarRight = React.memo(function SidebarRight() {
     const { user } = useAuth();
     const [trendingUniverses, setTrendingUniverses] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
 
-    useEffect(() => {
-        const fetchTrending = async () => {
-            try {
-                const response = await fetch('/api/stories/trending');
-                if (response.ok) {
-                    const data = await response.json();
-                    setTrendingUniverses(data.stories);
-                }
-            } catch (error) {
-                console.error('Failed to fetch trending stories:', error);
-            } finally {
-                setLoading(false);
+    // PERFORMANCE: Memoize fetchTrending to prevent recreation on every render
+    const fetchTrending = useCallback(async () => {
+        try {
+            const response = await fetch('/api/stories/trending');
+            if (response.ok) {
+                const data = await response.json();
+                setTrendingUniverses(data.stories);
             }
-        };
-
-        fetchTrending();
+        } catch (error) {
+            console.error('Failed to fetch trending stories:', error);
+        } finally {
+            setLoading(false);
+        }
     }, []);
+
+    useEffect(() => {
+        fetchTrending();
+    }, [fetchTrending]);
 
     return (
         <aside className="w-full flex flex-col h-screen sticky top-0 py-4 px-4 space-y-6 overflow-y-auto scrollbar-hide hidden lg:flex border-l border-border">
@@ -90,4 +91,4 @@ export function SidebarRight() {
             </div>
         </aside>
     );
-}
+});

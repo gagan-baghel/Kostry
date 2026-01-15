@@ -1,11 +1,9 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { CommentForm } from './CommentForm';
-import { CommentItem } from './CommentItem';
+import { ThreadedComment } from './ThreadedComment';
 import { CommentSkeleton } from '@/components/skeletons/CommentSkeleton';
-import { MessageCircle } from 'lucide-react';
 
 interface Comment {
     _id: string;
@@ -13,11 +11,13 @@ interface Comment {
         username: string;
         displayName: string;
         avatar?: string;
+        role?: string;
     };
     content: string;
     likes: number;
     createdAt: string;
     parentComment?: string;
+    replies?: Comment[];
 }
 
 interface CommentThreadProps {
@@ -29,11 +29,8 @@ export function CommentThread({ targetType, targetId }: CommentThreadProps) {
     const [comments, setComments] = useState<Comment[]>([]);
     const [loading, setLoading] = useState(true);
 
-    useEffect(() => {
-        fetchComments();
-    }, [targetType, targetId]);
-
-    const fetchComments = async () => {
+    // PERFORMANCE: Memoize fetchComments
+    const fetchComments = useCallback(async () => {
         try {
             setLoading(true);
             const response = await fetch(
@@ -49,43 +46,79 @@ export function CommentThread({ targetType, targetId }: CommentThreadProps) {
         } finally {
             setLoading(false);
         }
-    };
+    }, [targetType, targetId]);
+
+    useEffect(() => {
+        fetchComments();
+    }, [fetchComments]);
+
+    // PERFORMANCE: Memoize comment tree building
+    const commentTree = useMemo(() => {
+        const commentMap = new Map<string, Comment & { replies: Comment[] }>();
+        const rootComments: Comment[] = [];
+
+        // First pass: create map with replies array
+        comments.forEach(comment => {
+            commentMap.set(comment._id, { ...comment, replies: [] });
+        });
+
+        // Second pass: build tree structure
+        comments.forEach(comment => {
+            const commentWithReplies = commentMap.get(comment._id)!;
+            if (comment.parentComment) {
+                const parent = commentMap.get(comment.parentComment);
+                if (parent) {
+                    parent.replies.push(commentWithReplies);
+                }
+            } else {
+                rootComments.push(commentWithReplies);
+            }
+        });
+
+        return rootComments;
+    }, [comments]);
 
     return (
-        <Card className="bg-card/50 backdrop-blur">
-            <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                    <MessageCircle className="h-5 w-5 text-purple-400" />
-                    Comments ({comments.length})
-                </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-6">
+        <div className="space-y-0">
+            {/* Minimal header */}
+            <div className="flex items-center justify-between mb-4">
+                <h3 className="text-base sm:text-lg font-semibold text-foreground">
+                    {comments.length} {comments.length === 1 ? 'Comment' : 'Comments'}
+                </h3>
+            </div>
+
+            {/* Comment form */}
+            <div className="mb-6">
                 <CommentForm
                     targetType={targetType}
                     targetId={targetId}
                     onCommentAdded={fetchComments}
                 />
+            </div>
 
-                {loading ? (
-                    <div className="space-y-4">
-                        <CommentSkeleton count={3} />
-                    </div>
-                ) : comments.length === 0 ? (
-                    <div className="text-center py-8 text-muted-foreground">
-                        No comments yet. Be the first to comment!
-                    </div>
-                ) : (
-                    <div className="space-y-4">
-                        {comments.map((comment) => (
-                            <CommentItem
-                                key={comment._id}
-                                comment={comment}
-                                onReplyAdded={fetchComments}
-                            />
-                        ))}
-                    </div>
-                )}
-            </CardContent>
-        </Card>
+            {/* Comments */}
+            {loading ? (
+                <div className="space-y-4">
+                    <CommentSkeleton count={3} />
+                </div>
+            ) : commentTree.length === 0 ? (
+                <div className="text-center py-8 text-sm text-muted-foreground">
+                    No comments yet. Be the first to comment!
+                </div>
+            ) : (
+                <div className="space-y-0 border-t border-border">
+                    {commentTree.map((comment) => (
+                        <ThreadedComment
+                            key={comment._id}
+                            comment={comment}
+                            depth={0}
+                            targetType={targetType}
+                            targetId={targetId}
+                            onReplyAdded={fetchComments}
+                        />
+                    ))}
+                </div>
+            )}
+        </div>
     );
 }

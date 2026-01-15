@@ -1,5 +1,6 @@
 'use client';
 
+import React from 'react';
 import { SidebarLeft } from './SidebarLeft';
 import { SidebarRight } from './SidebarRight';
 import { MobileBottomNav } from './MobileBottomNav';
@@ -10,7 +11,9 @@ interface MainLayoutProps {
     rightSidebar?: React.ReactNode;
 }
 
-export function MainLayout({ children, rightSidebar }: MainLayoutProps) {
+// PERFORMANCE: Wrap in React.memo to prevent re-renders when props haven't changed
+// This prevents the entire layout from re-rendering when only content changes
+const MainLayoutComponent = ({ children, rightSidebar }: MainLayoutProps) => {
     return (
         <>
             <div className="min-h-screen sm:h-screen sm:overflow-hidden bg-background flex justify-center">
@@ -39,4 +42,7 @@ export function MainLayout({ children, rightSidebar }: MainLayoutProps) {
             <MobileMenu />
         </>
     );
-}
+};
+
+// PERFORMANCE: Export memoized version
+export const MainLayout = React.memo(MainLayoutComponent);
