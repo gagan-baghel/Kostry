@@ -17,39 +17,74 @@ export function ChapterContent({ chapter, fontSize, storySlug }: ChapterContentP
     if (!chapter) return null;
 
     return (
-        <div className="pb-32 px-4 md:px-0">
-            <header className="mb-12 text-center md:text-left pt-6">
-                {/* Back Button matching existing style */}
-                <Link href={`/stories/${storySlug}`}>
+        <div className="pb-20 sm:pb-32 px-3 sm:px-4 md:px-0">
+            <header className="mb-6 sm:mb-12 pt-3 sm:pt-6">
+                {/* Back Button - Desktop only */}
+                <Link href={`/stories/${storySlug}`} className="hidden sm:block">
                     <Button variant="ghost" className="mb-6 pl-0 hover:bg-transparent hover:text-amber-500 transition-colors">
                         <ArrowLeft className="h-4 w-4 mr-2" />
                         Back to Story
                     </Button>
                 </Link>
 
-                <div className="flex items-center gap-3 justify-center md:justify-start mb-6 text-xs font-bold tracking-wider uppercase">
-                    <Badge variant="outline" className="border-white/10 text-white/60 bg-white/5 hover:bg-white/10 px-3 py-1">
-                        Chapter {chapter.chapterNumber}
-                    </Badge>
-                    {chapter.branchType === 'fanfiction' && (
-                        <Badge variant="outline" className="border-purple-500/30 text-purple-400 bg-purple-500/5 px-3 py-1">
-                            Fan Fiction
-                        </Badge>
-                    )}
-                    <span className="text-white/20">•</span>
-                    <span className="text-white/40">
-                        {new Date(chapter.createdAt).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })}
-                    </span>
+                {/* Mobile: Reddit-style compact header */}
+                <div className="block sm:hidden mb-3">
+                    <div className="flex items-center gap-2 mb-3">
+                        <Avatar className="h-8 w-8 border border-white/10 flex-shrink-0">
+                            <AvatarImage src={chapter.author.avatar} />
+                            <AvatarFallback className="bg-white/10 text-white/60 text-xs">
+                                {chapter.author.displayName?.[0]}
+                            </AvatarFallback>
+                        </Avatar>
+                        <div className="flex items-center gap-1.5 flex-wrap min-w-0 flex-1">
+                            <Badge variant="outline" className="border-white/10 text-white/60 bg-white/5 px-2 py-0.5 text-[9px] flex-shrink-0">
+                                Chapter {chapter.chapterNumber}
+                            </Badge>
+                            {chapter.branchType === 'fanfiction' && (
+                                <Badge variant="outline" className="border-purple-500/30 text-purple-400 bg-purple-500/5 px-2 py-0.5 text-[9px] flex-shrink-0">
+                                    Fan Fiction
+                                </Badge>
+                            )}
+                            <span className="text-white/40 text-[11px] flex-shrink-0">•</span>
+                            <span className="text-white/40 text-[11px] flex-shrink-0">
+                                {new Date(chapter.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
+                            </span>
+                        </div>
+                    </div>
+                    <div className="text-xs text-white/70 mb-2">
+                        <span className="font-semibold">{chapter.author.displayName}</span>
+                        <span className="text-white/40 ml-1">@{chapter.author.username}</span>
+                    </div>
                 </div>
 
-                <h1 className="text-4xl md:text-5xl lg:text-5xl font-serif font-bold text-white leading-tight mb-8">
+                {/* Desktop: Original layout */}
+                <div className="hidden sm:block">
+                    <div className="flex items-center gap-3 justify-center md:justify-start mb-6 text-xs font-bold tracking-wider uppercase flex-wrap">
+                        <Badge variant="outline" className="border-white/10 text-white/60 bg-white/5 hover:bg-white/10 px-3 py-1 text-xs">
+                            Chapter {chapter.chapterNumber}
+                        </Badge>
+                        {chapter.branchType === 'fanfiction' && (
+                            <Badge variant="outline" className="border-purple-500/30 text-purple-400 bg-purple-500/5 px-3 py-1 text-xs">
+                                Fan Fiction
+                            </Badge>
+                        )}
+                        <span className="text-white/20">•</span>
+                        <span className="text-white/40 text-xs">
+                            {new Date(chapter.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
+                        </span>
+                    </div>
+                </div>
+
+                {/* Title - larger on mobile like Reddit */}
+                <h1 className="text-[22px] leading-snug sm:text-3xl md:text-4xl lg:text-5xl font-serif font-bold text-white mb-4 sm:mb-8">
                     {chapter.title}
                 </h1>
 
-                <div className="flex items-center gap-4 justify-center md:justify-start">
+                {/* Desktop: Author info */}
+                <div className="hidden sm:flex items-center gap-4 justify-center md:justify-start">
                     <Avatar className="h-10 w-10 border border-white/10">
                         <AvatarImage src={chapter.author.avatar} />
-                        <AvatarFallback className="bg-white/10 text-white/60">
+                        <AvatarFallback className="bg-white/10 text-white/60 text-sm">
                             {chapter.author.displayName?.[0]}
                         </AvatarFallback>
                     </Avatar>
@@ -80,15 +115,15 @@ export function ChapterContent({ chapter, fontSize, storySlug }: ChapterContentP
                 </article>
 
                 {/* Divider */}
-                <div className="my-16 flex items-center gap-4">
+                <div className="my-8 sm:my-16 flex items-center gap-4">
                     <div className="h-px bg-gradient-to-r from-transparent via-white/10 to-transparent w-full"></div>
                     <div className="text-white/20">§</div>
                     <div className="h-px bg-gradient-to-r from-transparent via-white/10 to-transparent w-full"></div>
                 </div>
 
                 {/* Comments Section */}
-                <div id="comments" className="mt-12">
-                    <h3 className="text-xl font-serif text-white/90 mb-6">Discussion</h3>
+                <div id="comments" className="mt-6 sm:mt-12">
+                    <h3 className="text-lg sm:text-xl font-serif text-white/90 mb-4 sm:mb-6">Discussion</h3>
                     <CommentThread targetType="chapter" targetId={chapter._id} />
                 </div>
             </div>

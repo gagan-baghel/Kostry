@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useParams } from 'next/navigation';
 import { MainLayout } from '@/components/layout/MainLayout';
+import { MobileMenuButton } from '@/components/layout/MobileMenu';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { StoryCard } from '@/components/stories/StoryCard';
@@ -298,32 +299,39 @@ export default function ProfilePage() {
 
     return (
         <MainLayout>
-            <div className="flex flex-col min-h-screen">
-                {/* Sticky Header with Back Button */}
-                <header className="sticky top-0 z-30 bg-background/80 backdrop-blur-md border-b border-border flex items-center px-4 py-2 gap-8">
+            <div className="flex flex-col min-h-screen pb-20 sm:pb-0">
+                {/* Sticky Header with Menu/Back Button */}
+                <header className="sticky top-0 z-30 bg-background/80 backdrop-blur-md border-b border-border flex items-center justify-between px-3 sm:px-4 py-2 gap-4">
+                    {/* Back Button - only on desktop */}
                     <Button
                         variant="ghost"
                         size="icon"
-                        className="rounded-full h-9 w-9"
+                        className="hidden sm:flex rounded-full h-8 w-8 sm:h-9 sm:w-9"
                         onClick={() => router.back()}
                     >
-                        <ArrowLeft className="h-5 w-5" />
+                        <ArrowLeft className="h-4 w-4 sm:h-5 sm:w-5" />
                     </Button>
-                    <div>
-                        <h1 className="text-lg font-bold text-foreground leading-tight">{profile.displayName}</h1>
-                        <p className="text-xs text-muted-foreground">{stories.length} stories</p>
+
+                    <div className="flex-1">
+                        <h1 className="text-base sm:text-lg font-bold text-foreground leading-tight">{profile.displayName}</h1>
+                        <p className="text-[10px] sm:text-xs text-muted-foreground">{stories.length} stories</p>
+                    </div>
+
+                    {/* Mobile Menu - only on mobile, top-right */}
+                    <div className="sm:hidden">
+                        <MobileMenuButton />
                     </div>
                 </header>
 
                 {/* Profile Cover & Avatar Area */}
                 <div className="relative pb-4">
                     {/* Cover Photo Mockup */}
-                    <div className="h-40 bg-card border-b border-border" />
+                    <div className="h-32 sm:h-40 bg-card border-b border-border" />
 
-                    <div className="px-4 -mt-16 flex justify-between items-end">
+                    <div className="px-3 sm:px-4 -mt-12 sm:-mt-16 flex justify-between items-end">
                         <div className="relative">
-                            <div className="h-32 w-32 rounded-full bg-background p-1">
-                                <div className="h-full w-full rounded-full bg-primary/10 border-4 border-background flex items-center justify-center text-4xl font-black text-primary">
+                            <div className="h-24 w-24 sm:h-32 sm:w-32 rounded-full bg-background p-1">
+                                <div className="h-full w-full rounded-full bg-primary/10 border-4 border-background flex items-center justify-center text-3xl sm:text-4xl font-black text-primary">
                                     {(profile.displayName || profile.username || '?').charAt(0).toUpperCase()}
                                 </div>
                             </div>

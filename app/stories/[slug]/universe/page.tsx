@@ -174,33 +174,33 @@ export default function StoryUniversePage() {
         return (
             <div key={node._id} className="relative">
                 <div className={cn(
-                    "relative pl-16 group",
-                    node.level > 0 && "ml-8",
+                    "relative pl-8 sm:pl-16 group",
+                    node.level > 0 && "ml-4 sm:ml-8",
                     isFocused && "ring-2 ring-primary rounded-xl"
                 )}>
                     {/* Connector Dot */}
                     <div className={cn(
-                        "absolute left-[30px] top-6 h-3 w-3 rounded-full border-2 bg-background z-10",
+                        "absolute left-[14px] sm:left-[30px] top-4 sm:top-6 h-2 w-2 sm:h-3 sm:w-3 rounded-full border-2 bg-background z-10",
                         config.borderColor.replace('border-', 'border-')
                     )} />
 
                     {/* Branch Line */}
                     {node.branchType !== 'canonical' && (
                         <div className={cn(
-                            "absolute left-[33px] top-7 w-8 h-8 border-l border-b border-dashed rounded-bl-xl -z-0",
+                            "absolute left-[16px] sm:left-[33px] top-5 sm:top-7 w-4 sm:w-8 h-4 sm:h-8 border-l border-b border-dashed rounded-bl-xl -z-0",
                             config.borderColor.replace('border-', 'border-').replace('/20', '/30')
                         )} />
                     )}
 
                     <div className={cn(
-                        "p-4 rounded-xl border transition-all duration-300 relative",
+                        "p-2.5 sm:p-4 rounded-lg sm:rounded-xl border transition-all duration-300 relative",
                         config.bgColor,
                         config.borderColor,
                         "hover:border-opacity-50"
                     )}>
-                        <div className="flex items-start justify-between gap-4">
-                            <div className="flex-1">
-                                <div className="flex items-center gap-2 mb-2 flex-wrap">
+                        <div className="flex items-start justify-between gap-2 sm:gap-4">
+                            <div className="flex-1 min-w-0">
+                                <div className="flex items-center gap-1 sm:gap-2 mb-1.5 sm:mb-2 flex-wrap">
                                     {/* Expand/Collapse Button */}
                                     {hasChildren && (
                                         <button
@@ -208,52 +208,52 @@ export default function StoryUniversePage() {
                                                 e.preventDefault();
                                                 toggleNode(node._id);
                                             }}
-                                            className="p-1 hover:bg-white/10 rounded transition-colors"
+                                            className="p-0.5 sm:p-1 hover:bg-white/10 rounded transition-colors"
                                         >
                                             {isExpanded ? (
-                                                <ChevronDown className="h-3 w-3 text-muted-foreground" />
+                                                <ChevronDown className="h-2.5 w-2.5 sm:h-3 sm:w-3 text-muted-foreground" />
                                             ) : (
-                                                <ChevronRight className="h-3 w-3 text-muted-foreground" />
+                                                <ChevronRight className="h-2.5 w-2.5 sm:h-3 sm:w-3 text-muted-foreground" />
                                             )}
                                         </button>
                                     )}
                                     <span className={cn(
-                                        "px-2 py-0.5 rounded text-[10px] uppercase tracking-wider font-bold border",
+                                        "px-1.5 sm:px-2 py-0.5 rounded text-[8px] sm:text-[10px] uppercase tracking-wider font-bold border",
                                         config.bgColor,
                                         config.color,
                                         config.borderColor
                                     )}>
-                                        {config.icon} Chapter {node.chapterNumber}
+                                        {config.icon} Ch. {node.chapterNumber}
                                     </span>
-                                    <span className={cn("text-[10px] font-bold", config.color)}>
+                                    <span className={cn("text-[8px] sm:text-[10px] font-bold", config.color)}>
                                         {config.label}
                                     </span>
                                     {hasChildren && (
-                                        <span className="text-[10px] text-muted-foreground">
+                                        <span className="text-[8px] sm:text-[10px] text-muted-foreground hidden sm:inline">
                                             {node.children.length} {node.children.length === 1 ? 'branch' : 'branches'}
                                         </span>
                                     )}
-                                    <span className="text-[10px] text-muted-foreground">
+                                    <span className="text-[8px] sm:text-[10px] text-muted-foreground hidden sm:inline">
                                         {new Date(node.createdAt).toLocaleDateString()}
                                     </span>
                                 </div>
                                 <Link href={`/stories/${storySlug}/chapters/${node.slug || node._id}`}>
-                                    <h3 className="font-bold text-foreground hover:text-primary transition-colors">
+                                    <h3 className="text-sm sm:text-base font-bold text-foreground hover:text-primary transition-colors line-clamp-2">
                                         {node.title}
                                     </h3>
                                 </Link>
-                                <p className="text-xs text-muted-foreground mt-1">
+                                <p className="text-[10px] sm:text-xs text-muted-foreground mt-0.5 sm:mt-1 truncate">
                                     by {node.author?.displayName || 'Unknown'}
                                 </p>
                                 {node.rejectionMetadata && (
-                                    <div className="mt-2 text-xs text-red-400/80 italic">
+                                    <div className="mt-1 sm:mt-2 text-[10px] sm:text-xs text-red-400/80 italic line-clamp-2">
                                         Rejected: {node.rejectionMetadata.reason || 'No reason provided'}
                                     </div>
                                 )}
                             </div>
-                            <Link href={`/stories/${storySlug}/chapters/${node.slug || node._id}`}>
-                                <Button variant="ghost" size="icon" className="opacity-0 group-hover:opacity-100 transition-opacity">
-                                    <BookOpen className="h-4 w-4 text-muted-foreground" />
+                            <Link href={`/stories/${storySlug}/chapters/${node.slug || node._id}`} className="hidden sm:block">
+                                <Button variant="ghost" size="icon" className="opacity-0 group-hover:opacity-100 transition-opacity h-8 w-8">
+                                    <BookOpen className="h-3.5 w-3.5 text-muted-foreground" />
                                 </Button>
                             </Link>
                         </div>
@@ -262,7 +262,7 @@ export default function StoryUniversePage() {
 
                 {/* Render children if expanded */}
                 {hasChildren && isExpanded && (
-                    <div className="mt-4 space-y-4">
+                    <div className="mt-2 sm:mt-4 space-y-2 sm:space-y-4">
                         {node.children.map((child) => renderNode(child))}
                     </div>
                 )}
@@ -282,23 +282,23 @@ export default function StoryUniversePage() {
 
     return (
         <MainLayout>
-            <div className="flex flex-col min-h-screen">
+            <div className="flex flex-col min-h-screen pb-20 sm:pb-0">
                 {/* Sticky Header */}
-                <header className="sticky top-0 z-30 bg-background/80 backdrop-blur-md border-b border-border flex items-center px-4 py-2 gap-8">
+                <header className="sticky top-0 z-30 bg-background/80 backdrop-blur-md border-b border-border flex items-center px-3 sm:px-4 py-2 gap-3 sm:gap-8">
                     <Button
                         variant="ghost"
                         size="icon"
-                        className="rounded-full h-9 w-9"
+                        className="rounded-full h-8 w-8 sm:h-9 sm:w-9"
                         onClick={() => router.back()}
                     >
-                        <ArrowLeft className="h-5 w-5" />
+                        <ArrowLeft className="h-4 w-4 sm:h-5 sm:w-5" />
                     </Button>
-                    <div>
-                        <h1 className="text-lg font-bold text-foreground leading-tight flex items-center gap-2">
-                            <GitBranch className="h-4 w-4 text-primary" />
-                            Story Universe
+                    <div className="flex-1">
+                        <h1 className="text-base sm:text-lg font-bold text-foreground leading-tight flex items-center gap-1.5 sm:gap-2">
+                            <GitBranch className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-primary" />
+                            <span className="truncate">Story Universe</span>
                         </h1>
-                        <p className="text-xs text-muted-foreground">
+                        <p className="text-[10px] sm:text-xs text-muted-foreground">
                             {stats?.total || 0} total chapters
                         </p>
                     </div>
@@ -306,12 +306,12 @@ export default function StoryUniversePage() {
 
                 {/* Stats Bar */}
                 {stats && (
-                    <div className="border-b border-border bg-card/30 px-4 py-3">
-                        <div className="flex gap-4 text-sm overflow-x-auto no-scrollbar">
+                    <div className="border-b border-border bg-card/30 px-2 sm:px-4 py-2 sm:py-3">
+                        <div className="flex gap-2 sm:gap-4 text-xs sm:text-sm overflow-x-auto no-scrollbar">
                             <button
                                 onClick={() => setActiveFilter('all')}
                                 className={cn(
-                                    "px-3 py-1.5 rounded-full font-bold transition-colors whitespace-nowrap",
+                                    "px-2 sm:px-3 py-1 sm:py-1.5 rounded-full font-bold transition-colors whitespace-nowrap text-[10px] sm:text-sm",
                                     activeFilter === 'all'
                                         ? "bg-primary text-primary-foreground"
                                         : "bg-card border border-border text-muted-foreground hover:text-foreground"
@@ -376,12 +376,12 @@ export default function StoryUniversePage() {
                 )}
 
                 {/* Controls */}
-                <div className="border-b border-border px-4 py-2 flex justify-end gap-2">
+                <div className="border-b border-border px-2 sm:px-4 py-1.5 sm:py-2 flex justify-end gap-1.5 sm:gap-2">
                     <Button
                         variant="outline"
                         size="sm"
                         onClick={expandAll}
-                        className="h-8 text-xs"
+                        className="h-7 sm:h-8 text-[10px] sm:text-xs px-2 sm:px-3"
                     >
                         Expand All
                     </Button>
@@ -389,17 +389,17 @@ export default function StoryUniversePage() {
                         variant="outline"
                         size="sm"
                         onClick={collapseAll}
-                        className="h-8 text-xs"
+                        className="h-7 sm:h-8 text-[10px] sm:text-xs px-2 sm:px-3"
                     >
                         Collapse All
                     </Button>
                 </div>
 
                 {/* Tree Visualization */}
-                <div className="flex-1 overflow-auto p-8">
-                    <div className="max-w-4xl mx-auto space-y-4 relative">
+                <div className="flex-1 overflow-auto p-3 sm:p-6 md:p-8">
+                    <div className="max-w-4xl mx-auto space-y-2 sm:space-y-4 relative">
                         {/* Central Timeline Line */}
-                        <div className="absolute left-8 top-4 bottom-4 w-px bg-border" />
+                        <div className="absolute left-4 sm:left-8 top-2 sm:top-4 bottom-2 sm:bottom-4 w-px bg-border" />
 
                         {treeData.map((node) => renderNode(node))}
 

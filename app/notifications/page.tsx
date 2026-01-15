@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { MainLayout } from '@/components/layout/MainLayout';
+import { MobileMenuButton } from '@/components/layout/MobileMenu';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { useAuth } from '@/lib/contexts/AuthContext';
@@ -96,31 +97,41 @@ export default function NotificationsPage() {
 
     return (
         <MainLayout>
-            <div className="flex flex-col min-h-screen">
+            <div className="flex flex-col min-h-screen pb-20 sm:pb-0">
                 {/* Sticky Header */}
-                <header className="sticky top-0 z-30 bg-background/80 backdrop-blur-md border-b border-border flex items-center justify-between px-4 py-3">
-                    <div className="flex items-center gap-6">
+                <header className="sticky top-0 z-30 bg-background/80 backdrop-blur-md border-b border-border flex items-center justify-between px-3 sm:px-4 py-2 sm:py-3">
+                    <div className="flex items-center gap-4 sm:gap-6">
+                        {/* Back Button - only on desktop */}
                         <Button
                             variant="ghost"
                             size="icon"
-                            className="rounded-full h-9 w-9 xl:hidden"
+                            className="hidden sm:flex rounded-full h-8 w-8 sm:h-9 sm:w-9 xl:hidden"
                             onClick={() => router.back()}
                         >
-                            <ArrowLeft className="h-5 w-5" />
+                            <ArrowLeft className="h-4 w-4 sm:h-5 sm:w-5" />
                         </Button>
-                        <h1 className="text-xl font-bold text-foreground">Notifications</h1>
+
+                        <h1 className="text-lg sm:text-xl font-bold text-foreground">Notifications</h1>
                     </div>
-                    {notifications.length > 0 && (
-                        <Button
-                            variant="ghost"
-                            size="icon"
-                            className="rounded-full text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                            onClick={clearNotifications}
-                            title="Clear all"
-                        >
-                            <Trash2 className="h-5 w-5" />
-                        </Button>
-                    )}
+
+                    <div className="flex items-center gap-2">
+                        {notifications.length > 0 && (
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                className="rounded-full text-muted-foreground hover:text-destructive hover:bg-destructive/10 h-8 w-8 sm:h-10 sm:w-10"
+                                onClick={clearNotifications}
+                                title="Clear all"
+                            >
+                                <Trash2 className="h-4 w-4 sm:h-5 sm:w-5" />
+                            </Button>
+                        )}
+
+                        {/* Mobile Menu - only on mobile, top-right */}
+                        <div className="sm:hidden">
+                            <MobileMenuButton />
+                        </div>
+                    </div>
                 </header>
 
                 {/* Notifications List */}
