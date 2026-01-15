@@ -9,6 +9,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { StoryCard } from '@/components/stories/StoryCard';
 import { ContributionCard } from '@/components/profile/ContributionCard';
 import { UserListModal } from '@/components/profile/UserListModal';
+import { ProfileHeaderSkeleton } from '@/components/skeletons/ProfileHeaderSkeleton';
+import { StoryCardSkeleton } from '@/components/skeletons/StoryCardSkeleton';
 import { cn } from '@/lib/utils';
 import {
     User,
@@ -278,9 +280,7 @@ export default function ProfilePage() {
     if (loading) {
         return (
             <MainLayout>
-                <div className="p-8 text-center">
-                    <p className="text-muted-foreground animate-pulse">Loading profile...</p>
-                </div>
+                <ProfileHeaderSkeleton />
             </MainLayout>
         );
     }

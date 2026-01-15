@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { StoryCard } from './StoryCard';
-import { Loader2 } from 'lucide-react';
+import { StoryCardSkeleton } from '@/components/skeletons/StoryCardSkeleton';
 
 import { useAuth } from '@/lib/contexts/AuthContext';
 
@@ -76,8 +76,8 @@ export function StoryList({ filter = 'trending', genre, authorId, search }: Stor
 
     if (loading) {
         return (
-            <div className="flex items-center justify-center py-12">
-                <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            <div className="space-y-0">
+                <StoryCardSkeleton count={3} />
             </div>
         );
     }

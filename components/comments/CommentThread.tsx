@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { CommentForm } from './CommentForm';
 import { CommentItem } from './CommentItem';
+import { CommentSkeleton } from '@/components/skeletons/CommentSkeleton';
 import { MessageCircle } from 'lucide-react';
 
 interface Comment {
@@ -66,8 +67,8 @@ export function CommentThread({ targetType, targetId }: CommentThreadProps) {
                 />
 
                 {loading ? (
-                    <div className="text-center py-8 text-muted-foreground">
-                        Loading comments...
+                    <div className="space-y-4">
+                        <CommentSkeleton count={3} />
                     </div>
                 ) : comments.length === 0 ? (
                     <div className="text-center py-8 text-muted-foreground">

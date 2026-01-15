@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/lib/contexts/AuthContext';
+import { useReadTracking } from './useReadTracking';
 
 interface Chapter {
     _id: string;
@@ -16,6 +17,7 @@ interface Chapter {
     stats: {
         likes: number;
         comments: number;
+        reads: number;
     };
     createdAt: string;
     parentChapter?: {
@@ -34,6 +36,9 @@ export function useChapter(storyId: string, chapterId: string) {
     const [liked, setLiked] = useState(false);
     const [bookmarked, setBookmarked] = useState(false);
     const [fontSize, setFontSize] = useState('text-lg');
+
+    // Track chapter read
+    useReadTracking('chapter', chapter?._id || null, !loading && !!chapter);
 
     useEffect(() => {
         fetchChapter();

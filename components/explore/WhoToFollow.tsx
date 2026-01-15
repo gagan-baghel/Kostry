@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { Loader2 } from 'lucide-react';
+import { UserCardSkeleton } from '@/components/skeletons/UserCardSkeleton';
 import Link from 'next/link';
 import { useAuth } from '@/lib/contexts/AuthContext';
 import { useFollow } from '@/lib/contexts/FollowContext';
@@ -84,8 +84,8 @@ export function WhoToFollow() {
                 <CardHeader>
                     <CardTitle className="text-lg font-bold text-foreground">Who to follow</CardTitle>
                 </CardHeader>
-                <CardContent className="flex items-center justify-center py-8">
-                    <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                <CardContent className="space-y-4">
+                    <UserCardSkeleton count={3} />
                 </CardContent>
             </Card>
         );

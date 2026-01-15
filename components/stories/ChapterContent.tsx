@@ -4,16 +4,17 @@ import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { CommentThread } from '@/components/comments/CommentThread';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Eye } from 'lucide-react';
 import Link from 'next/link';
 
 interface ChapterContentProps {
     chapter: any;
     fontSize: string;
     storySlug: string;
+    readCount?: number;
 }
 
-export function ChapterContent({ chapter, fontSize, storySlug }: ChapterContentProps) {
+export function ChapterContent({ chapter, fontSize, storySlug, readCount = 0 }: ChapterContentProps) {
     if (!chapter) return null;
 
     return (
@@ -49,6 +50,11 @@ export function ChapterContent({ chapter, fontSize, storySlug }: ChapterContentP
                             <span className="text-white/40 text-[11px] flex-shrink-0">
                                 {new Date(chapter.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
                             </span>
+                            <span className="text-white/40 text-[11px] flex-shrink-0">•</span>
+                            <span className="flex items-center gap-1 text-white/40 text-[11px] flex-shrink-0">
+                                <Eye className="h-3 w-3" />
+                                {readCount}
+                            </span>
                         </div>
                     </div>
                     <div className="text-xs text-white/70 mb-2">
@@ -71,6 +77,11 @@ export function ChapterContent({ chapter, fontSize, storySlug }: ChapterContentP
                         <span className="text-white/20">•</span>
                         <span className="text-white/40 text-xs">
                             {new Date(chapter.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
+                        </span>
+                        <span className="text-white/20">•</span>
+                        <span className="flex items-center gap-1.5 text-white/40 text-xs normal-case">
+                            <Eye className="h-3.5 w-3.5" />
+                            {readCount} {readCount === 1 ? 'read' : 'reads'}
                         </span>
                     </div>
                 </div>
