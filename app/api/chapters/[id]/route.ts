@@ -34,11 +34,6 @@ export async function GET(
             .sort({ branchType: 1, branchId: 1 })
             .lean();
 
-        // Increment view count
-        await Chapter.findByIdAndUpdate(chapter._id, {
-            $inc: { 'stats.views': 1 },
-        });
-
         // Check if current user liked the chapter
         let isLiked = false;
         const { getAuthUser } = await import('@/lib/middleware/auth');

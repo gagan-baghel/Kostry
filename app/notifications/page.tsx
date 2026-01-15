@@ -5,6 +5,7 @@ import { MainLayout } from '@/components/layout/MainLayout';
 import { MobileMenuButton } from '@/components/layout/MobileMenu';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
+import { NotificationSkeleton } from '@/components/skeletons/NotificationSkeleton';
 import { useAuth } from '@/lib/contexts/AuthContext';
 import { Bell, Trash2, User, ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
@@ -140,8 +141,8 @@ export default function NotificationsPage() {
                 {/* Notifications List */}
                 <div className="flex-1">
                     {loading ? (
-                        <div className="p-8 text-center">
-                            <p className="text-muted-foreground animate-pulse">Loading notifications...</p>
+                        <div className="divide-y divide-border">
+                            <NotificationSkeleton count={5} />
                         </div>
                     ) : notifications.length > 0 ? (
                         <div className="divide-y divide-border">

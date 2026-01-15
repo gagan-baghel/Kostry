@@ -7,10 +7,12 @@ import { MobileMenuButton } from '@/components/layout/MobileMenu';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
+import { StoryDetailSkeleton } from '@/components/skeletons/StoryDetailSkeleton';
 import { BookOpen, GitBranch, Heart, User, Share2, ArrowLeft, Bookmark, Eye, Clock, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useAuth } from '@/lib/contexts/AuthContext';
 import { cn } from '@/lib/utils';
+import { useReadTracking } from '@/hooks/useReadTracking';
 
 interface Story {
     _id: string;
@@ -56,6 +58,9 @@ export default function StoryPage() {
     const [liked, setLiked] = useState(false);
     const [bookmarked, setBookmarked] = useState(false);
     const { user, token } = useAuth();
+
+    // Track story read
+    useReadTracking('story', story?._id || null, !loading && !!story);
 
     useEffect(() => {
         fetchStory();
@@ -220,9 +225,7 @@ export default function StoryPage() {
     if (loading) {
         return (
             <MainLayout>
-                <div className="p-20 text-center">
-                    <p className="text-muted-foreground animate-pulse">Loading universe...</p>
-                </div>
+                <StoryDetailSkeleton />
             </MainLayout>
         );
     }

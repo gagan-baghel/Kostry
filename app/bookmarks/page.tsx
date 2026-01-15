@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { MobileMenuButton } from '@/components/layout/MobileMenu';
 import { StoryCard } from '@/components/stories/StoryCard';
+import { StoryCardSkeleton } from '@/components/skeletons/StoryCardSkeleton';
 import { useAuth } from '@/lib/contexts/AuthContext';
 import { Bookmark, ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -55,8 +56,15 @@ export default function BookmarksPage() {
     if (loading) {
         return (
             <MainLayout>
-                <div className="p-8 text-center">
-                    <p className="text-muted-foreground animate-pulse">Loading bookmarks...</p>
+                <div className="flex flex-col min-h-screen pb-20 sm:pb-0">
+                    <header className="sticky top-0 z-30 bg-background/80 backdrop-blur-md border-b border-border flex items-center justify-between px-3 sm:px-4 py-2 gap-4">
+                        <div className="flex-1">
+                            <h1 className="text-base sm:text-lg font-bold text-foreground leading-tight">Bookmarks</h1>
+                        </div>
+                    </header>
+                    <div className="flex-1">
+                        <StoryCardSkeleton count={3} />
+                    </div>
                 </div>
             </MainLayout>
         );

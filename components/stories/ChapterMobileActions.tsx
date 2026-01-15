@@ -11,6 +11,7 @@ interface ChapterMobileActionsProps {
     stats: {
         likes: number;
         comments: number;
+        reads: number;
         liked: boolean;
         bookmarked: boolean;
     };

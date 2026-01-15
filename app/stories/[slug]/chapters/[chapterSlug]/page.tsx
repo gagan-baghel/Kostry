@@ -2,6 +2,7 @@
 
 import { useParams } from 'next/navigation';
 import { MainLayout } from '@/components/layout/MainLayout';
+import { StoryDetailSkeleton } from '@/components/skeletons/StoryDetailSkeleton';
 import { useChapter } from '@/hooks/useChapter';
 import { ChapterContent } from '@/components/stories/ChapterContent';
 import { ChapterSidebar } from '@/components/stories/ChapterSidebar';
@@ -28,9 +29,7 @@ export default function ChapterPage() {
     if (loading) {
         return (
             <MainLayout>
-                <div className="flex justify-center py-20">
-                    <div className="text-white/40 animate-pulse">Loading story...</div>
-                </div>
+                <StoryDetailSkeleton />
             </MainLayout>
         );
     }
@@ -63,6 +62,7 @@ export default function ChapterPage() {
                     chapter={chapter}
                     fontSize={fontSize}
                     storySlug={storySlug}
+                    readCount={chapter.stats?.reads || 0}
                 />
             </div>
 
@@ -70,6 +70,7 @@ export default function ChapterPage() {
                 stats={{
                     likes: chapter.stats?.likes || 0,
                     comments: chapter.stats?.comments || 0,
+                    reads: chapter.stats?.reads || 0,
                     liked,
                     bookmarked
                 }}

@@ -19,8 +19,9 @@ export interface IChapter extends Document {
         reason?: string;
     };
     stats: {
+
         likes: number;
-        views: number;
+        reads: number;
         continuations: number;
     };
     createdAt: Date;
@@ -103,7 +104,7 @@ const ChapterSchema = new Schema<IChapter>(
                 type: Number,
                 default: 0,
             },
-            views: {
+            reads: {
                 type: Number,
                 default: 0,
             },
