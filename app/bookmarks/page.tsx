@@ -10,6 +10,9 @@ import { Button } from '@/components/ui/button';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 
+// Force dynamic rendering to prevent build-time prerendering
+export const dynamic = 'force-dynamic';
+
 interface BookmarkItem {
     _id: string;
     targetType: 'Story' | 'Chapter';
