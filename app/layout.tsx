@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from 'next/font/google'
 import { Analytics } from '@vercel/analytics/next'
 import { AuthProvider } from '@/lib/contexts/AuthContext'
 import { FollowProvider } from '@/lib/contexts/FollowContext'
+import { MobileMenuProvider } from '@/components/layout/MobileMenu'
 import './globals.css'
 
 const geistSans = Geist({
@@ -36,7 +37,9 @@ export default function RootLayout({
             <body className={`${geistSans.variable} ${geistMono.variable} font-sans antialiased bg-background text-foreground`} suppressHydrationWarning>
                 <AuthProvider>
                     <FollowProvider>
-                        {children}
+                        <MobileMenuProvider>
+                            {children}
+                        </MobileMenuProvider>
                     </FollowProvider>
                 </AuthProvider>
                 <Analytics />

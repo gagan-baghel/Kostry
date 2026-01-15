@@ -23,7 +23,7 @@ interface ChapterMobileActionsProps {
 
 export function ChapterMobileActions({ stats, actions }: ChapterMobileActionsProps) {
     return (
-        <div className="lg:hidden fixed bottom-0 left-0 right-0 z-50 p-4 pb-6 bg-[#0a0a0f]/80 backdrop-blur-md border-t border-white/10">
+        <div className="sm:hidden fixed bottom-16 left-0 right-0 z-40 p-3 bg-background/95 backdrop-blur-md border-t border-border">
             <div className="flex justify-around items-center max-w-md mx-auto">
                 <ActionButton
                     icon={Heart}

@@ -178,7 +178,7 @@ export function StoryCard({ story, compact = false }: StoryCardProps) {
     return (
         <div
             className={cn(
-                "group flex gap-4 p-4 border-b border-border hover:bg-card/30 transition-colors cursor-pointer",
+                "group flex gap-3 sm:gap-4 p-3 sm:p-4 border-b border-border hover:bg-card/30 transition-colors cursor-pointer",
                 story.type === 'chapter' && "bg-purple-500/[0.02] border-l-2 border-l-purple-500/30"
             )}
             onClick={handleCardClick}
@@ -186,13 +186,13 @@ export function StoryCard({ story, compact = false }: StoryCardProps) {
             {/* Author Avatar Mockup */}
             <div className="shrink-0">
                 <div className={cn(
-                    "h-10 w-10 rounded-full border flex items-center justify-center",
+                    "h-9 w-9 sm:h-10 sm:w-10 rounded-full border flex items-center justify-center",
                     story.type === 'chapter'
                         ? "bg-purple-500/10 border-purple-500/20"
                         : "bg-primary/10 border-primary/20"
                 )}>
                     <span className={cn(
-                        "font-bold text-sm",
+                        "font-bold text-xs sm:text-sm",
                         story.type === 'chapter' ? "text-purple-500" : "text-primary"
                     )}>
                         {story.author?.displayName?.charAt(0) || 'U'}
@@ -200,42 +200,42 @@ export function StoryCard({ story, compact = false }: StoryCardProps) {
                 </div>
             </div >
 
-            <div className="flex-1 space-y-1">
+            <div className="flex-1 space-y-1 min-w-0">
                 {/* Author Info & Meta */}
-                <div className="flex items-center gap-1 text-[15px]">
+                <div className="flex items-center gap-1 text-sm sm:text-[15px]">
                     <Link
                         href={`/profile/${story.author?.username || ''}`}
-                        className="font-bold text-foreground hover:underline transition-colors decoration-primary/50"
+                        className="font-bold text-foreground hover:underline transition-colors decoration-primary/50 truncate"
                         onClick={(e) => e.stopPropagation()}
                     >
                         {story.author?.displayName || 'Anonymous'}
                     </Link>
-                    <span className="text-muted-foreground font-normal">@{story.author?.username || 'unknown'}</span>
+                    <span className="text-muted-foreground font-normal truncate">@{story.author?.username || 'unknown'}</span>
                     <span className="text-muted-foreground">·</span>
-                    <span className="text-muted-foreground hover:underline">{timeAgo(story.createdAt)}</span>
+                    <span className="text-muted-foreground hover:underline whitespace-nowrap">{timeAgo(story.createdAt)}</span>
                 </div>
 
                 {/* Title */}
-                <h3 className="text-lg font-extrabold text-foreground leading-snug group-hover:text-primary/90 transition-colors">
+                <h3 className="text-base sm:text-lg font-extrabold text-foreground leading-snug group-hover:text-primary/90 transition-colors">
                     {story.title}
                 </h3>
 
                 {/* Description */}
-                <p className="text-[15px] text-foreground/90 line-clamp-3 leading-normal">
+                <p className="text-sm sm:text-[15px] text-foreground/90 line-clamp-3 leading-normal">
                     {story.description}
                 </p>
 
                 {/* Genre Badge & Tags */}
-                <div className="flex flex-wrap gap-2 pt-1 pb-2">
+                <div className="flex flex-wrap gap-1.5 sm:gap-2 pt-1 pb-2">
                     {story.type === 'chapter' && (
-                        <Badge variant="secondary" className="bg-purple-500/10 text-purple-500 border-purple-500/20 hover:bg-purple-500/20 text-[10px] font-black tracking-widest px-2 py-0 uppercase">
+                        <Badge variant="secondary" className="bg-purple-500/10 text-purple-500 border-purple-500/20 hover:bg-purple-500/20 text-[10px] font-black tracking-widest px-1.5 sm:px-2 py-0 uppercase">
                             Chapter
                         </Badge>
                     )}
                     <Badge
                         variant="secondary"
                         className={cn(
-                            "text-xs px-2 py-0 border",
+                            "text-[10px] sm:text-xs px-1.5 sm:px-2 py-0 border",
                             story.type === 'chapter'
                                 ? "bg-muted text-muted-foreground border-border"
                                 : "bg-primary/10 text-primary border-primary/20 hover:bg-primary/20"
@@ -244,59 +244,59 @@ export function StoryCard({ story, compact = false }: StoryCardProps) {
                         {story.genre}
                     </Badge>
                     {story.tags?.slice(0, 3).map(tag => (
-                        <span key={tag} className="text-primary hover:underline text-xs">#{tag}</span>
+                        <span key={tag} className="text-primary hover:underline text-[11px] sm:text-xs">#{tag}</span>
                     ))}
                 </div>
 
                 {/* Action Icons - horizontal at bottom */}
-                <div className="flex items-center justify-between max-w-md pt-2 text-muted-foreground group/actions">
+                <div className="flex items-center justify-between w-full sm:max-w-md pt-1 sm:pt-2 text-muted-foreground group/actions">
                     <button
                         className={cn(
-                            "flex items-center gap-2 transition-colors group/heart",
+                            "flex items-center gap-1.5 sm:gap-2 transition-colors group/heart touch-target",
                             liked ? "text-red-500" : "hover:text-red-500"
                         )}
                         onClick={handleLike}
                     >
                         <div className={cn(
-                            "p-2 rounded-full transition-colors",
+                            "p-1.5 sm:p-2 rounded-full transition-colors",
                             liked ? "bg-red-500/10" : "group-hover/heart:bg-red-500/10"
                         )}>
-                            <Heart className={cn("h-[18px] w-[18px]", liked && "fill-current")} />
+                            <Heart className={cn("h-4 w-4 sm:h-[18px] sm:w-[18px]", liked && "fill-current")} />
                         </div>
-                        <span className="text-sm">{likeCount}</span>
+                        <span className="text-xs sm:text-sm">{likeCount}</span>
                     </button>
 
-                    <button className="flex items-center gap-2 hover:text-sky-500 transition-colors group/eye">
-                        <div className="p-2 rounded-full group-hover/eye:bg-sky-500/10 transition-colors">
-                            <Eye className="h-[18px] w-[18px]" />
+                    <button className="flex items-center gap-1.5 sm:gap-2 hover:text-sky-500 transition-colors group/eye touch-target">
+                        <div className="p-1.5 sm:p-2 rounded-full group-hover/eye:bg-sky-500/10 transition-colors">
+                            <Eye className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
                         </div>
-                        <span className="text-sm">{story.stats.totalReads}</span>
+                        <span className="text-xs sm:text-sm">{story.stats.totalReads}</span>
                     </button>
 
-                    <button className="flex items-center gap-2 hover:text-emerald-500 transition-colors group/branch">
-                        <div className="p-2 rounded-full group-hover/branch:bg-emerald-500/10 transition-colors">
-                            <GitBranch className="h-[18px] w-[18px]" />
+                    <button className="flex items-center gap-1.5 sm:gap-2 hover:text-emerald-500 transition-colors group/branch touch-target">
+                        <div className="p-1.5 sm:p-2 rounded-full group-hover/branch:bg-emerald-500/10 transition-colors">
+                            <GitBranch className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
                         </div>
-                        <span className="text-sm">{story.stats.totalBranches}</span>
+                        <span className="text-xs sm:text-sm">{story.stats.totalBranches}</span>
                     </button>
 
                     <div className="flex items-center gap-0">
                         <button
                             className={cn(
-                                "p-2 rounded-full transition-colors",
+                                "p-1.5 sm:p-2 rounded-full transition-colors touch-target",
                                 bookmarked
                                     ? "text-amber-500 bg-amber-500/10"
                                     : "hover:bg-primary/10 hover:text-amber-500"
                             )}
                             onClick={handleBookmark}
                         >
-                            <Bookmark className={cn("h-[18px] w-[18px]", bookmarked && "fill-current")} />
+                            <Bookmark className={cn("h-4 w-4 sm:h-[18px] sm:w-[18px]", bookmarked && "fill-current")} />
                         </button>
                         <button
-                            className="p-2 rounded-full hover:bg-primary/10 hover:text-primary transition-colors"
+                            className="p-1.5 sm:p-2 rounded-full hover:bg-primary/10 hover:text-primary transition-colors touch-target"
                             onClick={handleShare}
                         >
-                            <Share2 className="h-[18px] w-[18px]" />
+                            <Share2 className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
                         </button>
                     </div>
                 </div>

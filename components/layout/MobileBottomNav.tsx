@@ -1,0 +1,90 @@
+'use client';
+
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { useAuth } from '@/lib/contexts/AuthContext';
+import {
+    Home,
+    Search,
+    Bell,
+    User,
+    PlusCircle,
+    LogIn
+} from 'lucide-react';
+import { cn } from '@/lib/utils';
+
+export function MobileBottomNav() {
+    const pathname = usePathname();
+    const { user } = useAuth();
+
+    const navItems = [
+        { label: 'Home', icon: Home, href: '/', requiresAuth: false },
+        { label: 'Explore', icon: Search, href: '/explore', requiresAuth: false },
+        { label: 'Create', icon: PlusCircle, href: '/create', requiresAuth: true, isCenter: true },
+        { label: 'Notifications', icon: Bell, href: '/notifications', requiresAuth: true },
+        { label: 'Profile', icon: User, href: user ? `/profile/${user.username}` : '/login', requiresAuth: true },
+    ];
+
+    // Filter nav items based on authentication
+    const visibleNavItems = navItems.filter(item => {
+        if (item.requiresAuth && !user) {
+            // For non-authenticated users, show Login instead of Profile
+            if (item.label === 'Profile') {
+                return true; // Will show as Login
+            }
+            return false;
+        }
+        return true;
+    });
+
+    return (
+        <nav className="sm:hidden fixed bottom-0 left-0 right-0 z-50 bg-background border-t border-border safe-bottom">
+            <div className="flex items-center justify-around h-16 px-2">
+                {visibleNavItems.map((item) => {
+                    const isActive = pathname === item.href ||
+                        (item.href !== '/' && pathname.startsWith(item.href));
+
+                    // Special handling for Profile/Login
+                    const Icon = (!user && item.label === 'Profile') ? LogIn : item.icon;
+                    const label = (!user && item.label === 'Profile') ? 'Login' : item.label;
+
+                    return (
+                        <Link
+                            key={item.label}
+                            href={item.href}
+                            className={cn(
+                                "flex flex-col items-center justify-center flex-1 h-full transition-colors relative group touch-target",
+                                item.isCenter && "flex-initial"
+                            )}
+                        >
+                            {item.isCenter ? (
+                                // Center Create button - elevated and styled
+                                <div className={cn(
+                                    "absolute -top-6 flex items-center justify-center w-14 h-14 rounded-full transition-all shadow-lg",
+                                    isActive
+                                        ? "bg-primary text-primary-foreground shadow-primary/30"
+                                        : "bg-primary text-primary-foreground shadow-primary/20 hover:shadow-primary/40"
+                                )}>
+                                    <Icon className="h-6 w-6" />
+                                </div>
+                            ) : (
+                                <>
+                                    <Icon className={cn(
+                                        "h-6 w-6 transition-colors",
+                                        isActive ? "text-primary" : "text-muted-foreground"
+                                    )} />
+                                    <span className={cn(
+                                        "text-[10px] mt-1 font-medium transition-colors",
+                                        isActive ? "text-primary" : "text-muted-foreground"
+                                    )}>
+                                        {label}
+                                    </span>
+                                </>
+                            )}
+                        </Link>
+                    );
+                })}
+            </div>
+        </nav>
+    );
+}
