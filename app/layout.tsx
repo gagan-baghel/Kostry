@@ -4,6 +4,8 @@ import { Analytics } from '@vercel/analytics/next'
 import { AuthProvider } from '@/lib/contexts/AuthContext'
 import { FollowProvider } from '@/lib/contexts/FollowContext'
 import { MobileMenuProvider } from '@/components/layout/MobileMenu'
+import { ErrorBoundary } from '@/components/ErrorBoundary'
+import { QueryProvider } from '@/components/providers/QueryProvider'
 import './globals.css'
 
 const geistSans = Geist({
@@ -35,13 +37,17 @@ export default function RootLayout({
     return (
         <html lang="en" className="dark" style={{ colorScheme: 'dark' }} suppressHydrationWarning>
             <body className={`${geistSans.variable} ${geistMono.variable} font-sans antialiased bg-background text-foreground`} suppressHydrationWarning>
-                <AuthProvider>
-                    <FollowProvider>
-                        <MobileMenuProvider>
-                            {children}
-                        </MobileMenuProvider>
-                    </FollowProvider>
-                </AuthProvider>
+                <ErrorBoundary>
+                    <QueryProvider>
+                        <AuthProvider>
+                            <FollowProvider>
+                                <MobileMenuProvider>
+                                    {children}
+                                </MobileMenuProvider>
+                            </FollowProvider>
+                        </AuthProvider>
+                    </QueryProvider>
+                </ErrorBoundary>
                 <Analytics />
             </body>
         </html>

@@ -44,6 +44,10 @@ LikeSchema.index({ target: 1, targetType: 1 });
 LikeSchema.index({ user: 1, chapter: 1 });
 LikeSchema.index({ chapter: 1 });
 
+// New indexes for performance
+LikeSchema.index({ target: 1, createdAt: -1 }); // For recent likes on a story/chapter
+LikeSchema.index({ user: 1, targetType: 1, createdAt: -1 }); // For user's like history by type
+
 const Like: Model<ILike> = mongoose.models.Like || mongoose.model<ILike>('Like', LikeSchema);
 
 export default Like;
