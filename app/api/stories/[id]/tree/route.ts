@@ -4,13 +4,14 @@ import Chapter from '@/lib/models/Chapter';
 
 export async function GET(
     request: NextRequest,
-    { params }: { params: { id: string } }
+    { params }: { params: Promise<{ id: string }> }
 ) {
     try {
         await connectDB();
+        const { id } = await params;
 
         // Get all chapters for this story
-        const chapters = await Chapter.find({ story: params.id })
+        const chapters = await Chapter.find({ story: id })
             .populate('author', 'username displayName avatar')
             .lean();
 

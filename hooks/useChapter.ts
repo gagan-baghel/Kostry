@@ -1,32 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useAuth } from '@/lib/contexts/AuthContext';
 import { useReadTracking } from './useReadTracking';
-
-interface Chapter {
-    _id: string;
-    chapterNumber: string;
-    title: string;
-    slug: string;
-    content: string;
-    author: {
-        username: string;
-        displayName: string;
-        avatar?: string;
-    };
-    branchType: 'canonical' | 'fanfiction';
-    stats: {
-        likes: number;
-        comments: number;
-        reads: number;
-    };
-    createdAt: string;
-    parentChapter?: {
-        _id: string;
-        title: string;
-        slug: string;
-        chapterNumber: string;
-    };
-}
+import type { Chapter } from '@/lib/types';
 
 export function useChapter(storyId: string, chapterId: string) {
     const { user, token } = useAuth();
