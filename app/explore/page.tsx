@@ -44,7 +44,7 @@ export default function ExplorePage() {
     return (
         <MainLayout>
             <div className="flex flex-col min-h-screen pb-20 sm:pb-0">
-                <header className="sticky top-0 z-30 bg-background/80 backdrop-blur-md border-b border-border w-full">
+                <header className="sticky top-0 z-[70] bg-background/80 backdrop-blur-md border-b border-border w-full">
                     <div className="w-full">
                         {/* Mobile Header: Inline title and expandable search */}
                         <div className="flex sm:hidden items-center justify-between gap-2 px-4 h-14">

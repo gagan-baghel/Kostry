@@ -104,7 +104,7 @@ export function ChapterReader({ storyId, chapterId }: ChapterReaderProps) {
             ...prev,
             stats: {
                 ...prev.stats,
-                likes: previousLiked ? prev.stats.likes - 1 : prev.stats.likes + 1
+                likes: Math.max(0, previousLiked ? prev.stats.likes - 1 : prev.stats.likes + 1)
             }
         } : null);
 

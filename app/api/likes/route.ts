@@ -43,15 +43,21 @@ export async function POST(request: NextRequest) {
             // Toggle behavior: Unlike if already liked
             await Like.findByIdAndDelete(existingLike._id);
 
-            // Update stats
+            // Update stats (prevent negative counts)
             if (targetType === 'chapter') {
-                await Chapter.findByIdAndUpdate(targetId, {
-                    $inc: { 'stats.likes': -1 },
-                });
+                const chapter = await Chapter.findById(targetId);
+                if (chapter && chapter.stats.likes > 0) {
+                    await Chapter.findByIdAndUpdate(targetId, {
+                        $inc: { 'stats.likes': -1 },
+                    });
+                }
             } else {
-                await Story.findByIdAndUpdate(targetId, {
-                    $inc: { 'stats.totalLikes': -1 },
-                });
+                const story = await Story.findById(targetId);
+                if (story && story.stats.totalLikes > 0) {
+                    await Story.findByIdAndUpdate(targetId, {
+                        $inc: { 'stats.totalLikes': -1 },
+                    });
+                }
             }
 
             return NextResponse.json({
@@ -147,15 +153,21 @@ export async function DELETE(request: NextRequest) {
             );
         }
 
-        // Update stats
+        // Update stats (prevent negative counts)
         if (targetType === 'chapter') {
-            await Chapter.findByIdAndUpdate(targetId, {
-                $inc: { 'stats.likes': -1 },
-            });
+            const chapter = await Chapter.findById(targetId);
+            if (chapter && chapter.stats.likes > 0) {
+                await Chapter.findByIdAndUpdate(targetId, {
+                    $inc: { 'stats.likes': -1 },
+                });
+            }
         } else {
-            await Story.findByIdAndUpdate(targetId, {
-                $inc: { 'stats.totalLikes': -1 },
-            });
+            const story = await Story.findById(targetId);
+            if (story && story.stats.totalLikes > 0) {
+                await Story.findByIdAndUpdate(targetId, {
+                    $inc: { 'stats.totalLikes': -1 },
+                });
+            }
         }
 
         return NextResponse.json({

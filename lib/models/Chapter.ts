@@ -103,14 +103,17 @@ const ChapterSchema = new Schema<IChapter>(
             likes: {
                 type: Number,
                 default: 0,
+                min: 0,
             },
             reads: {
                 type: Number,
                 default: 0,
+                min: 0,
             },
             continuations: {
                 type: Number,
                 default: 0,
+                min: 0,
             },
         },
     },

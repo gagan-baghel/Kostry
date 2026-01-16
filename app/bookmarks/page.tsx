@@ -57,7 +57,7 @@ export default function BookmarksPage() {
         return (
             <MainLayout>
                 <div className="flex flex-col min-h-screen pb-20 sm:pb-0">
-                    <header className="sticky top-0 z-30 bg-background/80 backdrop-blur-md border-b border-border flex items-center justify-between px-3 sm:px-4 py-2 gap-4">
+                    <header className="sticky top-0 z-[70] bg-background/80 backdrop-blur-md border-b border-border flex items-center justify-between px-3 sm:px-4 py-2 gap-4">
                         <div className="flex-1">
                             <h1 className="text-base sm:text-lg font-bold text-foreground leading-tight">Bookmarks</h1>
                         </div>
@@ -100,7 +100,7 @@ export default function BookmarksPage() {
         <MainLayout>
             <div className="flex flex-col min-h-screen pb-20 sm:pb-0">
                 {/* Sticky Header */}
-                <header className="sticky top-0 z-30 bg-background/80 backdrop-blur-md border-b border-border flex items-center justify-between px-3 sm:px-4 py-2 gap-4">
+                <header className="sticky top-0 z-[70] bg-background/80 backdrop-blur-md border-b border-border flex items-center justify-between px-3 sm:px-4 py-2 gap-4">
                     {/* Back Button - only on desktop */}
                     <Button
                         variant="ghost"

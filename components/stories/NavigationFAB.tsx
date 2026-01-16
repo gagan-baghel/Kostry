@@ -12,7 +12,7 @@ export function NavigationFAB({ onClick, branchCount = 0 }: NavigationFABProps) 
         <button
             onClick={onClick}
             className="
-                sm:hidden fixed bottom-[88px] right-4 z-[43]
+                sm:hidden fixed bottom-[88px] right-4 z-[50]
                 h-14 w-14 rounded-full 
                 bg-amber-500 hover:bg-amber-600 
                 text-black

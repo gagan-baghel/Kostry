@@ -83,18 +83,22 @@ const StorySchema = new Schema<IStory>(
             totalChapters: {
                 type: Number,
                 default: 0,
+                min: 0,
             },
             totalBranches: {
                 type: Number,
                 default: 0,
+                min: 0,
             },
             totalReads: {
                 type: Number,
                 default: 0,
+                min: 0,
             },
             totalLikes: {
                 type: Number,
                 default: 0,
+                min: 0,
             },
         },
     },
