@@ -59,14 +59,14 @@ export function NavigationBottomSheet({
             {/* Bottom Sheet */}
             <div
                 className={`
-                    sm:hidden fixed left-0 right-0 bottom-0 bg-[#0a0a0a] border-t border-white/10 
+                    sm:hidden fixed left-0 right-0 bottom-0 bg-background border-t border-white/10 
                     rounded-t-3xl shadow-2xl transition-transform duration-300 ease-out z-[100]
                     max-h-[80vh] flex flex-col
                     ${isOpen ? 'translate-y-0' : 'translate-y-full'}
                 `}
             >
                 {/* Handle Bar */}
-                <div className="shrink-0 bg-[#0a0a0a] pt-3 pb-2 px-6 border-b border-white/5 rounded-t-3xl">
+                <div className="shrink-0 bg-background pt-3 pb-2 px-6 border-b border-white/5 rounded-t-3xl">
                     <div className="w-10 h-1 bg-white/20 rounded-full mx-auto mb-4" />
                     <div className="flex items-center justify-between">
                         <h3 className="text-sm font-bold text-white/80 uppercase tracking-wider flex items-center gap-2">

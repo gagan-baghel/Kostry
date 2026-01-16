@@ -2,15 +2,15 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter, useSearchParams, useParams } from 'next/navigation';
-import { Navbar } from '@/components/layout/Navbar';
+import { MainLayout } from '@/components/layout/MainLayout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/lib/contexts/AuthContext';
 import { ArrowLeft, GitBranch, Send, FileText, CheckCircle2 } from 'lucide-react';
 import Link from 'next/link';
+import { cn } from '@/lib/utils';
 
 interface Chapter {
     _id: string;
@@ -164,185 +164,262 @@ export default function ContributePage() {
         }
     };
 
+    // Right Sidebar Content
+    const rightSidebar = (
+        <div className="sticky top-20 p-4 space-y-6">
+            {/* Submission Type Card */}
+            <div className="p-5 rounded-2xl border border-border bg-card">
+                <h3 className="font-bold text-[15px] text-foreground mb-4 flex items-center gap-2">
+                    <FileText className="h-4 w-4 text-primary" />
+                    Submission Type
+                </h3>
+                <div className="space-y-3">
+                    {/* Merge Option */}
+                    <div
+                        onClick={() => setSubmissionType('merge')}
+                        className={cn(
+                            "cursor-pointer rounded-xl p-4 border transition-all duration-300 relative overflow-hidden group",
+                            submissionType === 'merge'
+                                ? 'bg-primary/5 border-primary/40'
+                                : 'bg-card border-border hover:border-foreground/20'
+                        )}
+                    >
+                        <div className="flex justify-between items-start mb-2">
+                            <div className={cn(
+                                "p-2 rounded-lg",
+                                submissionType === 'merge' ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"
+                            )}>
+                                <Send className="h-4 w-4" />
+                            </div>
+                            {submissionType === 'merge' && <CheckCircle2 className="h-4 w-4 text-primary" />}
+                        </div>
+                        <h4 className={cn(
+                            "font-bold text-sm mb-1",
+                            submissionType === 'merge' ? 'text-primary' : 'text-foreground'
+                        )}>Merge Request</h4>
+                        <p className="text-xs text-muted-foreground leading-relaxed">
+                            Submit to canon. The author decides if it becomes the official continuation.
+                        </p>
+                    </div>
+
+                    {/* Fanfic Option */}
+                    <div
+                        onClick={() => setSubmissionType('fanfiction')}
+                        className={cn(
+                            "cursor-pointer rounded-xl p-4 border transition-all duration-300 relative overflow-hidden group",
+                            submissionType === 'fanfiction'
+                                ? 'bg-purple-500/5 border-purple-500/40'
+                                : 'bg-card border-border hover:border-foreground/20'
+                        )}
+                    >
+                        <div className="flex justify-between items-start mb-2">
+                            <div className={cn(
+                                "p-2 rounded-lg",
+                                submissionType === 'fanfiction' ? "bg-purple-500/10 text-purple-400" : "bg-muted text-muted-foreground"
+                            )}>
+                                <GitBranch className="h-4 w-4" />
+                            </div>
+                            {submissionType === 'fanfiction' && <CheckCircle2 className="h-4 w-4 text-purple-500" />}
+                        </div>
+                        <h4 className={cn(
+                            "font-bold text-sm mb-1",
+                            submissionType === 'fanfiction' ? 'text-purple-400' : 'text-foreground'
+                        )}>Fan Fiction</h4>
+                        <p className="text-xs text-muted-foreground leading-relaxed">
+                            Publish immediately as your own divergent timeline.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            {/* Writing Tips Card */}
+            <div className="p-5 rounded-2xl border border-border bg-card">
+                <h3 className="font-bold text-[15px] text-foreground mb-4 flex items-center gap-2">
+                    <FileText className="h-4 w-4 text-primary" />
+                    Writing Tips
+                </h3>
+                <ul className="space-y-3 text-[14px] text-muted-foreground list-none ml-0">
+                    <li className="flex gap-2">
+                        <span className="font-bold text-foreground shrink-0">•</span>
+                        <span>Match the tone of previous chapters.</span>
+                    </li>
+                    <li className="flex gap-2">
+                        <span className="font-bold text-foreground shrink-0">•</span>
+                        <span>Focus on character development.</span>
+                    </li>
+                    <li className="flex gap-2">
+                        <span className="font-bold text-foreground shrink-0">•</span>
+                        <span>Keep the pacing consistent.</span>
+                    </li>
+                    <li className="flex gap-2 text-primary/80 font-medium italic">
+                        <span>Leave room for future branching!</span>
+                    </li>
+                </ul>
+            </div>
+
+            <div className="text-[12px] text-muted-foreground px-4 text-center">
+                © 2026 Kostry · Community Standards
+            </div>
+        </div>
+    );
+
     if (!user) {
         return (
-            <div className="min-h-screen bg-[#0a0a0f] text-white/80">
-                <Navbar />
-                <div className="container mx-auto px-4 py-32 text-center">
-                    <h1 className="text-3xl font-serif font-bold mb-4 text-white">Join the Story</h1>
-                    <p className="text-white/40 mb-8 max-w-md mx-auto">
+            <MainLayout>
+                <div className="p-8 text-center space-y-4">
+                    <h1 className="text-2xl font-bold text-foreground">Join the Story</h1>
+                    <p className="text-muted-foreground max-w-md mx-auto">
                         You need to be logged in to create branches and contribute to stories.
                     </p>
                     <Link href="/login">
-                        <Button className="bg-white text-black hover:bg-white/90 font-bold px-8 rounded-full">Login to Contribute</Button>
+                        <Button className="bg-primary text-primary-foreground hover:bg-primary/90 font-bold px-8 rounded-full">
+                            Login to Contribute
+                        </Button>
                     </Link>
                 </div>
-            </div>
+            </MainLayout>
         );
     }
 
     return (
-        <div className="min-h-screen bg-[#0a0a0f] text-white/80 pb-20 selection:bg-amber-500/30">
-            <Navbar />
+        <MainLayout rightSidebar={rightSidebar}>
+            <div className="flex flex-col min-h-screen">
+                {/* Sticky Header */}
+                <header className="sticky top-0 z-[70] bg-background/80 backdrop-blur-md border-b border-border flex items-center px-4 py-2 gap-4">
+                    <Button
+                        variant="ghost"
+                        size="icon"
+                        className="rounded-full h-9 w-9"
+                        onClick={() => router.push(`/stories/${storySlug}`)}
+                    >
+                        <ArrowLeft className="h-5 w-5" />
+                    </Button>
+                    <div>
+                        <h1 className="text-lg font-bold text-foreground leading-tight">Write the Next Chapter</h1>
+                        <p className="text-xs text-muted-foreground">Continue the narrative</p>
+                    </div>
+                </header>
 
-            <div className="container mx-auto px-4 py-8 max-w-4xl">
-                {/* Header Section */}
-                <div className="mb-12">
-                    <Link href={`/stories/${storySlug}`} className="inline-block mb-8">
-                        <Button variant="ghost" className="text-white/40 hover:text-white hover:bg-transparent pl-0 gap-2 h-auto hover:no-underline group">
-                            <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-1" />
-                            <span className="text-xs uppercase tracking-widest font-bold">Back to Story</span>
-                        </Button>
-                    </Link>
+                <div className="p-3 sm:p-4 space-y-4 sm:space-y-6">
+                    {/* Parent Context */}
+                    {parentChapter && (
+                        <div className="p-4 rounded-xl border border-primary/20 bg-primary/5">
+                            <div className="text-xs font-bold text-primary uppercase tracking-wider mb-2">
+                                Continuing from Chapter {parentChapter.chapterNumber}
+                            </div>
+                            <div className="font-serif text-muted-foreground italic text-sm line-clamp-3">
+                                "{parentChapter.content.substring(0, 200)}..."
+                            </div>
+                        </div>
+                    )}
 
-                    <h1 className="text-4xl md:text-5xl font-serif font-bold text-white mb-4">
-                        Write the Next Chapter
-                    </h1>
-                    <p className="text-white/40 text-lg font-light leading-relaxed">
-                        Continue the narrative. Will your path become canon or forge a new legend?
-                    </p>
-                </div>
-
-                <div className="grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-12 items-start">
-
-                    {/* Main Writing Column */}
-                    <div className="space-y-12">
-
-                        {/* Parent Context (Minimal) */}
-                        {parentChapter && (
-                            <div className="border-l border-white/10 pl-6 py-2 relative">
-                                <div className="absolute top-0 -left-[1px] h-full w-[1px] bg-gradient-to-b from-amber-500/50 to-transparent"></div>
-                                <div className="text-xs font-bold text-amber-500 uppercase tracking-wider mb-2">
-                                    Continuing from Chapter {parentChapter.chapterNumber}
+                    {/* Submission Type Cards - Mobile Only */}
+                    <div className="lg:hidden space-y-3">
+                        <Label className="text-[13px] font-bold text-muted-foreground ml-1">SUBMISSION TYPE</Label>
+                        <div className="grid grid-cols-2 gap-3">
+                            {/* Merge Option - Compact */}
+                            <div
+                                onClick={() => setSubmissionType('merge')}
+                                className={cn(
+                                    "cursor-pointer rounded-xl p-3 border transition-all duration-300",
+                                    submissionType === 'merge'
+                                        ? 'bg-primary/5 border-primary/40'
+                                        : 'bg-card border-border'
+                                )}
+                            >
+                                <div className="flex items-center gap-2 mb-1">
+                                    <Send className={cn("h-4 w-4", submissionType === 'merge' ? "text-primary" : "text-muted-foreground")} />
+                                    {submissionType === 'merge' && <CheckCircle2 className="h-3 w-3 text-primary ml-auto" />}
                                 </div>
-                                <div className="font-serif text-white/60 italic text-sm line-clamp-3">
-                                    "{parentChapter.content.substring(0, 150)}..."
+                                <h4 className={cn(
+                                    "font-bold text-xs",
+                                    submissionType === 'merge' ? 'text-primary' : 'text-foreground'
+                                )}>Merge Request</h4>
+                            </div>
+
+                            {/* Fanfic Option - Compact */}
+                            <div
+                                onClick={() => setSubmissionType('fanfiction')}
+                                className={cn(
+                                    "cursor-pointer rounded-xl p-3 border transition-all duration-300",
+                                    submissionType === 'fanfiction'
+                                        ? 'bg-purple-500/5 border-purple-500/40'
+                                        : 'bg-card border-border'
+                                )}
+                            >
+                                <div className="flex items-center gap-2 mb-1">
+                                    <GitBranch className={cn("h-4 w-4", submissionType === 'fanfiction' ? "text-purple-400" : "text-muted-foreground")} />
+                                    {submissionType === 'fanfiction' && <CheckCircle2 className="h-3 w-3 text-purple-500 ml-auto" />}
                                 </div>
+                                <h4 className={cn(
+                                    "font-bold text-xs",
+                                    submissionType === 'fanfiction' ? 'text-purple-400' : 'text-foreground'
+                                )}>Fan Fiction</h4>
+                            </div>
+                        </div>
+                    </div>
+
+                    <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-6">
+                        {/* Chapter Title */}
+                        <div className="space-y-2">
+                            <Label htmlFor="title" className="text-[13px] font-bold text-muted-foreground ml-1">CHAPTER TITLE</Label>
+                            <Input
+                                id="title"
+                                placeholder="Enter a compelling title..."
+                                value={formData.title}
+                                onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                                required
+                                autoFocus
+                                className="bg-transparent border-border text-foreground placeholder:text-muted-foreground/40 h-14 text-xl font-bold px-4 rounded-xl focus-visible:ring-1 focus-visible:ring-primary/20"
+                            />
+                        </div>
+
+                        {/* Story Content */}
+                        <div className="space-y-2">
+                            <Label htmlFor="content" className="text-[13px] font-bold text-muted-foreground ml-1">STORY CONTENT</Label>
+                            <div className="relative">
+                                <Textarea
+                                    id="content"
+                                    placeholder="The story continues..."
+                                    value={formData.content}
+                                    onChange={(e) => setFormData({ ...formData, content: e.target.value })}
+                                    required
+                                    className="bg-transparent border-border text-foreground placeholder:text-muted-foreground/40 min-h-[400px] px-6 py-6 rounded-xl focus-visible:ring-1 focus-visible:ring-primary/20 leading-relaxed font-serif text-lg tracking-wide"
+                                />
+                                <div className="absolute bottom-4 right-4 text-xs text-muted-foreground/40 font-mono">
+                                    {formData.content.length} chars
+                                </div>
+                            </div>
+                            <p className="text-[12px] text-muted-foreground/60 pl-1 italic">
+                                Minimum 100 characters to publish.
+                            </p>
+                        </div>
+
+                        {error && (
+                            <div className="bg-destructive/10 border border-destructive/20 rounded-lg p-4 text-destructive text-sm font-medium">
+                                {error}
                             </div>
                         )}
 
-                        <form onSubmit={handleSubmit} className="space-y-8">
-
-                            {/* Inputs */}
-                            <div className="space-y-6">
-                                <div className="space-y-2">
-                                    <Label className="text-xs font-bold uppercase tracking-wider text-white/40">Chapter Title</Label>
-                                    <Input
-                                        placeholder="Enter a compelling title..."
-                                        value={formData.title}
-                                        onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                                        required
-                                        className="bg-transparent border-b border-white/10 focus:border-white/40 rounded-none px-0 py-4 h-auto text-2xl font-serif placeholder:text-white/10 border-t-0 border-x-0 focus-visible:ring-0 focus:bg-transparent"
-                                    />
-                                </div>
-
-                                <div className="space-y-2">
-                                    <Label className="text-xs font-bold uppercase tracking-wider text-white/40">Story Content</Label>
-                                    <div className="relative">
-                                        <Textarea
-                                            placeholder="The story continues..."
-                                            value={formData.content}
-                                            onChange={(e) => setFormData({ ...formData, content: e.target.value })}
-                                            required
-                                            rows={20}
-                                            className="bg-white/[0.02] border border-white/5 focus:border-white/10 rounded-xl p-6 font-serif text-lg leading-relaxed resize-none focus-visible:ring-0 placeholder:text-white/10 min-h-[400px]"
-                                        />
-                                        <div className="absolute bottom-4 right-4 text-xs text-white/20 pointer-events-none">
-                                            {formData.content.length} chars
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            {error && (
-                                <div className="text-red-400 text-sm bg-red-500/10 border border-red-500/20 p-4 rounded-lg">
-                                    {error}
-                                </div>
-                            )}
-
-                            {/* Actions */}
-                            <div className="pt-4">
-                                <Button
-                                    type="submit"
-                                    disabled={submitting || formData.content.length < 100}
-                                    className="w-full bg-white text-black hover:bg-white/90 font-bold h-12 text-sm tracking-wide rounded-full transition-all"
-                                >
-                                    {submitting ? 'Processing...' : submissionType === 'merge' ? 'Submit for Review' : 'Publish Immediately'}
-                                </Button>
-                                <p className="text-center text-xs text-white/20 mt-4">
-                                    {submissionType === 'merge'
-                                        ? "Your chapter will be sent to the author for approval."
-                                        : "Your chapter will be published instantly as an independent branch."}
-                                </p>
-                            </div>
-                        </form>
-                    </div>
-
-                    {/* Sidebar Selection */}
-                    <aside className="space-y-8 sticky top-32">
-                        <div>
-                            <Label className="text-xs font-bold uppercase tracking-wider text-white/40 mb-4 block">Submission Type</Label>
-                            <div className="space-y-3">
-                                {/* Merge Option */}
-                                <div
-                                    onClick={() => setSubmissionType('merge')}
-                                    className={`
-                                        cursor-pointer rounded-xl p-4 border transition-all duration-300 relative overflow-hidden group
-                                        ${submissionType === 'merge'
-                                            ? 'bg-amber-500/[0.03] border-amber-500/40'
-                                            : 'bg-white/[0.02] border-white/5 hover:border-white/10'}
-                                    `}
-                                >
-                                    <div className="flex justify-between items-start mb-2">
-                                        <div className="p-2 rounded-lg bg-amber-500/10 text-amber-500">
-                                            <Send className="h-4 w-4" />
-                                        </div>
-                                        {submissionType === 'merge' && <CheckCircle2 className="h-4 w-4 text-amber-500" />}
-                                    </div>
-                                    <h3 className={`font-bold text-sm mb-1 ${submissionType === 'merge' ? 'text-amber-500' : 'text-white/80'}`}>Merge Request</h3>
-                                    <p className="text-xs text-white/40 leading-relaxed">
-                                        Submit to canon. The author decides if it becomes the official continuation.
-                                    </p>
-                                </div>
-
-                                {/* Fanfic Option */}
-                                <div
-                                    onClick={() => setSubmissionType('fanfiction')}
-                                    className={`
-                                        cursor-pointer rounded-xl p-4 border transition-all duration-300 relative overflow-hidden group
-                                        ${submissionType === 'fanfiction'
-                                            ? 'bg-purple-500/[0.03] border-purple-500/40'
-                                            : 'bg-white/[0.02] border-white/5 hover:border-white/10'}
-                                    `}
-                                >
-                                    <div className="flex justify-between items-start mb-2">
-                                        <div className="p-2 rounded-lg bg-purple-500/10 text-purple-400">
-                                            <GitBranch className="h-4 w-4" />
-                                        </div>
-                                        {submissionType === 'fanfiction' && <CheckCircle2 className="h-4 w-4 text-purple-500" />}
-                                    </div>
-                                    <h3 className={`font-bold text-sm mb-1 ${submissionType === 'fanfiction' ? 'text-purple-400' : 'text-white/80'}`}>Fan Fiction</h3>
-                                    <p className="text-xs text-white/40 leading-relaxed">
-                                        Publish immediately as your own divergent timeline.
-                                    </p>
-                                </div>
-                            </div>
+                        {/* Submit Button */}
+                        <div className="flex flex-col items-end gap-3 pt-4">
+                            <Button
+                                type="submit"
+                                disabled={submitting || formData.content.length < 100}
+                                className="h-12 px-10 bg-primary text-primary-foreground hover:bg-primary/90 font-black rounded-full gap-2 shadow-lg shadow-primary/10"
+                            >
+                                {submitting ? 'Processing...' : submissionType === 'merge' ? 'Submit for Review' : 'Publish Immediately'}
+                                {!submitting && (submissionType === 'merge' ? <Send className="h-4 w-4" /> : <GitBranch className="h-4 w-4" />)}
+                            </Button>
+                            <p className="text-xs text-muted-foreground text-right">
+                                {submissionType === 'merge'
+                                    ? "Your chapter will be sent to the author for approval."
+                                    : "Your chapter will be published instantly as an independent branch."}
+                            </p>
                         </div>
-
-                        {/* Tips */}
-                        <div className="border border-white/5 rounded-xl p-6 bg-white/[0.02]">
-                            <h4 className="text-xs font-bold uppercase tracking-wider text-white/40 mb-4">Writing Tips</h4>
-                            <ul className="space-y-3 text-xs text-white/60 list-disc pl-4">
-                                <li>Match the tone of previous chapters.</li>
-                                <li>Focus on character development.</li>
-                                <li>Keep the pacing consistent.</li>
-                                <li>Proofread before submitting.</li>
-                            </ul>
-                        </div>
-                    </aside>
-
+                    </form>
                 </div>
             </div>
-        </div>
+        </MainLayout>
     );
 }
