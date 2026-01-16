@@ -38,7 +38,7 @@ export function UserListModal({ isOpen, onClose, title, users, loading }: UserLi
 
     return (
         <Dialog open={isOpen} onOpenChange={onClose}>
-            <DialogContent className="bg-[#0a0a0a] border border-white/10 text-white sm:max-w-md">
+            <DialogContent className="bg-background border border-white/10 text-white sm:max-w-md">
                 <DialogHeader>
                     <DialogTitle className="text-lg font-medium tracking-tight text-white/90">{title}</DialogTitle>
                 </DialogHeader>

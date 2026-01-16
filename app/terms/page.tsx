@@ -1,71 +1,130 @@
 'use client';
 
-import { Navbar } from '@/components/layout/Navbar';
+import { MainLayout } from '@/components/layout/MainLayout';
+import { FileText, ArrowLeft } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { useRouter } from 'next/navigation';
 
 export default function TermsPage() {
-    return (
-        <div className="min-h-screen bg-background">
-            <Navbar />
+    const router = useRouter();
 
-            <div className="container mx-auto px-4 py-12 md:py-20 max-w-4xl">
-                <div className="space-y-8">
-                    <div className="border-b border-border pb-8">
-                        <h1 className="text-4xl md:text-5xl font-bold text-foreground mb-4">Terms of Service</h1>
-                        <p className="text-xl text-muted-foreground">Last updated: {new Date().toLocaleDateString()}</p>
+    return (
+        <MainLayout>
+            <div className="flex flex-col min-h-screen pb-20 sm:pb-0">
+                {/* Sticky Header */}
+                <header className="sticky top-0 z-[70] bg-background/80 backdrop-blur-md border-b border-border flex items-center px-3 sm:px-4 py-2 gap-4">
+                    <Button
+                        variant="ghost"
+                        size="icon"
+                        className="rounded-full h-8 w-8 sm:h-9 sm:w-9"
+                        onClick={() => router.back()}
+                    >
+                        <ArrowLeft className="h-4 w-4 sm:h-5 sm:w-5" />
+                    </Button>
+                    <div className="flex-1">
+                        <h1 className="text-base sm:text-lg font-bold text-foreground leading-tight">Terms of Service</h1>
+                        <p className="text-[10px] sm:text-xs text-muted-foreground">Last updated: January 2026</p>
+                    </div>
+                    <FileText className="h-4 w-4 sm:h-5 sm:w-5 text-primary" />
+                </header>
+
+                {/* Content */}
+                <div className="p-3 sm:p-6 space-y-4 sm:space-y-6">
+                    {/* Intro Card */}
+                    <div className="bg-card/30 border border-border p-4 sm:p-6 rounded-2xl">
+                        <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
+                            Welcome to Kostry! By using our platform, you agree to these terms. Please read them carefully.
+                        </p>
                     </div>
 
-                    <div className="space-y-8 text-foreground leading-relaxed">
-                        <section className="space-y-4">
-                            <h2 className="text-2xl font-bold text-primary">1. Acceptance of Terms</h2>
-                            <p className="text-muted-foreground">
-                                By accessing or using Kostry, you agree to be bound by these Terms of Service and all applicable laws and regulations. If you do not agree with any of these terms, you are prohibited from using or accessing this site.
-                            </p>
-                        </section>
+                    {/* Section 1 */}
+                    <section className="bg-card/20 border border-border/50 p-4 sm:p-6 rounded-2xl space-y-3">
+                        <div className="flex items-center gap-2">
+                            <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center text-xs sm:text-sm font-bold text-primary">1</div>
+                            <h2 className="text-base sm:text-lg font-bold text-foreground">Acceptance of Terms</h2>
+                        </div>
+                        <p className="text-sm text-muted-foreground leading-relaxed">
+                            By accessing or using Kostry, you agree to be bound by these Terms of Service and all applicable laws and regulations. If you do not agree with any of these terms, you are prohibited from using or accessing this site.
+                        </p>
+                    </section>
 
-                        <section className="space-y-4">
-                            <h2 className="text-2xl font-bold text-primary">2. User Conduct</h2>
-                            <p className="text-muted-foreground">
-                                Kostry is a community for collaborative creativity. You agree not to:
-                            </p>
-                            <ul className="list-disc pl-6 space-y-2 text-muted-foreground">
-                                <li>Post content that is illegal, harmful, or offensive</li>
-                                <li>Harass, bully, or intimidate other users</li>
-                                <li>Impersonate others or misrepresent your affiliation</li>
-                                <li>Attempt to disrupt or compromise the integrity of the platform</li>
-                            </ul>
-                        </section>
+                    {/* Section 2 */}
+                    <section className="bg-card/20 border border-border/50 p-4 sm:p-6 rounded-2xl space-y-3">
+                        <div className="flex items-center gap-2">
+                            <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center text-xs sm:text-sm font-bold text-primary">2</div>
+                            <h2 className="text-base sm:text-lg font-bold text-foreground">User Conduct</h2>
+                        </div>
+                        <p className="text-sm text-muted-foreground">
+                            Kostry is a community for collaborative creativity. You agree not to:
+                        </p>
+                        <ul className="space-y-2 text-sm text-muted-foreground ml-4">
+                            <li className="flex items-start gap-2">
+                                <span className="text-primary mt-1">•</span>
+                                <span>Post content that is illegal, harmful, or offensive</span>
+                            </li>
+                            <li className="flex items-start gap-2">
+                                <span className="text-primary mt-1">•</span>
+                                <span>Harass, bully, or intimidate other users</span>
+                            </li>
+                            <li className="flex items-start gap-2">
+                                <span className="text-primary mt-1">•</span>
+                                <span>Impersonate others or misrepresent your affiliation</span>
+                            </li>
+                            <li className="flex items-start gap-2">
+                                <span className="text-primary mt-1">•</span>
+                                <span>Attempt to disrupt or compromise the integrity of the platform</span>
+                            </li>
+                        </ul>
+                    </section>
 
-                        <section className="space-y-4">
-                            <h2 className="text-2xl font-bold text-primary">3. Intellectual Property regarding Collaborative Works</h2>
-                            <p className="text-muted-foreground">
-                                Kostry operates on a unique model of collaborative storytelling.
-                            </p>
-                            <div className="pl-4 border-l-2 border-primary/30 space-y-2">
-                                <p className="text-muted-foreground">
-                                    <strong>Original Stories:</strong> The original creator of a story retains ownership of the initial concept and first chapter.
-                                </p>
-                                <p className="text-muted-foreground">
-                                    <strong>Branches and Contributions:</strong> By submitting a chapter or branch to an existing story, you grant Kostry and other users a non-exclusive, worldwide, royalty-free license to use, reproduce, modify, adapt, publish, and display such content in connection with the story.
+                    {/* Section 3 */}
+                    <section className="bg-card/20 border border-border/50 p-4 sm:p-6 rounded-2xl space-y-3">
+                        <div className="flex items-center gap-2">
+                            <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center text-xs sm:text-sm font-bold text-primary">3</div>
+                            <h2 className="text-base sm:text-lg font-bold text-foreground">Intellectual Property</h2>
+                        </div>
+                        <p className="text-sm text-muted-foreground mb-3">
+                            Kostry operates on a unique model of collaborative storytelling:
+                        </p>
+                        <div className="space-y-3 pl-3 border-l-2 border-primary/30">
+                            <div>
+                                <h3 className="text-sm font-bold text-foreground">Original Stories</h3>
+                                <p className="text-sm text-muted-foreground">
+                                    The original creator of a story retains ownership of the initial concept and first chapter.
                                 </p>
                             </div>
-                        </section>
+                            <div>
+                                <h3 className="text-sm font-bold text-foreground">Branches and Contributions</h3>
+                                <p className="text-sm text-muted-foreground">
+                                    By submitting a chapter or branch to an existing story, you grant Kostry and other users a non-exclusive, worldwide, royalty-free license to use, reproduce, modify, adapt, publish, and display such content in connection with the story.
+                                </p>
+                            </div>
+                        </div>
+                    </section>
 
-                        <section className="space-y-4">
-                            <h2 className="text-2xl font-bold text-primary">4. Disclaimer</h2>
-                            <p className="text-muted-foreground">
-                                The materials on Kostry are provided on an 'as is' basis. Kostry makes no warranties, expressed or implied, and hereby disclaims and negates all other warranties including, without limitation, implied warranties or conditions of merchantability, fitness for a particular purpose, or non-infringement of intellectual property or other violation of rights.
-                            </p>
-                        </section>
+                    {/* Section 4 */}
+                    <section className="bg-card/20 border border-border/50 p-4 sm:p-6 rounded-2xl space-y-3">
+                        <div className="flex items-center gap-2">
+                            <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center text-xs sm:text-sm font-bold text-primary">4</div>
+                            <h2 className="text-base sm:text-lg font-bold text-foreground">Disclaimer</h2>
+                        </div>
+                        <p className="text-sm text-muted-foreground leading-relaxed">
+                            The materials on Kostry are provided on an 'as is' basis. Kostry makes no warranties, expressed or implied, and hereby disclaims and negates all other warranties including, without limitation, implied warranties or conditions of merchantability, fitness for a particular purpose, or non-infringement of intellectual property or other violation of rights.
+                        </p>
+                    </section>
 
-                        <section className="space-y-4">
-                            <h2 className="text-2xl font-bold text-primary">5. Governing Law</h2>
-                            <p className="text-muted-foreground">
-                                These terms and conditions are governed by and construed in accordance with the laws, and you irrevocably submit to the exclusive jurisdiction of the courts in that location.
-                            </p>
-                        </section>
-                    </div>
+                    {/* Section 5 */}
+                    <section className="bg-card/20 border border-border/50 p-4 sm:p-6 rounded-2xl space-y-3 mb-6">
+                        <div className="flex items-center gap-2">
+                            <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center text-xs sm:text-sm font-bold text-primary">5</div>
+                            <h2 className="text-base sm:text-lg font-bold text-foreground">Governing Law</h2>
+                        </div>
+                        <p className="text-sm text-muted-foreground leading-relaxed">
+                            These terms and conditions are governed by and construed in accordance with the laws, and you irrevocably submit to the exclusive jurisdiction of the courts in that location.
+                        </p>
+                    </section>
                 </div>
             </div>
-        </div>
+        </MainLayout>
     );
 }

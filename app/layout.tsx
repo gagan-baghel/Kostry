@@ -6,6 +6,7 @@ import { FollowProvider } from '@/lib/contexts/FollowContext'
 import { MobileMenuProvider } from '@/components/layout/MobileMenu'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { QueryProvider } from '@/components/providers/QueryProvider'
+import { appMetadata, themeMetadata } from '@/lib/theme/branding'
 import './globals.css'
 
 const geistSans = Geist({
@@ -19,12 +20,12 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-    title: 'Kostry - Collaborative Storytelling',
-    description: 'Where every reader becomes a co-author. Create, branch, and explore stories together.',
+    title: appMetadata.title,
+    description: appMetadata.description,
 }
 
 export const viewport: Viewport = {
-    themeColor: '#000000',
+    themeColor: themeMetadata.themeColor,
     width: 'device-width',
     initialScale: 1,
 }
