@@ -91,7 +91,7 @@ const StoryCardComponent = ({ story, compact = false }: StoryCardProps) => {
         const previousCount = likeCount;
 
         setLiked(!previousLiked);
-        setLikeCount(previousLiked ? likeCount - 1 : likeCount + 1);
+        setLikeCount(Math.max(0, previousLiked ? likeCount - 1 : likeCount + 1));
 
         try {
             const response = await fetch('/api/likes', {

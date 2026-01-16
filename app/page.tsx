@@ -25,7 +25,7 @@ export default function HomePage() {
         <MainLayout>
             <div className="flex flex-col min-h-screen pb-20 sm:pb-0">
                 {/* Sticky Header */}
-                <header className="sticky top-0 z-30 bg-background/80 backdrop-blur-md border-b border-border">
+                <header className="sticky top-0 z-[70] bg-background/80 backdrop-blur-md border-b border-border">
                     <div className="px-3 sm:px-4 py-2 sm:py-4 flex items-center justify-between">
                         <h1 className="text-lg sm:text-xl font-bold text-foreground">Home</h1>
                         <Sparkles className="h-4 w-4 sm:h-5 sm:w-5 text-primary" />
@@ -34,6 +34,7 @@ export default function HomePage() {
                     <div className="flex border-b border-border">
                         <button
                             onClick={handleForYouClick}
+                            suppressHydrationWarning
                             className={`flex-1 px-3 sm:px-4 py-3 sm:py-4 text-sm sm:text-[15px] font-bold transition-colors relative group ${activeTab === 'foryou' ? 'text-foreground' : 'text-muted-foreground hover:bg-card/50'}`}
                         >
                             <span>For you</span>
@@ -45,6 +46,7 @@ export default function HomePage() {
                         {user && (
                             <button
                                 onClick={handleFollowingClick}
+                                suppressHydrationWarning
                                 className={`flex-1 px-3 sm:px-4 py-3 sm:py-4 text-sm sm:text-[15px] font-bold transition-colors relative group ${activeTab === 'following' ? 'text-foreground' : 'text-muted-foreground hover:bg-card/50'}`}
                             >
                                 Following

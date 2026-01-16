@@ -103,7 +103,7 @@ export default function NotificationsPage() {
         <MainLayout>
             <div className="flex flex-col min-h-screen pb-20 sm:pb-0">
                 {/* Sticky Header */}
-                <header className="sticky top-0 z-30 bg-background/80 backdrop-blur-md border-b border-border flex items-center justify-between px-3 sm:px-4 py-2 sm:py-3">
+                <header className="sticky top-0 z-[70] bg-background/80 backdrop-blur-md border-b border-border flex items-center justify-between px-3 sm:px-4 py-2 sm:py-3">
                     <div className="flex items-center gap-4 sm:gap-6">
                         {/* Back Button - only on desktop */}
                         <Button

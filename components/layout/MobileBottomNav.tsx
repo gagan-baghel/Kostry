@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useState, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/lib/contexts/AuthContext';
@@ -16,6 +17,9 @@ import { cn } from '@/lib/utils';
 export function MobileBottomNav() {
     const pathname = usePathname();
     const { user } = useAuth();
+    const [isVisible, setIsVisible] = useState(true);
+    const lastScrollY = useRef(0);
+    const ticking = useRef(false);
 
     const navItems = [
         { label: 'Home', icon: Home, href: '/', requiresAuth: false },
@@ -37,8 +41,51 @@ export function MobileBottomNav() {
         return true;
     });
 
+    useEffect(() => {
+        const handleScroll = () => {
+            if (!ticking.current) {
+                window.requestAnimationFrame(() => {
+                    const currentScrollY = window.scrollY;
+                    const scrollDifference = currentScrollY - lastScrollY.current;
+
+                    // Only hide/show if scrolled more than 10px to avoid jitter
+                    if (Math.abs(scrollDifference) > 10) {
+                        if (scrollDifference > 0 && currentScrollY > 100) {
+                            // Scrolling down and not at the top - hide navbar
+                            setIsVisible(false);
+                        } else if (scrollDifference < 0) {
+                            // Scrolling up - show navbar
+                            setIsVisible(true);
+                        }
+                    }
+
+                    // Always show navbar when at the top
+                    if (currentScrollY < 100) {
+                        setIsVisible(true);
+                    }
+
+                    lastScrollY.current = currentScrollY;
+                    ticking.current = false;
+                });
+
+                ticking.current = true;
+            }
+        };
+
+        window.addEventListener('scroll', handleScroll, { passive: true });
+
+        return () => {
+            window.removeEventListener('scroll', handleScroll);
+        };
+    }, []);
+
     return (
-        <nav className="sm:hidden fixed bottom-0 left-0 right-0 z-50 bg-background border-t border-border safe-bottom">
+        <nav
+            className={cn(
+                "sm:hidden fixed bottom-0 left-0 right-0 z-[60] bg-background border-t border-border safe-bottom transition-transform duration-300 ease-in-out",
+                !isVisible && "translate-y-full"
+            )}
+        >
             <div className="flex items-center justify-around h-16 px-2">
                 {visibleNavItems.map((item) => {
                     const isActive = pathname === item.href ||

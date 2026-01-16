@@ -50,7 +50,7 @@ export function NavigationBottomSheet({
             {/* Backdrop */}
             <div
                 className={`
-                    sm:hidden fixed inset-0 bg-black/60 backdrop-blur-sm transition-opacity duration-200 z-[44]
+                    sm:hidden fixed inset-0 bg-black/60 backdrop-blur-sm transition-opacity duration-200 z-[90]
                     ${isOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'}
                 `}
                 onClick={onClose}
@@ -60,7 +60,7 @@ export function NavigationBottomSheet({
             <div
                 className={`
                     sm:hidden fixed left-0 right-0 bottom-0 bg-[#0a0a0a] border-t border-white/10 
-                    rounded-t-3xl shadow-2xl transition-transform duration-300 ease-out z-[45]
+                    rounded-t-3xl shadow-2xl transition-transform duration-300 ease-out z-[100]
                     max-h-[80vh] flex flex-col
                     ${isOpen ? 'translate-y-0' : 'translate-y-full'}
                 `}
