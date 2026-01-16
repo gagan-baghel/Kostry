@@ -5,16 +5,17 @@ import MergeRequest from '@/lib/models/MergeRequest';
 
 export async function GET(
     request: NextRequest,
-    { params }: { params: { id: string } }
+    { params }: { params: Promise<{ id: string }> }
 ) {
+    const { id } = await params;
     try {
         await connectDB();
         const { isValidObjectId } = await import('mongoose');
 
         // Support both ID and slug lookup
-        const query = isValidObjectId(params.id)
-            ? { _id: params.id }
-            : { slug: params.id };
+        const query = isValidObjectId(id)
+            ? { _id: id }
+            : { slug: id };
 
         const chapter = await Chapter.findOne(query);
 

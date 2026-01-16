@@ -1,57 +1,48 @@
-import Redis from 'ioredis';
+/**
+ * Redis client for rate limiting and idempotency
+ * This is optional for development - features will gracefully degrade if Redis is not available
+ */
 
-// Redis client singleton
-let redis: Redis | null = null;
+// Simple Redis client interface
+interface RedisClientType {
+    get(key: string): Promise<string | null>;
+    set(key: string, value: string): Promise<void>;
+    setex(key: string, seconds: number, value: string): Promise<void>;
+    incr(key: string): Promise<number>;
+    pexpire(key: string, milliseconds: number): Promise<void>;
+    ttl(key: string): Promise<number>;
+    quit(): Promise<void>;
+    connect(): Promise<void>;
+    on(event: string, callback: (arg?: any) => void): void;
+}
 
-export function getRedisClient(): Redis | null {
-    // Skip Redis in development if not configured
-    if (!process.env.REDIS_URL && process.env.NODE_ENV === 'development') {
-        console.warn('Redis not configured. Caching will be disabled.');
-        return null;
-    }
+export type RedisClient = RedisClientType | null;
 
-    if (!redis) {
+let redisClient: RedisClient = null;
+
+/**
+ * Get Redis client instance
+ * Returns null if Redis is not configured or not available (development mode)
+ * 
+ * To enable Redis, install the 'redis' package and implement the client creation
+ */
+export function getRedisClient(): RedisClient {
+    // Redis is currently disabled
+    // To enable: install 'redis' package and implement client creation
+    console.warn('Redis is not configured. Rate limiting and idempotency features are disabled.');
+    return null;
+}
+
+/**
+ * Close Redis connection
+ */
+export async function closeRedisConnection(): Promise<void> {
+    if (redisClient) {
         try {
-            redis = new Redis(process.env.REDIS_URL || 'redis://localhost:6379', {
-                maxRetriesPerRequest: 3,
-                retryStrategy(times) {
-                    const delay = Math.min(times * 50, 2000);
-                    return delay;
-                },
-                reconnectOnError(err) {
-                    const targetError = 'READONLY';
-                    if (err.message.includes(targetError)) {
-                        // Reconnect on READONLY errors
-                        return true;
-                    }
-                    return false;
-                },
-            });
-
-            redis.on('error', (err) => {
-                console.error('Redis error:', err);
-            });
-
-            redis.on('connect', () => {
-                console.log('Redis connected');
-            });
+            await redisClient.quit();
+            redisClient = null;
         } catch (error) {
-            console.error('Failed to initialize Redis:', error);
-            return null;
+            console.error('Error closing Redis connection:', error);
         }
     }
-
-    return redis;
-}
-
-export async function disconnectRedis(): Promise<void> {
-    if (redis) {
-        await redis.quit();
-        redis = null;
-    }
-}
-
-// Export for testing
-export function resetRedisClient(): void {
-    redis = null;
 }

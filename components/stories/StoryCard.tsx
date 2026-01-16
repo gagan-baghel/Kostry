@@ -1,172 +1,32 @@
+'use client';
+
 import { Badge } from '@/components/ui/badge';
 import { BookOpen, GitBranch, Heart, Eye, Bookmark, Share2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { useAuth } from '@/lib/contexts/AuthContext';
-
-interface StoryCardProps {
-    story: {
-        _id: string;
-        title: string;
-        slug?: string;
-        description: string;
-        genre: string;
-        tags?: string[];
-        author: {
-            username: string;
-            displayName: string;
-        };
-        stats: {
-            totalChapters: number;
-            totalBranches: number;
-            totalReads: number;
-            totalLikes: number;
-        };
-        createdAt: string;
-        type?: 'story' | 'chapter';
-    };
-    compact?: boolean;
-}
+import React, { useCallback, useMemo } from 'react';
+import { useEngagement } from '@/hooks/useEngagement';
+import type { StoryCardData, StoryCardProps } from '@/lib/types';
 
 // PERFORMANCE: Wrap in React.memo to prevent re-renders when props haven't changed
 // This is critical for list performance - prevents all cards from re-rendering when one changes
 const StoryCardComponent = ({ story, compact = false }: StoryCardProps) => {
     const router = useRouter();
-    const { user, token } = useAuth();
-    const [liked, setLiked] = useState(false);
-    const [bookmarked, setBookmarked] = useState(false);
-    const [likeCount, setLikeCount] = useState(story.stats.totalLikes);
 
-    useEffect(() => {
-        if (story._id && user && token) {
-            checkLikeStatus();
-            checkBookmarkStatus();
-        }
-    }, [story._id, user, token]);
-
-    const checkLikeStatus = async () => {
-        if (!token) return;
-        try {
-            const response = await fetch(`/api/likes/check?storyId=${story._id}`, {
-                headers: { Authorization: `Bearer ${token}` },
-            });
-            if (response.ok) {
-                const data = await response.json();
-                setLiked(data.liked);
-            }
-        } catch (error) {
-            console.error('Failed to check like status:', error);
-        }
-    };
-
-    const checkBookmarkStatus = async () => {
-        if (!token) return;
-        try {
-            const response = await fetch(`/api/bookmarks/check?storyId=${story._id}`, {
-                headers: { Authorization: `Bearer ${token}` },
-            });
-            if (response.ok) {
-                const data = await response.json();
-                setBookmarked(data.bookmarked);
-            }
-        } catch (error) {
-            console.error('Failed to check bookmark status:', error);
-        }
-    };
-
-    // PERFORMANCE: Memoize handleLike to prevent recreation on every render
-    const handleLike = useCallback(async (e: React.MouseEvent) => {
-        e.stopPropagation();
-
-        // Redirect to login if not authenticated
-        if (!user || !token) {
-            router.push('/login');
-            return;
-        }
-
-        // Optimistic update
-        const previousLiked = liked;
-        const previousCount = likeCount;
-
-        setLiked(!previousLiked);
-        setLikeCount(Math.max(0, previousLiked ? likeCount - 1 : likeCount + 1));
-
-        try {
-            const response = await fetch('/api/likes', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`,
-                },
-                body: JSON.stringify({ storyId: story._id }),
-            });
-
-            if (response.ok) {
-                const data = await response.json();
-                setLiked(data.liked);
-            } else {
-                // Rollback
-                setLiked(previousLiked);
-                setLikeCount(previousCount);
-            }
-        } catch (error) {
-            console.error('Failed to like story:', error);
-            // Rollback
-            setLiked(previousLiked);
-            setLikeCount(previousCount);
-        }
-    }, [user, token, router, liked, likeCount, story._id]);
-
-    // PERFORMANCE: Memoize handleBookmark to prevent recreation on every render
-    const handleBookmark = useCallback(async (e: React.MouseEvent) => {
-        e.stopPropagation();
-
-        // Redirect to login if not authenticated
-        if (!user || !token) {
-            router.push('/login');
-            return;
-        }
-
-        try {
-            const response = await fetch('/api/bookmarks', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`,
-                },
-                body: JSON.stringify({ storyId: story._id }),
-            });
-
-            if (response.ok) {
-                const data = await response.json();
-                setBookmarked(data.bookmarked);
-            }
-        } catch (error) {
-            console.error('Failed to bookmark story:', error);
-        }
-    }, [user, token, router, story._id]);
-
-    // PERFORMANCE: Memoize handleShare to prevent recreation on every render
-    const handleShare = useCallback(async (e: React.MouseEvent) => {
-        e.stopPropagation();
-        const url = `${window.location.origin}/stories/${story.slug || story._id}`;
-
-        if (navigator.share) {
-            try {
-                await navigator.share({
-                    title: story.title,
-                    text: `Read "${story.title}" on Kostry`,
-                    url: url,
-                });
-            } catch (err) {
-                console.error('Share failed:', err);
-            }
-        } else {
-            navigator.clipboard.writeText(url);
-        }
-    }, [story.slug, story._id, story.title]);
+    // Use centralized engagement hook
+    const {
+        liked,
+        bookmarked,
+        likeCount,
+        handleLike,
+        handleBookmark,
+        handleShare,
+    } = useEngagement({
+        targetType: 'story',
+        targetId: story._id,
+        initialLikeCount: story.stats.totalLikes,
+    });
 
     // PERFORMANCE: Memoize timeAgo computation to avoid recalculating on every render
     const timeAgoText = useMemo(() => {
@@ -314,3 +174,4 @@ const StoryCardComponent = ({ story, compact = false }: StoryCardProps) => {
 
 // PERFORMANCE: Export memoized version with shallow prop comparison
 export const StoryCard = React.memo(StoryCardComponent);
+

@@ -1,0 +1,223 @@
+'use client';
+
+import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useRouter } from 'next/navigation';
+import { useAuth } from '@/lib/contexts/AuthContext';
+
+/** Target type for engagement actions */
+export type EngagementTarget = 'story' | 'chapter';
+
+/** Props for the useEngagement hook */
+export interface UseEngagementProps {
+    targetType: EngagementTarget;
+    targetId: string;
+    /** Initial like count (for optimistic updates) */
+    initialLikeCount?: number;
+}
+
+/** Return type for the useEngagement hook */
+export interface UseEngagementReturn {
+    liked: boolean;
+    bookmarked: boolean;
+    likeCount: number;
+    loading: boolean;
+    handleLike: (e?: React.MouseEvent) => Promise<void>;
+    handleBookmark: (e?: React.MouseEvent) => Promise<void>;
+    handleShare: (e?: React.MouseEvent) => Promise<void>;
+}
+
+/**
+ * Centralized hook for engagement actions (like, bookmark, share)
+ * Supports both story and chapter targets with optimistic updates and rollback
+ */
+export function useEngagement({
+    targetType,
+    targetId,
+    initialLikeCount = 0,
+}: UseEngagementProps): UseEngagementReturn {
+    const router = useRouter();
+    const { user, token } = useAuth();
+
+    const [liked, setLiked] = useState(false);
+    const [bookmarked, setBookmarked] = useState(false);
+    const [likeCount, setLikeCount] = useState(initialLikeCount);
+    const [loading, setLoading] = useState(true);
+
+    // Build the query param based on target type
+    const targetParam = useMemo(() => {
+        return targetType === 'story' ? `storyId=${targetId}` : `chapterId=${targetId}`;
+    }, [targetType, targetId]);
+
+    // Check like status on mount
+    const checkLikeStatus = useCallback(async () => {
+        if (!targetId || !token) return;
+        try {
+            const response = await fetch(`/api/likes/check?${targetParam}`, {
+                headers: { Authorization: `Bearer ${token}` },
+            });
+            if (response.ok) {
+                const data = await response.json();
+                setLiked(data.liked);
+            }
+        } catch (error) {
+            console.error('Failed to check like status:', error);
+        }
+    }, [targetId, token, targetParam]);
+
+    // Check bookmark status on mount
+    const checkBookmarkStatus = useCallback(async () => {
+        if (!targetId || !token) return;
+        try {
+            const response = await fetch(`/api/bookmarks/check?${targetParam}`, {
+                headers: { Authorization: `Bearer ${token}` },
+            });
+            if (response.ok) {
+                const data = await response.json();
+                setBookmarked(data.bookmarked);
+            }
+        } catch (error) {
+            console.error('Failed to check bookmark status:', error);
+        }
+    }, [targetId, token, targetParam]);
+
+    // Fetch initial status
+    useEffect(() => {
+        const fetchStatus = async () => {
+            if (targetId && user && token) {
+                setLoading(true);
+                await Promise.all([checkLikeStatus(), checkBookmarkStatus()]);
+            }
+            setLoading(false);
+        };
+        fetchStatus();
+    }, [targetId, user, token, checkLikeStatus, checkBookmarkStatus]);
+
+    // Update like count when initial value changes
+    useEffect(() => {
+        setLikeCount(initialLikeCount);
+    }, [initialLikeCount]);
+
+    // Handle like action with optimistic update
+    const handleLike = useCallback(async (e?: React.MouseEvent) => {
+        e?.stopPropagation();
+
+        // Redirect to login if not authenticated
+        if (!user || !token) {
+            router.push('/login');
+            return;
+        }
+
+        // Optimistic update
+        const previousLiked = liked;
+        const previousCount = likeCount;
+
+        setLiked(!previousLiked);
+        setLikeCount(Math.max(0, previousLiked ? likeCount - 1 : likeCount + 1));
+
+        try {
+            const body = targetType === 'story'
+                ? { storyId: targetId }
+                : { chapterId: targetId };
+
+            const response = await fetch('/api/likes', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${token}`,
+                },
+                body: JSON.stringify(body),
+            });
+
+            if (response.ok) {
+                const data = await response.json();
+                setLiked(data.liked);
+                // Don't update likeCount from response to avoid UI jitter
+            } else {
+                // Rollback on error
+                setLiked(previousLiked);
+                setLikeCount(previousCount);
+            }
+        } catch (error) {
+            console.error('Failed to toggle like:', error);
+            // Rollback on error
+            setLiked(previousLiked);
+            setLikeCount(previousCount);
+        }
+    }, [user, token, router, liked, likeCount, targetType, targetId]);
+
+    // Handle bookmark action
+    const handleBookmark = useCallback(async (e?: React.MouseEvent) => {
+        e?.stopPropagation();
+
+        // Redirect to login if not authenticated
+        if (!user || !token) {
+            router.push('/login');
+            return;
+        }
+
+        // Optimistic update
+        const previousBookmarked = bookmarked;
+        setBookmarked(!previousBookmarked);
+
+        try {
+            const body = targetType === 'story'
+                ? { storyId: targetId }
+                : { chapterId: targetId };
+
+            const response = await fetch('/api/bookmarks', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${token}`,
+                },
+                body: JSON.stringify(body),
+            });
+
+            if (response.ok) {
+                const data = await response.json();
+                setBookmarked(data.bookmarked);
+            } else {
+                // Rollback on error
+                setBookmarked(previousBookmarked);
+            }
+        } catch (error) {
+            console.error('Failed to toggle bookmark:', error);
+            // Rollback on error
+            setBookmarked(previousBookmarked);
+        }
+    }, [user, token, router, bookmarked, targetType, targetId]);
+
+    // Handle share action
+    const handleShare = useCallback(async (e?: React.MouseEvent) => {
+        e?.stopPropagation();
+
+        const url = window.location.href;
+
+        if (navigator.share) {
+            try {
+                await navigator.share({
+                    title: document.title,
+                    url: url,
+                });
+            } catch (err) {
+                // User cancelled or share failed - not an error
+                if ((err as Error).name !== 'AbortError') {
+                    console.error('Share failed:', err);
+                }
+            }
+        } else {
+            // Fallback to clipboard
+            await navigator.clipboard.writeText(url);
+        }
+    }, []);
+
+    return {
+        liked,
+        bookmarked,
+        likeCount,
+        loading,
+        handleLike,
+        handleBookmark,
+        handleShare,
+    };
+}

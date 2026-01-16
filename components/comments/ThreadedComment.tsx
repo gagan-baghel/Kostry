@@ -15,29 +15,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { CommentForm } from './CommentForm';
 import { cn } from '@/lib/utils';
-
-interface Comment {
-    _id: string;
-    author: {
-        username: string;
-        displayName: string;
-        avatar?: string;
-        role?: string;
-    };
-    content: string;
-    likes: number;
-    createdAt: string;
-    parentComment?: string;
-    replies?: Comment[];
-}
-
-interface ThreadedCommentProps {
-    comment: Comment;
-    depth: number;
-    targetType: 'story' | 'chapter';
-    targetId: string;
-    onReplyAdded?: () => void;
-}
+import type { Comment, ThreadedCommentProps } from '@/lib/types';
 
 export const ThreadedComment = React.memo(function ThreadedComment({
     comment,
