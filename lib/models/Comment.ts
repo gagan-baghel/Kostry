@@ -52,6 +52,10 @@ CommentSchema.index({ targetType: 1, targetId: 1, createdAt: -1 });
 CommentSchema.index({ author: 1 });
 CommentSchema.index({ parentComment: 1 });
 
+// New indexes for performance
+CommentSchema.index({ targetId: 1, parentComment: 1 }); // For threaded comments
+CommentSchema.index({ targetId: 1, createdAt: -1 }); // For paginated comment lists
+
 const Comment: Model<IComment> = mongoose.models.Comment || mongoose.model<IComment>('Comment', CommentSchema);
 
 export default Comment;

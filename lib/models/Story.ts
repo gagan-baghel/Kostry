@@ -113,6 +113,12 @@ StorySchema.index({ genre: 1 });
 StorySchema.index({ status: 1, createdAt: -1 });
 StorySchema.index({ title: 'text', description: 'text' });
 
+// New compound indexes for trending and feed queries
+StorySchema.index({ status: 1, genre: 1, createdAt: -1 }); // For filtered feeds
+StorySchema.index({ 'stats.totalReads': -1 }); // For trending by reads
+StorySchema.index({ 'stats.totalLikes': -1 }); // For trending by likes
+StorySchema.index({ 'stats.totalLikes': -1, 'stats.totalReads': -1, createdAt: -1 }); // For combined trending algorithm
+
 const Story: Model<IStory> = mongoose.models.Story || mongoose.model<IStory>('Story', StorySchema);
 
 export default Story;

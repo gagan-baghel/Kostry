@@ -131,6 +131,10 @@ ChapterSchema.index({ parentChapter: 1 });
 ChapterSchema.index({ author: 1 });
 ChapterSchema.index({ branchType: 1 });
 
+// New compound indexes for performance
+ChapterSchema.index({ story: 1, branchType: 1, createdAt: -1 }); // For filtered chapter lists
+ChapterSchema.index({ story: 1, baseChapterNumber: 1, branchType: 1 }); // For canonical chapter navigation
+
 // Virtual for getting children
 ChapterSchema.virtual('children', {
     ref: 'Chapter',
