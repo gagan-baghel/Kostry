@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import Like from '@/lib/models/Like';
+import Chapter from '@/lib/models/Chapter';
+import Story from '@/lib/models/Story';
 import { getAuthUser } from '@/lib/middleware/auth';
-import mongoose from 'mongoose';
 
 export async function GET(request: NextRequest) {
     try {
@@ -10,7 +11,7 @@ export async function GET(request: NextRequest) {
 
         const user = await getAuthUser(request);
         if (!user) {
-            return NextResponse.json({ liked: false });
+            return NextResponse.json({ liked: false, likeCount: 0 });
         }
 
         const { searchParams } = new URL(request.url);
@@ -37,9 +38,17 @@ export async function GET(request: NextRequest) {
 
         const like = await Like.findOne(query);
 
-        return NextResponse.json({ liked: !!like });
+        // Fetch like count from the target
+        let likeCount = 0;
+        if (targetType === 'chapter') {
+            const chapter = await Chapter.findById(targetId);
+            likeCount = chapter?.stats?.likes ?? 0;
+        } else {
+            const story = await Story.findById(targetId);
+            likeCount = story?.stats?.totalLikes ?? 0;
+        }
 
-        return NextResponse.json({ liked: !!like });
+        return NextResponse.json({ liked: !!like, likeCount });
     } catch (error: any) {
         console.error('Check like error:', error);
         return NextResponse.json(
