@@ -8,7 +8,7 @@ export async function POST(request: NextRequest) {
         await connectDB();
 
         const body = await request.json();
-        const { username, email, password, displayName } = body;
+        const { username, email, password, displayName, age } = body;
 
         // Validation
         if (!username || !email || !password || !displayName) {
@@ -61,6 +61,7 @@ export async function POST(request: NextRequest) {
             email,
             password: hashedPassword,
             displayName,
+            age,
             role: 'writer', // Default role
         });
 
