@@ -21,7 +21,7 @@ interface AuthContextType {
     token: string | null;
     loading: boolean;
     login: (email: string, password: string) => Promise<void>;
-    signup: (username: string, email: string, password: string, displayName: string) => Promise<void>;
+    signup: (username: string, email: string, password: string, displayName: string, age?: number) => Promise<void>;
     logout: () => void;
     isAuthenticated: boolean;
 }
@@ -96,14 +96,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         username: string,
         email: string,
         password: string,
-        displayName: string
+        displayName: string,
+        age?: number
     ) => {
         const response = await fetch('/api/auth/signup', {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
             },
-            body: JSON.stringify({ username, email, password, displayName }),
+            body: JSON.stringify({ username, email, password, displayName, age }),
         });
 
         if (!response.ok) {
