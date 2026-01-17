@@ -93,8 +93,8 @@ export async function GET(
                 stats,
                 socialStats,
                 createdAt: user.createdAt,
-                followers: user.followers || [],
-                following: user.following || [],
+                followers: (user.followers || []).map((id: any) => id.toString()),
+                following: (user.following || []).map((id: any) => id.toString()),
                 isFollowing,
             },
         });

@@ -151,7 +151,8 @@ export default function ProfilePage() {
     const [modalUsers, setModalUsers] = useState<any[]>([]);
     const [modalLoading, setModalLoading] = useState(false);
 
-    const isOwnProfile = currentUser?.username === username;
+    const decodedUsername = decodeURIComponent(username);
+    const isOwnProfile = currentUser?.username?.toLowerCase() === decodedUsername?.toLowerCase();
 
     useEffect(() => {
         fetchProfile();
