@@ -27,7 +27,7 @@ export function RecommendedUsers() {
 
     const fetchRecommendedUsers = async () => {
         try {
-            const token = localStorage.getItem('token');
+            const token = localStorage.getItem('kostry_token');
             const response = await fetch('/api/users/suggested', {
                 headers: token ? {
                     'Authorization': `Bearer ${token}`

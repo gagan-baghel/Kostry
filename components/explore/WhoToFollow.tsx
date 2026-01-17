@@ -35,7 +35,7 @@ export function WhoToFollow() {
     const fetchSuggestedUsers = async () => {
         try {
             setLoading(true);
-            const token = localStorage.getItem('token'); // Use localStorage as a fallback or ensure token is available
+            const token = localStorage.getItem('kostry_token');
             const response = await fetch('/api/users/suggested', {
                 headers: token ? {
                     'Authorization': `Bearer ${token}`
