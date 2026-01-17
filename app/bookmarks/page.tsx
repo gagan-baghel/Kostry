@@ -84,12 +84,12 @@ export default function BookmarksPage() {
                         </p>
                     </div>
                     <div className="flex gap-4">
-                        <Link href="/login">
-                            <Button className="rounded-full px-8 font-bold">Log in</Button>
-                        </Link>
-                        <Link href="/signup">
-                            <Button variant="outline" className="rounded-full px-8 font-bold border-border">Sign up</Button>
-                        </Link>
+                        <Button asChild className="rounded-full px-8 font-bold">
+                            <Link href="/login">Log in</Link>
+                        </Button>
+                        <Button asChild variant="outline" className="rounded-full px-8 font-bold border-border">
+                            <Link href="/signup">Sign up</Link>
+                        </Button>
                     </div>
                 </div>
             </MainLayout>
@@ -133,11 +133,11 @@ export default function BookmarksPage() {
                             <p className="text-muted-foreground">
                                 When you bookmark stories, they'll show up here.
                             </p>
-                            <Link href="/explore">
-                                <Button variant="outline" className="mt-4 rounded-full border-border">
+                            <Button asChild variant="outline" className="mt-4 rounded-full border-border">
+                                <Link href="/explore">
                                     Explore Stories
-                                </Button>
-                            </Link>
+                                </Link>
+                            </Button>
                         </div>
                     )}
                 </div>
