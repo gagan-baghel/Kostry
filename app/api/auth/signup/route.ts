@@ -8,7 +8,7 @@ export async function POST(request: NextRequest) {
         await connectDB();
 
         const body = await request.json();
-        const { username, email, password, displayName, age } = body;
+        const { username, email, password, displayName } = body;
 
         // Validation
         if (!username || !email || !password || !displayName) {
@@ -55,23 +55,12 @@ export async function POST(request: NextRequest) {
         // Hash password
         const hashedPassword = await hashPassword(password);
 
-        // Validate age if provided
-        if (age !== undefined && age !== null) {
-            if (age < 13 || age > 120) {
-                return NextResponse.json(
-                    { error: 'Age must be between 13 and 120' },
-                    { status: 400 }
-                );
-            }
-        }
-
         // Create user
         const user = await User.create({
             username,
             email,
             password: hashedPassword,
             displayName,
-            age,
             role: 'writer', // Default role
         });
 
