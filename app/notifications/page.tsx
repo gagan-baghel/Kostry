@@ -89,11 +89,11 @@ export default function NotificationsPage() {
                     <p className="text-muted-foreground max-w-sm">
                         Join the community to get updates on your stories and when people follow you.
                     </p>
-                    <Link href="/login">
-                        <Button className="rounded-full px-8 bg-primary hover:bg-primary/90 text-primary-foreground font-bold">
+                    <Button asChild className="rounded-full px-8 bg-primary hover:bg-primary/90 text-primary-foreground font-bold">
+                        <Link href="/login">
                             Sign In
-                        </Button>
-                    </Link>
+                        </Link>
+                    </Button>
                 </div>
             </MainLayout>
         );

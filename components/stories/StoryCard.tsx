@@ -67,19 +67,34 @@ const StoryCardComponent = ({ story, compact = false }: StoryCardProps) => {
                 </div>
             </div >
 
-            <div className="flex-1 space-y-1 min-w-0">
+            <div className="flex-1 space-y-0.5 min-w-0">
                 {/* Author Info & Meta */}
-                <div className="flex items-center gap-1 text-sm sm:text-[15px]">
-                    <Link
-                        href={`/profile/${story.author?.username || ''}`}
-                        className="font-bold text-foreground hover:underline transition-colors decoration-primary/50 truncate"
-                        onClick={(e) => e.stopPropagation()}
+                <div className="flex items-start justify-between gap-2 text-sm sm:text-[15px]">
+                    <div className="flex flex-col min-w-0">
+                        <div className="flex items-center gap-1">
+                            <Link
+                                href={`/profile/${story.author?.username || ''}`}
+                                className="font-bold text-foreground hover:underline transition-colors decoration-primary/50 truncate"
+                                onClick={(e) => e.stopPropagation()}
+                            >
+                                {story.author?.displayName || 'Anonymous'}
+                            </Link>
+                            <span className="text-muted-foreground text-[11px] sm:text-xs">·</span>
+                            <span className="text-muted-foreground text-[11px] sm:text-xs hover:underline whitespace-nowrap">{timeAgoText}</span>
+                        </div>
+                        <span className="text-muted-foreground text-xs sm:text-[13px] font-normal truncate">@{story.author?.username || 'unknown'}</span>
+                    </div>
+                    <Badge
+                        variant="secondary"
+                        className={cn(
+                            "text-[10px] sm:text-xs px-1.5 sm:px-2 py-0 border shrink-0 mt-0.5",
+                            story.type === 'chapter'
+                                ? "bg-muted text-muted-foreground border-border"
+                                : "bg-primary/10 text-primary border-primary/20 hover:bg-primary/20"
+                        )}
                     >
-                        {story.author?.displayName || 'Anonymous'}
-                    </Link>
-                    <span className="text-muted-foreground font-normal truncate">@{story.author?.username || 'unknown'}</span>
-                    <span className="text-muted-foreground">·</span>
-                    <span className="text-muted-foreground hover:underline whitespace-nowrap">{timeAgoText}</span>
+                        {story.genre}
+                    </Badge>
                 </div>
 
                 {/* Title */}
@@ -93,30 +108,21 @@ const StoryCardComponent = ({ story, compact = false }: StoryCardProps) => {
                 </p>
 
                 {/* Genre Badge & Tags */}
-                <div className="flex flex-wrap gap-1.5 sm:gap-2 pt-1 pb-2">
-                    {story.type === 'chapter' && (
-                        <Badge variant="secondary" className="bg-purple-500/10 text-purple-500 border-purple-500/20 hover:bg-purple-500/20 text-[10px] font-black tracking-widest px-1.5 sm:px-2 py-0 uppercase">
-                            Chapter
-                        </Badge>
-                    )}
-                    <Badge
-                        variant="secondary"
-                        className={cn(
-                            "text-[10px] sm:text-xs px-1.5 sm:px-2 py-0 border",
-                            story.type === 'chapter'
-                                ? "bg-muted text-muted-foreground border-border"
-                                : "bg-primary/10 text-primary border-primary/20 hover:bg-primary/20"
+                {(story.type === 'chapter' || (story.tags && story.tags.length > 0)) && (
+                    <div className="flex flex-wrap gap-1.5 sm:gap-2 pt-0.5 pb-1">
+                        {story.type === 'chapter' && (
+                            <Badge variant="secondary" className="bg-purple-500/10 text-purple-500 border-purple-500/20 hover:bg-purple-500/20 text-[10px] font-black tracking-widest px-1.5 sm:px-2 py-0 uppercase">
+                                Chapter
+                            </Badge>
                         )}
-                    >
-                        {story.genre}
-                    </Badge>
-                    {story.tags?.slice(0, 3).map(tag => (
-                        <span key={tag} className="text-primary hover:underline text-[11px] sm:text-xs">#{tag}</span>
-                    ))}
-                </div>
+                        {story.tags?.slice(0, 3).map(tag => (
+                            <span key={tag} className="text-primary hover:underline text-[11px] sm:text-xs">#{tag}</span>
+                        ))}
+                    </div>
+                )}
 
                 {/* Action Icons - horizontal at bottom */}
-                <div className="flex items-center justify-between w-full sm:max-w-md pt-1 sm:pt-2 text-muted-foreground group/actions">
+                <div className="flex items-center justify-between w-full sm:max-w-md pt-0 text-muted-foreground group/actions">
                     <button
                         className={cn(
                             "flex items-center gap-1.5 sm:gap-2 transition-colors group/heart touch-target",
@@ -125,7 +131,7 @@ const StoryCardComponent = ({ story, compact = false }: StoryCardProps) => {
                         onClick={handleLike}
                     >
                         <div className={cn(
-                            "p-1.5 sm:p-2 rounded-full transition-colors",
+                            "p-1 sm:p-1.5 rounded-full transition-colors",
                             liked ? "bg-red-500/10" : "group-hover/heart:bg-red-500/10"
                         )}>
                             <Heart className={cn("h-4 w-4 sm:h-[18px] sm:w-[18px]", liked && "fill-current")} />
@@ -134,14 +140,14 @@ const StoryCardComponent = ({ story, compact = false }: StoryCardProps) => {
                     </button>
 
                     <button className="flex items-center gap-1.5 sm:gap-2 hover:text-sky-500 transition-colors group/eye touch-target">
-                        <div className="p-1.5 sm:p-2 rounded-full group-hover/eye:bg-sky-500/10 transition-colors">
+                        <div className="p-1 sm:p-1.5 rounded-full group-hover/eye:bg-sky-500/10 transition-colors">
                             <Eye className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
                         </div>
                         <span className="text-xs sm:text-sm">{story.stats.totalReads}</span>
                     </button>
 
                     <button className="flex items-center gap-1.5 sm:gap-2 hover:text-emerald-500 transition-colors group/branch touch-target">
-                        <div className="p-1.5 sm:p-2 rounded-full group-hover/branch:bg-emerald-500/10 transition-colors">
+                        <div className="p-1 sm:p-1.5 rounded-full group-hover/branch:bg-emerald-500/10 transition-colors">
                             <GitBranch className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
                         </div>
                         <span className="text-xs sm:text-sm">{story.stats.totalBranches}</span>
@@ -150,7 +156,7 @@ const StoryCardComponent = ({ story, compact = false }: StoryCardProps) => {
                     <div className="flex items-center gap-0">
                         <button
                             className={cn(
-                                "p-1.5 sm:p-2 rounded-full transition-colors touch-target",
+                                "p-1 sm:p-1.5 rounded-full transition-colors touch-target",
                                 bookmarked
                                     ? "text-amber-500 bg-amber-500/10"
                                     : "hover:bg-primary/10 hover:text-amber-500"
@@ -160,7 +166,7 @@ const StoryCardComponent = ({ story, compact = false }: StoryCardProps) => {
                             <Bookmark className={cn("h-4 w-4 sm:h-[18px] sm:w-[18px]", bookmarked && "fill-current")} />
                         </button>
                         <button
-                            className="p-1.5 sm:p-2 rounded-full hover:bg-primary/10 hover:text-primary transition-colors touch-target"
+                            className="p-1 sm:p-1.5 rounded-full hover:bg-primary/10 hover:text-primary transition-colors touch-target"
                             onClick={handleShare}
                         >
                             <Share2 className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />

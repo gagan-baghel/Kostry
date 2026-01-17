@@ -25,11 +25,11 @@ export default function ContributePage() {
     const router = useRouter();
     const params = useParams();
     const searchParams = useSearchParams();
-    const { user, token } = useAuth();
+    const { user, token, loading: authLoading } = useAuth();
     const storySlug = params.slug as string;
     const fromChapterId = searchParams.get('from');
 
-    const [story, setStory] = useState<{ _id: string, title: string } | null>(null);
+    const [story, setStory] = useState<{ _id: string, title: string, slug?: string } | null>(null);
     const [parentChapter, setParentChapter] = useState<Chapter | null>(null);
     const [loading, setLoading] = useState(true);
     const [submitting, setSubmitting] = useState(false);
@@ -43,7 +43,9 @@ export default function ContributePage() {
 
     useEffect(() => {
         const init = async () => {
-            await Promise.all([fetchStory(), fromChapterId ? fetchParentChapter() : Promise.resolve()]);
+            if (storySlug) {
+                await Promise.all([fetchStory(), fromChapterId ? fetchParentChapter() : Promise.resolve()]);
+            }
             setLoading(false);
         };
         init();
@@ -263,6 +265,17 @@ export default function ContributePage() {
         </div>
     );
 
+    if (authLoading || (loading && !story)) {
+        return (
+            <MainLayout>
+                <div className="flex flex-col items-center justify-center min-h-[60vh] space-y-4">
+                    <div className="h-10 w-10 border-4 border-primary/30 border-t-primary rounded-full animate-spin"></div>
+                    <p className="text-muted-foreground font-medium animate-pulse">Loading story environment...</p>
+                </div>
+            </MainLayout>
+        );
+    }
+
     if (!user) {
         return (
             <MainLayout>
@@ -271,11 +284,11 @@ export default function ContributePage() {
                     <p className="text-muted-foreground max-w-md mx-auto">
                         You need to be logged in to create branches and contribute to stories.
                     </p>
-                    <Link href="/login">
-                        <Button className="bg-primary text-primary-foreground hover:bg-primary/90 font-bold px-8 rounded-full">
+                    <Button asChild className="bg-primary text-primary-foreground hover:bg-primary/90 font-bold px-8 rounded-full" suppressHydrationWarning>
+                        <Link href="/login">
                             Login to Contribute
-                        </Button>
-                    </Link>
+                        </Link>
+                    </Button>
                 </div>
             </MainLayout>
         );

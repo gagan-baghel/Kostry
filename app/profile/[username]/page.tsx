@@ -290,11 +290,11 @@ export default function ProfilePage() {
             <MainLayout>
                 <div className="p-8 text-center space-y-4">
                     <h1 className="text-2xl font-bold text-foreground">User not found</h1>
-                    <Link href="/explore">
-                        <Button variant="outline" className="border-border">
+                    <Button asChild variant="outline" className="border-border">
+                        <Link href="/explore">
                             Explore Stories
-                        </Button>
-                    </Link>
+                        </Link>
+                    </Button>
                 </div>
             </MainLayout>
         );
@@ -341,11 +341,11 @@ export default function ProfilePage() {
                         </div>
                         <div className="pb-4">
                             {isOwnProfile ? (
-                                <Link href="/settings/profile">
-                                    <Button variant="outline" className="rounded-full font-bold border-border hover:bg-card">
+                                <Button asChild variant="outline" className="rounded-full font-bold border-border hover:bg-card">
+                                    <Link href="/settings/profile">
                                         Edit profile
-                                    </Button>
-                                </Link>
+                                    </Link>
+                                </Button>
                             ) : (
                                 <Button
                                     onClick={handleFollow}
