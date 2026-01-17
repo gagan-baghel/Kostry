@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import mongoose from 'mongoose';
 import { getAuthUser } from '@/lib/middleware/auth';
 import connectDB from '@/lib/mongodb';
 import User from '@/lib/models/User';
@@ -7,66 +8,114 @@ export async function POST(
     request: NextRequest,
     context: { params: Promise<{ username: string }> }
 ) {
+    await connectDB();
+
+    const session = await mongoose.startSession();
+    session.startTransaction();
+
     try {
-        await connectDB();
         const currentUser = await getAuthUser(request);
 
         if (!currentUser) {
+            await session.abortTransaction();
             return NextResponse.json(
                 { error: 'Not authenticated' },
                 { status: 401 }
             );
         }
 
-        const params = await context.params;
-        const targetUsername = params.username;
-        const targetUser = await User.findOne({ username: targetUsername });
+        const { username: targetUsername } = await context.params;
+
+        const targetUser = await User.findOne(
+            { username: targetUsername },
+            null,
+            { session }
+        );
 
         if (!targetUser) {
+            await session.abortTransaction();
             return NextResponse.json(
                 { error: 'User not found' },
                 { status: 404 }
             );
         }
 
-        if (currentUser._id.toString() === targetUser._id.toString()) {
+        if (currentUser._id.equals(targetUser._id)) {
+            await session.abortTransaction();
             return NextResponse.json(
                 { error: 'Cannot follow yourself' },
                 { status: 400 }
             );
         }
 
-        // Use .some() with toString() for robust ObjectId comparison
-        const isFollowing = currentUser.following.some(id => id.toString() === targetUser._id.toString());
+        /**
+         * 🔒 ATOMIC FOLLOW CHECK
+         * MongoDB decides follow vs unfollow
+         */
+        const followResult = await User.updateOne(
+            {
+                _id: currentUser._id,
+                following: { $ne: targetUser._id }
+            },
+            {
+                $addToSet: { following: targetUser._id }
+            },
+            { session }
+        );
 
-        if (isFollowing) {
-            // Unfollow
-            currentUser.following = currentUser.following.filter(id => id.toString() !== targetUser._id.toString());
-            targetUser.followers = targetUser.followers.filter(id => id.toString() !== currentUser._id.toString());
+        let isFollowing: boolean;
+
+        if (followResult.modifiedCount === 1) {
+            // ✅ FOLLOW
+            isFollowing = true;
+
+            await User.updateOne(
+                { _id: targetUser._id },
+                {
+                    $addToSet: { followers: currentUser._id },
+                    $push: {
+                        notifications: {
+                            type: 'follow',
+                            from: currentUser._id,
+                            read: false,
+                            createdAt: new Date()
+                        }
+                    }
+                },
+                { session }
+            );
         } else {
-            // Follow
-            // Prevent duplicates (though .some above handles the toggle logic, strictly safe)
-            currentUser.following.push(targetUser._id.toString());
-            targetUser.followers.push(currentUser._id.toString());
+            // ✅ UNFOLLOW
+            isFollowing = false;
 
-            // Add notification
-            targetUser.notifications.push({
-                type: 'follow',
-                from: currentUser._id.toString(),
-                read: false,
-                createdAt: new Date()
-            });
+            await User.updateOne(
+                { _id: currentUser._id },
+                { $pull: { following: targetUser._id } },
+                { session }
+            );
+
+            await User.updateOne(
+                { _id: targetUser._id },
+                { $pull: { followers: currentUser._id } },
+                { session }
+            );
         }
 
-        await currentUser.save();
-        await targetUser.save();
+        await session.commitTransaction();
+        session.endSession();
+
+        const updatedTargetUser = await User.findById(targetUser._id)
+            .select('followers');
 
         return NextResponse.json({
-            isFollowing: !isFollowing,
-            followersCount: targetUser.followers.length
+            isFollowing,
+            followersCount: updatedTargetUser?.followers.length || 0
         });
 
-    } catch (error: any) {
+    } catch (error) {
+        await session.abortTransaction();
+        session.endSession();
+
         console.error('Follow error:', error);
         return NextResponse.json(
             { error: 'Failed to update follow status' },

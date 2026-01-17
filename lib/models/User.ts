@@ -1,4 +1,4 @@
-import mongoose, { Schema, Document, Model } from 'mongoose';
+import mongoose, { Schema, Document, Model, Types } from 'mongoose';
 
 export interface IUser extends Document {
     username: string;
@@ -12,11 +12,11 @@ export interface IUser extends Document {
     website?: string;
     role: 'reader' | 'writer' | 'moderator' | 'admin';
     achievements: string[];
-    followers: string[];
-    following: string[];
+    followers: Types.ObjectId[];
+    following: Types.ObjectId[];
     notifications: {
         type: 'follow';
-        from: string;
+        from: Types.ObjectId;
         read: boolean;
         createdAt: Date;
     }[];
