@@ -358,12 +358,6 @@ export default function StoryPage() {
                                 Chapters
                             </h2>
                             <div className="flex gap-1 sm:gap-2">
-                                <Link href={`/stories/${story.slug || story._id}/tree`} className="hidden sm:block">
-                                    <Button variant="ghost" size="sm" className="text-muted-foreground hover:bg-card gap-1.5 font-bold h-8 rounded-full px-4 text-xs">
-                                        <GitBranch className="h-3.5 w-3.5" />
-                                        Visual Tree
-                                    </Button>
-                                </Link>
                                 <Link href={`/stories/${story.slug || story._id}/universe`}>
                                     <Button variant="ghost" size="sm" className="text-primary hover:bg-primary/10 gap-1 sm:gap-1.5 font-bold h-7 sm:h-8 rounded-full px-2 sm:px-4 text-[10px] sm:text-xs">
                                         <GitBranch className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
