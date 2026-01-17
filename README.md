@@ -1209,3 +1209,48 @@ The application follows a clear hierarchy designed for exploration:
 This source code and idea are proprietary.
 No permission is granted to use, copy, modify, or distribute
 this code or any part of it without explicit written consent.
+
+---
+
+## 📍 Application Pages & Routes
+
+All accessible pages in the Kostry application with their complete URLs and file system paths.
+
+### **Core Pages**
+1. **[Home/Feed](http://localhost:3000/)** → `app/page.tsx`
+2. **[Explore](http://localhost:3000/explore)** → `app/explore/page.tsx`
+3. **[Create Story](http://localhost:3000/create)** → `app/create/page.tsx`
+4. **[Bookmarks](http://localhost:3000/bookmarks)** → `app/bookmarks/page.tsx`
+5. **[Notifications](http://localhost:3000/notifications)** → `app/notifications/page.tsx`
+
+### **User Profile & Settings**
+6. **[User Profile](http://localhost:3000/profile/[username])** → `app/profile/[username]/page.tsx`
+   - Example: `http://localhost:3000/profile/GAGAN%20BAGHEL`
+7. **[Profile Settings](http://localhost:3000/settings/profile)** → `app/settings/profile/page.tsx`
+
+### **Dashboard**
+8. **[Merge Requests](http://localhost:3000/dashboard/merge-requests)** → `app/dashboard/merge-requests/page.tsx`
+
+### **Story Pages** *(Dynamic Routes)*
+9. **[Story Detail](http://localhost:3000/stories/[slug])** → `app/stories/[slug]/page.tsx`
+   - Example: `http://localhost:3000/stories/john-wick-what-remains`
+10. **[Chapter Reader](http://localhost:3000/stories/[slug]/chapters/[chapterSlug])** → `app/stories/[slug]/chapters/[chapterSlug]/page.tsx`
+    - Example: `http://localhost:3000/stories/john-wick-what-remains/chapters/john-wick-what-remains-i-dont-write-to-be-remembered`
+11. **[Contribute to Story](http://localhost:3000/stories/[slug]/contribute)** → `app/stories/[slug]/contribute/page.tsx`
+    - Example: `http://localhost:3000/stories/john-wick-what-remains/contribute`
+12. **[Story Universe](http://localhost:3000/stories/[slug]/universe)** → `app/stories/[slug]/universe/page.tsx`
+    - Example: `http://localhost:3000/stories/john-wick-what-remains/universe`
+
+### **Static/Legal Pages**
+13. **[Privacy Policy](http://localhost:3000/privacy)** → `app/privacy/page.tsx`
+14. **[Terms of Service](http://localhost:3000/terms)** → `app/terms/page.tsx`
+
+### **Authentication Pages** *(Redirect to home when authenticated)*
+15. **[Login](http://localhost:3000/login)** → `app/login/page.tsx`
+16. **[Signup](http://localhost:3000/signup)** → `app/signup/page.tsx`
+
+**Total: 16 accessible routes**
+
+
+
+----------------------------------------------------
