@@ -6,24 +6,7 @@ import { StoryCardSkeleton } from '@/components/skeletons/StoryCardSkeleton';
 
 import { useAuth } from '@/lib/contexts/AuthContext';
 
-interface Story {
-    _id: string;
-    title: string;
-    description: string;
-    genre: string;
-    tags?: string[];
-    author: {
-        username: string;
-        displayName: string;
-    };
-    stats: {
-        totalChapters: number;
-        totalBranches: number;
-        totalReads: number;
-        totalLikes: number;
-    };
-    createdAt: string;
-}
+import { Story } from '@/lib/types';
 
 interface StoryListProps {
     filter?: 'trending' | 'new' | 'popular' | 'following';

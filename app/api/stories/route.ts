@@ -39,10 +39,12 @@ export async function GET(request: NextRequest) {
             query.$text = { $search: search };
         }
 
+        // Check authentication for following feed and engagement status
+        const user = await getAuthUser(request);
+
         // Special handling for "following" sort/filter
         const sort = searchParams.get('sort');
         if (sort === 'following') {
-            const user = await getAuthUser(request);
             if (user) {
                 const User = (await import('@/lib/models/User')).default;
                 // Get fresh user data including following list
@@ -50,29 +52,52 @@ export async function GET(request: NextRequest) {
                 if (currentUser && currentUser.following && currentUser.following.length > 0) {
                     query.author = { $in: currentUser.following };
                 } else {
-                    // If user follows no one, return no stories (or could return empty array immediately)
-                    // Setting a query that will likely match nothing if we want to be strict,
-                    // or just let it return generic stories if we want a fallback. 
-                    // Standard "Following" feed behavior is empty if following no one.
-                    // A trick to return empty result:
                     query._id = { $exists: false };
                 }
             } else {
-                // return 401? Or just empty? StoryList handles errors.
-                // Let's return empty to be safe nicely
                 query._id = { $exists: false };
             }
         }
 
-        // Get stories with author populated
-        const stories = await Story.find(query)
-            .populate('author', 'username displayName avatar')
-            .sort({ createdAt: -1 })
-            .skip(skip)
-            .limit(limit)
-            .lean();
+        // PERFORMANCE: Run queries in parallel
+        const [stories, total] = await Promise.all([
+            Story.find(query)
+                .populate('author', 'username displayName avatar')
+                .sort({ createdAt: -1 })
+                .skip(skip)
+                .limit(limit)
+                .lean(),
+            Story.countDocuments(query)
+        ]);
 
-        const total = await Story.countDocuments(query);
+        // PERFORMANCE: Batch check engagement status if user is logged in
+        if (user && stories.length > 0) {
+            const storyIds = stories.map(s => s._id);
+            const Like = (await import('@/lib/models/Like')).default;
+            const Bookmark = (await import('@/lib/models/Bookmark')).default;
+
+            const [userLikes, userBookmarks] = await Promise.all([
+                Like.find({
+                    user: user._id,
+                    targetType: 'story',
+                    target: { $in: storyIds }
+                }).select('target').lean(),
+                Bookmark.find({
+                    user: user._id,
+                    targetType: 'Story', // Note: Bookmark model uses capitalized 'Story'
+                    target: { $in: storyIds }
+                }).select('target').lean()
+            ]);
+
+            const likedStoryIds = new Set(userLikes.map((like: any) => like.target.toString()));
+            const bookmarkedStoryIds = new Set(userBookmarks.map((bookmark: any) => bookmark.target.toString()));
+
+            // Attach status to stories
+            stories.forEach((story: any) => {
+                story.isLiked = likedStoryIds.has(story._id.toString());
+                story.isBookmarked = bookmarkedStoryIds.has(story._id.toString());
+            });
+        }
 
         return NextResponse.json({
             stories,

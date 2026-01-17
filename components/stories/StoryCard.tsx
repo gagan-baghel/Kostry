@@ -26,6 +26,10 @@ const StoryCardComponent = ({ story, compact = false }: StoryCardProps) => {
         targetType: 'story',
         targetId: story._id,
         initialLikeCount: story.stats.totalLikes,
+        initialLiked: story.isLiked,
+        initialBookmarked: story.isBookmarked,
+        // If we have initial status from API, skip separate fetch
+        skipInitialFetch: story.isLiked !== undefined
     });
 
     // PERFORMANCE: Memoize timeAgo computation to avoid recalculating on every render

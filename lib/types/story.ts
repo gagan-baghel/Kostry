@@ -32,6 +32,8 @@ export interface Story {
     stats: StoryStats;
     createdAt: string;
     updatedAt: string;
+    isLiked?: boolean;
+    isBookmarked?: boolean;
 }
 
 /** Story data shape for StoryCard component */
@@ -47,6 +49,8 @@ export interface StoryCardData {
     createdAt: string;
     /** Used to distinguish chapter cards in mixed feeds */
     type?: 'story' | 'chapter';
+    isLiked?: boolean;
+    isBookmarked?: boolean;
 }
 
 /** Props for StoryCard component */
