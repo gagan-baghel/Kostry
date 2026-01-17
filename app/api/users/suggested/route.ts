@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import User from '@/lib/models/User';
 import { getAuthUser } from '@/lib/middleware/auth';
+import mongoose from 'mongoose';
 
 export async function GET(req: NextRequest) {
     try {
@@ -11,10 +12,19 @@ export async function GET(req: NextRequest) {
         const currentUser = await getAuthUser(req);
         const currentUserId = currentUser?._id?.toString();
 
-        // Build query to exclude current user
+        // Build query to exclude current user and people they already follow
         const query: any = {};
-        if (currentUserId) {
-            query._id = { $ne: currentUserId };
+        const excludedUserIds: any[] = [];
+        if (currentUser && currentUserId) {
+            excludedUserIds.push(new mongoose.Types.ObjectId(currentUserId));
+            if (currentUser.following && currentUser.following.length > 0) {
+                // Ensure all IDs are ObjectIDs
+                const followingIds = currentUser.following.map((id: any) =>
+                    typeof id === 'string' ? new mongoose.Types.ObjectId(id) : id
+                );
+                excludedUserIds.push(...followingIds);
+            }
+            query._id = { $nin: excludedUserIds };
         }
 
         // Get random suggested users (limit to 3 for the sidebar)
