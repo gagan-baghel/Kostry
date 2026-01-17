@@ -36,13 +36,7 @@ export async function GET(request: NextRequest) {
         }
 
         if (search) {
-            // Use regex for flexible case-insensitive search across multiple fields
-            const searchRegex = new RegExp(search, 'i');
-            query.$or = [
-                { title: searchRegex },
-                { description: searchRegex },
-                { tags: searchRegex }
-            ];
+            query.$text = { $search: search };
         }
 
         // Special handling for "following" sort/filter

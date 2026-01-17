@@ -18,7 +18,6 @@ export default function SignupPage() {
     const [displayName, setDisplayName] = useState('');
     const [password, setPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
-    const [age, setAge] = useState('');
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
 
@@ -45,7 +44,7 @@ export default function SignupPage() {
         setLoading(true);
 
         try {
-            await signup(username, email, password, displayName, age ? parseInt(age) : undefined);
+            await signup(username, email, password, displayName);
             router.push('/');
         } catch (err: any) {
             setError(err.message || 'Failed to create account. Please try again.');
@@ -128,19 +127,6 @@ export default function SignupPage() {
                                     value={confirmPassword}
                                     onChange={(e) => setConfirmPassword(e.target.value)}
                                     required
-                                    className="bg-background border-border h-10 rounded-xl px-4"
-                                />
-                            </div>
-                            <div className="space-y-1.5">
-                                <Label htmlFor="age" className="text-sm font-bold text-foreground">Age (Optional)</Label>
-                                <Input
-                                    id="age"
-                                    type="number"
-                                    placeholder="18"
-                                    value={age}
-                                    onChange={(e) => setAge(e.target.value)}
-                                    min={13}
-                                    max={120}
                                     className="bg-background border-border h-10 rounded-xl px-4"
                                 />
                             </div>

@@ -1,15 +1,8 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/contexts/AuthContext';
-import {
-    useLikeStore,
-    useLikeState,
-    useLikeActions,
-    createTargetKey,
-    type TargetKey
-} from '@/lib/stores/useLikeStore';
 
 /** Target type for engagement actions */
 export type EngagementTarget = 'story' | 'chapter';
@@ -33,18 +26,9 @@ export interface UseEngagementReturn {
     handleShare: (e?: React.MouseEvent) => Promise<void>;
 }
 
-/** Debounce delay in milliseconds */
-const DEBOUNCE_DELAY = 300;
-
 /**
  * Centralized hook for engagement actions (like, bookmark, share)
- * 
- * Features:
- * - Zustand global state for cross-view synchronization
- * - 300ms debouncing to collapse rapid clicks
- * - Request locking to prevent race conditions
- * - Idempotent API calls (explicit set, not toggle)
- * - Backend reconciliation (server is always source of truth)
+ * Supports both story and chapter targets with optimistic updates and rollback
  */
 export function useEngagement({
     targetType,
@@ -54,141 +38,66 @@ export function useEngagement({
     const router = useRouter();
     const { user, token } = useAuth();
 
-    // Zustand state and actions
-    const targetKey = createTargetKey(targetType, targetId);
-    const likeState = useLikeState(targetType, targetId);
-    const {
-        initializeLike,
-        optimisticLike,
-        optimisticUnlike,
-        syncFromBackend,
-        isLocked,
-        lock,
-        unlock,
-        rollback,
-    } = useLikeActions();
-
-    // Local state for bookmark (not using global store for now)
+    const [liked, setLiked] = useState(false);
     const [bookmarked, setBookmarked] = useState(false);
+    const [likeCount, setLikeCount] = useState(initialLikeCount);
     const [loading, setLoading] = useState(true);
-
-    // Debounce state
-    const debounceTimer = useRef<NodeJS.Timeout | null>(null);
-    const pendingLikeState = useRef<boolean | null>(null);
 
     // Build the query param based on target type
     const targetParam = useMemo(() => {
         return targetType === 'story' ? `storyId=${targetId}` : `chapterId=${targetId}`;
     }, [targetType, targetId]);
 
-    // Initialize like state from server on mount
-    useEffect(() => {
-        const initializeState = async () => {
-            if (!targetId) {
-                setLoading(false);
-                return;
-            }
-
-            // Initialize from initialLikeCount if no cached state
-            if (!likeState) {
-                initializeLike(targetKey, false, initialLikeCount);
-            }
-
-            // Fetch current state from server if authenticated
-            if (token) {
-                try {
-                    const response = await fetch(`/api/likes/check?${targetParam}`, {
-                        headers: { Authorization: `Bearer ${token}` },
-                    });
-                    if (response.ok) {
-                        const data = await response.json();
-                        syncFromBackend(targetKey, data.liked, data.likeCount);
-                    }
-                } catch (error) {
-                    console.error('Failed to check like status:', error);
-                }
-            }
-
-            setLoading(false);
-        };
-
-        initializeState();
-    }, [targetId, token, targetParam, targetKey, likeState, initializeLike, syncFromBackend, initialLikeCount]);
-
-    // Check bookmark status on mount
-    useEffect(() => {
-        const checkBookmarkStatus = async () => {
-            if (!targetId || !token) return;
-            try {
-                const response = await fetch(`/api/bookmarks/check?${targetParam}`, {
-                    headers: { Authorization: `Bearer ${token}` },
-                });
-                if (response.ok) {
-                    const data = await response.json();
-                    setBookmarked(data.bookmarked);
-                }
-            } catch (error) {
-                console.error('Failed to check bookmark status:', error);
-            }
-        };
-
-        if (user && token) {
-            checkBookmarkStatus();
-        }
-    }, [targetId, user, token, targetParam]);
-
-    /**
-     * Execute the debounced API call
-     * Uses the idempotent PUT endpoint with explicit liked state
-     */
-    const executeLikeRequest = useCallback(async (targetLikedState: boolean) => {
-        if (!token || isLocked(targetKey)) return;
-
-        // Store previous state for rollback
-        const previousState = likeState;
-
-        lock(targetKey);
-
+    // Check like status on mount
+    const checkLikeStatus = useCallback(async () => {
+        if (!targetId || !token) return;
         try {
-            const response = await fetch('/api/likes/set', {
-                method: 'PUT',
-                headers: {
-                    'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`,
-                },
-                body: JSON.stringify({
-                    targetType,
-                    targetId,
-                    liked: targetLikedState,
-                }),
+            const response = await fetch(`/api/likes/check?${targetParam}`, {
+                headers: { Authorization: `Bearer ${token}` },
             });
-
             if (response.ok) {
                 const data = await response.json();
-                // Backend response ALWAYS overrides client state
-                syncFromBackend(targetKey, data.liked, data.likeCount);
-            } else {
-                // Rollback on error
-                if (previousState) {
-                    rollback(targetKey, previousState.liked, previousState.likeCount);
-                }
+                setLiked(data.liked);
             }
         } catch (error) {
-            console.error('Failed to set like:', error);
-            // Rollback on error
-            if (previousState) {
-                rollback(targetKey, previousState.liked, previousState.likeCount);
-            }
-        } finally {
-            unlock(targetKey);
-            pendingLikeState.current = null;
+            console.error('Failed to check like status:', error);
         }
-    }, [token, targetKey, targetType, targetId, likeState, isLocked, lock, unlock, syncFromBackend, rollback]);
+    }, [targetId, token, targetParam]);
 
-    /**
-     * Handle like action with debouncing
-     * Rapid clicks are collapsed into single intent
-     */
+    // Check bookmark status on mount
+    const checkBookmarkStatus = useCallback(async () => {
+        if (!targetId || !token) return;
+        try {
+            const response = await fetch(`/api/bookmarks/check?${targetParam}`, {
+                headers: { Authorization: `Bearer ${token}` },
+            });
+            if (response.ok) {
+                const data = await response.json();
+                setBookmarked(data.bookmarked);
+            }
+        } catch (error) {
+            console.error('Failed to check bookmark status:', error);
+        }
+    }, [targetId, token, targetParam]);
+
+    // Fetch initial status
+    useEffect(() => {
+        const fetchStatus = async () => {
+            if (targetId && user && token) {
+                setLoading(true);
+                await Promise.all([checkLikeStatus(), checkBookmarkStatus()]);
+            }
+            setLoading(false);
+        };
+        fetchStatus();
+    }, [targetId, user, token, checkLikeStatus, checkBookmarkStatus]);
+
+    // Update like count when initial value changes
+    useEffect(() => {
+        setLikeCount(initialLikeCount);
+    }, [initialLikeCount]);
+
+    // Handle like action with optimistic update
     const handleLike = useCallback(async (e?: React.MouseEvent) => {
         e?.stopPropagation();
 
@@ -198,37 +107,43 @@ export function useEngagement({
             return;
         }
 
-        // Prevent action if locked (request in-flight)
-        if (isLocked(targetKey)) {
-            return;
-        }
+        // Optimistic update
+        const previousLiked = liked;
+        const previousCount = likeCount;
 
-        // Determine target state (toggle from current)
-        const currentLiked = likeState?.liked ?? false;
-        const targetLikedState = !currentLiked;
+        setLiked(!previousLiked);
+        setLikeCount(Math.max(0, previousLiked ? likeCount - 1 : likeCount + 1));
 
-        // Optimistic update immediately
-        if (targetLikedState) {
-            optimisticLike(targetKey);
-        } else {
-            optimisticUnlike(targetKey);
-        }
+        try {
+            const body = targetType === 'story'
+                ? { storyId: targetId }
+                : { chapterId: targetId };
 
-        // Track pending state for debounce
-        pendingLikeState.current = targetLikedState;
+            const response = await fetch('/api/likes', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${token}`,
+                },
+                body: JSON.stringify(body),
+            });
 
-        // Clear existing debounce timer
-        if (debounceTimer.current) {
-            clearTimeout(debounceTimer.current);
-        }
-
-        // Set new debounce timer
-        debounceTimer.current = setTimeout(() => {
-            if (pendingLikeState.current !== null) {
-                executeLikeRequest(pendingLikeState.current);
+            if (response.ok) {
+                const data = await response.json();
+                setLiked(data.liked);
+                // Don't update likeCount from response to avoid UI jitter
+            } else {
+                // Rollback on error
+                setLiked(previousLiked);
+                setLikeCount(previousCount);
             }
-        }, DEBOUNCE_DELAY);
-    }, [user, token, router, targetKey, likeState, isLocked, optimisticLike, optimisticUnlike, executeLikeRequest]);
+        } catch (error) {
+            console.error('Failed to toggle like:', error);
+            // Rollback on error
+            setLiked(previousLiked);
+            setLikeCount(previousCount);
+        }
+    }, [user, token, router, liked, likeCount, targetType, targetId]);
 
     // Handle bookmark action
     const handleBookmark = useCallback(async (e?: React.MouseEvent) => {
@@ -296,19 +211,10 @@ export function useEngagement({
         }
     }, []);
 
-    // Cleanup debounce timer on unmount
-    useEffect(() => {
-        return () => {
-            if (debounceTimer.current) {
-                clearTimeout(debounceTimer.current);
-            }
-        };
-    }, []);
-
     return {
-        liked: likeState?.liked ?? false,
+        liked,
         bookmarked,
-        likeCount: likeState?.likeCount ?? initialLikeCount,
+        likeCount,
         loading,
         handleLike,
         handleBookmark,
