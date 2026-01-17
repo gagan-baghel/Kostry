@@ -8,11 +8,14 @@ import { useAuth } from '@/lib/contexts/AuthContext';
 export type EngagementTarget = 'story' | 'chapter';
 
 /** Props for the useEngagement hook */
+/** Props for the useEngagement hook */
 export interface UseEngagementProps {
     targetType: EngagementTarget;
     targetId: string;
     /** Initial like count (for optimistic updates) */
     initialLikeCount?: number;
+    initialLiked?: boolean;
+    initialBookmarked?: boolean;
 }
 
 /** Return type for the useEngagement hook */
@@ -34,14 +37,17 @@ export function useEngagement({
     targetType,
     targetId,
     initialLikeCount = 0,
-}: UseEngagementProps): UseEngagementReturn {
+    initialLiked = false,
+    initialBookmarked = false,
+    skipInitialFetch = false,
+}: UseEngagementProps & { skipInitialFetch?: boolean }): UseEngagementReturn {
     const router = useRouter();
     const { user, token } = useAuth();
 
-    const [liked, setLiked] = useState(false);
-    const [bookmarked, setBookmarked] = useState(false);
+    const [liked, setLiked] = useState(initialLiked);
+    const [bookmarked, setBookmarked] = useState(initialBookmarked);
     const [likeCount, setLikeCount] = useState(initialLikeCount);
-    const [loading, setLoading] = useState(true);
+    const [loading, setLoading] = useState(!skipInitialFetch);
 
     // Build the query param based on target type
     const targetParam = useMemo(() => {
@@ -80,22 +86,32 @@ export function useEngagement({
         }
     }, [targetId, token, targetParam]);
 
-    // Fetch initial status
+    // Fetch initial status only if not skipped
     useEffect(() => {
         const fetchStatus = async () => {
-            if (targetId && user && token) {
+            if (!skipInitialFetch && targetId && user && token) {
                 setLoading(true);
                 await Promise.all([checkLikeStatus(), checkBookmarkStatus()]);
+                setLoading(false);
+            } else if (skipInitialFetch) {
+                setLoading(false);
             }
-            setLoading(false);
         };
         fetchStatus();
-    }, [targetId, user, token, checkLikeStatus, checkBookmarkStatus]);
+    }, [targetId, user, token, checkLikeStatus, checkBookmarkStatus, skipInitialFetch]);
 
-    // Update like count when initial value changes
+    // Update state when initial values change
     useEffect(() => {
         setLikeCount(initialLikeCount);
     }, [initialLikeCount]);
+
+    useEffect(() => {
+        setLiked(initialLiked);
+    }, [initialLiked]);
+
+    useEffect(() => {
+        setBookmarked(initialBookmarked);
+    }, [initialBookmarked]);
 
     // Handle like action with optimistic update
     const handleLike = useCallback(async (e?: React.MouseEvent) => {
