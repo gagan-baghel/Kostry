@@ -9,7 +9,7 @@ import { ArrowLeft, Eye } from 'lucide-react';
 import Link from 'next/link';
 import { NavigationBottomSheet } from './NavigationBottomSheet';
 import { NavigationFAB } from './NavigationFAB';
-import { ChapterMobileActions } from './ChapterMobileActions';
+import { ChapterActions } from './ChapterActions';
 
 interface ChapterContentProps {
     chapter: any;
@@ -153,7 +153,7 @@ export function ChapterContent({
 
                 {/* Mobile Actions (Inline) */}
                 {stats && actions && (
-                    <ChapterMobileActions stats={stats} actions={actions} />
+                    <ChapterActions variant="mobile" stats={stats} actions={actions} />
                 )}
 
                 {/* Comments Section */}
