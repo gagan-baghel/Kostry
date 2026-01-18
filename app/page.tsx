@@ -1,23 +1,9 @@
-import dynamic from 'next/dynamic';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { cookies } from 'next/headers';
-
-// PERFORMANCE: Dynamic import for client-side interactive content
-const HomeContent = dynamic(() => import('@/components/home/HomeContent').then(m => ({ default: m.HomeContent })), {
-    ssr: true,
-    loading: () => (
-        <div className="p-4">
-            <div className="animate-pulse space-y-4">
-                <div className="h-8 bg-muted rounded w-1/3" />
-                <div className="h-32 bg-muted rounded" />
-                <div className="h-32 bg-muted rounded" />
-            </div>
-        </div>
-    )
-});
+import { HomeContent } from '@/components/home/HomeContent';
 
 export default async function HomePage() {
     // Check if user is logged in (server-side)
