@@ -15,6 +15,7 @@ const geistSans = Geist({
     subsets: ["latin"],
     display: 'swap',
     preload: true,
+    adjustFontFallback: true,
 });
 
 const geistMono = Geist_Mono({
@@ -22,6 +23,7 @@ const geistMono = Geist_Mono({
     subsets: ["latin"],
     display: 'swap',
     preload: true,
+    adjustFontFallback: true,
 });
 
 export const metadata: Metadata = {
@@ -46,9 +48,10 @@ export default function RootLayout({
                 <AppProviders>
                     {children}
                 </AppProviders>
-                <PerformanceOptimizations />
-                <Analytics />
             </body>
+            {/* PERFORMANCE: Load non-critical scripts after body to prevent render blocking */}
+            <PerformanceOptimizations />
+            <Analytics />
         </html>
     )
 }

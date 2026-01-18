@@ -27,7 +27,11 @@ const nextConfig = {
     // PERFORMANCE: Additional optimizations for CSS and build performance
     optimizeCss: true,
     webpackBuildWorker: true,
+    // PERFORMANCE: Aggressive optimizations for Speed Index
+    optimizeServerReact: true,
   },
+  // PERFORMANCE: Turbopack handles bundle splitting automatically
+  turbopack: {},
 }
 
 export default nextConfig

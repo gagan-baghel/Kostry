@@ -141,6 +141,16 @@
     contain-intrinsic-size: auto 500px;
   }
 
+  /* PERFORMANCE: Critical above-the-fold optimizations */
+  header {
+    min-height: 60px;
+  }
+
+  .hero-section {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 400px;
+  }
+
   /* Smooth scrolling animations */
   .smooth-scroll {
     scroll-behavior: smooth;
