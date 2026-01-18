@@ -93,12 +93,13 @@ export function useEngagement({
                 setLoading(true);
                 await Promise.all([checkLikeStatus(), checkBookmarkStatus()]);
                 setLoading(false);
-            } else if (skipInitialFetch) {
+            } else {
+                // If skipping fetch, set loading to false immediately
                 setLoading(false);
             }
         };
         fetchStatus();
-    }, [targetId, user, token, checkLikeStatus, checkBookmarkStatus, skipInitialFetch]);
+    }, [targetId, user, token, skipInitialFetch]);
 
     // Update state when initial values change
     useEffect(() => {
