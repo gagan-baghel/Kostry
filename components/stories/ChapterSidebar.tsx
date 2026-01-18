@@ -1,20 +1,12 @@
 'use client';
 
-import { Link } from 'lucide-react';
-// Wait, Link is imported from next/link usually, but lucide-react has a Link icon too. 
-// I should be careful. 
 import NextLink from 'next/link';
 import { Button } from '@/components/ui/button';
 import {
     GitBranch,
     ArrowLeft,
-    Heart,
-    MessageCircle,
-    Bookmark,
-    Share2,
-    Type,
-    Flag
 } from 'lucide-react';
+import { ChapterActions } from './ChapterActions';
 
 interface ChapterSidebarProps {
     storyId: string;
@@ -38,29 +30,16 @@ export function ChapterSidebar({ storyId, chapter, branches, user, actions, stat
     return (
         <div className="sticky top-4 space-y-6 pb-20">
             {/* Desktop Actions Panel */}
-            <div className="bg-white/[0.02] backdrop-blur-sm border border-white/5 rounded-2xl p-4 flex justify-between items-center">
-                <div className="flex gap-2">
-                    <ActionButton
-                        icon={Heart}
-                        label={(chapter.stats?.likes || 0).toString()}
-                        active={stats.liked}
-                        onClick={actions.handleLike}
-                    />
-                    <ActionButton
-                        icon={MessageCircle}
-                        label={(chapter.stats?.comments || 0).toString()}
-                        onClick={() => document.getElementById('comments')?.scrollIntoView({ behavior: 'smooth' })}
-                    />
-                </div>
-                <div className="flex gap-2">
-                    <ActionButton
-                        icon={Bookmark}
-                        active={stats.bookmarked}
-                        onClick={actions.handleBookmark}
-                    />
-                    <ActionButton icon={Share2} onClick={actions.handleShare} />
-                </div>
-            </div>
+            <ChapterActions
+                variant="desktop"
+                stats={{
+                    likes: chapter.stats?.likes || 0,
+                    comments: chapter.stats?.comments || 0,
+                    liked: stats.liked,
+                    bookmarked: stats.bookmarked
+                }}
+                actions={actions}
+            />
 
             {/* Navigation Block */}
             <div className="bg-white/[0.02] backdrop-blur-sm border border-white/5 rounded-2xl p-6">
@@ -165,24 +144,5 @@ export function ChapterSidebar({ storyId, chapter, branches, user, actions, stat
                 </div>
             </div>
         </div>
-    );
-}
-
-function ActionButton({ icon: Icon, label, active, onClick }: { icon: any, label?: string, active?: boolean, onClick?: () => void }) {
-    return (
-        <button
-            onClick={onClick}
-            className={`
-                h-10 w-10 flex items-center justify-center rounded-full transition-all duration-300 group relative
-                ${active ? 'text-amber-500 bg-amber-500/10' : 'text-white/40 hover:text-white hover:bg-white/10'}
-            `}
-        >
-            <Icon className={`h-5 w-5 ${active ? 'fill-current' : ''}`} />
-            {label && (
-                <span className="absolute left-12 bg-black border border-white/10 px-2 py-1 rounded text-xs text-white opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap z-50 pointer-events-none">
-                    {label}
-                </span>
-            )}
-        </button>
     );
 }
