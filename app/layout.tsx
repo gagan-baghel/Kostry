@@ -1,22 +1,23 @@
 import type { Metadata, Viewport } from 'next'
 import { Geist, Geist_Mono } from 'next/font/google'
 import { Analytics } from '@vercel/analytics/next'
-import { AuthProvider } from '@/lib/contexts/AuthContext'
-import { FollowProvider } from '@/lib/contexts/FollowContext'
-import { MobileMenuProvider } from '@/components/layout/MobileMenu'
-import { ErrorBoundary } from '@/components/ErrorBoundary'
-import { QueryProvider } from '@/components/providers/QueryProvider'
+import { AppProviders } from '@/components/providers/AppProviders'
+import { PerformanceOptimizations } from '@/components/PerformanceOptimizations'
 import { appMetadata, themeMetadata } from '@/lib/theme/branding'
 import './globals.css'
 
 const geistSans = Geist({
     variable: "--font-geist-sans",
     subsets: ["latin"],
+    display: 'swap',
+    preload: true,
 });
 
 const geistMono = Geist_Mono({
     variable: "--font-geist-mono",
     subsets: ["latin"],
+    display: 'swap',
+    preload: true,
 });
 
 export const metadata: Metadata = {
@@ -38,17 +39,10 @@ export default function RootLayout({
     return (
         <html lang="en" className="dark" style={{ colorScheme: 'dark' }} suppressHydrationWarning>
             <body className={`${geistSans.variable} ${geistMono.variable} font-sans antialiased bg-background text-foreground`} suppressHydrationWarning>
-                <ErrorBoundary>
-                    <QueryProvider>
-                        <AuthProvider>
-                            <FollowProvider>
-                                <MobileMenuProvider>
-                                    {children}
-                                </MobileMenuProvider>
-                            </FollowProvider>
-                        </AuthProvider>
-                    </QueryProvider>
-                </ErrorBoundary>
+                <AppProviders>
+                    {children}
+                </AppProviders>
+                <PerformanceOptimizations />
                 <Analytics />
             </body>
         </html>
