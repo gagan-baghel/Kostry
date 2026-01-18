@@ -226,7 +226,7 @@ export function useEngagement({
             try {
                 await navigator.clipboard.writeText(url);
                 // Could show a toast notification here
-            } catch (err) {
+            } catch {
                 // Clipboard API failed (likely on mobile without HTTPS)
                 // Fallback: create a temporary input and copy
                 const input = document.createElement('input');
