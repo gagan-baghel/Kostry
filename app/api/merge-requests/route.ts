@@ -1,3 +1,8 @@
+// File: app/api/merge-requests/route.ts
+// Purpose: Retrieves merge request data for a user, filtered by story, status, or submitter.
+// Working: Authenticates user, builds query based on parameters, populates related fields, and returns formatted results.
+// Used by: Dashboard and merge request management UI.
+
 import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import MergeRequest from '@/lib/models/MergeRequest';

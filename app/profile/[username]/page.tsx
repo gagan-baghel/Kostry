@@ -182,7 +182,7 @@ export default function ProfilePage() {
         });
 
         return unsubscribe;
-    }, [profile, subscribeToFollowChanges]);
+    }, [subscribeToFollowChanges]); // ✅ Removed 'profile' to prevent infinite loop
 
     const fetchProfile = async () => {
         try {
@@ -455,6 +455,7 @@ export default function ProfilePage() {
                 users={modalUsers}
                 loading={modalLoading}
             />
+
         </MainLayout>
     );
 }

@@ -1,3 +1,8 @@
+// File: app/api/users/[username]/route.ts
+// Purpose: Retrieves a user's profile and activity stats.
+// Working: Finds the user by username or ID, gathers their stories, chapters, and social stats, and determines follow status.
+// Used by: Frontend user profile pages to display user information and engagement metrics.
+
 import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import User from '@/lib/models/User';

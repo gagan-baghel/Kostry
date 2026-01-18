@@ -1,3 +1,8 @@
+// File: app/api/likes/route.ts
+// Purpose: Handles creating and deleting likes for chapters or stories, and updates like counts.
+// Working: Validates authentication, toggles like status, updates stats on Like/Unlike, and returns status.
+// Used by: Frontend like button components to like/unlike content.
+
 import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import Like from '@/lib/models/Like';

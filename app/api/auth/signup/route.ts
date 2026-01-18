@@ -1,3 +1,8 @@
+// File: app/api/auth/signup/route.ts
+// Purpose: Registers a new user and returns authentication token.
+// Working: Validates input, checks for existing user, hashes password, creates user, generates JWT.
+// Used by: Signup form component on the frontend.
+
 import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import User from '@/lib/models/User';

@@ -1,3 +1,8 @@
+// File: app/api/likes/check/route.ts
+// Purpose: Checks if a user has liked a specific chapter or story.
+// Working: Retrieves the authenticated user, validates query params, and queries the Like model.
+// Used by: Frontend components that need like status (e.g., Like button).
+
 import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import Like from '@/lib/models/Like';

@@ -1,3 +1,8 @@
+// File: app/api/users/suggested/route.ts
+// Purpose: Provides a list of suggested users for the current user to follow.
+// Working: Excludes the current user and users they already follow, then returns a random sample of three users.
+// Used by: Frontend sidebar to show user suggestions for following.
+
 import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import User from '@/lib/models/User';

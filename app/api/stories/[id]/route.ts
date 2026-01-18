@@ -1,3 +1,8 @@
+// File: app/api/stories/[id]/route.ts
+// Purpose: Retrieves a specific story and its first chapter.
+// Working: Finds the story by ID or slug, populates author info, fetches the first chapter, and returns both.
+// Used by: Frontend story detail page to display story metadata and initial chapter.
+
 import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import Story from '@/lib/models/Story';

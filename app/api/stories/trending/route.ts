@@ -1,3 +1,8 @@
+// File: app/api/stories/trending/route.ts
+// Purpose: Returns the top trending stories based on likes, chapters, and recency.
+// Working: Queries published stories, sorts by totalLikes, totalChapters, and creation date, limits to 4.
+// Used by: Frontend trending section on the homepage.
+
 import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import Story from '@/lib/models/Story';

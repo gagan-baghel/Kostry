@@ -1,3 +1,8 @@
+// File: app/api/auth/login/route.ts
+// Purpose: Handles user login and returns authentication token.
+// Working: Validates credentials, checks password, generates JWT token.
+// Used by: Login form component on the frontend.
+
 import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import User from '@/lib/models/User';

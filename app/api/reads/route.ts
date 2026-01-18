@@ -1,3 +1,8 @@
+// File: app/api/reads/route.ts
+// Purpose: Tracks reads for stories or chapters, incrementing read counters.
+// Working: Validates input, updates read count on the target (story or chapter) and returns the new count.
+// Used by: Frontend read tracking to record when a user reads a story or chapter.
+
 import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import Story from '@/lib/models/Story';

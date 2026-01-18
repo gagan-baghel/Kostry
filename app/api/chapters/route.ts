@@ -1,3 +1,8 @@
+// File: app/api/chapters/route.ts
+// Purpose: Handles creating new chapters, including validation, merge requests, and fan‑fiction branching.
+// Working: Validates input, checks permissions, creates Chapter 1 or subsequent chapters, optionally creates merge requests, and updates story stats.
+// Used by: Frontend chapter creation forms and APIs for submitting new chapters.
+
 import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import Chapter from '@/lib/models/Chapter';

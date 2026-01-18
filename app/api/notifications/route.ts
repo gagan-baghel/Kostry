@@ -1,3 +1,8 @@
+// File: app/api/notifications/route.ts
+// Purpose: Retrieves and clears user notifications.
+// Working: GET returns populated notifications for the authenticated user; DELETE clears all notifications.
+// Used by: Notification UI components to display and manage user alerts.
+
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthUser } from '@/lib/middleware/auth';
 import connectDB from '@/lib/mongodb';
