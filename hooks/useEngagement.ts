@@ -222,8 +222,22 @@ export function useEngagement({
                 }
             }
         } else {
-            // Fallback to clipboard
-            await navigator.clipboard.writeText(url);
+            // Fallback to clipboard with proper error handling
+            try {
+                await navigator.clipboard.writeText(url);
+                // Could show a toast notification here
+            } catch (err) {
+                // Clipboard API failed (likely on mobile without HTTPS)
+                // Fallback: create a temporary input and copy
+                const input = document.createElement('input');
+                input.value = url;
+                input.style.position = 'fixed';
+                input.style.opacity = '0';
+                document.body.appendChild(input);
+                input.select();
+                document.execCommand('copy');
+                document.body.removeChild(input);
+            }
         }
     }, []);
 

@@ -158,27 +158,26 @@ const StoryCardComponent = ({ story, compact = false }: StoryCardProps) => {
                         <span className="text-xs sm:text-sm">{story.stats.totalBranches}</span>
                     </button>
 
-                    <div className="flex items-center gap-0">
-                        <button
-                            className={cn(
-                                "p-1 sm:p-1.5 rounded-full transition-colors touch-target",
-                                bookmarked
-                                    ? "text-amber-500 bg-amber-500/10"
-                                    : "hover:bg-primary/10 hover:text-amber-500"
-                            )}
-                            onClick={handleBookmark}
-                            aria-label={bookmarked ? "Remove bookmark" : "Bookmark story"}
-                        >
-                            <Bookmark className={cn("h-4 w-4 sm:h-[18px] sm:w-[18px]", bookmarked && "fill-current")} />
-                        </button>
-                        <button
-                            className="p-1 sm:p-1.5 rounded-full hover:bg-primary/10 hover:text-primary transition-colors touch-target"
-                            onClick={handleShare}
-                            aria-label="Share story"
-                        >
-                            <Share2 className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
-                        </button>
-                    </div>
+                    <button
+                        className={cn(
+                            "p-1 sm:p-1.5 rounded-full transition-colors touch-target flex items-center justify-center",
+                            bookmarked
+                                ? "text-amber-500 bg-amber-500/10"
+                                : "hover:bg-primary/10 hover:text-amber-500"
+                        )}
+                        onClick={handleBookmark}
+                        aria-label={bookmarked ? "Remove bookmark" : "Bookmark story"}
+                    >
+                        <Bookmark className={cn("h-4 w-4 sm:h-[18px] sm:w-[18px]", bookmarked && "fill-current")} />
+                    </button>
+
+                    <button
+                        className="p-1 sm:p-1.5 rounded-full hover:bg-primary/10 hover:text-primary transition-colors touch-target flex items-center justify-center"
+                        onClick={handleShare}
+                        aria-label="Share story"
+                    >
+                        <Share2 className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
+                    </button>
                 </div>
             </div>
         </div >
