@@ -1,3 +1,8 @@
+// File: app/api/stories/route.ts
+// Purpose: Provides GET for listing stories with pagination, filters, and engagement status; POST for creating a new story.
+// Working: Handles query params, authentication, builds query, fetches stories with author info, and attaches like/bookmark status for logged-in users.
+// Used by: Frontend story feed and story creation pages.
+
 import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import Story from '@/lib/models/Story';

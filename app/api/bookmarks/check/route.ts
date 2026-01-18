@@ -1,3 +1,8 @@
+// File: app/api/bookmarks/check/route.ts
+// Purpose: Checks if a user has bookmarked a specific chapter or story.
+// Working: Retrieves the authenticated user, validates query params, resolves story slug if needed, and queries the Bookmark model.
+// Used by: Frontend components that need bookmark status (e.g., Bookmark button).
+
 import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import Bookmark from '@/lib/models/Bookmark';

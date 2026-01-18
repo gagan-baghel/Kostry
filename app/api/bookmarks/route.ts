@@ -1,3 +1,8 @@
+// File: app/api/bookmarks/route.ts
+// Purpose: Handles creating, deleting, and fetching user bookmarks for chapters or stories.
+// Working: Provides POST to toggle bookmark, DELETE to remove, and GET to list all bookmarks for the authenticated user.
+// Used by: Frontend components that display bookmark status and list user's saved items.
+
 import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import Bookmark from '@/lib/models/Bookmark';

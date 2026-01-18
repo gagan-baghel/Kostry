@@ -1,3 +1,8 @@
+// File: app/api/comments/route.ts
+// Purpose: Provides GET to fetch comments for a target and POST to create a new comment.
+// Working: Retrieves query parameters, validates, fetches comments with author info, or creates a comment after auth.
+// Used by: Frontend comment sections on stories and chapters.
+
 import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import Comment from '@/lib/models/Comment';

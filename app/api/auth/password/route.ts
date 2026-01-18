@@ -1,3 +1,8 @@
+// File: app/api/auth/password/route.ts
+// Purpose: Allows authenticated users to change their password.
+// Working: Validates current password, hashes new password, and updates user record.
+// Used by: User settings page where password change is performed.
+
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthUser } from '@/lib/middleware/auth';
 import User from '@/lib/models/User';

@@ -1,3 +1,8 @@
+// File: app/api/auth/me/route.ts
+// Purpose: Returns the authenticated user's profile information.
+// Working: Retrieves user from auth middleware and returns user data.
+// Used by: Frontend components that need current user info (e.g., profile page).
+
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthUser } from '@/lib/middleware/auth';
 

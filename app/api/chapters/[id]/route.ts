@@ -1,3 +1,8 @@
+// File: app/api/chapters/[id]/route.ts
+// Purpose: Retrieves a specific chapter and its child chapters, including like status.
+// Working: Finds the chapter by ID or slug, populates author and related data, fetches child chapters, and checks if the current user liked it.
+// Used by: Frontend chapter view page to display chapter details and navigation.
+
 import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import Chapter from '@/lib/models/Chapter';
