@@ -1,10 +1,13 @@
 'use client';
 
 import React from 'react';
+import dynamic from 'next/dynamic';
 import { SidebarLeft } from './SidebarLeft';
 import { SidebarRight } from './SidebarRight';
-import { MobileBottomNav } from './MobileBottomNav';
-import { MobileMenu } from './MobileMenu';
+
+// PERFORMANCE: Dynamic imports for mobile-only components to reduce bundle for desktop users
+const MobileBottomNav = dynamic(() => import('./MobileBottomNav').then(m => ({ default: m.MobileBottomNav })), { ssr: false });
+const MobileMenu = dynamic(() => import('./MobileMenu').then(m => ({ default: m.MobileMenu })), { ssr: false });
 
 interface MainLayoutProps {
     children: React.ReactNode;

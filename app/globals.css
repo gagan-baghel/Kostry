@@ -136,6 +136,9 @@
   /* Serif font for story body text */
   .story-text {
     @apply font-serif leading-relaxed;
+    /* PERFORMANCE: content-visibility improves rendering by allowing browser to skip rendering off-screen content */
+    content-visibility: auto;
+    contain-intrinsic-size: auto 500px;
   }
 
   /* Smooth scrolling animations */

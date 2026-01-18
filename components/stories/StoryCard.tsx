@@ -133,6 +133,7 @@ const StoryCardComponent = ({ story, compact = false }: StoryCardProps) => {
                             liked ? "text-red-500" : "hover:text-red-500"
                         )}
                         onClick={handleLike}
+                        aria-label={liked ? "Unlike story" : "Like story"}
                     >
                         <div className={cn(
                             "p-1 sm:p-1.5 rounded-full transition-colors",
@@ -143,14 +144,14 @@ const StoryCardComponent = ({ story, compact = false }: StoryCardProps) => {
                         <span className="text-xs sm:text-sm">{likeCount}</span>
                     </button>
 
-                    <button className="flex items-center gap-1.5 sm:gap-2 hover:text-sky-500 transition-colors group/eye touch-target">
+                    <button className="flex items-center gap-1.5 sm:gap-2 hover:text-sky-500 transition-colors group/eye touch-target" aria-label="View story reads">
                         <div className="p-1 sm:p-1.5 rounded-full group-hover/eye:bg-sky-500/10 transition-colors">
                             <Eye className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
                         </div>
                         <span className="text-xs sm:text-sm">{story.stats.totalReads}</span>
                     </button>
 
-                    <button className="flex items-center gap-1.5 sm:gap-2 hover:text-emerald-500 transition-colors group/branch touch-target">
+                    <button className="flex items-center gap-1.5 sm:gap-2 hover:text-emerald-500 transition-colors group/branch touch-target" aria-label="View story branches">
                         <div className="p-1 sm:p-1.5 rounded-full group-hover/branch:bg-emerald-500/10 transition-colors">
                             <GitBranch className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
                         </div>
@@ -166,12 +167,14 @@ const StoryCardComponent = ({ story, compact = false }: StoryCardProps) => {
                                     : "hover:bg-primary/10 hover:text-amber-500"
                             )}
                             onClick={handleBookmark}
+                            aria-label={bookmarked ? "Remove bookmark" : "Bookmark story"}
                         >
                             <Bookmark className={cn("h-4 w-4 sm:h-[18px] sm:w-[18px]", bookmarked && "fill-current")} />
                         </button>
                         <button
                             className="p-1 sm:p-1.5 rounded-full hover:bg-primary/10 hover:text-primary transition-colors touch-target"
                             onClick={handleShare}
+                            aria-label="Share story"
                         >
                             <Share2 className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
                         </button>

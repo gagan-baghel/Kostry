@@ -10,7 +10,6 @@ const nextConfig = {
     imageSizes: [16, 32, 48, 64, 96, 128, 256, 384],
   },
   // Performance optimizations
-  swcMinify: true,
   compiler: {
     removeConsole: process.env.NODE_ENV === 'production' ? {
       exclude: ['error', 'warn'],
@@ -25,6 +24,9 @@ const nextConfig = {
       '@radix-ui/react-avatar',
       '@radix-ui/react-tabs',
     ],
+    // PERFORMANCE: Additional optimizations for CSS and build performance
+    optimizeCss: true,
+    webpackBuildWorker: true,
   },
 }
 
