@@ -1,17 +1,17 @@
 'use client';
 
 import { Badge } from '@/components/ui/badge';
-import { BookOpen, GitBranch, Heart, Eye, Bookmark, Share2 } from 'lucide-react';
+import { GitBranch, Heart, Eye, Bookmark, Share2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import React, { useCallback, useMemo } from 'react';
 import { useEngagement } from '@/hooks/useEngagement';
-import type { StoryCardData, StoryCardProps } from '@/lib/types';
+import type { StoryCardProps } from '@/lib/types';
 
 // PERFORMANCE: Wrap in React.memo to prevent re-renders when props haven't changed
 // This is critical for list performance - prevents all cards from re-rendering when one changes
-const StoryCardComponent = ({ story, compact = false }: StoryCardProps) => {
+const StoryCardComponent = ({ story }: StoryCardProps) => {
     const router = useRouter();
 
     // Use centralized engagement hook
