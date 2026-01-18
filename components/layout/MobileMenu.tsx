@@ -84,7 +84,7 @@ export function MobileMenu() {
     const [searchQuery, setSearchQuery] = useState('');
     const pathname = usePathname();
     const router = useRouter();
-    const { user, logout } = useAuth();
+    const { user, logout, loading } = useAuth();
 
     // Close menu when route changes
     useEffect(() => {
@@ -135,7 +135,9 @@ export function MobileMenu() {
         }
     ], []);
 
-    if (!isOpen) return null;
+    // Prevent flash of unauthenticated content while loading
+    // For mobile menu, we just hide it during loading since it's typically opened on-demand
+    if (!isOpen || loading) return null;
 
     return (
         <div

@@ -31,7 +31,7 @@ import { cn } from '@/lib/utils';
 export const SidebarLeft = React.memo(function SidebarLeft() {
     const pathname = usePathname();
     const router = useRouter();
-    const { user, logout } = useAuth();
+    const { user, logout, loading } = useAuth();
 
     // PERFORMANCE: Memoize navItems to prevent recreation on every render
     const navItems = useMemo(() => [
@@ -50,6 +50,31 @@ export const SidebarLeft = React.memo(function SidebarLeft() {
         if (item.guestOnly && user) return false;
         return true;
     }), [navItems, user]);
+
+    // Show skeleton while loading to prevent flash of unauthenticated content
+    if (loading) {
+        return (
+            <aside className="w-full flex flex-col h-screen sticky top-0 py-4 px-2 lg:px-4 border-r border-border overflow-y-auto scrollbar-hide">
+                {/* Logo Skeleton */}
+                <div className="mb-6 px-4">
+                    <div className="flex items-center gap-2">
+                        <div className="h-8 w-8 rounded-full bg-muted/50 animate-pulse" />
+                        <div className="h-6 w-24 rounded bg-muted/50 animate-pulse hidden xl:block" />
+                    </div>
+                </div>
+
+                {/* Nav Items Skeleton */}
+                <nav className="flex-1 space-y-1">
+                    {[1, 2, 3, 4, 5].map((i) => (
+                        <div key={i} className="flex items-center gap-4 px-4 py-3">
+                            <div className="h-6 w-6 rounded-full bg-muted/50 animate-pulse" />
+                            <div className="h-5 w-20 rounded bg-muted/50 animate-pulse hidden xl:block" />
+                        </div>
+                    ))}
+                </nav>
+            </aside>
+        );
+    }
 
     return (
         <aside className="w-full flex flex-col h-screen sticky top-0 py-4 px-2 lg:px-4 border-r border-border overflow-y-auto scrollbar-hide">

@@ -41,7 +41,14 @@ export async function GET(request: NextRequest) {
         }
 
         if (search) {
-            query.$text = { $search: search };
+            // Safe search with regex
+            const escapedSearch = search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const searchRegex = new RegExp(escapedSearch, 'i');
+
+            query.$or = [
+                { title: { $regex: searchRegex } },
+                { description: { $regex: searchRegex } }
+            ];
         }
 
         // Check authentication for following feed and engagement status
