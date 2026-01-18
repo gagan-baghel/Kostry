@@ -25,11 +25,11 @@ const StoryCardComponent = ({ story }: StoryCardProps) => {
     } = useEngagement({
         targetType: 'story',
         targetId: story._id,
-        initialLikeCount: story.stats.totalLikes,
-        initialLiked: story.isLiked,
-        initialBookmarked: story.isBookmarked,
-        // If we have initial status from API, skip separate fetch
-        skipInitialFetch: story.isLiked !== undefined
+        initialLikeCount: story.stats?.totalLikes ?? 0,
+        initialLiked: story.isLiked ?? false,
+        initialBookmarked: story.isBookmarked ?? false,
+        // Only skip fetch if we have complete engagement data from API
+        skipInitialFetch: story.isLiked !== undefined && story.isBookmarked !== undefined
     });
 
     // PERFORMANCE: Memoize timeAgo computation to avoid recalculating on every render

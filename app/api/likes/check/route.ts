@@ -7,7 +7,6 @@ import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import Like from '@/lib/models/Like';
 import { getAuthUser } from '@/lib/middleware/auth';
-import mongoose from 'mongoose';
 
 export async function GET(request: NextRequest) {
     try {
@@ -29,20 +28,16 @@ export async function GET(request: NextRequest) {
             );
         }
 
+
         const targetType = chapterId ? 'chapter' : 'story';
         const targetId = chapterId || storyId;
 
-        const query = {
+        // Optimized query - use simple equality checks
+        const like = await Like.findOne({
             user: user._id,
-            $or: [
-                { targetType, target: targetId },
-                ...(chapterId ? [{ chapter: chapterId }] : [])
-            ]
-        };
-
-        const like = await Like.findOne(query);
-
-        return NextResponse.json({ liked: !!like });
+            targetType,
+            target: targetId
+        }).lean();
 
         return NextResponse.json({ liked: !!like });
     } catch (error: any) {

@@ -49,11 +49,12 @@ export async function GET(request: NextRequest) {
             }
         }
 
+
         const bookmark = await Bookmark.findOne({
             user: user._id,
             targetType,
             target: resolvedTargetId,
-        });
+        }).lean();
 
         return NextResponse.json({ bookmarked: !!bookmark });
     } catch (error: any) {
