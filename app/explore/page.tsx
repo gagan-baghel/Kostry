@@ -149,7 +149,7 @@ export default function ExplorePage() {
                                 className={
                                     selectedGenre === genre
                                         ? 'bg-foreground text-background hover:bg-foreground/90 rounded-full border-none text-xs sm:text-sm h-7 sm:h-8 px-3 sm:px-4 whitespace-nowrap'
-                                        : 'bg-transparent text-foreground border-border hover:bg-card rounded-full text-xs sm:text-sm h-7 sm:h-8 px-3 sm:px-4 whitespace-nowrap'
+                                        : 'bg-transparent text-foreground border-border hover:!bg-white hover:!text-black hover:!border-white rounded-full text-xs sm:text-sm h-7 sm:h-8 px-3 sm:px-4 whitespace-nowrap transition-colors'
                                 }
                             >
                                 {genre}
