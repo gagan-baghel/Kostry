@@ -1,5 +1,4 @@
 import { Skeleton } from '@/components/ui/skeleton';
-import { cn } from '@/lib/utils';
 
 interface StoryCardSkeletonProps {
     count?: number;
@@ -11,7 +10,7 @@ export function StoryCardSkeleton({ count = 1 }: StoryCardSkeletonProps) {
             {Array.from({ length: count }).map((_, index) => (
                 <div
                     key={index}
-                    className="flex gap-3 sm:gap-4 p-3 sm:p-4 border-b border-border"
+                    className="flex gap-3 sm:gap-4 p-3 sm:p-4 border-b border-border min-h-[180px] sm:min-h-[200px]"
                 >
                     {/* Avatar */}
                     <div className="shrink-0">

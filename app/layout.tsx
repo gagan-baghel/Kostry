@@ -1,10 +1,14 @@
 import type { Metadata, Viewport } from 'next'
 import { Geist, Geist_Mono } from 'next/font/google'
-import { Analytics } from '@vercel/analytics/next'
+import dynamic from 'next/dynamic'
 import { AppProviders } from '@/components/providers/AppProviders'
-import { PerformanceOptimizations } from '@/components/PerformanceOptimizations'
 import { appMetadata, themeMetadata } from '@/lib/theme/branding'
 import './globals.css'
+
+// PERFORMANCE: Dynamic imports for non-critical components to reduce initial bundle size
+// Note: In server components, we can't use ssr: false, but dynamic import still helps with code splitting
+const Analytics = dynamic(() => import('@vercel/analytics/next').then(m => ({ default: m.Analytics })))
+const PerformanceOptimizations = dynamic(() => import('@/components/PerformanceOptimizations').then(m => ({ default: m.PerformanceOptimizations })))
 
 const geistSans = Geist({
     variable: "--font-geist-sans",
