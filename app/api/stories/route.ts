@@ -83,6 +83,9 @@ export async function GET(request: NextRequest) {
         ]);
 
         // PERFORMANCE: Batch check engagement status if user is logged in
+        // This is the SINGLE SOURCE OF TRUTH for feed engagement data.
+        // By batching likes and bookmarks here, we prevent N+1 queries (2N extra requests).
+        // Frontend components MUST use this data and skip individual /api/likes/check calls.
         if (user && stories.length > 0) {
             const storyIds = stories.map(s => s._id);
             const Like = (await import('@/lib/models/Like')).default;
@@ -108,6 +111,13 @@ export async function GET(request: NextRequest) {
             stories.forEach((story: any) => {
                 story.isLiked = likedStoryIds.has(story._id.toString());
                 story.isBookmarked = bookmarkedStoryIds.has(story._id.toString());
+            });
+        } else {
+            // For unauthenticated users, explicitly set engagement fields to false
+            // This prevents undefined values that could trigger client-side fetches
+            stories.forEach((story: any) => {
+                story.isLiked = false;
+                story.isBookmarked = false;
             });
         }
 
