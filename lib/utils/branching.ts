@@ -1,4 +1,4 @@
-import Chapter from '@/lib/models/Chapter';
+import Chapter, { IChapter } from '@/lib/models/Chapter';
 import mongoose from 'mongoose';
 
 /**
@@ -91,17 +91,45 @@ export async function getNextFanfictionBranch(
         branchType: 'fanfiction',
     });
 
-    // Fan-fiction uses letters: "3.A", "3.B", "3.C", etc.
-    const letterIndex = fanfictionChildren.length;
-    const letter = String.fromCharCode(65 + letterIndex); // A, B, C, ...
+    // Fan-fiction uses letters: "3.A", "3.B", "3.C", ... "3.AA", "3.AB"
+    let letterIndex = fanfictionChildren.length;
+    let letter = '';
+    let branchId = '';
+    let chapterNumber = '';
+    let isUnique = false;
 
-    // e.g. Parent "2" -> "3.A"
-    // Parent "2.A" -> "3.A.A"
+    // Retry loop to ensure uniqueness (handling race conditions or legacy data gaps)
+    while (!isUnique) {
+        letter = toBase26(letterIndex);
+        branchId = `${baseChapterNumber}${suffix}.${letter}`;
+        chapterNumber = branchId;
+
+        // Check if this ID already exists
+        const existing = await Chapter.findOne({ story: storyId, branchId });
+        if (!existing) {
+            isUnique = true;
+        } else {
+            letterIndex++;
+        }
+    }
+
     return {
-        chapterNumber: `${baseChapterNumber}${suffix}.${letter}`,
-        branchId: `${baseChapterNumber}${suffix}.${letter}`,
+        chapterNumber,
+        branchId,
         baseChapterNumber,
     };
+}
+
+/**
+ * Convert number to Excel-style column name (0 -> A, 25 -> Z, 26 -> AA)
+ */
+function toBase26(n: number): string {
+    let result = '';
+    while (n >= 0) {
+        result = String.fromCharCode(65 + (n % 26)) + result;
+        n = Math.floor(n / 26) - 1;
+    }
+    return result;
 }
 
 /**
@@ -139,4 +167,37 @@ export async function canManageBranch(
     }
 
     return parentChapter.branchOwner.toString() === userId.toString();
+}
+
+/**
+ * Recursively promote a lineage of non-canonical chapters to canonical.
+ * This ensures that if a story author decides to extend a fan-fiction branch,
+ * the path leading to it becomes part of the official story.
+ */
+export async function promoteLineageToCanonical(
+    startChapterId: mongoose.Types.ObjectId,
+    newOwnerId: mongoose.Types.ObjectId
+): Promise<void> {
+    let currentId: mongoose.Types.ObjectId | null = startChapterId;
+
+    while (currentId) {
+        const chapter: IChapter | null = await Chapter.findById(currentId);
+
+        if (!chapter) break;
+
+        // If we hit a canonical chapter, the rest of the chain up is safe.
+        if (chapter.branchType === 'canonical') {
+            break;
+        }
+
+        // If it's fanfiction or independent, promote it
+        if (['fanfiction', 'independent', 'pending'].includes(chapter.branchType)) {
+            chapter.branchType = 'canonical';
+            chapter.branchOwner = newOwnerId;
+            await chapter.save();
+        }
+
+        // Move to parent
+        currentId = chapter.parentChapter;
+    }
 }

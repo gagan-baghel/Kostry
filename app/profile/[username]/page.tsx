@@ -74,7 +74,7 @@ interface Contribution {
     chapterNumber: string;
     title: string;
     slug?: string;
-    branchType: 'canonical' | 'fanfiction' | 'pending' | 'rejected' | 'independent';
+    branchType: 'canonical' | 'fanfiction' | 'pending' | 'rejected';
     parentChapter?: {
         chapterNumber: string;
         title: string;

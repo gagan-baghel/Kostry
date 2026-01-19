@@ -348,7 +348,7 @@ SCHEMA:
   baseChapterNumber: Number (sequential: 1, 2, 3)   // For ordering
   branchId: String (unique identifier within story)
   parentChapter: ObjectId -> Chapter | null         // Tree structure
-  branchType: 'canonical' | 'fanfiction' | 'pending' | 'rejected' | 'independent'
+  branchType: 'canonical' | 'fanfiction' | 'pending' | 'rejected' ('independent' is legacy alias for fanfiction)
   branchOwner: ObjectId -> User (required)          // Who controls this branch
   
   isLocked: Boolean (default: false)  // Prevents edits
@@ -392,8 +392,13 @@ STATIC METHODS:
   Example: Parent "2" with 2 canonical children → returns "2.3"
 
 - getNextFanfictionBranchId(parentBranchId, storyId):
-  Finds parent chapter, counts fanfiction children, returns "parent.LETTER"
-  Example: Parent "2" with 2 fanfiction children → returns "2.C"
+  Finds parent chapter, counts fanfiction children.
+  Uses Base-26 naming (A..Z, AA..ZZ) for infinite width.
+  Returns "parent.LETTERS" (e.g. "2.AA").
+
+- promoteLineageToCanonical(startChapterId, newOwnerId):
+  Recursively promotes fanfiction lineage to canonical.
+  Ensures extended fan-fiction branches become official history.
 
 VERSIONING LOGIC:
 - Canonical: 2.1, 2.2, 2.3 (numbers)

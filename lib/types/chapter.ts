@@ -6,7 +6,7 @@
 import { Author } from './user';
 
 /** Branch types for chapters */
-export type BranchType = 'canonical' | 'fanfiction' | 'pending' | 'rejected' | 'independent';
+export type BranchType = 'canonical' | 'fanfiction' | 'pending' | 'rejected';
 
 /** Chapter statistics */
 export interface ChapterStats {

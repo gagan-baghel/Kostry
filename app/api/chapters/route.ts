@@ -134,6 +134,13 @@ export async function POST(request: NextRequest) {
                 chapterSlug = `${chapterSlug}-${Date.now()}`;
             }
 
+            // AUTO-PROMOTION: If extending a non-canonical chapter, promote the lineage
+            // This ensures we don't have canonical chapters floating on non-canonical parents
+            if (parentChapterId) {
+                const { promoteLineageToCanonical } = await import('@/lib/utils/branching');
+                await promoteLineageToCanonical(parentChapterId, user._id);
+            }
+
             // Create canonical chapter (extends main story line)
             const chapter = await Chapter.create({
                 story: storyId,
@@ -242,8 +249,8 @@ export async function POST(request: NextRequest) {
             baseChapterNumber: branchInfo.baseChapterNumber, // e.g., 3
             branchId: branchInfo.branchId, // e.g., "3.A"
             parentChapter: parentChapterId,
-            branchType: 'independent', // Self-published independent fan-fiction
-            branchOwner: user._id, // User owns their independent branch
+            branchType: 'fanfiction', // User-created fan-fiction branch
+            branchOwner: user._id, // User owns their fan-fiction branch
         });
 
         // Lock parent chapter if not already locked
