@@ -120,6 +120,63 @@ export async function POST(request: NextRequest) {
 
         const baseChapterNumber = (parentChapter.baseChapterNumber || (parseInt(parentChapter.chapterNumber) || 0)) + 1;
 
+        // CHECK: Is user the story author?
+        const isStoryAuthor = story.author.toString() === user._id.toString();
+
+        // If user is the story author, add chapter directly to canonical branch
+        if (isStoryAuthor) {
+            const { slugify } = await import('@/lib/utils/slugify');
+            let chapterSlug = `${story.slug || 'story'}-${slugify(title)}`;
+
+            // Basic collision avoidance
+            const existingSlug = await Chapter.findOne({ slug: chapterSlug });
+            if (existingSlug) {
+                chapterSlug = `${chapterSlug}-${Date.now()}`;
+            }
+
+            // Create canonical chapter (extends main story line)
+            const chapter = await Chapter.create({
+                story: storyId,
+                author: user._id,
+                title,
+                slug: chapterSlug,
+                content,
+                chapterNumber: baseChapterNumber.toString(), // Sequential: "2", "3", "4", etc.
+                baseChapterNumber,
+                branchId: baseChapterNumber.toString(), // Canonical branch continues sequence
+                parentChapter: parentChapterId,
+                branchType: 'canonical', // Main story line
+                branchOwner: story.author, // Story author owns canonical branch
+            });
+
+            // Lock parent chapter if not already locked
+            if (!parentChapter.isLocked) {
+                parentChapter.isLocked = true;
+                await parentChapter.save();
+            }
+
+            // Update parent's continuation count
+            parentChapter.stats.continuations += 1;
+            await parentChapter.save();
+
+            // Update story stats
+            story.stats.totalChapters += 1;
+            await story.save();
+
+            const populatedChapter = await Chapter.findById(chapter._id)
+                .populate('author', 'username displayName avatar')
+                .lean();
+
+            return NextResponse.json(
+                {
+                    chapter: populatedChapter,
+                    message: 'Chapter added to canonical story'
+                },
+                { status: 201 }
+            );
+        }
+
+        // For non-authors: existing merge request or fan-fiction logic
         // If submitting for merge (pending approval)
         if (submitForMerge) {
             const { slugify } = await import('@/lib/utils/slugify');
