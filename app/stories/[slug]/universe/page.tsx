@@ -14,7 +14,7 @@ interface Chapter {
     chapterNumber: string;
     title: string;
     slug?: string;
-    branchType: 'canonical' | 'fanfiction' | 'pending' | 'rejected' | 'independent';
+    branchType: 'canonical' | 'fanfiction' | 'pending' | 'rejected';
     author: {
         username: string;
         displayName: string;
@@ -40,7 +40,6 @@ interface UniverseStats {
     total: number;
     canonical: number;
     fanfiction: number;
-    independent: number;
     rejected: number;
     pending: number;
 }
@@ -60,13 +59,7 @@ const BRANCH_TYPE_CONFIG = {
         borderColor: 'border-purple-500/20',
         icon: '★',
     },
-    independent: {
-        label: 'Independent',
-        color: 'text-purple-400',
-        bgColor: 'bg-purple-500/10',
-        borderColor: 'border-purple-500/20',
-        icon: '★',
-    },
+
     rejected: {
         label: 'Rejected',
         color: 'text-red-400',
@@ -331,7 +324,7 @@ export default function StoryUniversePage() {
                                     ✓ Canonical ({stats.canonical})
                                 </button>
                             )}
-                            {(stats.fanfiction + stats.independent) > 0 && (
+                            {stats.fanfiction > 0 && (
                                 <button
                                     onClick={() => setActiveFilter('fanfiction')}
                                     className={cn(
@@ -341,7 +334,7 @@ export default function StoryUniversePage() {
                                             : "bg-card border border-border text-muted-foreground hover:text-foreground"
                                     )}
                                 >
-                                    ★ Fan Fiction ({stats.fanfiction + stats.independent})
+                                    ★ Fan Fiction ({stats.fanfiction})
                                 </button>
                             )}
                             {stats.rejected > 0 && (

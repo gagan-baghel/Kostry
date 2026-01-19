@@ -44,6 +44,8 @@ ok so take example - i am a author and i weote chapter 1 -- now anyone can contr
 28. Each branch (canonical or fan-fiction) forms a linear extension of its parent and can have many alternate children.
 29. There is no merging of chapter content like Git; only acceptance, rejection, branching, and adoption.
 30. The entire story forms a multi-branch tree structure with canonical numeric branches and fan-fiction alphabetic branches.
+31. Implicit Canonical Promotion: If the main author extends a fan-fiction branch (e.g., writes Chapter 3 based on 2.A), the entire lineage (2.A) is automatically adopted as Canonical.
+32. Infinite Branching: Fan-fiction branches are unlimited (A-Z, then AA-ZZ, then AAA...) allowing infinite variations from any chapter.
 
 ——
 
@@ -61,6 +63,7 @@ Branch Identity & Adoption Rules
 1. When a fan-fiction chapter is adopted, only that chapter becomes canon; its previous fan-fiction children remain separate universes.
 2. Adopted fan-fiction chapters are renumbered to the next canonical number (e.g., 2.A → 2.4).
 3. Adopted chapters retain their original creator attribution even after becoming canon.
+4. Automatic Adoption: If the Story Author extends a fan-fiction branch, it is automatically adopted into canon without a formal request process.
 Pending State & Self-Publishing
 1. Contributors may publish expansions even while a merge request is pending, marked “Inspired by Chapter X.”
 2. Self-published inspired chapters become alphabetic fan-fiction branches unless later adopted.

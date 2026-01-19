@@ -34,11 +34,17 @@ export async function GET(
             .sort({ chapterNumber: 1, createdAt: 1 })
             .lean();
 
+        // Sanitize legacy 'independent' branch types to 'fanfiction'
+        allChapters.forEach((ch: any) => {
+            if (ch.branchType === 'independent') {
+                ch.branchType = 'fanfiction';
+            }
+        });
+
         // Group chapters by branch type for statistics
         const groupedByType = {
             canonical: allChapters.filter(ch => ch.branchType === 'canonical'),
             fanfiction: allChapters.filter(ch => ch.branchType === 'fanfiction'),
-            independent: allChapters.filter(ch => ch.branchType === 'independent'),
             rejected: allChapters.filter(ch => ch.branchType === 'rejected'),
             pending: allChapters.filter(ch => ch.branchType === 'pending'),
         };
@@ -47,7 +53,6 @@ export async function GET(
             total: allChapters.length,
             canonical: groupedByType.canonical.length,
             fanfiction: groupedByType.fanfiction.length,
-            independent: groupedByType.independent.length,
             rejected: groupedByType.rejected.length,
             pending: groupedByType.pending.length,
         };

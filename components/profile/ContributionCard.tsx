@@ -7,7 +7,7 @@ interface Contribution {
     chapterNumber: string;
     title: string;
     slug?: string;
-    branchType: 'canonical' | 'fanfiction' | 'pending' | 'rejected' | 'independent';
+    branchType: 'canonical' | 'fanfiction' | 'pending' | 'rejected';
     parentChapter?: {
         chapterNumber: string;
         title: string;
@@ -53,13 +53,7 @@ const BRANCH_TYPE_CONFIG = {
         bgColor: 'bg-purple-500/10',
         borderColor: 'border-purple-500/20',
     },
-    independent: {
-        label: 'Independent',
-        icon: '★',
-        color: 'text-purple-500',
-        bgColor: 'bg-purple-500/10',
-        borderColor: 'border-purple-500/20',
-    },
+
     rejected: {
         label: 'Rejected',
         icon: '✗',

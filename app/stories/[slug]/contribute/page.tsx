@@ -427,7 +427,7 @@ export default function ContributePage() {
                             <p className="text-xs text-muted-foreground text-right">
                                 {submissionType === 'merge'
                                     ? "Your chapter will be sent to the author for approval."
-                                    : "Your chapter will be published instantly as an independent branch."}
+                                    : "Your chapter will be published instantly as a fan-fiction branch."}
                             </p>
                         </div>
                     </form>

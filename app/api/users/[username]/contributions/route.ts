@@ -48,7 +48,7 @@ export async function GET(
                 chapterNumber: chapter.chapterNumber,
                 title: chapter.title,
                 slug: chapter.slug,
-                branchType: chapter.branchType,
+                branchType: (chapter.branchType as string) === 'independent' ? 'fanfiction' : chapter.branchType,
                 parentChapter: chapter.parentChapter,
                 rejectionMetadata: chapter.rejectionMetadata,
                 createdAt: chapter.createdAt,

@@ -10,7 +10,7 @@ export interface IChapter extends Document {
     baseChapterNumber: number; // Sequential number: 1, 2, 3, etc.
     branchId: string;
     parentChapter: mongoose.Types.ObjectId | null;
-    branchType: 'canonical' | 'fanfiction' | 'pending' | 'rejected' | 'independent';
+    branchType: 'canonical' | 'fanfiction' | 'pending' | 'rejected';
     branchOwner: mongoose.Types.ObjectId;
     isLocked: boolean;
     rejectionMetadata?: {
@@ -74,7 +74,7 @@ const ChapterSchema = new Schema<IChapter>(
         },
         branchType: {
             type: String,
-            enum: ['canonical', 'fanfiction', 'pending', 'rejected', 'independent'],
+            enum: ['canonical', 'fanfiction', 'pending', 'rejected'],
             required: true,
         },
         branchOwner: {
@@ -181,7 +181,7 @@ ChapterSchema.statics.getNextFanfictionBranchId = async function (
 
     const fanfictionChildren = await this.find({
         parentChapter: parentChapter._id,
-        branchType: 'fanfiction',
+        branchType: { $in: ['fanfiction', 'independent'] },
     });
 
     const nextLetter = String.fromCharCode(65 + fanfictionChildren.length); // A, B, C, ...

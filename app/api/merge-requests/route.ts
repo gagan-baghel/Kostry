@@ -7,6 +7,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import MergeRequest from '@/lib/models/MergeRequest';
 import Story from '@/lib/models/Story';
+import Chapter from '@/lib/models/Chapter';
 import { getAuthUser } from '@/lib/middleware/auth';
 
 export async function GET(request: NextRequest) {
@@ -37,11 +38,22 @@ export async function GET(request: NextRequest) {
         // If no specific story or submitter is requested, return the user's "Dashboard" view
         // matching either stories they own (Incoming) or requests they sent (Outgoing)
         if (!storyId && !submitter) {
-            // Find stories owned by the user
+            // HYBRID QUERY: Matches both canonical story ownership AND specific branch ownership
+            // 1. Get all stories where user is author (for legacy/canonical support)
             const userStories = await Story.find({ author: user._id }).select('_id');
             const userStoryIds = userStories.map((s: any) => s._id);
 
-            query.story = { $in: userStoryIds }; // Incoming requests only (I am the author)
+            // 2. Get all chapters where user is explicitly set as branchOwner (for fanfiction support)
+            const userChapters = await Chapter.find({ branchOwner: user._id }).select('_id');
+            const userChapterIds = userChapters.map((c: any) => c._id);
+
+            // 3. Combine queries:
+            // either the MR targets a chapter I explicitly own
+            // OR the MR targets a story I own (fallback/canonical default)
+            query.$or = [
+                { targetParent: { $in: userChapterIds } },
+                { story: { $in: userStoryIds } }
+            ];
         }
 
         const mergeRequests = await MergeRequest.find(query)
