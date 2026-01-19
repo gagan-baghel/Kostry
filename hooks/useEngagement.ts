@@ -87,9 +87,19 @@ export function useEngagement({
     }, [targetId, token, targetParam]);
 
     // Fetch initial status only if not skipped
+    // PERFORMANCE FIX: Skip fetch when engagement data is provided from API
+    // This prevents N+1 queries on feed rendering where /api/stories already provides
+    // isLiked and isBookmarked for all stories in a single batched request.
     useEffect(() => {
         const fetchStatus = async () => {
-            if (!skipInitialFetch && targetId && user && token) {
+            // Skip fetch if:
+            // 1. skipInitialFetch is explicitly true, OR
+            // 2. Both initial engagement values are defined (including false)
+            //    This means the data came from /api/stories batch response
+            const hasEngagementData = initialLiked !== undefined && initialBookmarked !== undefined;
+            const shouldSkip = skipInitialFetch || hasEngagementData;
+
+            if (!shouldSkip && targetId && user && token) {
                 setLoading(true);
                 await Promise.all([checkLikeStatus(), checkBookmarkStatus()]);
                 setLoading(false);
@@ -99,7 +109,7 @@ export function useEngagement({
             }
         };
         fetchStatus();
-    }, [targetId, user, token, skipInitialFetch]);
+    }, [targetId, user, token, skipInitialFetch, initialLiked, initialBookmarked]);
 
     // Update state when initial values change
     useEffect(() => {

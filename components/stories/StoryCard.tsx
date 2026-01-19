@@ -15,6 +15,9 @@ const StoryCardComponent = ({ story }: StoryCardProps) => {
     const router = useRouter();
 
     // Use centralized engagement hook
+    // PERFORMANCE: /api/stories provides batched engagement data (isLiked, isBookmarked)
+    // for all stories in a single request. We pass this data as initial values, and the
+    // hook will automatically skip fetching since both values are defined.
     const {
         liked,
         bookmarked,
@@ -28,8 +31,6 @@ const StoryCardComponent = ({ story }: StoryCardProps) => {
         initialLikeCount: story.stats?.totalLikes ?? 0,
         initialLiked: story.isLiked ?? false,
         initialBookmarked: story.isBookmarked ?? false,
-        // Only skip fetch if we have complete engagement data from API
-        skipInitialFetch: story.isLiked !== undefined && story.isBookmarked !== undefined
     });
 
     // PERFORMANCE: Memoize timeAgo computation to avoid recalculating on every render

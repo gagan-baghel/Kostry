@@ -2,6 +2,14 @@
 // Purpose: Checks if a user has bookmarked a specific chapter or story.
 // Working: Retrieves the authenticated user, validates query params, resolves story slug if needed, and queries the Bookmark model.
 // Used by: Frontend components that need bookmark status (e.g., Bookmark button).
+//
+// ⚠️ WARNING: DO NOT USE THIS ENDPOINT FOR FEED RENDERING!
+// This endpoint is ONLY for:
+// - Single-story detail pages
+// - Chapter pages
+// - Interaction hydration outside of feed contexts
+//
+// For feed rendering, use /api/stories which batches engagement data to prevent N+1 queries.
 
 import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
