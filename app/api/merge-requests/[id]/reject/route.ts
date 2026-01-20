@@ -27,7 +27,7 @@ export async function POST(
         try {
             const body = await request.json();
             reviewNotes = body.reviewNotes;
-        } catch (e) {
+        } catch {
             // Body is optional
         }
 
@@ -65,71 +65,101 @@ export async function POST(
             );
         }
 
-        // Get next fan-fiction branch info
-        const { getNextFanfictionBranch } = await import('@/lib/utils/branching');
-        const branchInfo = await getNextFanfictionBranch(mergeRequest.targetParent as mongoose.Types.ObjectId, chapter.story);
+        // Retry loop to handle race conditions in fan-fiction branch assignment
+        const MAX_RETRIES = 3;
+        let retries = 0;
+        let updatedChapter = null;
 
-        // Update chapter to rejected with metadata
-        chapter.chapterNumber = branchInfo.chapterNumber; // e.g., "3.A"
-        chapter.baseChapterNumber = branchInfo.baseChapterNumber; // e.g., 3
-        chapter.branchId = branchInfo.branchId; // e.g., "3.A"
-        chapter.branchType = 'rejected';
-        chapter.rejectionMetadata = {
-            rejectedAt: new Date(),
-            rejectedBy: user._id,
-            reason: reviewNotes || 'Merge request rejected by story author',
-        };
-        // CRITICAL: Contributor becomes owner of their rejected branch
-        chapter.branchOwner = chapter.author;
+        while (retries < MAX_RETRIES && !updatedChapter) {
+            try {
+                // Get next fan-fiction branch info (recalculated on each retry)
+                const { getNextFanfictionBranch } = await import('@/lib/utils/branching');
+                const branchInfo = await getNextFanfictionBranch(
+                    mergeRequest.targetParent as mongoose.Types.ObjectId,
+                    chapter.story
+                );
 
-        // Update slug to be permanent
-        const { slugify } = await import('@/lib/utils/slugify');
-        const story = await (await import('@/lib/models/Story')).default.findById(chapter.story);
-        chapter.slug = `${story?.slug || 'story'}-${slugify(chapter.title)}`;
+                // Update slug to be permanent
+                const { slugify } = await import('@/lib/utils/slugify');
+                const story = await (await import('@/lib/models/Story')).default.findById(chapter.story);
+                const newSlug = `${story?.slug || 'story'}-${slugify(chapter.title)}`;
 
-        await chapter.save();
+                // Update chapter to rejected with metadata
+                chapter.chapterNumber = branchInfo.chapterNumber;
+                chapter.baseChapterNumber = branchInfo.baseChapterNumber;
+                chapter.branchId = branchInfo.branchId;
+                chapter.branchType = 'rejected';
+                chapter.rejectionMetadata = {
+                    rejectedAt: new Date(),
+                    rejectedBy: user._id,
+                    reason: reviewNotes || 'Merge request rejected by story author',
+                };
+                chapter.branchOwner = chapter.author; // Contributor owns their rejected branch
+                chapter.slug = newSlug;
 
-        // Lock parent chapter if not already locked
-        // Lock parent chapter if not already locked
-        if (!parentChapter.isLocked) {
-            parentChapter.isLocked = true;
-            if (parentChapter.baseChapterNumber === undefined) {
-                parentChapter.baseChapterNumber = parseInt(parentChapter.chapterNumber) || 0;
+                await chapter.save();
+                updatedChapter = chapter;
+            } catch (error: unknown) {
+                // MongoDB duplicate key error (race condition)
+                const mongoError = error as { code?: number };
+                if (mongoError.code === 11000 && retries < MAX_RETRIES - 1) {
+                    retries++;
+                    continue;
+                }
+                throw error;
             }
-            await parentChapter.save();
         }
 
-        // Update parent's continuation count
-        parentChapter.stats.continuations += 1;
+        if (!updatedChapter) {
+            return NextResponse.json(
+                { error: 'Failed to reject merge request after retries' },
+                { status: 500 }
+            );
+        }
+
+        // Update parent chapter atomically (lock + increment continuations + backfill)
+        const updateFields: {
+            $inc: { 'stats.continuations': number };
+            $set: { isLocked: boolean; baseChapterNumber?: number };
+        } = {
+            $inc: { 'stats.continuations': 1 },
+            $set: { isLocked: true }
+        };
+
+        // Backfill baseChapterNumber if missing (legacy data)
         if (parentChapter.baseChapterNumber === undefined) {
-            parentChapter.baseChapterNumber = parseInt(parentChapter.chapterNumber) || 0;
+            updateFields.$set.baseChapterNumber = parseInt(parentChapter.chapterNumber) || 0;
         }
-        await parentChapter.save();
 
-        // Update merge request
+        await Chapter.findByIdAndUpdate(mergeRequest.targetParent, updateFields);
+
+        // Update merge request status
         await MergeRequest.findByIdAndUpdate(id, {
             status: 'rejected',
             reviewNotes,
             decidedAt: new Date()
         });
 
-        // Update story stats
+        // Update story stats atomically (increment total chapters and branches)
         await (await import('@/lib/models/Story')).default.findByIdAndUpdate(chapter.story, {
-            $inc: { 'stats.totalBranches': 1 },
+            $inc: {
+                'stats.totalChapters': 1,
+                'stats.totalBranches': 1
+            }
         });
 
         revalidatePath('/dashboard/merge-requests');
 
-        const updatedChapter = await Chapter.findById(chapter._id)
+        const populatedChapter = await Chapter.findById(chapter._id)
             .populate('author', 'username displayName avatar')
             .lean();
 
         return NextResponse.json({
             message: 'Merge request rejected - chapter published as fan-fiction',
-            chapter: updatedChapter,
+            chapter: populatedChapter,
             mergeRequest,
         });
-    } catch (error: any) {
+    } catch (error: unknown) {
         console.error('Reject merge request error:', error);
         return NextResponse.json(
             { error: 'Failed to reject merge request' },

@@ -171,15 +171,40 @@ export async function canManageBranch(
 
 /**
  * Recursively promote a lineage of non-canonical chapters to canonical.
+ * 
  * This ensures that if a story author decides to extend a fan-fiction branch,
  * the path leading to it becomes part of the official story.
+ * 
+ * CRITICAL AUTHORSHIP PRESERVATION POLICY:
+ * - The `author` field is NEVER modified during promotion
+ * - Original contributor credit is permanently preserved
+ * - Only `branchType` (→ canonical) and `branchOwner` (→ story author) are changed
+ * - This ensures contributors receive permanent credit while story author gains canonical control
+ * 
+ * PATH-ONLY PROMOTION:
+ * - Only the direct ancestor lineage is promoted (parent → grandparent → root)
+ * - Sibling branches, cousin branches, and parallel fan-fiction remain unchanged
+ * - No subtree-wide promotion occurs
+ * 
+ * NON-BLOCKING NOTIFICATIONS:
+ * - All promoted contributors receive a system notification
+ * - Notifications are fire-and-forget (promotion never fails due to notification errors)
+ * - Contributors are informed of canon adoption and authorship preservation
+ * 
+ * @param startChapterId - The parent chapter being extended (start of lineage to promote)
+ * @param newOwnerId - The story author's ID (new branch owner for canonical control)
+ * @param storyId - The story ID (for notification context)
  */
 export async function promoteLineageToCanonical(
     startChapterId: mongoose.Types.ObjectId,
-    newOwnerId: mongoose.Types.ObjectId
+    newOwnerId: mongoose.Types.ObjectId,
+    storyId: mongoose.Types.ObjectId
 ): Promise<void> {
     let currentId: mongoose.Types.ObjectId | null = startChapterId;
+    const promotedAuthors = new Set<string>(); // Track unique authors for notifications
+    const promotedChapters: Array<{ id: mongoose.Types.ObjectId; title: string; author: mongoose.Types.ObjectId }> = [];
 
+    // Phase 1: Promote the lineage
     while (currentId) {
         const chapter: IChapter | null = await Chapter.findById(currentId);
 
@@ -190,14 +215,71 @@ export async function promoteLineageToCanonical(
             break;
         }
 
-        // If it's fanfiction or independent, promote it
+        // If it's fanfiction, independent, or pending, promote it
         if (['fanfiction', 'independent', 'pending'].includes(chapter.branchType)) {
+            // CRITICAL: The `author` field is NEVER changed - authorship credit is preserved
+            // Only branchType and branchOwner are modified
             chapter.branchType = 'canonical';
             chapter.branchOwner = newOwnerId;
             await chapter.save();
+
+            // Track this author for notification (if not the story author themselves)
+            if (chapter.author.toString() !== newOwnerId.toString()) {
+                promotedAuthors.add(chapter.author.toString());
+                promotedChapters.push({
+                    id: chapter._id,
+                    title: chapter.title,
+                    author: chapter.author,
+                });
+            }
         }
 
         // Move to parent
         currentId = chapter.parentChapter;
+    }
+
+    // Phase 2: Send non-blocking notifications to promoted contributors
+    if (promotedAuthors.size > 0) {
+        try {
+            const Notification = (await import('@/lib/models/Notification')).default;
+            const Story = (await import('@/lib/models/Story')).default;
+
+            // Get story details for notification context
+            const story = await Story.findById(storyId).select('title slug').lean();
+
+            // Create notifications for each unique author
+            const notifications = Array.from(promotedAuthors).map(authorId => {
+                // Find chapters by this author
+                const authorChapters = promotedChapters.filter(
+                    ch => ch.author.toString() === authorId
+                );
+
+                const chapterTitles = authorChapters.map(ch => `"${ch.title}"`).join(', ');
+                const chapterCount = authorChapters.length;
+                const chapterWord = chapterCount === 1 ? 'chapter' : 'chapters';
+
+                return {
+                    user: new mongoose.Types.ObjectId(authorId),
+                    type: 'chapter_promoted' as const,
+                    title: '🎉 Your Chapter Has Been Adopted Into Canon!',
+                    message: `The story author has extended your ${chapterWord} (${chapterTitles}) in "${story?.title || 'a story'}", promoting it to official canon. Your authorship credit is permanently preserved, and future extensions of this branch will be reviewed by the story author.`,
+                    read: false,
+                    metadata: {
+                        storyId,
+                        promotedBy: newOwnerId,
+                        chapterId: authorChapters[0]?.id, // First chapter for linking
+                    },
+                };
+            });
+
+            // Fire-and-forget: Create notifications without blocking promotion
+            await Notification.insertMany(notifications).catch(err => {
+                console.error('Failed to create promotion notifications (non-blocking):', err);
+                // Intentionally swallow error - promotion should never fail due to notifications
+            });
+        } catch (error) {
+            console.error('Error in notification system (non-blocking):', error);
+            // Intentionally swallow error - promotion should never fail due to notifications
+        }
     }
 }
