@@ -50,74 +50,98 @@ export async function POST(
 
         // Check if user is the branch owner
         if (parentChapter.branchOwner.toString() !== user._id.toString()) {
-            // Debug check for self-own? No, user must be owner.
             return NextResponse.json(
                 { error: 'Only the branch owner can accept merge requests' },
                 { status: 403 }
             );
         }
 
-        // Get next canonical branch info
-        const { getNextCanonicalBranch } = await import('@/lib/utils/branching');
-        const branchInfo = await getNextCanonicalBranch(mergeRequest.targetParent as mongoose.Types.ObjectId, chapter.story);
+        // Retry loop to handle race conditions in canonical branch assignment
+        const MAX_RETRIES = 3;
+        let retries = 0;
+        let updatedChapter = null;
 
-        // Update chapter to canonical
-        chapter.chapterNumber = branchInfo.chapterNumber; // e.g., "3" or "3.1"
-        chapter.baseChapterNumber = branchInfo.baseChapterNumber; // e.g., 3
-        chapter.branchId = branchInfo.branchId; // e.g., "3" or "3.1"
-        chapter.branchType = 'canonical';
-        // CRITICAL: Branch owner remains the parent's owner, NOT the contributor
-        chapter.branchOwner = parentChapter.branchOwner;
+        while (retries < MAX_RETRIES && !updatedChapter) {
+            try {
+                // Get next canonical branch info (recalculated on each retry)
+                const { getNextCanonicalBranch } = await import('@/lib/utils/branching');
+                const branchInfo = await getNextCanonicalBranch(
+                    mergeRequest.targetParent as mongoose.Types.ObjectId,
+                    chapter.story
+                );
 
-        // Update slug to be permanent
-        const { slugify } = await import('@/lib/utils/slugify');
-        const story = await (await import('@/lib/models/Story')).default.findById(chapter.story);
-        chapter.slug = `${story?.slug || 'story'}-${slugify(chapter.title)}`;
+                // Update slug to be permanent
+                const { slugify } = await import('@/lib/utils/slugify');
+                const story = await (await import('@/lib/models/Story')).default.findById(chapter.story);
+                const newSlug = `${story?.slug || 'story'}-${slugify(chapter.title)}`;
 
-        await chapter.save();
+                // Update chapter to canonical (atomic to prevent duplicate branchId)
+                chapter.chapterNumber = branchInfo.chapterNumber;
+                chapter.baseChapterNumber = branchInfo.baseChapterNumber;
+                chapter.branchId = branchInfo.branchId;
+                chapter.branchType = 'canonical';
+                chapter.branchOwner = parentChapter.branchOwner; // Inherit parent's owner
+                chapter.slug = newSlug;
 
-        // Lock parent chapter if not already locked
-        // Lock parent chapter if not already locked
-        if (!parentChapter.isLocked) {
-            parentChapter.isLocked = true;
-            // Backfill legacy data if needed
-            if (parentChapter.baseChapterNumber === undefined) {
-                parentChapter.baseChapterNumber = parseInt(parentChapter.chapterNumber) || 0;
+                await chapter.save();
+                updatedChapter = chapter;
+            } catch (error: unknown) {
+                // MongoDB duplicate key error (race condition)
+                const mongoError = error as { code?: number };
+                if (mongoError.code === 11000 && retries < MAX_RETRIES - 1) {
+                    retries++;
+                    continue;
+                }
+                throw error;
             }
-            await parentChapter.save();
         }
 
-        // Update parent's continuation count
-        // Update parent's continuation count
-        parentChapter.stats.continuations += 1;
+        if (!updatedChapter) {
+            return NextResponse.json(
+                { error: 'Failed to accept merge request after retries' },
+                { status: 500 }
+            );
+        }
+
+        // Update parent chapter atomically (lock + increment continuations + backfill)
+        const updateFields: {
+            $inc: { 'stats.continuations': number };
+            $set: { isLocked: boolean; baseChapterNumber?: number };
+        } = {
+            $inc: { 'stats.continuations': 1 },
+            $set: { isLocked: true }
+        };
+
+        // Backfill baseChapterNumber if missing (legacy data)
         if (parentChapter.baseChapterNumber === undefined) {
-            parentChapter.baseChapterNumber = parseInt(parentChapter.chapterNumber) || 0;
+            updateFields.$set.baseChapterNumber = parseInt(parentChapter.chapterNumber) || 0;
         }
-        await parentChapter.save();
 
-        // Update merge request
+        await Chapter.findByIdAndUpdate(mergeRequest.targetParent, updateFields);
+
+        // Update merge request status
         await MergeRequest.findByIdAndUpdate(id, {
             status: 'accepted',
             decidedAt: new Date()
         });
 
-        // Update story stats
+        // Update story stats atomically (increment total chapters)
         await (await import('@/lib/models/Story')).default.findByIdAndUpdate(chapter.story, {
-            $inc: { 'stats.totalBranches': 1 },
+            $inc: { 'stats.totalChapters': 1 }
         });
 
         revalidatePath('/dashboard/merge-requests');
 
-        const updatedChapter = await Chapter.findById(chapter._id)
+        const populatedChapter = await Chapter.findById(chapter._id)
             .populate('author', 'username displayName avatar')
             .lean();
 
         return NextResponse.json({
             message: 'Merge request accepted',
-            chapter: updatedChapter,
+            chapter: populatedChapter,
             mergeRequest,
         });
-    } catch (error: any) {
+    } catch (error: unknown) {
         console.error('Accept merge request error:', error);
         return NextResponse.json(
             { error: 'Failed to accept merge request' },

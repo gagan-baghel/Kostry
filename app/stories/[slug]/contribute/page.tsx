@@ -29,7 +29,7 @@ export default function ContributePage() {
     const storySlug = params.slug as string;
     const fromChapterId = searchParams.get('from');
 
-    const [story, setStory] = useState<{ _id: string, title: string, slug?: string } | null>(null);
+    const [story, setStory] = useState<{ _id: string, title: string, slug?: string, author: string | { _id: string } } | null>(null);
     const [parentChapter, setParentChapter] = useState<Chapter | null>(null);
     const [loading, setLoading] = useState(true);
     const [submitting, setSubmitting] = useState(false);
@@ -41,6 +41,20 @@ export default function ContributePage() {
         content: '',
     });
 
+    // Determine if user is story author
+    const isStoryAuthor = story?.author
+        ? (typeof story.author === 'string' ? story.author === user?._id : story.author._id === user?._id)
+        : false;
+
+    // Determine submission mode based on parent chapter and user role
+    const submissionMode: 'canonical' | 'fanfiction-only' | 'choice' =
+        isStoryAuthor
+            ? 'canonical'  // Story author always creates canonical
+            : parentChapter?.branchType === 'fanfiction'
+                ? 'fanfiction-only'  // Extending fan-fiction = fan-fiction only
+                : 'choice';  // Non-author extending canonical = choice
+
+
     useEffect(() => {
         const init = async () => {
             if (storySlug) {
@@ -50,6 +64,15 @@ export default function ContributePage() {
         };
         init();
     }, [storySlug, fromChapterId]);
+
+    // Auto-set submission type based on mode
+    useEffect(() => {
+        if (submissionMode === 'canonical') {
+            setSubmissionType('merge');  // Story author creates canonical
+        } else if (submissionMode === 'fanfiction-only') {
+            setSubmissionType('fanfiction');  // Extending fan-fiction
+        }
+    }, [submissionMode]);
 
     const fetchStory = async () => {
         try {
@@ -169,70 +192,106 @@ export default function ContributePage() {
     // Right Sidebar Content
     const rightSidebar = (
         <div className="sticky top-20 p-4 space-y-6">
-            {/* Submission Type Card */}
-            <div className="p-5 rounded-2xl border border-border bg-card">
-                <h3 className="font-bold text-[15px] text-foreground mb-4 flex items-center gap-2">
-                    <FileText className="h-4 w-4 text-primary" />
-                    Submission Type
-                </h3>
-                <div className="space-y-3">
-                    {/* Merge Option */}
-                    <div
-                        onClick={() => setSubmissionType('merge')}
-                        className={cn(
-                            "cursor-pointer rounded-xl p-4 border transition-all duration-300 relative overflow-hidden group",
-                            submissionType === 'merge'
-                                ? 'bg-primary/5 border-primary/40'
-                                : 'bg-card border-border hover:border-foreground/20'
-                        )}
-                    >
-                        <div className="flex justify-between items-start mb-2">
-                            <div className={cn(
-                                "p-2 rounded-lg",
-                                submissionType === 'merge' ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"
-                            )}>
-                                <Send className="h-4 w-4" />
-                            </div>
-                            {submissionType === 'merge' && <CheckCircle2 className="h-4 w-4 text-primary" />}
+            {/* Submission Type Card - Conditional Display */}
+            {submissionMode === 'canonical' ? (
+                // Story Author: Show read-only "Merge Canonical" message
+                <div className="p-5 rounded-2xl border border-primary/20 bg-primary/5">
+                    <h3 className="font-bold text-[15px] text-foreground mb-3 flex items-center gap-2">
+                        <FileText className="h-4 w-4 text-primary" />
+                        Submission Type
+                    </h3>
+                    <div className="p-4 rounded-xl bg-primary/10 border border-primary/30">
+                        <div className="flex items-center gap-2 mb-2">
+                            <Send className="h-4 w-4 text-primary" />
+                            <h4 className="font-bold text-sm text-primary">Merge Canonical</h4>
                         </div>
-                        <h4 className={cn(
-                            "font-bold text-sm mb-1",
-                            submissionType === 'merge' ? 'text-primary' : 'text-foreground'
-                        )}>Merge Request</h4>
                         <p className="text-xs text-muted-foreground leading-relaxed">
-                            Submit to canon. The author decides if it becomes the official continuation.
-                        </p>
-                    </div>
-
-                    {/* Fanfic Option */}
-                    <div
-                        onClick={() => setSubmissionType('fanfiction')}
-                        className={cn(
-                            "cursor-pointer rounded-xl p-4 border transition-all duration-300 relative overflow-hidden group",
-                            submissionType === 'fanfiction'
-                                ? 'bg-purple-500/5 border-purple-500/40'
-                                : 'bg-card border-border hover:border-foreground/20'
-                        )}
-                    >
-                        <div className="flex justify-between items-start mb-2">
-                            <div className={cn(
-                                "p-2 rounded-lg",
-                                submissionType === 'fanfiction' ? "bg-purple-500/10 text-purple-400" : "bg-muted text-muted-foreground"
-                            )}>
-                                <GitBranch className="h-4 w-4" />
-                            </div>
-                            {submissionType === 'fanfiction' && <CheckCircle2 className="h-4 w-4 text-purple-500" />}
-                        </div>
-                        <h4 className={cn(
-                            "font-bold text-sm mb-1",
-                            submissionType === 'fanfiction' ? 'text-purple-400' : 'text-foreground'
-                        )}>Fan Fiction</h4>
-                        <p className="text-xs text-muted-foreground leading-relaxed">
-                            Publish immediately as your own divergent timeline.
+                            As the story author, your chapter will be published directly as official canon.
                         </p>
                     </div>
                 </div>
-            </div>
+            ) : submissionMode === 'fanfiction-only' ? (
+                // Extending Fan-fiction: Show info message (no selector)
+                <div className="p-5 rounded-2xl border border-purple-500/20 bg-purple-500/5">
+                    <h3 className="font-bold text-[15px] text-foreground mb-3 flex items-center gap-2">
+                        <GitBranch className="h-4 w-4 text-purple-400" />
+                        Independent Timeline
+                    </h3>
+                    <p className="text-sm text-muted-foreground leading-relaxed mb-3">
+                        You're extending a fan-fiction branch. Your chapter will be published as fan-fiction.
+                    </p>
+                    <div className="p-3 rounded-lg bg-purple-500/10 border border-purple-500/30">
+                        <p className="text-xs text-muted-foreground italic">
+                            Independent fan-fiction branches cannot submit merge requests to canon unless the story author extends this path.
+                        </p>
+                    </div>
+                </div>
+            ) : (
+                // Non-author extending canonical: Show choice selector
+                <div className="p-5 rounded-2xl border border-border bg-card">
+                    <h3 className="font-bold text-[15px] text-foreground mb-4 flex items-center gap-2">
+                        <FileText className="h-4 w-4 text-primary" />
+                        Submission Type
+                    </h3>
+                    <div className="space-y-3">
+                        {/* Merge Option */}
+                        <div
+                            onClick={() => setSubmissionType('merge')}
+                            className={cn(
+                                "cursor-pointer rounded-xl p-4 border transition-all duration-300 relative overflow-hidden group",
+                                submissionType === 'merge'
+                                    ? 'bg-primary/5 border-primary/40'
+                                    : 'bg-card border-border hover:border-foreground/20'
+                            )}
+                        >
+                            <div className="flex justify-between items-start mb-2">
+                                <div className={cn(
+                                    "p-2 rounded-lg",
+                                    submissionType === 'merge' ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"
+                                )}>
+                                    <Send className="h-4 w-4" />
+                                </div>
+                                {submissionType === 'merge' && <CheckCircle2 className="h-4 w-4 text-primary" />}
+                            </div>
+                            <h4 className={cn(
+                                "font-bold text-sm mb-1",
+                                submissionType === 'merge' ? 'text-primary' : 'text-foreground'
+                            )}>Merge Request</h4>
+                            <p className="text-xs text-muted-foreground leading-relaxed">
+                                Submit to canon. The author decides if it becomes the official continuation.
+                            </p>
+                        </div>
+
+                        {/* Fanfic Option */}
+                        <div
+                            onClick={() => setSubmissionType('fanfiction')}
+                            className={cn(
+                                "cursor-pointer rounded-xl p-4 border transition-all duration-300 relative overflow-hidden group",
+                                submissionType === 'fanfiction'
+                                    ? 'bg-purple-500/5 border-purple-500/40'
+                                    : 'bg-card border-border hover:border-foreground/20'
+                            )}
+                        >
+                            <div className="flex justify-between items-start mb-2">
+                                <div className={cn(
+                                    "p-2 rounded-lg",
+                                    submissionType === 'fanfiction' ? "bg-purple-500/10 text-purple-400" : "bg-muted text-muted-foreground"
+                                )}>
+                                    <GitBranch className="h-4 w-4" />
+                                </div>
+                                {submissionType === 'fanfiction' && <CheckCircle2 className="h-4 w-4 text-purple-500" />}
+                            </div>
+                            <h4 className={cn(
+                                "font-bold text-sm mb-1",
+                                submissionType === 'fanfiction' ? 'text-purple-400' : 'text-foreground'
+                            )}>Fan Fiction</h4>
+                            <p className="text-xs text-muted-foreground leading-relaxed">
+                                Publish immediately as your own divergent timeline.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            )}
 
             {/* Writing Tips Card */}
             <div className="p-5 rounded-2xl border border-border bg-card">
@@ -327,50 +386,71 @@ export default function ContributePage() {
                     )}
 
                     {/* Submission Type Cards - Mobile Only */}
-                    <div className="lg:hidden space-y-3">
-                        <Label className="text-[13px] font-bold text-muted-foreground ml-1">SUBMISSION TYPE</Label>
-                        <div className="grid grid-cols-2 gap-3">
-                            {/* Merge Option - Compact */}
-                            <div
-                                onClick={() => setSubmissionType('merge')}
-                                className={cn(
-                                    "cursor-pointer rounded-xl p-3 border transition-all duration-300",
-                                    submissionType === 'merge'
-                                        ? 'bg-primary/5 border-primary/40'
-                                        : 'bg-card border-border'
-                                )}
-                            >
-                                <div className="flex items-center gap-2 mb-1">
-                                    <Send className={cn("h-4 w-4", submissionType === 'merge' ? "text-primary" : "text-muted-foreground")} />
-                                    {submissionType === 'merge' && <CheckCircle2 className="h-3 w-3 text-primary ml-auto" />}
-                                </div>
-                                <h4 className={cn(
-                                    "font-bold text-xs",
-                                    submissionType === 'merge' ? 'text-primary' : 'text-foreground'
-                                )}>Merge Request</h4>
+                    {submissionMode === 'canonical' ? (
+                        // Story Author: Show read-only message
+                        <div className="lg:hidden p-4 rounded-xl border border-primary/20 bg-primary/5">
+                            <div className="flex items-center gap-2 mb-2">
+                                <Send className="h-4 w-4 text-primary" />
+                                <h4 className="font-bold text-sm text-primary">Merge Canonical</h4>
                             </div>
-
-                            {/* Fanfic Option - Compact */}
-                            <div
-                                onClick={() => setSubmissionType('fanfiction')}
-                                className={cn(
-                                    "cursor-pointer rounded-xl p-3 border transition-all duration-300",
-                                    submissionType === 'fanfiction'
-                                        ? 'bg-purple-500/5 border-purple-500/40'
-                                        : 'bg-card border-border'
-                                )}
-                            >
-                                <div className="flex items-center gap-2 mb-1">
-                                    <GitBranch className={cn("h-4 w-4", submissionType === 'fanfiction' ? "text-purple-400" : "text-muted-foreground")} />
-                                    {submissionType === 'fanfiction' && <CheckCircle2 className="h-3 w-3 text-purple-500 ml-auto" />}
+                            <p className="text-xs text-muted-foreground">Your chapter will be published as official canon.</p>
+                        </div>
+                    ) : submissionMode === 'fanfiction-only' ? (
+                        // Extending Fan-fiction: Show info message
+                        <div className="lg:hidden p-4 rounded-xl border border-purple-500/20 bg-purple-500/5">
+                            <div className="flex items-center gap-2 mb-2">
+                                <GitBranch className="h-4 w-4 text-purple-400" />
+                                <h4 className="font-bold text-sm text-purple-400">Independent Timeline</h4>
+                            </div>
+                            <p className="text-xs text-muted-foreground">Your chapter will be published as fan-fiction.</p>
+                        </div>
+                    ) : (
+                        // Non-author extending canonical: Show choice
+                        <div className="lg:hidden space-y-3">
+                            <Label className="text-[13px] font-bold text-muted-foreground ml-1">SUBMISSION TYPE</Label>
+                            <div className="grid grid-cols-2 gap-3">
+                                {/* Merge Option - Compact */}
+                                <div
+                                    onClick={() => setSubmissionType('merge')}
+                                    className={cn(
+                                        "cursor-pointer rounded-xl p-3 border transition-all duration-300",
+                                        submissionType === 'merge'
+                                            ? 'bg-primary/5 border-primary/40'
+                                            : 'bg-card border-border'
+                                    )}
+                                >
+                                    <div className="flex items-center gap-2 mb-1">
+                                        <Send className={cn("h-4 w-4", submissionType === 'merge' ? "text-primary" : "text-muted-foreground")} />
+                                        {submissionType === 'merge' && <CheckCircle2 className="h-3 w-3 text-primary ml-auto" />}
+                                    </div>
+                                    <h4 className={cn(
+                                        "font-bold text-xs",
+                                        submissionType === 'merge' ? 'text-primary' : 'text-foreground'
+                                    )}>Merge Request</h4>
                                 </div>
-                                <h4 className={cn(
-                                    "font-bold text-xs",
-                                    submissionType === 'fanfiction' ? 'text-purple-400' : 'text-foreground'
-                                )}>Fan Fiction</h4>
+
+                                {/* Fanfic Option - Compact */}
+                                <div
+                                    onClick={() => setSubmissionType('fanfiction')}
+                                    className={cn(
+                                        "cursor-pointer rounded-xl p-3 border transition-all duration-300",
+                                        submissionType === 'fanfiction'
+                                            ? 'bg-purple-500/5 border-purple-500/40'
+                                            : 'bg-card border-border'
+                                    )}
+                                >
+                                    <div className="flex items-center gap-2 mb-1">
+                                        <GitBranch className={cn("h-4 w-4", submissionType === 'fanfiction' ? "text-purple-400" : "text-muted-foreground")} />
+                                        {submissionType === 'fanfiction' && <CheckCircle2 className="h-3 w-3 text-purple-500 ml-auto" />}
+                                    </div>
+                                    <h4 className={cn(
+                                        "font-bold text-xs",
+                                        submissionType === 'fanfiction' ? 'text-purple-400' : 'text-foreground'
+                                    )}>Fan Fiction</h4>
+                                </div>
                             </div>
                         </div>
-                    </div>
+                    )}
 
                     <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-6">
                         {/* Chapter Title */}

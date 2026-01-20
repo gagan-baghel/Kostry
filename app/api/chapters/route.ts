@@ -9,6 +9,7 @@ import Chapter from '@/lib/models/Chapter';
 import Story from '@/lib/models/Story';
 import MergeRequest from '@/lib/models/MergeRequest';
 import { getAuthUser } from '@/lib/middleware/auth';
+import { getNextCanonicalBranch, getNextFanfictionBranch, promoteLineageToCanonical } from '@/lib/utils/branching';
 
 export async function POST(request: NextRequest) {
     try {
@@ -94,10 +95,11 @@ export async function POST(request: NextRequest) {
                 branchOwner: user._id,
             });
 
-            // Update story stats
-            story.stats.totalChapters += 1;
-            story.status = 'published';
-            await story.save();
+            // Update story stats atomically to prevent race conditions
+            await Story.findByIdAndUpdate(storyId, {
+                $inc: { 'stats.totalChapters': 1 },
+                $set: { status: 'published' }
+            });
 
             const populatedChapter = await Chapter.findById(chapter._id)
                 .populate('author', 'username displayName avatar')
@@ -123,6 +125,16 @@ export async function POST(request: NextRequest) {
         // CHECK: Is user the story author?
         const isStoryAuthor = story.author.toString() === user._id.toString();
 
+        // VALIDATION: Prevent merge requests from fan-fiction branches
+        // Fan-fiction branches are independent timelines and cannot submit to canon
+        // unless the story author extends that exact path
+        if (submitForMerge && parentChapter.branchType === 'fanfiction' && !isStoryAuthor) {
+            return NextResponse.json(
+                { error: 'Cannot submit merge requests from fan-fiction branches. Independent fan-fiction branches are self-contained timelines and cannot submit to canon unless the story author extends this path.' },
+                { status: 400 }
+            );
+        }
+
         // If user is the story author, add chapter directly to canonical branch
         if (isStoryAuthor) {
             const { slugify } = await import('@/lib/utils/slugify');
@@ -136,39 +148,62 @@ export async function POST(request: NextRequest) {
 
             // AUTO-PROMOTION: If extending a non-canonical chapter, promote the lineage
             // This ensures we don't have canonical chapters floating on non-canonical parents
+            // Authorship credit is preserved; only branchOwner transfers to story author
             if (parentChapterId) {
-                const { promoteLineageToCanonical } = await import('@/lib/utils/branching');
-                await promoteLineageToCanonical(parentChapterId, user._id);
+                await promoteLineageToCanonical(parentChapterId, user._id, storyId);
             }
 
-            // Create canonical chapter (extends main story line)
-            const chapter = await Chapter.create({
-                story: storyId,
-                author: user._id,
-                title,
-                slug: chapterSlug,
-                content,
-                chapterNumber: baseChapterNumber.toString(), // Sequential: "2", "3", "4", etc.
-                baseChapterNumber,
-                branchId: baseChapterNumber.toString(), // Canonical branch continues sequence
-                parentChapter: parentChapterId,
-                branchType: 'canonical', // Main story line
-                branchOwner: story.author, // Story author owns canonical branch
+            // Retry loop to handle race conditions in ID generation
+            const MAX_RETRIES = 3;
+            let retries = 0;
+            let chapter = null;
+
+            while (retries < MAX_RETRIES && !chapter) {
+                try {
+                    // Get next canonical branch ID (supports branching: 3.1, 3.2, etc.)
+                    const branchInfo = await getNextCanonicalBranch(parentChapterId, storyId);
+
+                    // Create canonical chapter (extends main story line)
+                    chapter = await Chapter.create({
+                        story: storyId,
+                        author: user._id,
+                        title,
+                        slug: chapterSlug,
+                        content,
+                        chapterNumber: branchInfo.chapterNumber,
+                        baseChapterNumber: branchInfo.baseChapterNumber,
+                        branchId: branchInfo.branchId,
+                        parentChapter: parentChapterId,
+                        branchType: 'canonical', // Main story line
+                        branchOwner: story.author, // Story author owns canonical branch
+                    });
+                } catch (error: any) {
+                    // MongoDB duplicate key error (race condition)
+                    if (error.code === 11000 && retries < MAX_RETRIES - 1) {
+                        retries++;
+                        continue;
+                    }
+                    throw error;
+                }
+            }
+
+            if (!chapter) {
+                return NextResponse.json(
+                    { error: 'Failed to create chapter after retries' },
+                    { status: 500 }
+                );
+            }
+
+            // Update parent chapter atomically (lock + increment continuations)
+            await Chapter.findByIdAndUpdate(parentChapterId, {
+                $inc: { 'stats.continuations': 1 },
+                $set: { isLocked: true }
             });
 
-            // Lock parent chapter if not already locked
-            if (!parentChapter.isLocked) {
-                parentChapter.isLocked = true;
-                await parentChapter.save();
-            }
-
-            // Update parent's continuation count
-            parentChapter.stats.continuations += 1;
-            await parentChapter.save();
-
-            // Update story stats
-            story.stats.totalChapters += 1;
-            await story.save();
+            // Update story stats atomically
+            await Story.findByIdAndUpdate(storyId, {
+                $inc: { 'stats.totalChapters': 1 }
+            });
 
             const populatedChapter = await Chapter.findById(chapter._id)
                 .populate('author', 'username displayName avatar')
@@ -227,9 +262,6 @@ export async function POST(request: NextRequest) {
         }
 
         // Self-publish as fan-fiction immediately
-        const { getNextFanfictionBranch } = await import('@/lib/utils/branching');
-        const branchInfo = await getNextFanfictionBranch(parentChapterId, storyId);
-
         const { slugify } = await import('@/lib/utils/slugify');
         let chapterSlug = `${story.slug || 'story'}-${slugify(title)}`;
 
@@ -239,34 +271,58 @@ export async function POST(request: NextRequest) {
             chapterSlug = `${chapterSlug}-${Date.now()}`;
         }
 
-        const chapter = await Chapter.create({
-            story: storyId,
-            author: user._id,
-            title,
-            slug: chapterSlug,
-            content,
-            chapterNumber: branchInfo.chapterNumber, // e.g., "3.A"
-            baseChapterNumber: branchInfo.baseChapterNumber, // e.g., 3
-            branchId: branchInfo.branchId, // e.g., "3.A"
-            parentChapter: parentChapterId,
-            branchType: 'fanfiction', // User-created fan-fiction branch
-            branchOwner: user._id, // User owns their fan-fiction branch
-        });
+        // Retry loop to handle race conditions in ID generation
+        const MAX_RETRIES = 3;
+        let retries = 0;
+        let chapter = null;
 
-        // Lock parent chapter if not already locked
-        if (!parentChapter.isLocked) {
-            parentChapter.isLocked = true;
-            await parentChapter.save();
+        while (retries < MAX_RETRIES && !chapter) {
+            try {
+                const branchInfo = await getNextFanfictionBranch(parentChapterId, storyId);
+
+                chapter = await Chapter.create({
+                    story: storyId,
+                    author: user._id,
+                    title,
+                    slug: chapterSlug,
+                    content,
+                    chapterNumber: branchInfo.chapterNumber, // e.g., "3.A"
+                    baseChapterNumber: branchInfo.baseChapterNumber, // e.g., 3
+                    branchId: branchInfo.branchId, // e.g., "3.A"
+                    parentChapter: parentChapterId,
+                    branchType: 'fanfiction', // User-created fan-fiction branch
+                    branchOwner: user._id, // User owns their fan-fiction branch
+                });
+            } catch (error: any) {
+                // MongoDB duplicate key error (race condition)
+                if (error.code === 11000 && retries < MAX_RETRIES - 1) {
+                    retries++;
+                    continue;
+                }
+                throw error;
+            }
         }
 
-        // Update parent's continuation count
-        parentChapter.stats.continuations += 1;
-        await parentChapter.save();
+        if (!chapter) {
+            return NextResponse.json(
+                { error: 'Failed to create chapter after retries' },
+                { status: 500 }
+            );
+        }
 
-        // Update story stats
-        story.stats.totalChapters += 1;
-        story.stats.totalBranches += 1;
-        await story.save();
+        // Update parent chapter atomically (lock + increment continuations)
+        await Chapter.findByIdAndUpdate(parentChapterId, {
+            $inc: { 'stats.continuations': 1 },
+            $set: { isLocked: true }
+        });
+
+        // Update story stats atomically
+        await Story.findByIdAndUpdate(storyId, {
+            $inc: {
+                'stats.totalChapters': 1,
+                'stats.totalBranches': 1
+            }
+        });
 
         const populatedChapter = await Chapter.findById(chapter._id)
             .populate('author', 'username displayName avatar')
