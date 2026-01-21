@@ -13,6 +13,8 @@ export interface IChapter extends Document {
     branchType: 'canonical' | 'fanfiction' | 'pending' | 'rejected';
     branchOwner: mongoose.Types.ObjectId;
     isLocked: boolean;
+    canonicalBranchCounter: number; // Atomic counter for canonical children
+    fanfictionBranchCounter: number; // Atomic counter for fan-fiction children
     rejectionMetadata?: {
         rejectedAt: Date;
         rejectedBy: mongoose.Types.ObjectId;
@@ -86,6 +88,16 @@ const ChapterSchema = new Schema<IChapter>(
             type: Boolean,
             default: false,
         },
+        canonicalBranchCounter: {
+            type: Number,
+            default: 0,
+            min: 0,
+        },
+        fanfictionBranchCounter: {
+            type: Number,
+            default: 0,
+            min: 0,
+        },
         rejectionMetadata: {
             rejectedAt: {
                 type: Date,
@@ -123,7 +135,7 @@ const ChapterSchema = new Schema<IChapter>(
 );
 
 // Indexes for efficient querying
-ChapterSchema.index({ story: 1, branchId: 1 });
+ChapterSchema.index({ story: 1, branchId: 1 }, { unique: true }); // UNIQUE: Prevents duplicate branchIds
 ChapterSchema.index({ story: 1, baseChapterNumber: 1 });
 ChapterSchema.index({ story: 1, chapterNumber: 1 });
 ChapterSchema.index({ story: 1, parentChapter: 1 });
@@ -133,7 +145,7 @@ ChapterSchema.index({ branchType: 1 });
 
 // New compound indexes for performance
 ChapterSchema.index({ story: 1, branchType: 1, createdAt: -1 }); // For filtered chapter lists
-ChapterSchema.index({ story: 1, baseChapterNumber: 1, branchType: 1 }); // For canonical chapter navigation
+ChapterSchema.index({ story: 1, baseChapterNumber: 1, branchType: 1 }); // For canonical chapter navigation and consistency validation
 
 // Virtual for getting children
 ChapterSchema.virtual('children', {

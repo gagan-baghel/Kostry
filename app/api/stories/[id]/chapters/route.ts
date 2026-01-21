@@ -35,8 +35,10 @@ export async function GET(
         const query: any = { story: storyId };
         if (view === 'canonical') {
             query.branchType = 'canonical';
+        } else {
+            // For 'universe' or other views, exclude pending and rejected
+            query.branchType = { $in: ['canonical', 'fanfiction'] };
         }
-        // For 'universe' view, no additional filter - show all chapters
 
         const chapters = await Chapter.find(query)
             .populate('author', 'username displayName')

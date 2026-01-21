@@ -4,6 +4,7 @@
 // Used by: Frontend chapter creation forms and APIs for submitting new chapters.
 
 import { NextRequest, NextResponse } from 'next/server';
+import mongoose from 'mongoose';
 import connectDB from '@/lib/mongodb';
 import Chapter from '@/lib/models/Chapter';
 import Story from '@/lib/models/Story';
@@ -146,25 +147,40 @@ export async function POST(request: NextRequest) {
                 chapterSlug = `${chapterSlug}-${Date.now()}`;
             }
 
-            // AUTO-PROMOTION: If extending a non-canonical chapter, promote the lineage
-            // This ensures we don't have canonical chapters floating on non-canonical parents
-            // Authorship credit is preserved; only branchOwner transfers to story author
-            if (parentChapterId) {
-                await promoteLineageToCanonical(parentChapterId, user._id, storyId);
-            }
-
-            // Retry loop to handle race conditions in ID generation
+            // Transaction retry loop for transient failures
             const MAX_RETRIES = 3;
             let retries = 0;
             let chapter = null;
 
             while (retries < MAX_RETRIES && !chapter) {
-                try {
-                    // Get next canonical branch ID (supports branching: 3.1, 3.2, etc.)
-                    const branchInfo = await getNextCanonicalBranch(parentChapterId, storyId);
+                const session = await mongoose.startSession();
 
-                    // Create canonical chapter (extends main story line)
-                    chapter = await Chapter.create({
+                try {
+                    await session.startTransaction();
+
+                    // STEP 1: Validate branch consistency (MUST be first step in transaction)
+                    const parentChapter = parentChapterId ? await Chapter.findById(parentChapterId).session(session) : null;
+                    const baseChapterNumber = parentChapter
+                        ? (parentChapter.baseChapterNumber || (parseInt(parentChapter.chapterNumber) || 0)) + 1
+                        : 1;
+
+                    const { validateBranchConsistency } = await import('@/lib/utils/branching');
+                    const isValid = await validateBranchConsistency(storyId, baseChapterNumber, 'canonical');
+
+                    if (!isValid) {
+                        throw new Error('Branch consistency validation failed: canonical numbering gap detected');
+                    }
+
+                    // STEP 2: AUTO-PROMOTION (if extending non-canonical chapter)
+                    if (parentChapterId) {
+                        await promoteLineageToCanonical(parentChapterId, user._id, storyId, session);
+                    }
+
+                    // STEP 3: Get next canonical branch ID (atomic counter increment on parent)
+                    const branchInfo = await getNextCanonicalBranch(parentChapterId, storyId, session);
+
+                    // STEP 4: Create canonical chapter
+                    const [createdChapter] = await Chapter.create([{
                         story: storyId,
                         author: user._id,
                         title,
@@ -174,16 +190,48 @@ export async function POST(request: NextRequest) {
                         baseChapterNumber: branchInfo.baseChapterNumber,
                         branchId: branchInfo.branchId,
                         parentChapter: parentChapterId,
-                        branchType: 'canonical', // Main story line
-                        branchOwner: story.author, // Story author owns canonical branch
-                    });
+                        branchType: 'canonical',
+                        branchOwner: story.author,
+                    }], { session });
+
+                    // STEP 5: Update parent chapter stats (if exists)
+                    if (parentChapterId) {
+                        await Chapter.findByIdAndUpdate(
+                            parentChapterId,
+                            {
+                                $inc: { 'stats.continuations': 1 },
+                                $set: { isLocked: true }
+                            },
+                            { session }
+                        );
+                    }
+
+                    // STEP 6: Update story stats
+                    await Story.findByIdAndUpdate(
+                        storyId,
+                        { $inc: { 'stats.totalChapters': 1 } },
+                        { session }
+                    );
+
+                    // Commit transaction
+                    await session.commitTransaction();
+                    chapter = createdChapter;
+
                 } catch (error: any) {
-                    // MongoDB duplicate key error (race condition)
-                    if (error.code === 11000 && retries < MAX_RETRIES - 1) {
+                    // Rollback transaction on any error
+                    await session.abortTransaction();
+
+                    // MongoDB duplicate key error or transient transaction error
+                    if ((error.code === 11000 || error.hasErrorLabel?.('TransientTransactionError')) && retries < MAX_RETRIES - 1) {
                         retries++;
+                        await session.endSession();
                         continue;
                     }
+
+                    await session.endSession();
                     throw error;
+                } finally {
+                    await session.endSession();
                 }
             }
 
@@ -193,17 +241,6 @@ export async function POST(request: NextRequest) {
                     { status: 500 }
                 );
             }
-
-            // Update parent chapter atomically (lock + increment continuations)
-            await Chapter.findByIdAndUpdate(parentChapterId, {
-                $inc: { 'stats.continuations': 1 },
-                $set: { isLocked: true }
-            });
-
-            // Update story stats atomically
-            await Story.findByIdAndUpdate(storyId, {
-                $inc: { 'stats.totalChapters': 1 }
-            });
 
             const populatedChapter = await Chapter.findById(chapter._id)
                 .populate('author', 'username displayName avatar')
@@ -271,35 +308,91 @@ export async function POST(request: NextRequest) {
             chapterSlug = `${chapterSlug}-${Date.now()}`;
         }
 
-        // Retry loop to handle race conditions in ID generation
+        // Transaction retry loop for transient failures
         const MAX_RETRIES = 3;
         let retries = 0;
         let chapter = null;
 
         while (retries < MAX_RETRIES && !chapter) {
-            try {
-                const branchInfo = await getNextFanfictionBranch(parentChapterId, storyId);
+            const session = await mongoose.startSession();
 
-                chapter = await Chapter.create({
+            try {
+                await session.startTransaction();
+
+                // STEP 1: Validate branch consistency (MUST be first step in transaction)
+                const parentChapter = await Chapter.findById(parentChapterId).session(session);
+                if (!parentChapter) {
+                    throw new Error('Parent chapter not found');
+                }
+
+                const baseChapterNumber = (parentChapter.baseChapterNumber || (parseInt(parentChapter.chapterNumber) || 0)) + 1;
+
+                const { validateBranchConsistency } = await import('@/lib/utils/branching');
+                const isValid = await validateBranchConsistency(storyId, baseChapterNumber, 'fanfiction');
+
+                if (!isValid) {
+                    throw new Error('Branch consistency validation failed');
+                }
+
+                // STEP 2: Get next fan-fiction branch ID (atomic counter increment on parent)
+                const branchInfo = await getNextFanfictionBranch(parentChapterId, storyId, session);
+
+                // STEP 3: Create fan-fiction chapter
+                const [createdChapter] = await Chapter.create([{
                     story: storyId,
                     author: user._id,
                     title,
                     slug: chapterSlug,
                     content,
-                    chapterNumber: branchInfo.chapterNumber, // e.g., "3.A"
-                    baseChapterNumber: branchInfo.baseChapterNumber, // e.g., 3
-                    branchId: branchInfo.branchId, // e.g., "3.A"
+                    chapterNumber: branchInfo.chapterNumber,
+                    baseChapterNumber: branchInfo.baseChapterNumber,
+                    branchId: branchInfo.branchId,
                     parentChapter: parentChapterId,
-                    branchType: 'fanfiction', // User-created fan-fiction branch
-                    branchOwner: user._id, // User owns their fan-fiction branch
-                });
+                    branchType: 'fanfiction',
+                    branchOwner: user._id,
+                }], { session });
+
+                // STEP 4: Update parent chapter stats
+                await Chapter.findByIdAndUpdate(
+                    parentChapterId,
+                    {
+                        $inc: { 'stats.continuations': 1 },
+                        $set: { isLocked: true }
+                    },
+                    { session }
+                );
+
+                // STEP 5: Update story stats
+                await Story.findByIdAndUpdate(
+                    storyId,
+                    {
+                        $inc: {
+                            'stats.totalChapters': 1,
+                            'stats.totalBranches': 1
+                        }
+                    },
+                    { session }
+                );
+
+                // Commit transaction
+                await session.commitTransaction();
+                chapter = createdChapter;
+
             } catch (error: any) {
-                // MongoDB duplicate key error (race condition)
-                if (error.code === 11000 && retries < MAX_RETRIES - 1) {
+                // Rollback transaction on any error
+                await session.abortTransaction();
+
+                // MongoDB duplicate key error or transient transaction error
+                if ((error.code === 11000 || error.hasErrorLabel?.('TransientTransactionError')) && retries < MAX_RETRIES - 1) {
                     retries++;
+                    await session.endSession();
                     continue;
                 }
+
+                await session.endSession();
                 throw error;
+            } finally {
+                await session.endSession();
             }
         }
 
@@ -309,20 +402,6 @@ export async function POST(request: NextRequest) {
                 { status: 500 }
             );
         }
-
-        // Update parent chapter atomically (lock + increment continuations)
-        await Chapter.findByIdAndUpdate(parentChapterId, {
-            $inc: { 'stats.continuations': 1 },
-            $set: { isLocked: true }
-        });
-
-        // Update story stats atomically
-        await Story.findByIdAndUpdate(storyId, {
-            $inc: {
-                'stats.totalChapters': 1,
-                'stats.totalBranches': 1
-            }
-        });
 
         const populatedChapter = await Chapter.findById(chapter._id)
             .populate('author', 'username displayName avatar')

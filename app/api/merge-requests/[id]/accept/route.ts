@@ -56,43 +56,112 @@ export async function POST(
             );
         }
 
-        // Retry loop to handle race conditions in canonical branch assignment
+        // Transaction retry loop for transient failures
         const MAX_RETRIES = 3;
         let retries = 0;
         let updatedChapter = null;
 
         while (retries < MAX_RETRIES && !updatedChapter) {
+            const session = await mongoose.startSession();
+
             try {
-                // Get next canonical branch info (recalculated on each retry)
+                await session.startTransaction();
+
+                // STEP 1: Validate branch consistency (MUST be first step in transaction)
+                const { validateBranchConsistency } = await import('@/lib/utils/branching');
                 const { getNextCanonicalBranch } = await import('@/lib/utils/branching');
+
+                // Get parent chapter within transaction
+                const parent = await Chapter.findById(mergeRequest.targetParent).session(session);
+                if (!parent) {
+                    throw new Error('Parent chapter not found');
+                }
+
+                const baseChapterNumber = (parent.baseChapterNumber || (parseInt(parent.chapterNumber) || 0)) + 1;
+                const isValid = await validateBranchConsistency(chapter.story, baseChapterNumber, 'canonical');
+
+                if (!isValid) {
+                    throw new Error('Branch consistency validation failed: canonical numbering gap detected');
+                }
+
+                // STEP 2: Get next canonical branch ID (atomic counter increment on parent)
+                // CRITICAL: Do NOT recompute baseChapterNumber - rely ONLY on atomic counter result
                 const branchInfo = await getNextCanonicalBranch(
                     mergeRequest.targetParent as mongoose.Types.ObjectId,
-                    chapter.story
+                    chapter.story,
+                    session
                 );
 
-                // Update slug to be permanent
+                // STEP 3: Update slug to be permanent
                 const { slugify } = await import('@/lib/utils/slugify');
-                const story = await (await import('@/lib/models/Story')).default.findById(chapter.story);
+                const story = await (await import('@/lib/models/Story')).default.findById(chapter.story).session(session);
                 const newSlug = `${story?.slug || 'story'}-${slugify(chapter.title)}`;
 
-                // Update chapter to canonical (atomic to prevent duplicate branchId)
-                chapter.chapterNumber = branchInfo.chapterNumber;
-                chapter.baseChapterNumber = branchInfo.baseChapterNumber;
-                chapter.branchId = branchInfo.branchId;
-                chapter.branchType = 'canonical';
-                chapter.branchOwner = parentChapter.branchOwner; // Inherit parent's owner
-                chapter.slug = newSlug;
+                // STEP 4: Update chapter to canonical (using ONLY atomic counter result)
+                await Chapter.findByIdAndUpdate(
+                    chapter._id,
+                    {
+                        $set: {
+                            chapterNumber: branchInfo.chapterNumber,
+                            baseChapterNumber: branchInfo.baseChapterNumber, // From atomic counter ONLY
+                            branchId: branchInfo.branchId,
+                            branchType: 'canonical',
+                            branchOwner: parentChapter.branchOwner,
+                            slug: newSlug,
+                        }
+                    },
+                    { session }
+                );
 
-                await chapter.save();
-                updatedChapter = chapter;
+                // STEP 5: Update parent chapter stats
+                await Chapter.findByIdAndUpdate(
+                    mergeRequest.targetParent,
+                    {
+                        $inc: { 'stats.continuations': 1 },
+                        $set: { isLocked: true }
+                    },
+                    { session }
+                );
+
+                // STEP 6: Update merge request status
+                await MergeRequest.findByIdAndUpdate(
+                    mergeRequest._id,
+                    {
+                        $set: {
+                            status: 'accepted',
+                            decidedAt: new Date()
+                        }
+                    },
+                    { session }
+                );
+
+                // STEP 7: Update story stats
+                await (await import('@/lib/models/Story')).default.findByIdAndUpdate(
+                    chapter.story,
+                    { $inc: { 'stats.totalChapters': 1 } },
+                    { session }
+                );
+
+                // Commit transaction
+                await session.commitTransaction();
+                updatedChapter = await Chapter.findById(chapter._id);
+
             } catch (error: unknown) {
-                // MongoDB duplicate key error (race condition)
-                const mongoError = error as { code?: number };
-                if (mongoError.code === 11000 && retries < MAX_RETRIES - 1) {
+                // Rollback transaction on any error
+                await session.abortTransaction();
+
+                // MongoDB duplicate key error or transient transaction error
+                const mongoError = error as { code?: number; hasErrorLabel?: (label: string) => boolean };
+                if ((mongoError.code === 11000 || mongoError.hasErrorLabel?.('TransientTransactionError')) && retries < MAX_RETRIES - 1) {
                     retries++;
+                    await session.endSession();
                     continue;
                 }
+
+                await session.endSession();
                 throw error;
+            } finally {
+                await session.endSession();
             }
         }
 
@@ -103,36 +172,9 @@ export async function POST(
             );
         }
 
-        // Update parent chapter atomically (lock + increment continuations + backfill)
-        const updateFields: {
-            $inc: { 'stats.continuations': number };
-            $set: { isLocked: boolean; baseChapterNumber?: number };
-        } = {
-            $inc: { 'stats.continuations': 1 },
-            $set: { isLocked: true }
-        };
-
-        // Backfill baseChapterNumber if missing (legacy data)
-        if (parentChapter.baseChapterNumber === undefined) {
-            updateFields.$set.baseChapterNumber = parseInt(parentChapter.chapterNumber) || 0;
-        }
-
-        await Chapter.findByIdAndUpdate(mergeRequest.targetParent, updateFields);
-
-        // Update merge request status
-        await MergeRequest.findByIdAndUpdate(id, {
-            status: 'accepted',
-            decidedAt: new Date()
-        });
-
-        // Update story stats atomically (increment total chapters)
-        await (await import('@/lib/models/Story')).default.findByIdAndUpdate(chapter.story, {
-            $inc: { 'stats.totalChapters': 1 }
-        });
-
         revalidatePath('/dashboard/merge-requests');
 
-        const populatedChapter = await Chapter.findById(chapter._id)
+        const populatedChapter = await Chapter.findById(updatedChapter._id)
             .populate('author', 'username displayName avatar')
             .lean();
 

@@ -33,8 +33,11 @@ export async function GET(
             );
         }
 
-        // Get children chapters
-        const children = await Chapter.find({ parentChapter: chapter._id })
+        // Get children chapters (exclude pending and rejected)
+        const children = await Chapter.find({
+            parentChapter: chapter._id,
+            branchType: { $in: ['canonical', 'fanfiction'] }
+        })
             .populate('author', 'username displayName avatar')
             .sort({ branchType: 1, branchId: 1 })
             .lean();
