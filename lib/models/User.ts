@@ -101,6 +101,15 @@ const UserSchema = new Schema<IUser>(
 UserSchema.index({ username: 1 }, { unique: true });
 UserSchema.index({ email: 1 }, { unique: true });
 
+// PERFORMANCE: Indexes for social graph queries
+UserSchema.index({ 'followers': 1 }); // For follower lookups
+UserSchema.index({ 'following': 1 }); // For following feed queries
+// Partial index for unread notifications (MongoDB 3.2+)
+UserSchema.index({ 'notifications.read': 1 }, {
+    partialFilterExpression: { 'notifications.read': false },
+    sparse: true
+});
+
 // Don't return password in JSON responses
 UserSchema.set('toJSON', {
     transform: function (doc, ret) {
