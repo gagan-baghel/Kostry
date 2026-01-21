@@ -19,12 +19,14 @@ export interface BranchInfo {
 
 /**
  * Get the next canonical branch info for a chapter extending from a parent
+ * Uses atomic counter on parent chapter to prevent race conditions
  */
 export async function getNextCanonicalBranch(
     parentChapterId: mongoose.Types.ObjectId,
-    storyId: mongoose.Types.ObjectId
+    _storyId: mongoose.Types.ObjectId,
+    session?: mongoose.ClientSession
 ): Promise<BranchInfo> {
-    const parentChapter = await Chapter.findById(parentChapterId);
+    const parentChapter = await Chapter.findById(parentChapterId).session(session || null);
 
     if (!parentChapter) {
         throw new Error('Parent chapter not found');
@@ -38,25 +40,31 @@ export async function getNextCanonicalBranch(
     const firstDotIndex = parentNumStr.indexOf('.');
     const suffix = firstDotIndex !== -1 ? parentNumStr.substring(firstDotIndex) : '';
 
-    // Find all canonical children of this parent
-    const canonicalChildren = await Chapter.find({
-        parentChapter: parentChapterId,
-        branchType: 'canonical',
-    });
+    // Atomically increment the parent's canonical branch counter
+    // This returns the NEW counter value after increment
+    // CRITICAL: Pass session to ensure atomic operation is within transaction
+    const updatedParent = await Chapter.findByIdAndUpdate(
+        parentChapterId,
+        { $inc: { canonicalBranchCounter: 1 } },
+        { new: true, session } // Pass session for transaction support
+    );
+
+    if (!updatedParent) {
+        throw new Error('Failed to increment canonical branch counter');
+    }
+
+    const branchIndex = updatedParent.canonicalBranchCounter;
 
     // First canonical child continues the timeline (inherits suffix)
     // Subsequent children branch off (add .1, .2, etc.)
-    if (canonicalChildren.length === 0) {
+    if (branchIndex === 1) {
         return {
             chapterNumber: `${baseChapterNumber}${suffix}`,
             branchId: `${baseChapterNumber}${suffix}`,
             baseChapterNumber,
         };
     } else {
-        const decimalIndex = canonicalChildren.length;
-        // If we stick to the rule "canonical branches are 2.1, 2.2", 
-        // then subsequent children of "2" are "3" (main), "3.1", "3.2".
-        // If parent was "2.A", children are "3.A", "3.A.1", "3.A.2".
+        const decimalIndex = branchIndex - 1; // 0-indexed for display (2nd child is .1)
         return {
             chapterNumber: `${baseChapterNumber}${suffix}.${decimalIndex}`,
             branchId: `${baseChapterNumber}${suffix}.${decimalIndex}`,
@@ -67,12 +75,14 @@ export async function getNextCanonicalBranch(
 
 /**
  * Get the next fan-fiction branch info for a chapter extending from a parent
+ * Uses atomic counter on parent chapter to prevent race conditions
  */
 export async function getNextFanfictionBranch(
     parentChapterId: mongoose.Types.ObjectId,
-    storyId: mongoose.Types.ObjectId
+    _storyId: mongoose.Types.ObjectId,
+    session?: mongoose.ClientSession
 ): Promise<BranchInfo> {
-    const parentChapter = await Chapter.findById(parentChapterId);
+    const parentChapter = await Chapter.findById(parentChapterId).session(session || null);
 
     if (!parentChapter) {
         throw new Error('Parent chapter not found');
@@ -85,33 +95,23 @@ export async function getNextFanfictionBranch(
     const firstDotIndex = parentNumStr.indexOf('.');
     const suffix = firstDotIndex !== -1 ? parentNumStr.substring(firstDotIndex) : '';
 
-    // Find all fan-fiction children of this parent
-    const fanfictionChildren = await Chapter.find({
-        parentChapter: parentChapterId,
-        branchType: 'fanfiction',
-    });
+    // Atomically increment the parent's fan-fiction branch counter
+    // This returns the NEW counter value after increment
+    // CRITICAL: Pass session to ensure atomic operation is within transaction
+    const updatedParent = await Chapter.findByIdAndUpdate(
+        parentChapterId,
+        { $inc: { fanfictionBranchCounter: 1 } },
+        { new: true, session } // Pass session for transaction support
+    );
 
-    // Fan-fiction uses letters: "3.A", "3.B", "3.C", ... "3.AA", "3.AB"
-    let letterIndex = fanfictionChildren.length;
-    let letter = '';
-    let branchId = '';
-    let chapterNumber = '';
-    let isUnique = false;
-
-    // Retry loop to ensure uniqueness (handling race conditions or legacy data gaps)
-    while (!isUnique) {
-        letter = toBase26(letterIndex);
-        branchId = `${baseChapterNumber}${suffix}.${letter}`;
-        chapterNumber = branchId;
-
-        // Check if this ID already exists
-        const existing = await Chapter.findOne({ story: storyId, branchId });
-        if (!existing) {
-            isUnique = true;
-        } else {
-            letterIndex++;
-        }
+    if (!updatedParent) {
+        throw new Error('Failed to increment fan-fiction branch counter');
     }
+
+    const letterIndex = updatedParent.fanfictionBranchCounter - 1; // 0-indexed for letter conversion
+    const letter = toBase26(letterIndex);
+    const branchId = `${baseChapterNumber}${suffix}.${letter}`;
+    const chapterNumber = branchId;
 
     return {
         chapterNumber,
@@ -151,6 +151,42 @@ export async function validateChapterSequence(
     // For other chapters, parent must exist
     const parentChapter = await Chapter.findById(parentChapterId);
     return !!parentChapter;
+}
+
+/**
+ * Validate branch consistency to prevent canonical numbering drift
+ * MUST be called inside a transaction as the first step after START TRANSACTION
+ * 
+ * Validates:
+ * - No gaps in canonical numbering for the story
+ * - baseChapterNumber progression is sequential
+ * - No conflicts with existing chapters
+ */
+export async function validateBranchConsistency(
+    storyId: mongoose.Types.ObjectId,
+    baseChapterNumber: number,
+    branchType: 'canonical' | 'fanfiction'
+): Promise<boolean> {
+    // For canonical branches, ensure no gaps in numbering
+    if (branchType === 'canonical') {
+        // Check if the previous baseChapterNumber exists
+        if (baseChapterNumber > 1) {
+            const previousChapter = await Chapter.findOne({
+                story: storyId,
+                baseChapterNumber: baseChapterNumber - 1,
+                branchType: 'canonical',
+            });
+
+            if (!previousChapter) {
+                // Gap detected in canonical numbering
+                return false;
+            }
+        }
+    }
+
+    // The unique index on (story, branchId) will catch actual duplicate branchIds
+    // Multiple chapters can have the same baseChapterNumber (branches from same parent)
+    return true;
 }
 
 /**
@@ -194,11 +230,13 @@ export async function canManageBranch(
  * @param startChapterId - The parent chapter being extended (start of lineage to promote)
  * @param newOwnerId - The story author's ID (new branch owner for canonical control)
  * @param storyId - The story ID (for notification context)
+ * @param session - Optional MongoDB session for transaction support
  */
 export async function promoteLineageToCanonical(
     startChapterId: mongoose.Types.ObjectId,
     newOwnerId: mongoose.Types.ObjectId,
-    storyId: mongoose.Types.ObjectId
+    storyId: mongoose.Types.ObjectId,
+    session?: mongoose.ClientSession
 ): Promise<void> {
     let currentId: mongoose.Types.ObjectId | null = startChapterId;
     const promotedAuthors = new Set<string>(); // Track unique authors for notifications
@@ -206,7 +244,7 @@ export async function promoteLineageToCanonical(
 
     // Phase 1: Promote the lineage
     while (currentId) {
-        const chapter: IChapter | null = await Chapter.findById(currentId);
+        const chapter: IChapter | null = await Chapter.findById(currentId).session(session || null);
 
         if (!chapter) break;
 
@@ -221,7 +259,7 @@ export async function promoteLineageToCanonical(
             // Only branchType and branchOwner are modified
             chapter.branchType = 'canonical';
             chapter.branchOwner = newOwnerId;
-            await chapter.save();
+            await chapter.save({ session }); // Pass session for transaction support
 
             // Track this author for notification (if not the story author themselves)
             if (chapter.author.toString() !== newOwnerId.toString()) {

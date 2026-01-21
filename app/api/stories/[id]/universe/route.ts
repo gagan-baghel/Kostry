@@ -27,6 +27,20 @@ export async function GET(
             }
         }
 
+        // Check if user is the story author (to show pending chapters)
+        const { getAuthUser } = await import('@/lib/middleware/auth');
+        const currentUser = await getAuthUser(request);
+
+        const story = await Story.findById(storyId).select('author').lean();
+        if (!story) {
+            return NextResponse.json(
+                { error: 'Story not found' },
+                { status: 404 }
+            );
+        }
+
+        const isStoryAuthor = currentUser && story.author.toString() === currentUser._id.toString();
+
         // Fetch all chapters for the story
         const allChapters = await Chapter.find({ story: storyId })
             .populate('author', 'username displayName')
@@ -41,16 +55,21 @@ export async function GET(
             }
         });
 
+        // Filter out pending chapters if user is not the story author
+        const visibleChapters = isStoryAuthor
+            ? allChapters
+            : allChapters.filter(ch => ch.branchType !== 'pending');
+
         // Group chapters by branch type for statistics
         const groupedByType = {
-            canonical: allChapters.filter(ch => ch.branchType === 'canonical'),
-            fanfiction: allChapters.filter(ch => ch.branchType === 'fanfiction'),
-            rejected: allChapters.filter(ch => ch.branchType === 'rejected'),
-            pending: allChapters.filter(ch => ch.branchType === 'pending'),
+            canonical: visibleChapters.filter(ch => ch.branchType === 'canonical'),
+            fanfiction: visibleChapters.filter(ch => ch.branchType === 'fanfiction'),
+            rejected: visibleChapters.filter(ch => ch.branchType === 'rejected'),
+            pending: visibleChapters.filter(ch => ch.branchType === 'pending'),
         };
 
         const stats = {
-            total: allChapters.length,
+            total: visibleChapters.length,
             canonical: groupedByType.canonical.length,
             fanfiction: groupedByType.fanfiction.length,
             rejected: groupedByType.rejected.length,
@@ -58,7 +77,7 @@ export async function GET(
         };
 
         return NextResponse.json({
-            chapters: allChapters,
+            chapters: visibleChapters,
             groupedByType,
             stats,
         });

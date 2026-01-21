@@ -29,7 +29,14 @@ export function NavigationBottomSheet({
     storySlug,
     user
 }: NavigationBottomSheetProps) {
-    const [isExpanded, setIsExpanded] = useState(branches.length <= 2);
+    if (!chapter) return null;
+
+    const canonicalBranches = branches.filter((b: any) => b.branchType === 'canonical');
+    const fanBranches = branches.filter((b: any) => b.branchType === 'fanfiction');
+
+    const totalBranches = canonicalBranches.length + fanBranches.length;
+
+    const [isExpanded, setIsExpanded] = useState(totalBranches <= 2);
 
     // Prevent body scroll when sheet is open
     useEffect(() => {
@@ -43,27 +50,32 @@ export function NavigationBottomSheet({
         };
     }, [isOpen]);
 
-    if (!chapter) return null;
+    const visibleCanonical = isExpanded ? canonicalBranches : canonicalBranches.slice(0, 2);
+    const remainingSlots = 2 - visibleCanonical.length;
+    const visibleFan =
+        isExpanded || remainingSlots <= 0
+            ? fanBranches
+            : fanBranches.slice(0, remainingSlots);
 
     return (
         <>
             {/* Backdrop */}
             <div
                 className={`
-                    sm:hidden fixed inset-0 bg-black/60 backdrop-blur-sm transition-opacity duration-200 z-[90]
-                    ${isOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'}
-                `}
+          sm:hidden fixed inset-0 bg-black/60 backdrop-blur-sm transition-opacity duration-200 z-[90]
+          ${isOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'}
+        `}
                 onClick={onClose}
             />
 
             {/* Bottom Sheet */}
             <div
                 className={`
-                    sm:hidden fixed left-0 right-0 bottom-0 bg-background border-t border-white/10 
-                    rounded-t-3xl shadow-2xl transition-transform duration-300 ease-out z-[100]
-                    max-h-[80vh] flex flex-col
-                    ${isOpen ? 'translate-y-0' : 'translate-y-full'}
-                `}
+          sm:hidden fixed left-0 right-0 bottom-0 bg-background border-t border-white/10 
+          rounded-t-3xl shadow-2xl transition-transform duration-300 ease-out z-[100]
+          max-h-[80vh] flex flex-col
+          ${isOpen ? 'translate-y-0' : 'translate-y-full'}
+        `}
             >
                 {/* Handle Bar */}
                 <div className="shrink-0 bg-background pt-3 pb-2 px-6 border-b border-white/5 rounded-t-3xl">
@@ -84,6 +96,7 @@ export function NavigationBottomSheet({
 
                 {/* Content */}
                 <div className="p-6 space-y-4 overflow-y-auto overscroll-contain flex-1">
+
                     {/* Chapter Indicator */}
                     <div className="flex items-center gap-2 flex-wrap">
                         <Badge
@@ -120,7 +133,10 @@ export function NavigationBottomSheet({
                                         {chapter.parentChapter.title}
                                     </div>
                                     <div className="text-[10px] text-white/40">
-                                        Ch {chapter.parentChapter.chapterNumber} • {chapter.parentChapter.chapterNumber === '1' ? 'Story Start' : 'Previous'}
+                                        Ch {chapter.parentChapter.chapterNumber} •{' '}
+                                        {chapter.parentChapter.chapterNumber === '1'
+                                            ? 'Story Start'
+                                            : 'Previous'}
                                     </div>
                                 </div>
                             </div>
@@ -128,29 +144,31 @@ export function NavigationBottomSheet({
                     )}
 
                     {/* Next Options */}
-                    {branches.length > 0 && (
+                    {totalBranches > 0 && (
                         <div className="space-y-3">
+
+                            {/* Header */}
                             <div className="flex items-center justify-between">
                                 <div className="flex items-center gap-1.5">
                                     <GitBranch className="h-3.5 w-3.5 text-amber-500" />
                                     <h4 className="text-[10px] font-bold text-white/60 uppercase tracking-wider">
-                                        Next Options ({branches.length})
+                                        Next Options • {canonicalBranches.length} Official • {fanBranches.length} Fan
                                     </h4>
                                 </div>
 
-                                {branches.length > 2 && (
+                                {totalBranches > 2 && (
                                     <button
                                         onClick={() => setIsExpanded(!isExpanded)}
                                         className="flex items-center gap-1 text-[10px] text-white/40 hover:text-white/60 transition-colors"
                                     >
                                         {isExpanded ? (
                                             <>
-                                                <span>Collapse</span>
+                                                <span>Show Less</span>
                                                 <ChevronUp className="h-3 w-3" />
                                             </>
                                         ) : (
                                             <>
-                                                <span>Expand</span>
+                                                <span>Show All</span>
                                                 <ChevronDown className="h-3 w-3" />
                                             </>
                                         )}
@@ -158,35 +176,109 @@ export function NavigationBottomSheet({
                                 )}
                             </div>
 
-                            <div className="space-y-2">
-                                {(isExpanded ? branches : branches.slice(0, 2)).map((branch: any) => (
-                                    <Link
-                                        key={branch._id}
-                                        href={`/stories/${storySlug}/chapters/${branch.slug || branch._id}`}
-                                        className="block"
-                                        onClick={onClose}
-                                    >
-                                        <div className="relative pl-3 border-l-2 border-white/10 hover:border-amber-500/50 transition-all active:scale-[0.98] py-2.5">
-                                            <div className="text-sm font-medium text-white/80 line-clamp-2 mb-1">
-                                                {branch.title}
+                            {/* Canonical Branches */}
+                            {visibleCanonical.length > 0 && (
+                                <div className="space-y-2">
+                                    <h5 className="flex items-center justify-between text-[9px] font-bold text-amber-400/80 uppercase tracking-wider">
+                                        <span>Canonical Path</span>
+                                        <span className="text-white/40">
+                                            {canonicalBranches.length}
+                                        </span>
+                                    </h5>
+
+                                    {visibleCanonical.map((branch: any) => (
+                                        <Link
+                                            key={branch._id}
+                                            href={`/stories/${storySlug}/chapters/${branch.slug || branch._id}`}
+                                            className="block"
+                                            onClick={onClose}
+                                        >
+                                            <div className="relative pl-3 border-l-2 border-amber-500/30 hover:border-amber-500 transition-all active:scale-[0.98] py-2.5">
+                                                <div className="flex items-start gap-2">
+                                                    <div className="text-sm font-medium text-white/80 line-clamp-2 mb-1">
+                                                        {branch.title}
+                                                    </div>
+                                                    <span className="ml-auto text-[9px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-400">
+                                                        Official
+                                                    </span>
+                                                </div>
+                                                <div className="flex items-center gap-1.5 text-[10px] text-white/40">
+                                                    <span>Ch {branch.chapterNumber}</span>
+                                                    <span>•</span>
+                                                    <span className="truncate">
+                                                        {branch.author.displayName}
+                                                    </span>
+                                                </div>
                                             </div>
-                                            <div className="flex items-center gap-1.5 text-[10px] text-white/40">
-                                                <span>Ch {branch.chapterNumber}</span>
-                                                <span>•</span>
-                                                <span className="truncate">{branch.author.displayName}</span>
+                                        </Link>
+                                    ))}
+
+                                    {!isExpanded &&
+                                        canonicalBranches.length > visibleCanonical.length && (
+                                            <div className="text-[10px] text-white/40 pl-3">
+                                                +{canonicalBranches.length - visibleCanonical.length} more canonical branches
                                             </div>
-                                        </div>
-                                    </Link>
-                                ))}
-                            </div>
+                                        )}
+                                </div>
+                            )}
+
+                            {/* Fan Branches */}
+                            {visibleFan.length > 0 && (
+                                <div className="space-y-2">
+                                    <h5 className="flex items-center justify-between text-[9px] font-bold text-purple-400/80 uppercase tracking-wider">
+                                        <span>Fan Extended</span>
+                                        <span className="text-white/40">
+                                            {fanBranches.length}
+                                        </span>
+                                    </h5>
+
+                                    {visibleFan.map((branch: any) => (
+                                        <Link
+                                            key={branch._id}
+                                            href={`/stories/${storySlug}/chapters/${branch.slug || branch._id}`}
+                                            className="block"
+                                            onClick={onClose}
+                                        >
+                                            <div className="relative pl-3 border-l border-purple-400/30 hover:border-purple-400/60 transition-all active:scale-[0.98] py-2.5">
+                                                <div className="flex items-start gap-2">
+                                                    <div className="text-sm font-medium text-white/80 line-clamp-2 mb-1">
+                                                        {branch.title}
+                                                    </div>
+                                                    <span className="ml-auto text-[9px] px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-400">
+                                                        Fan
+                                                    </span>
+                                                </div>
+                                                <div className="flex items-center gap-1.5 text-[10px] text-white/40">
+                                                    <span>Ch {branch.chapterNumber}</span>
+                                                    <span>•</span>
+                                                    <span className="truncate">
+                                                        {branch.author.displayName}
+                                                    </span>
+                                                </div>
+                                            </div>
+                                        </Link>
+                                    ))}
+
+                                    {!isExpanded &&
+                                        fanBranches.length > visibleFan.length && (
+                                            <div className="text-[10px] text-white/40 pl-3">
+                                                +{fanBranches.length - visibleFan.length} more fan extensions
+                                            </div>
+                                        )}
+                                </div>
+                            )}
                         </div>
                     )}
 
                     {/* No continuation message */}
-                    {branches.length === 0 && (
+                    {totalBranches === 0 && (
                         <div className="text-center py-6 px-4 bg-white/[0.02] rounded-xl border border-white/5">
-                            <div className="text-sm text-white/40 mb-2">No continuation yet</div>
-                            <div className="text-[10px] text-white/30">Be the first to write the next chapter</div>
+                            <div className="text-sm text-white/40 mb-2">
+                                No continuation yet
+                            </div>
+                            <div className="text-[10px] text-white/30">
+                                Be the first to write the next chapter
+                            </div>
                         </div>
                     )}
 
@@ -195,9 +287,9 @@ export function NavigationBottomSheet({
                         {user ? (
                             <Button
                                 className="w-full bg-amber-500 hover:bg-amber-600 text-black font-bold h-11 text-sm tracking-wide uppercase active:scale-[0.98] transition-transform"
-                                onClick={() => {
-                                    window.location.href = `/stories/${storySlug}/contribute?from=${chapter._id}`;
-                                }}
+                                onClick={() =>
+                                    (window.location.href = `/stories/${storySlug}/contribute?from=${chapter._id}`)
+                                }
                             >
                                 <GitBranch className="h-4 w-4 mr-2" />
                                 Write Next Chapter
@@ -206,7 +298,7 @@ export function NavigationBottomSheet({
                             <Button
                                 variant="outline"
                                 className="w-full border-white/10 text-white/60 hover:text-white hover:bg-white/5 h-11 text-sm"
-                                onClick={() => window.location.href = '/login'}
+                                onClick={() => (window.location.href = '/login')}
                             >
                                 Login to Contribute
                             </Button>
