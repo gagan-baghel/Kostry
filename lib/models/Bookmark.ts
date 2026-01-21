@@ -35,6 +35,10 @@ BookmarkSchema.index({ user: 1, targetType: 1, target: 1 }, { unique: true });
 BookmarkSchema.index({ user: 1, targetType: 1 });
 BookmarkSchema.index({ target: 1, targetType: 1 });
 
+// PERFORMANCE: Additional indexes for faster queries
+BookmarkSchema.index({ target: 1, createdAt: -1 }); // For recent bookmarks on a story/chapter
+BookmarkSchema.index({ user: 1, createdAt: -1 }); // For user's bookmark history
+
 const Bookmark: Model<IBookmark> = mongoose.models.Bookmark || mongoose.model<IBookmark>('Bookmark', BookmarkSchema);
 
 export default Bookmark;
