@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useParams } from 'next/navigation';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { MobileMenuButton } from '@/components/layout/MobileMenu';
@@ -10,7 +10,6 @@ import { StoryCard } from '@/components/stories/StoryCard';
 import { ContributionCard } from '@/components/profile/ContributionCard';
 import { UserListModal } from '@/components/profile/UserListModal';
 import { ProfileHeaderSkeleton } from '@/components/skeletons/ProfileHeaderSkeleton';
-import { StoryCardSkeleton } from '@/components/skeletons/StoryCardSkeleton';
 import { cn } from '@/lib/utils';
 import {
     User,
@@ -20,7 +19,6 @@ import {
     Calendar,
     MapPin,
     Link as LinkIcon,
-    Settings,
     Crown,
     Sparkles,
     ArrowLeft
@@ -30,7 +28,6 @@ import { useFollow } from '@/lib/contexts/FollowContext';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
-// Force dynamic rendering to prevent build-time prerendering
 export const dynamic = 'force-dynamic';
 
 interface UserProfile {
@@ -57,16 +54,7 @@ interface UserProfile {
         following: number;
     };
     createdAt: string;
-    followers?: string[];
-    following?: string[];
     isFollowing?: boolean;
-}
-
-interface BookmarkItem {
-    _id: string;
-    targetType: 'Story' | 'Chapter';
-    target: any;
-    createdAt: string;
 }
 
 interface Contribution {
@@ -124,141 +112,138 @@ interface Story {
     createdAt: string;
 }
 
-const ACHIEVEMENT_ICONS: Record<string, { icon: any; color: string; label: string }> = {
-    'first_story': { icon: BookOpen, color: 'text-blue-400', label: 'First Story' },
-    'first_branch': { icon: GitBranch, color: 'text-lime-400', label: 'First Branch' },
-    'canon_contributor': { icon: Crown, color: 'text-amber-500', label: 'Canon Contributor' },
-    'story_gardener': { icon: Sparkles, color: 'text-purple-400', label: 'Story Gardener' },
-    'community_favorite': { icon: Heart, color: 'text-pink-400', label: 'Community Favorite' },
-};
-
 export default function ProfilePage() {
     const params = useParams();
     const router = useRouter();
     const username = params.username as string;
     const { user: currentUser, token } = useAuth();
-    const { isFollowing, toggleFollow, setFollowStatus, subscribeToFollowChanges, version } = useFollow();
+    const { isFollowing, toggleFollow, setFollowStatus, subscribeToFollowChanges } = useFollow();
 
     const [profile, setProfile] = useState<UserProfile | null>(null);
     const [stories, setStories] = useState<Story[]>([]);
     const [contributions, setContributions] = useState<Contribution[]>([]);
     const [publishedWorks, setPublishedWorks] = useState<Contribution[]>([]);
     const [loading, setLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
     const [activeTab, setActiveTab] = useState('stories');
 
-    // Modal State
     const [modalOpen, setModalOpen] = useState(false);
     const [modalTitle, setModalTitle] = useState('');
     const [modalUsers, setModalUsers] = useState<any[]>([]);
     const [modalLoading, setModalLoading] = useState(false);
 
+    const requestIdRef = useRef(0);
+
     const decodedUsername = decodeURIComponent(username);
-    const isOwnProfile = currentUser?.username?.toLowerCase() === decodedUsername?.toLowerCase();
+    const isOwnProfile =
+        currentUser?.username?.toLowerCase() === decodedUsername?.toLowerCase();
 
     useEffect(() => {
-        fetchProfile();
-        fetchUserStories();
-        if (isOwnProfile) {
-            fetchUserContributions();
-        } else {
-            fetchUserPublishedWorks();
-        }
-    }, [username, isOwnProfile, token]);
+        const requestId = ++requestIdRef.current;
+        let cancelled = false;
 
-    // Subscribe to follow changes to update counts
+        const fetchAllData = async () => {
+            try {
+                setLoading(true);
+                setError(null);
+
+                const profileReq = fetch(`/api/users/${username}`, {
+                    headers: token ? { Authorization: `Bearer ${token}` } : {}
+                });
+
+                const storiesReq = fetch(`/api/stories?author=${username}`);
+
+                const worksReq = isOwnProfile
+                    ? fetch(`/api/users/${username}/contributions`)
+                    : fetch(`/api/users/${username}/published-works`);
+
+                const [profileRes, storiesRes, worksRes] = await Promise.allSettled([
+                    profileReq,
+                    storiesReq,
+                    worksReq
+                ]);
+
+                if (cancelled || requestId !== requestIdRef.current) return;
+
+                if (profileRes.status !== 'fulfilled' || !profileRes.value.ok) {
+                    throw new Error('Failed to load profile');
+                }
+
+                const profileData = await profileRes.value.json();
+                setProfile(profileData.user);
+
+                if (profileData.user?._id) {
+                    setFollowStatus(
+                        profileData.user._id,
+                        profileData.user.isFollowing || false
+                    );
+                }
+
+                if (storiesRes.status === 'fulfilled' && storiesRes.value.ok) {
+                    const data = await storiesRes.value.json();
+                    setStories(data.stories || []);
+                } else {
+                    setStories([]);
+                }
+
+                if (worksRes.status === 'fulfilled' && worksRes.value.ok) {
+                    const data = await worksRes.value.json();
+                    if (isOwnProfile) {
+                        setContributions(data.contributions || []);
+                    } else {
+                        setPublishedWorks(data.publishedWorks || []);
+                    }
+                } else {
+                    if (isOwnProfile) setContributions([]);
+                    else setPublishedWorks([]);
+                }
+            } catch (err: any) {
+                if (!cancelled) {
+                    console.error('Profile load error:', err);
+                    setError('Failed to load profile');
+                    setProfile(null);
+                }
+            } finally {
+                if (!cancelled && requestId === requestIdRef.current) {
+                    setLoading(false);
+                }
+            }
+        };
+
+        fetchAllData();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [username, isOwnProfile, token, setFollowStatus]);
+
     useEffect(() => {
         const unsubscribe = subscribeToFollowChanges((data) => {
-            // If someone in the modal was followed/unfollowed, or if the current profile was followed/unfollowed
-            if (profile) {
-                // If it's the current profile, we can update counts immediately if provided
-                if (data.userId === profile._id && typeof data.followersCount === 'number') {
-                    setProfile(prev => prev ? ({
-                        ...prev,
-                        socialStats: {
-                            ...prev.socialStats,
-                            followers: data.followersCount!
+            if (!profile) return;
+
+            if (data.userId === profile._id && typeof data.followersCount === 'number') {
+                setProfile((prev) =>
+                    prev
+                        ? {
+                            ...prev,
+                            socialStats: {
+                                ...prev.socialStats,
+                                followers: data.followersCount!
+                            }
                         }
-                    }) : null);
-                } else {
-                    // Otherwise, or if no count provided, refetch with a small delay to ensure DB consistency
-                    setTimeout(() => fetchProfile(), 100);
-                }
+                        : null
+                );
             }
         });
 
         return unsubscribe;
-    }, [subscribeToFollowChanges]); // ✅ Removed 'profile' to prevent infinite loop
-
-    const fetchProfile = async () => {
-        try {
-            // Add a timestamp to prevent any browser caching
-            const response = await fetch(`/api/users/${username}?t=${Date.now()}`, {
-                headers: token ? {
-                    'Authorization': `Bearer ${token}`
-                } : {}
-            });
-            if (response.ok) {
-                const data = await response.json();
-                setProfile(data.user);
-
-                // Initialize follow status in global context
-                if (data.user && data.user._id) {
-                    setFollowStatus(data.user._id, data.user.isFollowing || false);
-                }
-            }
-        } catch (error) {
-            console.error('Failed to fetch profile:', error);
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    const fetchUserStories = async () => {
-        try {
-            const response = await fetch(`/api/stories?author=${username}`);
-            if (response.ok) {
-                const data = await response.json();
-                setStories(data.stories);
-            }
-        } catch (error) {
-            console.error('Failed to fetch stories:', error);
-        }
-    };
-
-    const fetchUserContributions = async () => {
-        try {
-            const response = await fetch(`/api/users/${username}/contributions`);
-            if (response.ok) {
-                const data = await response.json();
-                setContributions(data.contributions);
-            }
-        } catch (error) {
-            console.error('Failed to fetch contributions:', error);
-        }
-    };
-
-    const fetchUserPublishedWorks = async () => {
-        try {
-            const response = await fetch(`/api/users/${username}/published-works`);
-            if (response.ok) {
-                const data = await response.json();
-                setPublishedWorks(data.publishedWorks);
-            }
-        } catch (error) {
-            console.error('Failed to fetch published works:', error);
-        }
-    };
+    }, [subscribeToFollowChanges, profile]);
 
     const handleFollow = async () => {
         if (!currentUser || !profile) return;
 
         try {
-            // toggleFollow handles its own optimistic update in FollowContext
-            const isNowFollowing = await toggleFollow(profile._id, username);
-
-            // We don't need to do setProfile here because the subscribeToFollowChanges 
-            // listener below will catch the notification from toggleFollow and 
-            // either update the count immediately (if returned by server) or refetch.
+            await toggleFollow(profile._id, username);
         } catch (error) {
             console.error('Follow error:', error);
         }
@@ -272,16 +257,14 @@ export default function ProfilePage() {
 
         try {
             const response = await fetch(`/api/users/${username}/${type}`, {
-                headers: token ? {
-                    'Authorization': `Bearer ${token}`
-                } : {}
+                headers: token ? { Authorization: `Bearer ${token}` } : {}
             });
+
             if (response.ok) {
                 const data = await response.json();
-                const userList = data[type];
+                const userList = data[type] || [];
                 setModalUsers(userList);
 
-                // Initialize follow status in global context for each user in the list
                 userList.forEach((user: any) => {
                     if (typeof user.isFollowing === 'boolean') {
                         setFollowStatus(user._id, user.isFollowing);
@@ -303,15 +286,15 @@ export default function ProfilePage() {
         );
     }
 
-    if (!profile) {
+    if (error || !profile) {
         return (
             <MainLayout>
                 <div className="p-8 text-center space-y-4">
-                    <h1 className="text-2xl font-bold text-foreground">User not found</h1>
+                    <h1 className="text-2xl font-bold text-foreground">
+                        {error || 'User not found'}
+                    </h1>
                     <Button asChild variant="outline" className="border-border">
-                        <Link href="/explore">
-                            Explore Stories
-                        </Link>
+                        <Link href="/explore">Explore Stories</Link>
                     </Button>
                 </div>
             </MainLayout>
