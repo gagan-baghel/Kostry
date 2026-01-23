@@ -16,9 +16,6 @@ const nextConfig = {
     } : false,
   },
 
-  // PERFORMANCE: Enable SWC minification for better performance
-  swcMinify: true,
-
   // PERFORMANCE: Production-only optimizations
   ...(process.env.NODE_ENV === 'production' && {
     productionBrowserSourceMaps: false,
@@ -95,10 +92,9 @@ const nextConfig = {
     return config;
   },
 
-  // PERFORMANCE: Turbopack handles bundle splitting automatically
-  ...(process.env.NODE_ENV === 'development' && {
-    turbopack: {},
-  }),
+  // PERFORMANCE: Turbopack configuration (required for Next.js 16+)
+  // Empty config allows webpack config to work while satisfying Turbopack requirement
+  turbopack: {},
 }
 
 export default nextConfig
