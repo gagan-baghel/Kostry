@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { MobileMenuButton } from '@/components/layout/MobileMenu';
@@ -55,6 +55,9 @@ export default function StoryPage() {
     const [loading, setLoading] = useState(true);
     const [liked, setLiked] = useState(false);
     const [bookmarked, setBookmarked] = useState(false);
+    const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set());
+    const [fetchError, setFetchError] = useState<string | null>(null);
+
     const { user, token } = useAuth();
 
     // Track story read
@@ -62,68 +65,85 @@ export default function StoryPage() {
 
     useEffect(() => {
         fetchAllData();
-    }, [storySlug, user, token]);
+    }, [storySlug, user?.id, token]);
 
     const fetchAllData = async () => {
         try {
             setLoading(true);
+            setFetchError(null);
 
-            // Prepare all requests to run in parallel
-            const requests = [
+            // Phase 1: story + chapters
+            const [storyRes, chaptersRes] = await Promise.all([
                 fetch(`/api/stories/${storySlug}`),
                 fetch(`/api/stories/${storySlug}/chapters`)
-            ];
+            ]);
 
-            // Add engagement checks if user is authenticated
-            // Use slug instead of waiting for story object
-            if (user && token) {
-                requests.push(
-                    fetch(`/api/likes/check?storyId=${storySlug}`, {
+            if (!storyRes.ok) throw new Error('Story fetch failed');
+            if (!chaptersRes.ok) throw new Error('Chapters fetch failed');
+
+            const storyData = await storyRes.json();
+            const chaptersData = await chaptersRes.json();
+
+            setStory(storyData.story);
+            setChapters(chaptersData.chapters);
+
+            // Phase 2: engagement checks (use real _id)
+            if (user && token && storyData.story?._id) {
+                const [likeRes, bookmarkRes] = await Promise.all([
+                    fetch(`/api/likes/check?storyId=${storyData.story._id}`, {
                         headers: { Authorization: `Bearer ${token}` }
                     }),
-                    fetch(`/api/bookmarks/check?storyId=${storySlug}`, {
+                    fetch(`/api/bookmarks/check?storyId=${storyData.story._id}`, {
                         headers: { Authorization: `Bearer ${token}` }
                     })
-                );
+                ]);
+
+                if (likeRes.ok) {
+                    const data = await likeRes.json();
+                    setLiked(data.liked);
+                }
+
+                if (bookmarkRes.ok) {
+                    const data = await bookmarkRes.json();
+                    setBookmarked(data.bookmarked);
+                }
             }
 
-            // Execute all requests in parallel
-            const results = await Promise.allSettled(requests);
-
-            // Process story data
-            if (results[0].status === 'fulfilled' && results[0].value.ok) {
-                const data = await results[0].value.json();
-                setStory(data.story);
-            }
-
-            // Process chapters data
-            if (results[1].status === 'fulfilled' && results[1].value.ok) {
-                const data = await results[1].value.json();
-                setChapters(data.chapters);
-            }
-
-            // Process like status (if requested)
-            if (results[2] && results[2].status === 'fulfilled' && results[2].value.ok) {
-                const data = await results[2].value.json();
-                setLiked(data.liked);
-            }
-
-            // Process bookmark status (if requested)
-            if (results[3] && results[3].status === 'fulfilled' && results[3].value.ok) {
-                const data = await results[3].value.json();
-                setBookmarked(data.bookmarked);
-            }
-        } catch (error) {
-            console.error('Failed to fetch data:', error);
+        } catch (err) {
+            console.error('Fetch failed:', err);
+            setFetchError('Failed to load story data');
         } finally {
             setLoading(false);
         }
     };
 
+    const groupedChapters = useMemo(() => {
+        const groups: Record<string, Chapter[]> = {};
+        chapters.forEach(chapter => {
+            const mainChapterNum = chapter.chapterNumber.split('.')[0];
+            if (!groups[mainChapterNum]) {
+                groups[mainChapterNum] = [];
+            }
+            groups[mainChapterNum].push(chapter);
+        });
+        return groups;
+    }, [chapters]);
+
+    const toggleGroup = (groupKey: string) => {
+        setCollapsedGroups(prev => {
+            const newSet = new Set(prev);
+            if (newSet.has(groupKey)) {
+                newSet.delete(groupKey);
+            } else {
+                newSet.add(groupKey);
+            }
+            return newSet;
+        });
+    };
+
     const handleLike = async () => {
         if (!token || !story) return;
 
-        // Optimistic update
         const previousLiked = liked;
         const previousLikesCount = story.stats.totalLikes;
 
@@ -132,7 +152,9 @@ export default function StoryPage() {
             ...prev,
             stats: {
                 ...prev.stats,
-                totalLikes: previousLiked ? prev.stats.totalLikes - 1 : prev.stats.totalLikes + 1
+                totalLikes: previousLiked
+                    ? prev.stats.totalLikes - 1
+                    : prev.stats.totalLikes + 1
             }
         } : null);
 
@@ -146,24 +168,13 @@ export default function StoryPage() {
                 body: JSON.stringify({ storyId: story._id }),
             });
 
-            if (response.ok) {
-                const data = await response.json();
-                setLiked(data.liked);
-                // Optimistic update is sufficient, no need to refetch
-            } else {
-                // Rollback on error
-                setLiked(previousLiked);
-                setStory(prev => prev ? {
-                    ...prev,
-                    stats: {
-                        ...prev.stats,
-                        totalLikes: previousLikesCount
-                    }
-                } : null);
-            }
+            if (!response.ok) throw new Error('Like failed');
+
+            const data = await response.json();
+            setLiked(data.liked);
+
         } catch (error) {
             console.error('Failed to like story:', error);
-            // Rollback on error
             setLiked(previousLiked);
             setStory(prev => prev ? {
                 ...prev,
@@ -177,6 +188,7 @@ export default function StoryPage() {
 
     const handleBookmark = async () => {
         if (!token || !story) return;
+
         try {
             const response = await fetch('/api/bookmarks', {
                 method: 'POST',
@@ -186,10 +198,12 @@ export default function StoryPage() {
                 },
                 body: JSON.stringify({ storyId: story._id }),
             });
+
             if (response.ok) {
                 const data = await response.json();
                 setBookmarked(data.bookmarked);
             }
+
         } catch (error) {
             console.error('Failed to bookmark story:', error);
         }
@@ -215,6 +229,19 @@ export default function StoryPage() {
         return (
             <MainLayout>
                 <StoryDetailSkeleton />
+            </MainLayout>
+        );
+    }
+
+    if (fetchError) {
+        return (
+            <MainLayout>
+                <div className="p-20 text-center space-y-4">
+                    <h1 className="text-xl font-bold text-foreground">{fetchError}</h1>
+                    <Button onClick={fetchAllData} variant="outline">
+                        Retry
+                    </Button>
+                </div>
             </MainLayout>
         );
     }
@@ -357,40 +384,75 @@ export default function StoryPage() {
                             </div>
                         </div>
 
-                        <div className="space-y-2 sm:space-y-3">
-                            {chapters.map((chapter) => (
-                                <Link key={chapter._id} href={`/stories/${storySlug}/chapters/${chapter.slug || chapter._id}`}>
-                                    <div className="group relative rounded-xl sm:rounded-2xl border border-border bg-card/30 hover:bg-card/50 transition-all duration-300 p-3 sm:p-5">
-                                        <div className="flex items-center justify-between gap-2 sm:gap-4">
-                                            <div className="space-y-1 sm:space-y-2 flex-1 min-w-0">
-                                                <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-                                                    <span className={cn(
-                                                        "px-1.5 sm:px-2 py-0.5 rounded text-[9px] sm:text-[10px] font-black uppercase tracking-widest border flex-shrink-0",
-                                                        chapter.branchType === 'canonical'
-                                                            ? "bg-foreground text-background border-foreground"
-                                                            : "bg-primary/10 text-primary border-primary/20"
+                        <div className="space-y-4 sm:space-y-6">
+                            {Object.entries(groupedChapters).map(([mainChapterNum, groupChapters]) => {
+                                const hasSubChapters = groupChapters.length > 1 || groupChapters[0].chapterNumber.includes('.');
+                                const isCollapsed = collapsedGroups.has(mainChapterNum);
+
+                                return (
+                                    <div key={mainChapterNum} className="space-y-2 sm:space-y-3">
+                                        {hasSubChapters && (
+                                            <button
+                                                onClick={() => toggleGroup(mainChapterNum)}
+                                                className="w-full flex items-center justify-between p-3 sm:p-4 rounded-xl border border-border bg-card/50 hover:bg-card transition-all group"
+                                            >
+                                                <div className="flex items-center gap-2 sm:gap-3">
+                                                    <div className={cn(
+                                                        "h-6 w-6 sm:h-7 sm:w-7 rounded-full border-2 border-primary/30 flex items-center justify-center transition-transform",
+                                                        !isCollapsed && "rotate-90"
                                                     )}>
-                                                        Ch. {chapter.chapterNumber}
-                                                    </span>
-                                                    <span className="text-[9px] sm:text-[11px] text-muted-foreground font-bold hidden sm:inline">
-                                                        {new Date(chapter.createdAt).toLocaleDateString()}
+                                                        <ChevronRight className="h-3 w-3 sm:h-4 sm:w-4 text-primary" />
+                                                    </div>
+                                                    <h3 className="text-sm sm:text-base font-black text-foreground">
+                                                        Chapter {mainChapterNum}
+                                                    </h3>
+                                                    <span className="text-[10px] sm:text-xs text-muted-foreground">
+                                                        ({groupChapters.length} {groupChapters.length === 1 ? 'path' : 'paths'})
                                                     </span>
                                                 </div>
-                                                <h3 className="text-sm sm:text-lg font-black text-foreground group-hover:text-primary transition-colors line-clamp-2">
-                                                    {chapter.title}
-                                                </h3>
-                                                <div className="flex items-center gap-1 sm:gap-1.5">
-                                                    <span className="text-[10px] sm:text-xs text-muted-foreground">Contribution by</span>
-                                                    <span className="text-[10px] sm:text-xs text-foreground font-bold truncate">{chapter.author.displayName}</span>
-                                                </div>
+                                            </button>
+                                        )}
+
+                                        {!isCollapsed && (
+                                            <div className="space-y-2 sm:space-y-3">
+                                                {groupChapters.map((chapter) => (
+                                                    <Link key={chapter._id} href={`/stories/${storySlug}/chapters/${chapter.slug || chapter._id}`}>
+                                                        <div className="group relative rounded-xl sm:rounded-2xl border border-border bg-card/30 hover:bg-card/50 transition-all duration-300 p-3 sm:p-5">
+                                                            <div className="flex items-center justify-between gap-2 sm:gap-4">
+                                                                <div className="space-y-1 sm:space-y-2 flex-1 min-w-0">
+                                                                    <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                                                                        <span className={cn(
+                                                                            "px-1.5 sm:px-2 py-0.5 rounded text-[9px] sm:text-[10px] font-black uppercase tracking-widest border flex-shrink-0",
+                                                                            chapter.branchType === 'canonical'
+                                                                                ? "bg-foreground text-background border-foreground"
+                                                                                : "bg-primary/10 text-primary border-primary/20"
+                                                                        )}>
+                                                                            Ch. {chapter.chapterNumber}
+                                                                        </span>
+                                                                        <span className="text-[9px] sm:text-[11px] text-muted-foreground font-bold hidden sm:inline">
+                                                                            {new Date(chapter.createdAt).toLocaleDateString()}
+                                                                        </span>
+                                                                    </div>
+                                                                    <h3 className="text-sm sm:text-lg font-black text-foreground group-hover:text-primary transition-colors line-clamp-2">
+                                                                        {chapter.title}
+                                                                    </h3>
+                                                                    <div className="flex items-center gap-1 sm:gap-1.5">
+                                                                        <span className="text-[10px] sm:text-xs text-muted-foreground">Contribution by</span>
+                                                                        <span className="text-[10px] sm:text-xs text-foreground font-bold truncate">{chapter.author.displayName}</span>
+                                                                    </div>
+                                                                </div>
+                                                                <div className="h-6 w-6 sm:h-8 sm:w-8 rounded-full border border-border flex items-center justify-center text-muted-foreground group-hover:border-primary group-hover:text-primary transition-all flex-shrink-0">
+                                                                    <ChevronRight className="h-3 w-3 sm:h-4 sm:w-4" />
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                    </Link>
+                                                ))}
                                             </div>
-                                            <div className="h-6 w-6 sm:h-8 sm:w-8 rounded-full border border-border flex items-center justify-center text-muted-foreground group-hover:border-primary group-hover:text-primary transition-all flex-shrink-0">
-                                                <ChevronRight className="h-3 w-3 sm:h-4 sm:w-4" />
-                                            </div>
-                                        </div>
+                                        )}
                                     </div>
-                                </Link>
-                            ))}
+                                );
+                            })}
 
                             {chapters.length === 0 && (
                                 <div className="flex flex-col items-center justify-center py-12 sm:py-20 border border-dashed border-border rounded-xl sm:rounded-2xl bg-card/10">

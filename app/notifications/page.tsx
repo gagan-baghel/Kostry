@@ -23,6 +23,7 @@ interface Notification {
         username: string;
         displayName: string;
         avatar?: string;
+        isFollowing?: boolean;
     };
     read: boolean;
     createdAt: string;
@@ -42,9 +43,55 @@ export default function NotificationsPage() {
                     Authorization: `Bearer ${token}`
                 }
             });
+
             if (response.ok) {
                 const data = await response.json();
-                setNotifications(data.notifications);
+
+                // ✅ CRITICAL: Guard against missing IDs
+                const uniqueUserIds = [
+                    ...new Set(
+                        data.notifications
+                            .map((n: Notification) => n.from?._id)
+                            .filter(Boolean)
+                    )
+                ] as string[];
+
+                if (uniqueUserIds.length > 0) {
+                    // Parallel fetch follow status for all notification senders
+                    const followStatusPromises = uniqueUserIds.map((userId) =>
+                        fetch(`/api/users/${userId}`, {
+                            headers: { Authorization: `Bearer ${token}` }
+                        })
+                            .then(res => res.ok ? res.json() : null)
+                            .catch(() => null)
+                    );
+
+                    const results = await Promise.allSettled(followStatusPromises);
+
+                    // ✅ CRITICAL: Build follow status map
+                    const followStatusMap = new Map<string, boolean>();
+                    results.forEach((result, i) => {
+                        if (result.status === 'fulfilled' && result.value?.user) {
+                            followStatusMap.set(
+                                uniqueUserIds[i],
+                                result.value.user.isFollowing
+                            );
+                        }
+                    });
+
+                    // Enrich notifications with follow status
+                    const enriched = data.notifications.map((notification: Notification) => ({
+                        ...notification,
+                        from: {
+                            ...notification.from,
+                            isFollowing: followStatusMap.get(notification.from?._id) ?? false
+                        }
+                    }));
+
+                    setNotifications(enriched);
+                } else {
+                    setNotifications(data.notifications);
+                }
             }
         } catch (error) {
             console.error('Failed to fetch notifications:', error);

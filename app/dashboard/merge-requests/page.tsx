@@ -6,11 +6,8 @@ import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useAuth } from '@/lib/contexts/AuthContext';
 import {
-    CheckCircle,
-    XCircle,
     Clock,
     BookOpen,
-    FileText,
     User,
     Calendar,
     GitPullRequest,
@@ -87,22 +84,44 @@ export default function MergeRequestDashboard() {
     };
 
     const handleAction = async (requestId: string, action: 'accept' | 'reject') => {
-        if (!token) return;
+        if (!token || processingId) return; // Prevent concurrent actions
 
         setProcessingId(requestId);
+
+        // ✅ CRITICAL: Capture previous state inside setState to avoid stale closure
+        let rollbackState: MergeRequest[] = [];
+
+        setRequests(prev => {
+            rollbackState = prev; // Capture current state for rollback
+            return prev.map(r =>
+                r._id === requestId
+                    ? { ...r, status: action === 'accept' ? 'accepted' : 'rejected' as const }
+                    : r
+            );
+        });
+
         try {
             const response = await fetch(`/api/merge-requests/${requestId}/${action}`, {
                 method: 'POST',
-                headers: {
-                    Authorization: `Bearer ${token}`,
-                },
+                headers: { Authorization: `Bearer ${token}` },
             });
 
-            if (response.ok) {
-                fetchMergeRequests();
+            if (!response.ok) {
+                // Rollback on error
+                setRequests(rollbackState);
+                throw new Error('Action failed');
+            }
+
+            // Optional: Update with server response if it returns updated data
+            const data = await response.json();
+            if (data.mergeRequest) {
+                setRequests(prev => prev.map(r =>
+                    r._id === requestId ? data.mergeRequest : r
+                ));
             }
         } catch (error) {
             console.error(`Failed to ${action} merge request:`, error);
+            setRequests(rollbackState);
         } finally {
             setProcessingId(null);
         }

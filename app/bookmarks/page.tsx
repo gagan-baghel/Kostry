@@ -42,9 +42,52 @@ export default function BookmarksPage() {
                     Authorization: `Bearer ${token}`,
                 },
             });
+
             if (response.ok) {
                 const data = await response.json();
-                setBookmarks(data.bookmarks);
+
+                // ✅ CRITICAL: Guard against empty bookmarks and missing IDs
+                if (data.bookmarks.length > 0) {
+                    // Parallel fetch engagement status for all bookmarks
+                    const engagementPromises = data.bookmarks.map((bookmark: BookmarkItem) => {
+                        if (!bookmark.target?._id) {
+                            return Promise.resolve(null);
+                        }
+
+                        const query =
+                            bookmark.targetType === 'Chapter'
+                                ? `chapterId=${bookmark.target._id}`
+                                : `storyId=${bookmark.target._id}`;
+
+                        return fetch(`/api/likes/check?${query}`, {
+                            headers: { Authorization: `Bearer ${token}` }
+                        })
+                            .then(res => (res.ok ? res.json() : null))
+                            .catch(() => null);
+                    });
+
+                    const engagementResults = await Promise.allSettled(engagementPromises);
+
+                    // ✅ CRITICAL: Merge results back with index alignment
+                    const enriched = data.bookmarks.map((bookmark: BookmarkItem, i: number) => {
+                        const result = engagementResults[i];
+                        if (result?.status === 'fulfilled' && result.value) {
+                            return {
+                                ...bookmark,
+                                target: {
+                                    ...bookmark.target,
+                                    isLiked: result.value.liked,
+                                    isBookmarked: result.value.bookmarked,
+                                }
+                            };
+                        }
+                        return bookmark;
+                    });
+
+                    setBookmarks(enriched);
+                } else {
+                    setBookmarks(data.bookmarks);
+                }
             }
         } catch (error) {
             console.error('Failed to fetch bookmarks:', error);
