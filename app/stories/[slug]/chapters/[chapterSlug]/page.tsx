@@ -6,7 +6,6 @@ import { StoryDetailSkeleton } from '@/components/skeletons/StoryDetailSkeleton'
 import { useChapter } from '@/hooks/useChapter';
 import { ChapterContent } from '@/components/stories/ChapterContent';
 import { ChapterSidebar } from '@/components/stories/ChapterSidebar';
-import { ChapterMobileActions } from '@/components/stories/ChapterMobileActions';
 import { useAuth } from '@/lib/contexts/AuthContext';
 
 export default function ChapterPage() {
