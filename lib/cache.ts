@@ -93,22 +93,6 @@ export const CacheKeys = {
     authUser: (userId: string) => `auth:${userId}`,
 };
 
-/**
- * Invalidate user cache when user is updated
- */
-export function invalidateUserCache(userId: string): void {
-    userCache.delete(CacheKeys.user(userId));
-    userCache.delete(CacheKeys.authUser(userId));
-    // Clear suggested users cache as user data changed
-    userCache.clearPattern(`suggested:`);
-}
 
-/**
- * Invalidate stories cache when stories are updated
- */
-export function invalidateStoriesCache(): void {
-    storiesCache.clear();
-    trendingCache.clear();
-}
 
 export default LRUCache;

@@ -65,41 +65,6 @@ export class AppError extends Error {
     }
 }
 
-export function createErrorResponse(error: unknown): NextResponse {
-    // Handle AppError instances
-    if (error instanceof AppError) {
-        const apiError: ApiError = {
-            code: error.code,
-            message: error.message,
-            status: error.status,
-            details: error.details,
-            timestamp: new Date().toISOString(),
-        };
-        return NextResponse.json({ error: apiError }, { status: error.status });
-    }
-
-    // Handle standard Error instances
-    if (error instanceof Error) {
-        const apiError: ApiError = {
-            code: ErrorCode.INTERNAL_ERROR,
-            message: process.env.NODE_ENV === 'production'
-                ? 'An unexpected error occurred'
-                : error.message,
-            status: 500,
-            timestamp: new Date().toISOString(),
-        };
-        return NextResponse.json({ error: apiError }, { status: 500 });
-    }
-
-    // Handle unknown errors
-    const apiError: ApiError = {
-        code: ErrorCode.INTERNAL_ERROR,
-        message: 'An unexpected error occurred',
-        status: 500,
-        timestamp: new Date().toISOString(),
-    };
-    return NextResponse.json({ error: apiError }, { status: 500 });
-}
 
 // Helper functions for common errors
 export const errors = {

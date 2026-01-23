@@ -34,28 +34,3 @@ export function corsHeaders(origin?: string | null): HeadersInit {
 
     return headers;
 }
-
-export function handleCors(request: NextRequest): NextResponse | null {
-    const origin = request.headers.get('origin');
-
-    // Handle preflight requests
-    if (request.method === 'OPTIONS') {
-        return new NextResponse(null, {
-            status: 204,
-            headers: corsHeaders(origin),
-        });
-    }
-
-    return null;
-}
-
-export function addCorsHeaders(response: NextResponse, request: NextRequest): NextResponse {
-    const origin = request.headers.get('origin');
-    const headers = corsHeaders(origin);
-
-    Object.entries(headers).forEach(([key, value]) => {
-        response.headers.set(key, value as string);
-    });
-
-    return response;
-}
