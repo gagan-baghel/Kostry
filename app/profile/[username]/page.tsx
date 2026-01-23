@@ -142,6 +142,7 @@ export default function ProfilePage() {
     const [profile, setProfile] = useState<UserProfile | null>(null);
     const [stories, setStories] = useState<Story[]>([]);
     const [contributions, setContributions] = useState<Contribution[]>([]);
+    const [publishedWorks, setPublishedWorks] = useState<Contribution[]>([]);
     const [loading, setLoading] = useState(true);
     const [activeTab, setActiveTab] = useState('stories');
 
@@ -157,7 +158,11 @@ export default function ProfilePage() {
     useEffect(() => {
         fetchProfile();
         fetchUserStories();
-        fetchUserContributions();
+        if (isOwnProfile) {
+            fetchUserContributions();
+        } else {
+            fetchUserPublishedWorks();
+        }
     }, [username, isOwnProfile, token]);
 
     // Subscribe to follow changes to update counts
@@ -229,6 +234,18 @@ export default function ProfilePage() {
             }
         } catch (error) {
             console.error('Failed to fetch contributions:', error);
+        }
+    };
+
+    const fetchUserPublishedWorks = async () => {
+        try {
+            const response = await fetch(`/api/users/${username}/published-works`);
+            if (response.ok) {
+                const data = await response.json();
+                setPublishedWorks(data.publishedWorks);
+            }
+        } catch (error) {
+            console.error('Failed to fetch published works:', error);
         }
     };
 
@@ -408,13 +425,13 @@ export default function ProfilePage() {
                 {/* Tabs */}
                 <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-2 w-full">
                     <TabsList className="bg-transparent border-b border-border w-full justify-start h-auto p-0 rounded-none overflow-x-auto no-scrollbar">
-                        {['stories', 'contributions', 'activity'].map(tab => (
+                        {(isOwnProfile ? ['stories', 'contributions', 'activity'] : ['stories', 'published', 'activity']).map(tab => (
                             <TabsTrigger
                                 key={tab}
                                 value={tab}
                                 className="flex-1 px-4 py-4 text-[15px] font-bold capitalize transition-colors relative group data-[state=active]:bg-transparent data-[state=active]:text-foreground text-muted-foreground hover:bg-card/50"
                             >
-                                <span>{tab}</span>
+                                <span>{tab === 'published' ? 'Published Works' : tab}</span>
                                 {activeTab === tab && (
                                     <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-14 h-1 bg-primary rounded-full" />
                                 )}
@@ -439,6 +456,18 @@ export default function ProfilePage() {
                             </div>
                         ) : (
                             <div className="py-12 text-center text-muted-foreground">No contributions yet</div>
+                        )}
+                    </TabsContent>
+
+                    <TabsContent value="published" className="m-0 border-none">
+                        {publishedWorks.length > 0 ? (
+                            <div className="divide-y divide-border">
+                                {publishedWorks.map((work) => (
+                                    <ContributionCard key={work._id} contribution={work} />
+                                ))}
+                            </div>
+                        ) : (
+                            <div className="py-12 text-center text-muted-foreground">No published works yet</div>
                         )}
                     </TabsContent>
 
