@@ -5,10 +5,8 @@ import { useParams, useRouter } from 'next/navigation';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { MobileMenuButton } from '@/components/layout/MobileMenu';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Card } from '@/components/ui/card';
 import { StoryDetailSkeleton } from '@/components/skeletons/StoryDetailSkeleton';
-import { BookOpen, GitBranch, Heart, User, Share2, ArrowLeft, Bookmark, Eye, Clock, Plus } from 'lucide-react';
+import { BookOpen, GitBranch, Heart, Share2, ArrowLeft, Bookmark } from 'lucide-react';
 import Link from 'next/link';
 import { useAuth } from '@/lib/contexts/AuthContext';
 import { cn } from '@/lib/utils';
@@ -63,70 +61,62 @@ export default function StoryPage() {
     useReadTracking('story', story?._id || null, !loading && !!story);
 
     useEffect(() => {
-        fetchStory();
-        fetchChapters();
-    }, [storySlug]);
+        fetchAllData();
+    }, [storySlug, user, token]);
 
-    useEffect(() => {
-        if (story && user && token) {
-            checkLikeStatus();
-            checkBookmarkStatus();
-        }
-    }, [story, user, token]);
-
-    const fetchStory = async () => {
+    const fetchAllData = async () => {
         try {
-            const response = await fetch(`/api/stories/${storySlug}`);
-            if (response.ok) {
-                const data = await response.json();
+            setLoading(true);
+
+            // Prepare all requests to run in parallel
+            const requests = [
+                fetch(`/api/stories/${storySlug}`),
+                fetch(`/api/stories/${storySlug}/chapters`)
+            ];
+
+            // Add engagement checks if user is authenticated
+            // Use slug instead of waiting for story object
+            if (user && token) {
+                requests.push(
+                    fetch(`/api/likes/check?storyId=${storySlug}`, {
+                        headers: { Authorization: `Bearer ${token}` }
+                    }),
+                    fetch(`/api/bookmarks/check?storyId=${storySlug}`, {
+                        headers: { Authorization: `Bearer ${token}` }
+                    })
+                );
+            }
+
+            // Execute all requests in parallel
+            const results = await Promise.allSettled(requests);
+
+            // Process story data
+            if (results[0].status === 'fulfilled' && results[0].value.ok) {
+                const data = await results[0].value.json();
                 setStory(data.story);
             }
-        } catch (error) {
-            console.error('Failed to fetch story:', error);
-        } finally {
-            setLoading(false);
-        }
-    };
 
-    const fetchChapters = async () => {
-        try {
-            const response = await fetch(`/api/stories/${storySlug}/chapters`);
-            if (response.ok) {
-                const data = await response.json();
+            // Process chapters data
+            if (results[1].status === 'fulfilled' && results[1].value.ok) {
+                const data = await results[1].value.json();
                 setChapters(data.chapters);
             }
-        } catch (error) {
-            console.error('Failed to fetch chapters:', error);
-        }
-    };
 
-    const checkLikeStatus = async () => {
-        if (!story?._id || !token) return;
-        try {
-            const response = await fetch(`/api/likes/check?storyId=${story._id}`, {
-                headers: { Authorization: `Bearer ${token}` },
-            });
-            if (response.ok) {
-                const data = await response.json();
+            // Process like status (if requested)
+            if (results[2] && results[2].status === 'fulfilled' && results[2].value.ok) {
+                const data = await results[2].value.json();
                 setLiked(data.liked);
             }
-        } catch (error) {
-            console.error('Failed to check like status:', error);
-        }
-    };
 
-    const checkBookmarkStatus = async () => {
-        if (!story?._id || !token) return;
-        try {
-            const response = await fetch(`/api/bookmarks/check?storyId=${story._id}`, {
-                headers: { Authorization: `Bearer ${token}` },
-            });
-            if (response.ok) {
-                const data = await response.json();
+            // Process bookmark status (if requested)
+            if (results[3] && results[3].status === 'fulfilled' && results[3].value.ok) {
+                const data = await results[3].value.json();
                 setBookmarked(data.bookmarked);
             }
         } catch (error) {
-            console.error('Failed to check bookmark status:', error);
+            console.error('Failed to fetch data:', error);
+        } finally {
+            setLoading(false);
         }
     };
 
@@ -159,8 +149,7 @@ export default function StoryPage() {
             if (response.ok) {
                 const data = await response.json();
                 setLiked(data.liked);
-                // Refetch to get accurate count
-                fetchStory();
+                // Optimistic update is sufficient, no need to refetch
             } else {
                 // Rollback on error
                 setLiked(previousLiked);
