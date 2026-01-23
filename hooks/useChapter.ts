@@ -15,64 +15,58 @@ export function useChapter(storyId: string, chapterId: string) {
     // Track chapter read
     useReadTracking('chapter', chapter?._id || null, !loading && !!chapter);
 
-    // PERFORMANCE: Memoize fetchChapter to prevent recreation on every render
-    const fetchChapter = useCallback(async () => {
+    // PERFORMANCE: Fetch all data in parallel to eliminate waterfall
+    const fetchAllData = useCallback(async () => {
         try {
-            const response = await fetch(`/api/chapters/${chapterId}`);
-            if (response.ok) {
-                const data = await response.json();
+            // Prepare all requests
+            const requests = [
+                fetch(`/api/chapters/${chapterId}`)
+            ];
+
+            // Add engagement checks if authenticated
+            // Use chapterId from URL instead of waiting for chapter object
+            if (user && token) {
+                requests.push(
+                    fetch(`/api/likes/check?chapterId=${chapterId}`, {
+                        headers: { Authorization: `Bearer ${token}` }
+                    }),
+                    fetch(`/api/bookmarks/check?chapterId=${chapterId}`, {
+                        headers: { Authorization: `Bearer ${token}` }
+                    })
+                );
+            }
+
+            // Execute all requests in parallel
+            const results = await Promise.allSettled(requests);
+
+            // Process chapter data
+            if (results[0].status === 'fulfilled' && results[0].value.ok) {
+                const data = await results[0].value.json();
                 setChapter(data.chapter);
                 setBranches(data.children || []);
             }
-        } catch (error) {
-            console.error('Failed to fetch chapter:', error);
-        } finally {
-            setLoading(false);
-        }
-    }, [chapterId]);
 
-    useEffect(() => {
-        fetchChapter();
-    }, [fetchChapter]);
-
-    // PERFORMANCE: Memoize checkLikeStatus to prevent recreation on every render
-    const checkLikeStatus = useCallback(async () => {
-        if (!chapter?._id || !token) return;
-        try {
-            const response = await fetch(`/api/likes/check?chapterId=${chapter._id}`, {
-                headers: { Authorization: `Bearer ${token}` },
-            });
-            if (response.ok) {
-                const data = await response.json();
+            // Process like status (if requested)
+            if (results[1] && results[1].status === 'fulfilled' && results[1].value.ok) {
+                const data = await results[1].value.json();
                 setLiked(data.liked);
             }
-        } catch (error) {
-            console.error('Failed to check like status:', error);
-        }
-    }, [chapter?._id, token]);
 
-    // PERFORMANCE: Memoize checkBookmarkStatus to prevent recreation on every render
-    const checkBookmarkStatus = useCallback(async () => {
-        if (!chapter?._id || !token) return;
-        try {
-            const response = await fetch(`/api/bookmarks/check?chapterId=${chapter._id}`, {
-                headers: { Authorization: `Bearer ${token}` },
-            });
-            if (response.ok) {
-                const data = await response.json();
+            // Process bookmark status (if requested)
+            if (results[2] && results[2].status === 'fulfilled' && results[2].value.ok) {
+                const data = await results[2].value.json();
                 setBookmarked(data.bookmarked);
             }
         } catch (error) {
-            console.error('Failed to check bookmark status:', error);
+            console.error('Failed to fetch chapter data:', error);
+        } finally {
+            setLoading(false);
         }
-    }, [chapter?._id, token]);
+    }, [chapterId, user, token]);
 
     useEffect(() => {
-        if (chapter?._id && user && token) {
-            checkBookmarkStatus();
-            checkLikeStatus();
-        }
-    }, [chapter?._id, user, token, checkBookmarkStatus, checkLikeStatus]);
+        fetchAllData();
+    }, [fetchAllData]);
 
     // PERFORMANCE: Memoize handleLike to prevent recreation on every render
     const handleLike = useCallback(async () => {

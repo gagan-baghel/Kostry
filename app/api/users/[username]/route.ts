@@ -10,7 +10,7 @@ import Story from '@/lib/models/Story';
 import Chapter from '@/lib/models/Chapter';
 import { getAuthUser } from '@/lib/middleware/auth';
 
-export const dynamic = 'force-dynamic';
+// PERFORMANCE: Removed force-dynamic to enable caching optimizations
 
 export async function GET(
     request: NextRequest,
@@ -26,19 +26,19 @@ export async function GET(
         let user: any = null;
 
         // 1. Try exact match
-        user = await User.findOne({ username });
+        user = await User.findOne({ username }).lean();
 
         // 2. Try case-insensitive regex
         if (!user) {
             user = await User.findOne({
                 username: { $regex: new RegExp(`^${username}$`, 'i') }
-            });
+            }).lean();
         }
 
         // 3. Try by ID if input is a valid ObjectId
         if (!user && username.match(/^[0-9a-fA-F]{24}$/)) {
             try {
-                user = await User.findById(username);
+                user = await User.findById(username).lean();
             } catch (e) {
                 console.error('Find by ID error', e);
             }
@@ -55,11 +55,15 @@ export async function GET(
         const currentUser = await getAuthUser(request);
         const currentUserId = currentUser?._id?.toString();
 
-        // Get user's stories
-        const stories = await Story.find({ author: user._id });
-
-        // Get user's chapter contributions
-        const chapters = await Chapter.find({ author: user._id });
+        // PERFORMANCE: Parallelize independent DB queries
+        const [stories, chapters] = await Promise.all([
+            Story.find({ author: user._id })
+                .select('stats')
+                .lean(),
+            Chapter.find({ author: user._id })
+                .select('branchType author stats')
+                .lean()
+        ]);
 
         // Calculate stats
         const stats = {
@@ -83,12 +87,15 @@ export async function GET(
             ? user.followers?.some((id: any) => id.toString() === currentUserId) || false
             : false;
 
+        // SECURITY: Determine if viewing own profile
+        const isOwnProfile = currentUserId && currentUserId === user._id.toString();
+
         return NextResponse.json({
             user: {
                 _id: user._id,
                 username: user.username,
                 displayName: user.displayName,
-                email: user.email,
+                email: isOwnProfile ? user.email : undefined, // SECURITY: Only expose email to owner
                 role: user.role,
                 bio: user.bio,
                 avatar: user.avatar,
@@ -101,6 +108,11 @@ export async function GET(
                 followers: (user.followers || []).map((id: any) => id.toString()),
                 following: (user.following || []).map((id: any) => id.toString()),
                 isFollowing,
+            },
+        }, {
+            headers: {
+                // PERFORMANCE: Private cache (contains PII and user-specific state)
+                'Cache-Control': 'private, max-age=60',
             },
         });
     } catch (error: any) {

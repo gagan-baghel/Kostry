@@ -33,29 +33,37 @@ export async function GET(
             );
         }
 
-        // Find all stories authored by this user to exclude them
-        const userStories = await Story.find({ author: user._id })
-            .select('_id')
-            .lean();
+        // PERFORMANCE: Parallelize independent queries
+        const [userStories, publishedWorks] = await Promise.all([
+            // Find all stories authored by this user to exclude them
+            Story.find({ author: user._id })
+                .select('_id')
+                .lean(),
 
-        const userStoryIds = userStories.map(s => s._id);
+            // Query only published works: accepted canonical and fanfiction chapters
+            Chapter.find({
+                author: user._id,
+                branchType: { $in: ['canonical', 'fanfiction'] }, // Only canonical and fanfiction
+                status: 'accepted', // 🔥 REQUIRED: exclude pending & rejected
+            })
+                .select('_id chapterNumber title slug branchType createdAt story author parentChapter')
+                .populate('story', 'title description genre tags stats slug')
+                .populate('author', 'username displayName')
+                .populate('parentChapter', 'chapterNumber title slug')
+                .sort({ createdAt: -1 })
+                .limit(50)
+                .lean()
+        ]);
 
-        // Query only published works: accepted canonical and fanfiction chapters
-        const publishedWorks = await Chapter.find({
-            author: user._id,
-            story: { $nin: userStoryIds }, // Exclude chapters from their own stories
-            branchType: { $in: ['canonical', 'fanfiction'] }, // Only canonical and fanfiction
-            status: 'accepted', // 🔥 REQUIRED: exclude pending & rejected
-        })
-            .populate('story', 'title description genre tags stats slug')
-            .populate('author', 'username displayName')
-            .populate('parentChapter', 'chapterNumber title slug')
-            .sort({ createdAt: -1 })
-            .limit(50)
-            .lean();
+        const userStoryIds = new Set(userStories.map(s => s._id.toString()));
+
+        // Filter out chapters from user's own stories
+        const filteredPublishedWorks = publishedWorks.filter(
+            (chapter: any) => !userStoryIds.has(chapter.story?._id?.toString())
+        );
 
         // Format the response data
-        const publishedWorksWithMetadata = publishedWorks.map((chapter: any) => {
+        const publishedWorksWithMetadata = filteredPublishedWorks.map((chapter: any) => {
             const storyData = chapter.story;
 
             return {
@@ -82,6 +90,13 @@ export async function GET(
 
         return NextResponse.json({
             publishedWorks: publishedWorksWithMetadata,
+        }, {
+            headers: {
+                // PERFORMANCE: Public CDN caching (this endpoint is user-agnostic)
+                'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',
+                // SECURITY: Prevent CDN cache poisoning across compression variants
+                'Vary': 'Accept-Encoding',
+            },
         });
     } catch (error: any) {
         console.error('Get user published works error:', error);

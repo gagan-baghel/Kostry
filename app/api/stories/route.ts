@@ -28,16 +28,22 @@ export async function GET(request: NextRequest) {
             query.genre = genre;
         }
 
+        // PERFORMANCE: Canonicalize author to ensure stable cache keys
+        let resolvedAuthorId: string | null = null;
+
         if (author) {
-            // Check if author is a username or ID
             const User = (await import('@/lib/models/User')).default;
-            const authorUser = await User.findOne({ username: author });
+            const authorUser = await User.findOne({ username: author }).select('_id').lean();
+
             if (authorUser) {
-                query.author = authorUser._id;
+                resolvedAuthorId = authorUser._id.toString();
+            } else if (author.match(/^[0-9a-fA-F]{24}$/)) {
+                resolvedAuthorId = author;
             } else {
-                // Assume it's an ID
-                query.author = author;
+                resolvedAuthorId = '__invalid__';
             }
+
+            query.author = resolvedAuthorId;
         }
 
         if (search) {
@@ -71,9 +77,10 @@ export async function GET(request: NextRequest) {
             }
         }
 
-        // PERFORMANCE: Run queries in parallel
+        // PERFORMANCE: Run queries in parallel with field selection
         const [stories, total] = await Promise.all([
             Story.find(query)
+                .select('title slug description genre tags stats createdAt author')
                 .populate('author', 'username displayName avatar')
                 .sort({ createdAt: -1 })
                 .skip(skip)
@@ -131,7 +138,9 @@ export async function GET(request: NextRequest) {
             },
         }, {
             headers: {
-                'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=60',
+                // PERFORMANCE: Public cache with Vary to prevent cross-user pollution
+                'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=60',
+                'Vary': 'Cookie',
             },
         });
     } catch (error: any) {
