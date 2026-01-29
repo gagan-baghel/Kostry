@@ -61,7 +61,7 @@ export async function POST(request: NextRequest) {
         const user = await getAuthUser(request);
         if (!user) {
             return NextResponse.json(
-                { error: 'Not authenticated' },
+                { error: 'Authentication required' },
                 { status: 401 }
             );
         }

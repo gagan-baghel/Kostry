@@ -28,7 +28,7 @@ export async function POST(request: NextRequest) {
 
         if (!user) {
             return NextResponse.json(
-                { error: 'Invalid email or password' },
+                { error: 'Invalid email' },
                 { status: 401 }
             );
         }
@@ -60,7 +60,7 @@ export async function POST(request: NextRequest) {
             },
             token,
         });
-    } catch (error: any) {
+    } catch (error) {
         console.error('Login error:', error);
         return NextResponse.json(
             { error: 'Login failed' },
