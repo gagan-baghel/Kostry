@@ -12,7 +12,7 @@ export async function GET(request: NextRequest) {
 
         if (!user) {
             return NextResponse.json(
-                { error: 'Not authenticated' },
+                { error: 'Authentication required' },
                 { status: 401 }
             );
         }
@@ -48,7 +48,7 @@ export async function PUT(request: NextRequest) {
 
         if (!user) {
             return NextResponse.json(
-                { error: 'Not authenticated' },
+                { error: 'Authentication required' },
                 { status: 401 }
             );
         }

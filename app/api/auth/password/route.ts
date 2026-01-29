@@ -15,7 +15,7 @@ export async function PUT(request: NextRequest) {
 
         if (!authenticatedUser) {
             return NextResponse.json(
-                { error: 'Not authenticated' },
+                { error: 'Authentication required' },
                 { status: 401 }
             );
         }

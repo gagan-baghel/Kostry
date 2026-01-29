@@ -19,7 +19,7 @@ export async function POST(
         if (!currentUser) {
             await session.abortTransaction();
             return NextResponse.json(
-                { error: 'Not authenticated' },
+                { error: 'Authentication required' },
                 { status: 401 }
             );
         }
