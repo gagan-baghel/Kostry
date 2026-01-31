@@ -15,6 +15,15 @@ export async function POST(request: NextRequest) {
         const body = await request.json();
         const { username, email, password, displayName, age } = body;
 
+        // Basic Email Validation regex
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (email && !emailRegex.test(email)) {
+            return NextResponse.json(
+                { error: 'Invalid email format' },
+                { status: 400 }
+            );
+        }
+
         // Validation
         if (!username || !email || !password || !displayName) {
             return NextResponse.json(

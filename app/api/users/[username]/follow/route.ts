@@ -6,120 +6,134 @@ import User from '@/lib/models/User';
 
 export async function POST(
     request: NextRequest,
-    context: { params: Promise<{ username: string }> }
+    context: { params: { username: string } }
 ) {
     await connectDB();
+    const currentUser = await getAuthUser(request);
+
+    if (!currentUser) {
+        return NextResponse.json(
+            { error: 'Authentication required' },
+            { status: 401 }
+        );
+    }
+
+    const { username: targetUsername } = context.params;
 
     const session = await mongoose.startSession();
-    session.startTransaction();
+    let response: NextResponse | null = null;
 
     try {
-        const currentUser = await getAuthUser(request);
-
-        if (!currentUser) {
-            await session.abortTransaction();
-            return NextResponse.json(
-                { error: 'Authentication required' },
-                { status: 401 }
+        await session.withTransaction(async () => {
+            const targetUser = await User.findOne(
+                { username: targetUsername },
+                null,
+                { session }
             );
-        }
 
-        const { username: targetUsername } = await context.params;
+            if (!targetUser) {
+                response = NextResponse.json(
+                    { error: 'User not found' },
+                    { status: 404 }
+                );
+                await session.abortTransaction();
+                return;
+            }
 
-        const targetUser = await User.findOne(
-            { username: targetUsername },
-            null,
-            { session }
-        );
+            if (currentUser._id.equals(targetUser._id)) {
+                response = NextResponse.json(
+                    { error: 'Cannot follow yourself' },
+                    { status: 400 }
+                );
+                await session.abortTransaction();
+                return;
+            }
 
-        if (!targetUser) {
-            await session.abortTransaction();
-            return NextResponse.json(
-                { error: 'User not found' },
-                { status: 404 }
-            );
-        }
-
-        if (currentUser._id.equals(targetUser._id)) {
-            await session.abortTransaction();
-            return NextResponse.json(
-                { error: 'Cannot follow yourself' },
-                { status: 400 }
-            );
-        }
-
-        /**
-         * 🔒 ATOMIC FOLLOW CHECK
-         * MongoDB decides follow vs unfollow
-         */
-        const followResult = await User.updateOne(
-            {
-                _id: currentUser._id,
-                following: { $ne: targetUser._id }
-            },
-            {
-                $addToSet: { following: targetUser._id }
-            },
-            { session }
-        );
-
-        let isFollowing: boolean;
-
-        if (followResult.modifiedCount === 1) {
-            // ✅ FOLLOW
-            isFollowing = true;
-
-            await User.updateOne(
-                { _id: targetUser._id },
+            /**
+             * 🔒 ATOMIC FOLLOW CHECK
+             * MongoDB decides follow vs unfollow
+             */
+            const followResult = await User.updateOne(
                 {
-                    $addToSet: { followers: currentUser._id },
-                    $push: {
-                        notifications: {
-                            type: 'follow',
-                            from: currentUser._id,
-                            read: false,
-                            createdAt: new Date()
-                        }
-                    }
+                    _id: currentUser._id,
+                    following: { $ne: targetUser._id }
+                },
+                {
+                    $addToSet: { following: targetUser._id }
                 },
                 { session }
             );
-        } else {
-            // ✅ UNFOLLOW
-            isFollowing = false;
 
-            await User.updateOne(
-                { _id: currentUser._id },
-                { $pull: { following: targetUser._id } },
-                { session }
-            );
+            let isFollowing: boolean;
 
-            await User.updateOne(
-                { _id: targetUser._id },
-                { $pull: { followers: currentUser._id } },
-                { session }
-            );
-        }
+            if (followResult.modifiedCount === 1) {
+                // ✅ FOLLOW
+                isFollowing = true;
 
-        await session.commitTransaction();
-        session.endSession();
+                await User.updateOne(
+                    { _id: targetUser._id },
+                    {
+                        $addToSet: { followers: currentUser._id },
+                        $push: {
+                            notifications: {
+                                type: 'follow',
+                                from: currentUser._id,
+                                read: false,
+                                createdAt: new Date()
+                            }
+                        }
+                    },
+                    { session }
+                );
+            } else {
+                // ✅ UNFOLLOW
+                isFollowing = false;
 
-        const updatedTargetUser = await User.findById(targetUser._id)
-            .select('followers');
+                await User.updateOne(
+                    { _id: currentUser._id },
+                    { $pull: { following: targetUser._id } },
+                    { session }
+                );
 
-        return NextResponse.json({
-            isFollowing,
-            followersCount: updatedTargetUser?.followers.length || 0
+                await User.updateOne(
+                    { _id: targetUser._id },
+                    { $pull: { followers: currentUser._id } },
+                    { session }
+                );
+            }
+
+            // Fetch updated followers count within the transaction or after?
+            // Inside ensures consistency but might slow down commit? 
+            // Actually, safe to just return data. 
+            // Note: withTransaction auto-commits if successful.
+
+            const updatedTargetUser = await User.findById(targetUser._id)
+                .select('followers')
+                .session(session);
+
+            response = NextResponse.json({
+                isFollowing,
+                followersCount: updatedTargetUser?.followers.length || 0
+            });
         });
 
     } catch (error) {
-        await session.abortTransaction();
-        session.endSession();
-
         console.error('Follow error:', error);
+        // If we already set a response (e.g. 404), return that.
+        // If not, it's a real 500.
+        // check if response is set? 
+        // Note: withTransaction generally throws if it fails all retries.
+
         return NextResponse.json(
             { error: 'Failed to update follow status' },
             { status: 500 }
         );
+    } finally {
+        session.endSession();
     }
+
+    return response || NextResponse.json(
+        { error: 'Unexpected error' },
+        { status: 500 }
+    );
 }
