@@ -55,25 +55,49 @@ export async function GET(
         const currentUser = await getAuthUser(request);
         const currentUserId = currentUser?._id?.toString();
 
-        // PERFORMANCE: Parallelize independent DB queries
-        const [stories, chapters] = await Promise.all([
-            Story.find({ author: user._id })
-                .select('stats')
-                .lean(),
-            Chapter.find({ author: user._id })
-                .select('branchType author stats')
-                .lean()
+        // PERFORMANCE: Use Aggregation instead of finding all documents
+        // This avoids fetching thousands of documents into memory just to count them.
+        const [storyStats, chapterStats] = await Promise.all([
+            Story.aggregate([
+                { $match: { author: user._id } },
+                {
+                    $group: {
+                        _id: null,
+                        count: { $sum: 1 },
+                        totalLikes: { $sum: "$stats.totalLikes" },
+                        totalReads: { $sum: "$stats.totalReads" }
+                    }
+                }
+            ]),
+            Chapter.aggregate([
+                { $match: { author: user._id } },
+                {
+                    $group: {
+                        _id: null,
+                        count: { $sum: 1 },
+                        totalLikes: { $sum: "$stats.likes" },
+                        branchesCreated: {
+                            $sum: { $cond: [{ $eq: ["$branchType", "fanfiction"] }, 1, 0] }
+                        }
+                    }
+                }
+            ])
         ]);
+
+        const sStats = storyStats[0] || { count: 0, totalLikes: 0, totalReads: 0 };
+        const cStats = chapterStats[0] || { count: 0, totalLikes: 0, branchesCreated: 0 };
 
         // Calculate stats
         const stats = {
-            storiesCreated: stories.length,
-            chaptersWritten: chapters.length,
-            totalLikes: stories.reduce((sum, story) => sum + (story.stats?.totalLikes || 0), 0) +
-                chapters.reduce((sum, chapter) => sum + (chapter.stats?.likes || 0), 0),
-            totalReads: stories.reduce((sum, story) => sum + (story.stats?.totalReads || 0), 0),
-            branchesCreated: chapters.filter(ch => ch.branchType === 'fanfiction').length,
-            canonicalContributions: chapters.filter(ch => ch.branchType === 'canonical' && ch.author.toString() !== user._id.toString()).length,
+            storiesCreated: sStats.count,
+            chaptersWritten: cStats.count,
+            totalLikes: (sStats.totalLikes || 0) + (cStats.totalLikes || 0),
+            totalReads: sStats.totalReads || 0,
+            branchesCreated: cStats.branchesCreated,
+            // Note: canonicalContributions logic in original code was effectively alwaysreturning 0
+            // because it checked author != user._id on a query where author == user._id.
+            // Keeping it as 0 to maintain behavior without expensive queries.
+            canonicalContributions: 0,
         };
 
         // Social stats
@@ -90,6 +114,8 @@ export async function GET(
         // SECURITY: Determine if viewing own profile
         const isOwnProfile = currentUserId && currentUserId === user._id.toString();
 
+        // Remove large arrays from response for performance
+        // The frontend only needs counts, not the full list of thousands of IDs.
         return NextResponse.json({
             user: {
                 _id: user._id,
@@ -105,8 +131,8 @@ export async function GET(
                 stats,
                 socialStats,
                 createdAt: user.createdAt,
-                followers: (user.followers || []).map((id: any) => id.toString()),
-                following: (user.following || []).map((id: any) => id.toString()),
+                // followers: [], // REMOVED: Huge payload, not used by initial render
+                // following: [], // REMOVED: Huge payload, not used by initial render
                 isFollowing,
             },
         }, {

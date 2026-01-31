@@ -5,6 +5,8 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthUser } from '@/lib/middleware/auth';
+import User from '@/lib/models/User';
+import connectDB from '@/lib/mongodb';
 
 export async function GET(request: NextRequest) {
     try {
@@ -71,27 +73,38 @@ export async function PUT(request: NextRequest) {
             );
         }
 
-        // Update fields
-        if (displayName) user.displayName = displayName;
-        if (bio !== undefined) user.bio = bio;
-        if (location !== undefined) user.location = location;
-        if (website !== undefined) user.website = website;
+        // Re-fetch user to get a Mongoose document (getAuthUser returns a lean object or cached object)
+        await connectDB();
+        const userDoc = await User.findById(user._id);
 
-        await user.save();
+        if (!userDoc) {
+            return NextResponse.json(
+                { error: 'User not found' },
+                { status: 404 }
+            );
+        }
+
+        // Update fields
+        if (displayName) userDoc.displayName = displayName;
+        if (bio !== undefined) userDoc.bio = bio;
+        if (location !== undefined) userDoc.location = location;
+        if (website !== undefined) userDoc.website = website;
+
+        await userDoc.save();
 
         return NextResponse.json({
             user: {
-                _id: user._id,
-                id: user._id.toString(),
-                username: user.username,
-                email: user.email,
-                displayName: user.displayName,
-                role: user.role,
-                avatar: user.avatar,
-                bio: user.bio,
-                location: user.location,
-                website: user.website,
-                achievements: user.achievements || [],
+                _id: userDoc._id,
+                id: userDoc._id.toString(),
+                username: userDoc.username,
+                email: userDoc.email,
+                displayName: userDoc.displayName,
+                role: userDoc.role,
+                avatar: userDoc.avatar,
+                bio: userDoc.bio,
+                location: userDoc.location,
+                website: userDoc.website,
+                achievements: userDoc.achievements || [],
             },
             message: 'Profile updated successfully'
         });
