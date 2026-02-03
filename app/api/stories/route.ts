@@ -64,11 +64,11 @@ export async function GET(request: NextRequest) {
         const sort = searchParams.get('sort');
         if (sort === 'following') {
             if (user) {
-                const User = (await import('@/lib/models/User')).default;
-                // Get fresh user data including following list
-                const currentUser = await User.findById(user._id).select('following');
-                if (currentUser && currentUser.following && currentUser.following.length > 0) {
-                    query.author = { $in: currentUser.following };
+                const Follow = (await import('@/lib/models/Follow')).default;
+                const followingDocs = await Follow.find({ follower: user._id }).select('following').lean();
+                const followingIds = followingDocs.map((doc: any) => doc.following);
+                if (followingIds.length > 0) {
+                    query.author = { $in: followingIds };
                 } else {
                     query._id = { $exists: false };
                 }
@@ -128,6 +128,17 @@ export async function GET(request: NextRequest) {
             });
         }
 
+        const headers = user
+            ? {
+                'Cache-Control': 'private, no-store',
+                'Vary': 'Authorization',
+            }
+            : {
+                // PERFORMANCE: Public cache for unauthenticated users
+                'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=60',
+                'Vary': 'Cookie',
+            };
+
         return NextResponse.json({
             stories,
             pagination: {
@@ -137,11 +148,7 @@ export async function GET(request: NextRequest) {
                 totalPages: Math.ceil(total / limit),
             },
         }, {
-            headers: {
-                // PERFORMANCE: Public cache with Vary to prevent cross-user pollution
-                'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=60',
-                'Vary': 'Cookie',
-            },
+            headers,
         });
     } catch (error: any) {
         console.error('Get stories error:', error);
@@ -165,7 +172,7 @@ export async function POST(request: NextRequest) {
         }
 
         const body = await request.json();
-        const { title, description, genre, coverImage, chapterTitle, chapterContent } = body;
+        const { title, description, genre, coverImage, chapterTitle, chapterContent, tags } = body;
 
         // Validation
         if (!title || !description || !chapterTitle || !chapterContent) {
@@ -195,6 +202,7 @@ export async function POST(request: NextRequest) {
             genre: genre || 'General',
             coverImage,
             status: 'published', // Set to published immediately as it has content
+            tags: Array.isArray(tags) ? tags : [],
             stats: {
                 totalChapters: 1,
                 totalBranches: 1,

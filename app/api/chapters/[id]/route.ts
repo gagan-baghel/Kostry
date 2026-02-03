@@ -21,6 +21,7 @@ export async function GET(
             : { slug: params.id };
 
         const chapter = await Chapter.findOne(query)
+            .select('story author branchOwner parentChapter title slug content chapterNumber baseChapterNumber branchType stats createdAt')
             .populate('author', 'username displayName avatar')
             .populate('branchOwner', 'username displayName')
             .populate('parentChapter', 'title slug _id chapterNumber')
@@ -38,27 +39,18 @@ export async function GET(
             parentChapter: chapter._id,
             branchType: { $in: ['canonical', 'fanfiction'] }
         })
+            .select('title slug chapterNumber branchType author createdAt')
             .populate('author', 'username displayName avatar')
             .sort({ branchType: 1, branchId: 1 })
             .lean();
 
-        // Check if current user liked the chapter
-        let isLiked = false;
-        const { getAuthUser } = await import('@/lib/middleware/auth');
-        const Like = (await import('@/lib/models/Like')).default;
-
-        const user = await getAuthUser(request);
-        if (user) {
-            const like = await Like.findOne({
-                user: user._id,
-                chapter: chapter._id,
-            });
-            isLiked = !!like;
-        }
-
         return NextResponse.json({
-            chapter: { ...chapter, isLiked },
+            chapter,
             children,
+        }, {
+            headers: {
+                'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',
+            },
         });
     } catch (error: any) {
         console.error('Get chapter error:', error);

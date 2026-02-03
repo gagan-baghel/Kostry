@@ -6,7 +6,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthUser } from '@/lib/middleware/auth';
 import connectDB from '@/lib/mongodb';
-import User from '@/lib/models/User';
+import Notification from '@/lib/models/Notification';
 
 export async function GET(request: NextRequest) {
     try {
@@ -20,21 +20,28 @@ export async function GET(request: NextRequest) {
             );
         }
 
-        // Re-fetch user to populate notifications
-        const userWithNotifications = await User.findById(user._id)
-            .populate('notifications.from', 'username displayName avatar')
-            .sort({ 'notifications.createdAt': -1 })
+        const notifications = await Notification.find({ user: user._id })
+            .populate('metadata.promotedBy', 'username displayName avatar')
+            .populate('metadata.fromUserId', 'username displayName avatar')
+            .sort({ createdAt: -1 })
             .lean();
 
-        if (!userWithNotifications) {
-            return NextResponse.json(
-                { error: 'User not found' },
-                { status: 404 }
-            );
-        }
+        const mappedNotifications = notifications.map((n: any) => {
+            const fromUser = n.metadata?.fromUserId || n.metadata?.promotedBy || null;
+            return {
+                _id: n._id.toString(),
+                type: n.type,
+                from: fromUser,
+                read: n.read ?? false,
+                createdAt: n.createdAt,
+                title: n.title,
+                message: n.message,
+                metadata: n.metadata,
+            };
+        });
 
         return NextResponse.json({
-            notifications: userWithNotifications.notifications
+            notifications: mappedNotifications
         });
 
     } catch (error: any) {
@@ -59,7 +66,7 @@ export async function DELETE(request: NextRequest) {
         }
 
         // Clear all notifications
-        await User.findByIdAndUpdate(user._id, { $set: { notifications: [] } });
+        await Notification.deleteMany({ user: user._id });
 
         return NextResponse.json({ message: 'Notifications cleared' });
 

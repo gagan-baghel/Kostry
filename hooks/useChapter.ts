@@ -15,58 +15,51 @@ export function useChapter(storyId: string, chapterId: string) {
     // Track chapter read
     useReadTracking('chapter', chapter?._id || null, !loading && !!chapter);
 
-    // PERFORMANCE: Fetch all data in parallel to eliminate waterfall
+    // PERFORMANCE: Fetch chapter data first to render quickly
     const fetchAllData = useCallback(async () => {
         try {
-            // Prepare all requests
-            const requests = [
-                fetch(`/api/chapters/${chapterId}`)
-            ];
-
-            // Add engagement checks if authenticated
-            // Use chapterId from URL instead of waiting for chapter object
-            if (user && token) {
-                requests.push(
-                    fetch(`/api/likes/check?chapterId=${chapterId}`, {
-                        headers: { Authorization: `Bearer ${token}` }
-                    }),
-                    fetch(`/api/bookmarks/check?chapterId=${chapterId}`, {
-                        headers: { Authorization: `Bearer ${token}` }
-                    })
-                );
-            }
-
-            // Execute all requests in parallel
-            const results = await Promise.allSettled(requests);
-
-            // Process chapter data
-            if (results[0].status === 'fulfilled' && results[0].value.ok) {
-                const data = await results[0].value.json();
+            const chapterResult = await fetch(`/api/chapters/${chapterId}`);
+            if (chapterResult.ok) {
+                const data = await chapterResult.json();
                 setChapter(data.chapter);
                 setBranches(data.children || []);
             }
-
-            // Process like status (if requested)
-            if (results[1] && results[1].status === 'fulfilled' && results[1].value.ok) {
-                const data = await results[1].value.json();
-                setLiked(data.liked);
-            }
-
-            // Process bookmark status (if requested)
-            if (results[2] && results[2].status === 'fulfilled' && results[2].value.ok) {
-                const data = await results[2].value.json();
-                setBookmarked(data.bookmarked);
-            }
+            setLoading(false);
         } catch (error) {
             console.error('Failed to fetch chapter data:', error);
-        } finally {
             setLoading(false);
+        } finally {
+            // Loading already cleared after core data
         }
-    }, [chapterId, user, token]);
+    }, [chapterId]);
 
     useEffect(() => {
         fetchAllData();
     }, [fetchAllData]);
+
+    // Fetch engagement once we have the real chapter ID
+    useEffect(() => {
+        if (!user || !token || !chapter?._id) return;
+        Promise.all([
+            fetch(`/api/likes/check?chapterId=${chapter._id}`, {
+                headers: { Authorization: `Bearer ${token}` }
+            }),
+            fetch(`/api/bookmarks/check?chapterId=${chapter._id}`, {
+                headers: { Authorization: `Bearer ${token}` }
+            })
+        ]).then(async ([likeRes, bookmarkRes]) => {
+            if (likeRes.ok) {
+                const data = await likeRes.json();
+                setLiked(data.liked);
+            }
+            if (bookmarkRes.ok) {
+                const data = await bookmarkRes.json();
+                setBookmarked(data.bookmarked);
+            }
+        }).catch(() => {
+            // Non-blocking: ignore engagement fetch errors
+        });
+    }, [user, token, chapter?._id]);
 
     // PERFORMANCE: Memoize handleLike to prevent recreation on every render
     const handleLike = useCallback(async () => {

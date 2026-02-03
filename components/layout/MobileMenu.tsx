@@ -72,6 +72,7 @@ export function MobileMenuButton() {
             size="icon"
             className="sm:hidden rounded-full h-8 w-8"
             onClick={openMenu}
+            aria-label="Open menu"
         >
             <Menu className="h-6 w-6" />
         </Button>

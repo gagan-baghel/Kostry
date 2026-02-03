@@ -25,7 +25,7 @@ export async function POST(request: NextRequest) {
         }
 
         const body = await request.json();
-        const { storyId, parentChapterId, title, content, submitForMerge } = body;
+        const { storyId, parentChapterId, title, content, submitForMerge, branchType } = body;
 
         // Validation
         if (!storyId || !title || !content) {
@@ -125,6 +125,41 @@ export async function POST(request: NextRequest) {
 
         // CHECK: Is user the story author?
         const isStoryAuthor = story.author.toString() === user._id.toString();
+
+        // Enforce collaboration settings for non-authors
+        if (!isStoryAuthor) {
+            const settings = story.collaborationSettings || {};
+            const allowContributions = settings.allowContributions !== false;
+            const allowedContributors = settings.allowedContributors || [];
+
+            if (!allowContributions) {
+                return NextResponse.json(
+                    { error: 'Contributions are disabled for this story' },
+                    { status: 403 }
+                );
+            }
+
+            if (allowedContributors.length > 0) {
+                const isAllowed = allowedContributors.some(
+                    (id: any) => id.toString() === user._id.toString()
+                );
+                if (!isAllowed) {
+                    return NextResponse.json(
+                        { error: 'You are not an allowed contributor for this story' },
+                        { status: 403 }
+                    );
+                }
+            }
+
+            const isFanfictionRequest = branchType === 'fanfiction';
+
+            if (settings.requireApproval && !submitForMerge && !isFanfictionRequest) {
+                return NextResponse.json(
+                    { error: 'This story requires approval for contributions. Please submit for review.' },
+                    { status: 400 }
+                );
+            }
+        }
 
         // VALIDATION: Prevent merge requests from fan-fiction branches
         // Fan-fiction branches are independent timelines and cannot submit to canon
@@ -259,6 +294,21 @@ export async function POST(request: NextRequest) {
         // If submitting for merge (pending approval)
         if (submitForMerge) {
             const { slugify } = await import('@/lib/utils/slugify');
+
+            // Prevent duplicate pending merge requests for the same parent by the same user
+            const existingRequest = await MergeRequest.findOne({
+                story: storyId,
+                targetParent: parentChapterId,
+                submitter: user._id,
+                status: 'pending',
+            }).lean();
+
+            if (existingRequest) {
+                return NextResponse.json(
+                    { error: 'You already have a pending submission for this chapter. Please wait for review.' },
+                    { status: 400 }
+                );
+            }
 
             // Create chapter as pending with temporary values
             const chapter = await Chapter.create({

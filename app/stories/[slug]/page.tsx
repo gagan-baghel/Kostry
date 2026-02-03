@@ -86,34 +86,37 @@ export default function StoryPage() {
 
             setStory(storyData.story);
             setChapters(chaptersData.chapters);
+            setLoading(false);
 
-            // Phase 2: engagement checks (use real _id)
+            // Phase 2: engagement checks (async, do not block render)
             if (user && token && storyData.story?._id) {
-                const [likeRes, bookmarkRes] = await Promise.all([
+                Promise.all([
                     fetch(`/api/likes/check?storyId=${storyData.story._id}`, {
                         headers: { Authorization: `Bearer ${token}` }
                     }),
                     fetch(`/api/bookmarks/check?storyId=${storyData.story._id}`, {
                         headers: { Authorization: `Bearer ${token}` }
                     })
-                ]);
-
-                if (likeRes.ok) {
-                    const data = await likeRes.json();
-                    setLiked(data.liked);
-                }
-
-                if (bookmarkRes.ok) {
-                    const data = await bookmarkRes.json();
-                    setBookmarked(data.bookmarked);
-                }
+                ]).then(async ([likeRes, bookmarkRes]) => {
+                    if (likeRes.ok) {
+                        const data = await likeRes.json();
+                        setLiked(data.liked);
+                    }
+                    if (bookmarkRes.ok) {
+                        const data = await bookmarkRes.json();
+                        setBookmarked(data.bookmarked);
+                    }
+                }).catch(() => {
+                    // Non-blocking: ignore engagement fetch errors
+                });
             }
 
         } catch (err) {
             console.error('Fetch failed:', err);
             setFetchError('Failed to load story data');
-        } finally {
             setLoading(false);
+        } finally {
+            // Loading already cleared after core data
         }
     };
 

@@ -17,8 +17,8 @@ export const dynamic = 'force-dynamic';
 
 interface Notification {
     _id: string;
-    type: 'follow';
-    from: {
+    type: 'new_follower' | 'chapter_promoted' | 'merge_request_accepted' | 'merge_request_rejected' | 'chapter_liked' | 'comment_reply';
+    from?: {
         _id: string;
         username: string;
         displayName: string;
@@ -27,6 +27,12 @@ interface Notification {
     };
     read: boolean;
     createdAt: string;
+    title?: string;
+    message?: string;
+    metadata?: {
+        storyId?: string;
+        chapterId?: string;
+    };
 }
 
 export default function NotificationsPage() {
@@ -51,6 +57,7 @@ export default function NotificationsPage() {
                 const uniqueUserIds = [
                     ...new Set(
                         data.notifications
+                            .filter((n: Notification) => n.type === 'new_follower' && n.from?._id)
                             .map((n: Notification) => n.from?._id)
                             .filter(Boolean)
                     )
@@ -80,13 +87,18 @@ export default function NotificationsPage() {
                     });
 
                     // Enrich notifications with follow status
-                    const enriched = data.notifications.map((notification: Notification) => ({
-                        ...notification,
-                        from: {
-                            ...notification.from,
-                            isFollowing: followStatusMap.get(notification.from?._id) ?? false
+                    const enriched = data.notifications.map((notification: Notification) => {
+                        if (notification.type !== 'new_follower' || !notification.from) {
+                            return notification;
                         }
-                    }));
+                        return {
+                            ...notification,
+                            from: {
+                                ...notification.from,
+                                isFollowing: followStatusMap.get(notification.from?._id) ?? false
+                            }
+                        };
+                    });
 
                     setNotifications(enriched);
                 } else {
@@ -193,33 +205,51 @@ export default function NotificationsPage() {
                         </div>
                     ) : notifications.length > 0 ? (
                         <div className="divide-y divide-border">
-                            {notifications.map((notification) => (
-                                <Link
-                                    key={notification._id}
-                                    href={`/profile/${notification.from.username}`}
-                                    className="block p-4 hover:bg-card/50 transition-colors"
-                                >
+                            {notifications.map((notification) => {
+                                const href = notification.type === 'new_follower' && notification.from?.username
+                                    ? `/profile/${notification.from.username}`
+                                    : notification.metadata?.storyId
+                                        ? `/stories/${notification.metadata.storyId}`
+                                        : undefined;
+
+                                const content = (
                                     <div className="flex gap-4">
                                         <div className="mt-1">
                                             <div className="h-8 w-8 rounded-full bg-primary flex items-center justify-center text-primary-foreground">
-                                                {notification.type === 'follow' && <User className="h-4 w-4 fill-current" />}
+                                                {notification.type === 'new_follower' && <User className="h-4 w-4 fill-current" />}
+                                                {notification.type !== 'new_follower' && <Bell className="h-4 w-4" />}
                                             </div>
                                         </div>
                                         <div className="flex-1 space-y-1">
                                             <div className="flex items-center gap-2">
                                                 <Avatar className="h-8 w-8 border border-border">
-                                                    <AvatarImage src={notification.from.avatar} />
+                                                    <AvatarImage src={notification.from?.avatar} />
                                                     <AvatarFallback className="bg-primary/10 text-primary font-bold">
-                                                        {notification.from.displayName.charAt(0).toUpperCase()}
+                                                        {notification.from?.displayName?.charAt(0).toUpperCase() || 'N'}
                                                     </AvatarFallback>
                                                 </Avatar>
                                                 <div className="flex flex-wrap items-baseline gap-x-1">
-                                                    <span className="font-bold text-foreground">
-                                                        {notification.from.displayName}
-                                                    </span>
-                                                    <span className="text-muted-foreground">
-                                                        followed you
-                                                    </span>
+                                                    {notification.type === 'new_follower' && notification.from ? (
+                                                        <>
+                                                            <span className="font-bold text-foreground">
+                                                                {notification.from.displayName}
+                                                            </span>
+                                                            <span className="text-muted-foreground">
+                                                                followed you
+                                                            </span>
+                                                        </>
+                                                    ) : (
+                                                        <>
+                                                            <span className="font-bold text-foreground">
+                                                                {notification.title || 'Notification'}
+                                                            </span>
+                                                            {notification.message && (
+                                                                <span className="text-muted-foreground">
+                                                                    {notification.message}
+                                                                </span>
+                                                            )}
+                                                        </>
+                                                    )}
                                                 </div>
                                             </div>
                                             <p className="text-xs text-muted-foreground">
@@ -227,8 +257,29 @@ export default function NotificationsPage() {
                                             </p>
                                         </div>
                                     </div>
-                                </Link>
-                            ))}
+                                );
+
+                                if (href) {
+                                    return (
+                                        <Link
+                                            key={notification._id}
+                                            href={href}
+                                            className="block p-4 hover:bg-card/50 transition-colors"
+                                        >
+                                            {content}
+                                        </Link>
+                                    );
+                                }
+
+                                return (
+                                    <div
+                                        key={notification._id}
+                                        className="block p-4 hover:bg-card/50 transition-colors"
+                                    >
+                                        {content}
+                                    </div>
+                                );
+                            })}
                         </div>
                     ) : (
                         <div className="flex flex-col items-center justify-center p-12 text-center space-y-3">

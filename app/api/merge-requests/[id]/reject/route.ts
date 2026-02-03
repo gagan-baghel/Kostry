@@ -57,6 +57,13 @@ export async function POST(
             );
         }
 
+        if (chapter.branchType !== 'pending') {
+            return NextResponse.json(
+                { error: 'This submission has already been processed.' },
+                { status: 400 }
+            );
+        }
+
         // Check if user is the branch owner
         if (parentChapter.branchOwner.toString() !== user._id.toString()) {
             return NextResponse.json(
@@ -71,42 +78,90 @@ export async function POST(
         let updatedChapter = null;
 
         while (retries < MAX_RETRIES && !updatedChapter) {
+            const session = await mongoose.startSession();
             try {
+                await session.startTransaction();
+
+                // Ensure chapter is still pending inside the transaction
+                const pendingChapter = await Chapter.findById(mergeRequest.chapter).session(session);
+                if (!pendingChapter || pendingChapter.branchType !== 'pending') {
+                    throw new Error('Submission has already been processed');
+                }
+
                 // Get next fan-fiction branch info (recalculated on each retry)
                 const { getNextFanfictionBranch } = await import('@/lib/utils/branching');
                 const branchInfo = await getNextFanfictionBranch(
                     mergeRequest.targetParent as mongoose.Types.ObjectId,
-                    chapter.story
+                    chapter.story,
+                    session
                 );
 
                 // Update slug to be permanent
                 const { slugify } = await import('@/lib/utils/slugify');
-                const story = await (await import('@/lib/models/Story')).default.findById(chapter.story);
+                const story = await (await import('@/lib/models/Story')).default.findById(chapter.story).session(session);
                 const newSlug = `${story?.slug || 'story'}-${slugify(chapter.title)}`;
 
                 // Update chapter to rejected with metadata
-                chapter.chapterNumber = branchInfo.chapterNumber;
-                chapter.baseChapterNumber = branchInfo.baseChapterNumber;
-                chapter.branchId = branchInfo.branchId;
-                chapter.branchType = 'rejected';
-                chapter.rejectionMetadata = {
+                pendingChapter.chapterNumber = branchInfo.chapterNumber;
+                pendingChapter.baseChapterNumber = branchInfo.baseChapterNumber;
+                pendingChapter.branchId = branchInfo.branchId;
+                pendingChapter.branchType = 'rejected';
+                pendingChapter.rejectionMetadata = {
                     rejectedAt: new Date(),
                     rejectedBy: user._id,
                     reason: reviewNotes || 'Merge request rejected by story author',
                 };
-                chapter.branchOwner = chapter.author; // Contributor owns their rejected branch
-                chapter.slug = newSlug;
+                pendingChapter.branchOwner = pendingChapter.author; // Contributor owns their rejected branch
+                pendingChapter.slug = newSlug;
 
-                await chapter.save();
-                updatedChapter = chapter;
+                await pendingChapter.save({ session });
+                updatedChapter = pendingChapter;
+
+                // Update parent chapter atomically (lock + increment continuations + backfill)
+                const updateFields: {
+                    $inc: { 'stats.continuations': number };
+                    $set: { isLocked: boolean; baseChapterNumber?: number };
+                } = {
+                    $inc: { 'stats.continuations': 1 },
+                    $set: { isLocked: true }
+                };
+
+                // Backfill baseChapterNumber if missing (legacy data)
+                if (parentChapter.baseChapterNumber === undefined) {
+                    updateFields.$set.baseChapterNumber = parseInt(parentChapter.chapterNumber) || 0;
+                }
+
+                await Chapter.findByIdAndUpdate(mergeRequest.targetParent, updateFields, { session });
+
+                // Update merge request status
+                await MergeRequest.findByIdAndUpdate(id, {
+                    status: 'rejected',
+                    reviewNotes,
+                    decidedAt: new Date()
+                }, { session });
+
+                // Update story stats atomically (increment total chapters and branches)
+                await (await import('@/lib/models/Story')).default.findByIdAndUpdate(chapter.story, {
+                    $inc: {
+                        'stats.totalChapters': 1,
+                        'stats.totalBranches': 1
+                    }
+                }, { session });
+
+                await session.commitTransaction();
             } catch (error: unknown) {
+                await session.abortTransaction();
                 // MongoDB duplicate key error (race condition)
-                const mongoError = error as { code?: number };
-                if (mongoError.code === 11000 && retries < MAX_RETRIES - 1) {
+                const mongoError = error as { code?: number; hasErrorLabel?: (label: string) => boolean };
+                if ((mongoError.code === 11000 || mongoError.hasErrorLabel?.('TransientTransactionError')) && retries < MAX_RETRIES - 1) {
                     retries++;
+                    await session.endSession();
                     continue;
                 }
+                await session.endSession();
                 throw error;
+            } finally {
+                await session.endSession();
             }
         }
 
@@ -116,37 +171,6 @@ export async function POST(
                 { status: 500 }
             );
         }
-
-        // Update parent chapter atomically (lock + increment continuations + backfill)
-        const updateFields: {
-            $inc: { 'stats.continuations': number };
-            $set: { isLocked: boolean; baseChapterNumber?: number };
-        } = {
-            $inc: { 'stats.continuations': 1 },
-            $set: { isLocked: true }
-        };
-
-        // Backfill baseChapterNumber if missing (legacy data)
-        if (parentChapter.baseChapterNumber === undefined) {
-            updateFields.$set.baseChapterNumber = parseInt(parentChapter.chapterNumber) || 0;
-        }
-
-        await Chapter.findByIdAndUpdate(mergeRequest.targetParent, updateFields);
-
-        // Update merge request status
-        await MergeRequest.findByIdAndUpdate(id, {
-            status: 'rejected',
-            reviewNotes,
-            decidedAt: new Date()
-        });
-
-        // Update story stats atomically (increment total chapters and branches)
-        await (await import('@/lib/models/Story')).default.findByIdAndUpdate(chapter.story, {
-            $inc: {
-                'stats.totalChapters': 1,
-                'stats.totalBranches': 1
-            }
-        });
 
         revalidatePath('/dashboard/merge-requests');
 

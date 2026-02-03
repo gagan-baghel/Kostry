@@ -3,10 +3,12 @@ import mongoose from 'mongoose';
 import { getAuthUser } from '@/lib/middleware/auth';
 import connectDB from '@/lib/mongodb';
 import User from '@/lib/models/User';
+import Follow from '@/lib/models/Follow';
+import Notification from '@/lib/models/Notification';
 
 export async function POST(
     request: NextRequest,
-    context: { params: { username: string } }
+    context: { params: Promise<{ username: string }> }
 ) {
     await connectDB();
     const currentUser = await getAuthUser(request);
@@ -18,7 +20,8 @@ export async function POST(
         );
     }
 
-    const { username: targetUsername } = context.params;
+    const params = await context.params;
+    const { username: targetUsername } = params;
 
     const session = await mongoose.startSession();
     let response: NextResponse | null = null;
@@ -49,57 +52,42 @@ export async function POST(
                 return;
             }
 
-            /**
-             * 🔒 ATOMIC FOLLOW CHECK
-             * MongoDB decides follow vs unfollow
-             */
-            const followResult = await User.updateOne(
-                {
-                    _id: currentUser._id,
-                    following: { $ne: targetUser._id }
-                },
-                {
-                    $addToSet: { following: targetUser._id }
-                },
+            // Toggle follow using Follow collection only
+            const existing = await Follow.findOneAndDelete(
+                { follower: currentUser._id, following: targetUser._id },
                 { session }
             );
 
             let isFollowing: boolean;
 
-            if (followResult.modifiedCount === 1) {
-                // ✅ FOLLOW
-                isFollowing = true;
-
-                await User.updateOne(
-                    { _id: targetUser._id },
-                    {
-                        $addToSet: { followers: currentUser._id },
-                        $push: {
-                            notifications: {
-                                type: 'follow',
-                                from: currentUser._id,
-                                read: false,
-                                createdAt: new Date()
-                            }
-                        }
-                    },
-                    { session }
-                );
-            } else {
+            if (existing) {
                 // ✅ UNFOLLOW
                 isFollowing = false;
+            } else {
+                // ✅ FOLLOW
+                isFollowing = true;
+                try {
+                    await Follow.create([{
+                        follower: currentUser._id,
+                        following: targetUser._id
+                    }], { session });
+                } catch (error: any) {
+                    // Duplicate key (race condition) - treat as already followed
+                    if (error?.code !== 11000) {
+                        throw error;
+                    }
+                }
 
-                await User.updateOne(
-                    { _id: currentUser._id },
-                    { $pull: { following: targetUser._id } },
-                    { session }
-                );
-
-                await User.updateOne(
-                    { _id: targetUser._id },
-                    { $pull: { followers: currentUser._id } },
-                    { session }
-                );
+                await Notification.create([{
+                    user: targetUser._id,
+                    type: 'new_follower',
+                    title: 'New follower',
+                    message: `${currentUser.displayName || currentUser.username} started following you.`,
+                    read: false,
+                    metadata: {
+                        fromUserId: currentUser._id
+                    }
+                }], { session });
             }
 
             // Fetch updated followers count within the transaction or after?
@@ -107,13 +95,11 @@ export async function POST(
             // Actually, safe to just return data. 
             // Note: withTransaction auto-commits if successful.
 
-            const updatedTargetUser = await User.findById(targetUser._id)
-                .select('followers')
-                .session(session);
+            const followersCount = await Follow.countDocuments({ following: targetUser._id }).session(session);
 
             response = NextResponse.json({
                 isFollowing,
-                followersCount: updatedTargetUser?.followers.length || 0
+                followersCount
             });
         });
 

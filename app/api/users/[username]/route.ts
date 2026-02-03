@@ -9,6 +9,7 @@ import User from '@/lib/models/User';
 import Story from '@/lib/models/Story';
 import Chapter from '@/lib/models/Chapter';
 import { getAuthUser } from '@/lib/middleware/auth';
+import Follow from '@/lib/models/Follow';
 
 // PERFORMANCE: Removed force-dynamic to enable caching optimizations
 
@@ -101,14 +102,27 @@ export async function GET(
         };
 
         // Social stats
+        const [followersDocs, followingDocs] = await Promise.all([
+            Follow.find({ following: user._id }).select('follower').lean(),
+            Follow.find({ follower: user._id }).select('following').lean()
+        ]);
+
+        const followerIds = followersDocs.map((doc: any) => doc.follower);
+        const followingIds = followingDocs.map((doc: any) => doc.following);
+
+        const [followersCount, followingCount] = await Promise.all([
+            User.countDocuments({ _id: { $in: followerIds } }),
+            User.countDocuments({ _id: { $in: followingIds } })
+        ]);
+
         const socialStats = {
-            followers: user.followers?.length || 0,
-            following: user.following?.length || 0,
+            followers: followersCount,
+            following: followingCount,
         };
 
         // Determine if current user is following this profile
         const isFollowing = currentUserId
-            ? user.followers?.some((id: any) => id.toString() === currentUserId) || false
+            ? !!(await Follow.exists({ follower: currentUserId, following: user._id }))
             : false;
 
         // SECURITY: Determine if viewing own profile

@@ -43,9 +43,10 @@ export async function GET(
 
         // Fetch all chapters for the story
         const allChapters = await Chapter.find({ story: storyId })
+            .select('chapterNumber baseChapterNumber title slug branchType author parentChapter rejectionMetadata createdAt')
             .populate('author', 'username displayName')
             .populate('rejectionMetadata.rejectedBy', 'username displayName')
-            .sort({ chapterNumber: 1, createdAt: 1 })
+            .sort({ baseChapterNumber: 1, chapterNumber: 1, createdAt: 1 })
             .lean();
 
         // Sanitize legacy 'independent' branch types to 'fanfiction'
@@ -76,11 +77,20 @@ export async function GET(
             pending: groupedByType.pending.length,
         };
 
+        const headers = currentUser
+            ? {
+                'Cache-Control': 'private, no-store',
+                'Vary': 'Authorization',
+            }
+            : {
+                'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',
+            };
+
         return NextResponse.json({
             chapters: visibleChapters,
             groupedByType,
             stats,
-        });
+        }, { headers });
     } catch (error: any) {
         console.error('Get universe chapters error:', error);
         return NextResponse.json(
