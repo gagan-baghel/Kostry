@@ -23,8 +23,6 @@ export interface UserProfile extends Author {
     location?: string;
     website?: string;
     achievements: string[];
-    followers: string[];
-    following: string[];
     createdAt: string;
     updatedAt: string;
 }

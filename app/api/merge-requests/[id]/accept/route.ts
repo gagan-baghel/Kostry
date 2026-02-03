@@ -48,6 +48,13 @@ export async function POST(
             );
         }
 
+        if (chapter.branchType !== 'pending') {
+            return NextResponse.json(
+                { error: 'This submission has already been processed.' },
+                { status: 400 }
+            );
+        }
+
         // Check if user is the branch owner
         if (parentChapter.branchOwner.toString() !== user._id.toString()) {
             return NextResponse.json(
@@ -84,7 +91,13 @@ export async function POST(
                     throw new Error('Branch consistency validation failed: canonical numbering gap detected');
                 }
 
-                // STEP 2: Get next canonical branch ID (atomic counter increment on parent)
+                // STEP 2: Ensure chapter is still pending inside the transaction
+                const pendingChapter = await Chapter.findById(mergeRequest.chapter).session(session);
+                if (!pendingChapter || pendingChapter.branchType !== 'pending') {
+                    throw new Error('Submission has already been processed');
+                }
+
+                // STEP 3: Get next canonical branch ID (atomic counter increment on parent)
                 // CRITICAL: Do NOT recompute baseChapterNumber - rely ONLY on atomic counter result
                 const branchInfo = await getNextCanonicalBranch(
                     mergeRequest.targetParent as mongoose.Types.ObjectId,
@@ -92,12 +105,12 @@ export async function POST(
                     session
                 );
 
-                // STEP 3: Update slug to be permanent
+                // STEP 4: Update slug to be permanent
                 const { slugify } = await import('@/lib/utils/slugify');
                 const story = await (await import('@/lib/models/Story')).default.findById(chapter.story).session(session);
                 const newSlug = `${story?.slug || 'story'}-${slugify(chapter.title)}`;
 
-                // STEP 4: Update chapter to canonical (using ONLY atomic counter result)
+                // STEP 5: Update chapter to canonical (using ONLY atomic counter result)
                 await Chapter.findByIdAndUpdate(
                     chapter._id,
                     {
@@ -113,7 +126,7 @@ export async function POST(
                     { session }
                 );
 
-                // STEP 5: Update parent chapter stats
+                // STEP 6: Update parent chapter stats
                 await Chapter.findByIdAndUpdate(
                     mergeRequest.targetParent,
                     {
@@ -123,7 +136,7 @@ export async function POST(
                     { session }
                 );
 
-                // STEP 6: Update merge request status
+                // STEP 7: Update merge request status
                 await MergeRequest.findByIdAndUpdate(
                     mergeRequest._id,
                     {
@@ -135,7 +148,7 @@ export async function POST(
                     { session }
                 );
 
-                // STEP 7: Update story stats
+                // STEP 8: Update story stats
                 await (await import('@/lib/models/Story')).default.findByIdAndUpdate(
                     chapter.story,
                     { $inc: { 'stats.totalChapters': 1 } },

@@ -41,13 +41,18 @@ export async function GET(
         }
 
         const chapters = await Chapter.find(query)
+            .select('chapterNumber baseChapterNumber title slug branchType author createdAt')
             .populate('author', 'username displayName')
-            .sort({ chapterNumber: 1, createdAt: 1 })
+            .sort({ baseChapterNumber: 1, chapterNumber: 1, createdAt: 1 })
             .lean();
 
         return NextResponse.json({
             chapters,
             view,
+        }, {
+            headers: {
+                'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',
+            },
         });
     } catch (error: any) {
         console.error('Get chapters error:', error);

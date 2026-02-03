@@ -12,14 +12,6 @@ export interface IUser extends Document {
     website?: string;
     role: 'reader' | 'writer' | 'moderator' | 'admin';
     achievements: string[];
-    followers: Types.ObjectId[];
-    following: Types.ObjectId[];
-    notifications: {
-        type: 'follow';
-        from: Types.ObjectId;
-        read: boolean;
-        createdAt: Date;
-    }[];
     createdAt: Date;
     updatedAt: Date;
 }
@@ -77,20 +69,6 @@ const UserSchema = new Schema<IUser>(
         achievements: [{
             type: String,
         }],
-        followers: [{
-            type: Schema.Types.ObjectId,
-            ref: 'User',
-        }],
-        following: [{
-            type: Schema.Types.ObjectId,
-            ref: 'User',
-        }],
-        notifications: [{
-            type: { type: String, enum: ['follow'], required: true },
-            from: { type: Schema.Types.ObjectId, ref: 'User', required: true },
-            read: { type: Boolean, default: false },
-            createdAt: { type: Date, default: Date.now }
-        }],
     },
     {
         timestamps: true,
@@ -101,14 +79,6 @@ const UserSchema = new Schema<IUser>(
 UserSchema.index({ username: 1 }, { unique: true });
 UserSchema.index({ email: 1 }, { unique: true });
 
-// PERFORMANCE: Indexes for social graph queries
-UserSchema.index({ 'followers': 1 }); // For follower lookups
-UserSchema.index({ 'following': 1 }); // For following feed queries
-// Partial index for unread notifications (MongoDB 3.2+)
-UserSchema.index({ 'notifications.read': 1 }, {
-    partialFilterExpression: { 'notifications.read': false },
-    sparse: true
-});
 
 // Don't return password in JSON responses
 UserSchema.set('toJSON', {

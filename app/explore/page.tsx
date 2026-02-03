@@ -1,8 +1,9 @@
 'use client';
 
 import { useState } from 'react';
+import dynamic from 'next/dynamic';
 import { MainLayout } from '@/components/layout/MainLayout';
-import { StoryList } from '@/components/stories/StoryList';
+import { StoryCardSkeleton } from '@/components/skeletons/StoryCardSkeleton';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Search, Settings2, X } from 'lucide-react';
@@ -11,6 +12,15 @@ import { cn } from '@/lib/utils';
 
 const GENRES = ['All', 'Fantasy', 'Sci-Fi', 'Mystery', 'Romance', 'Horror', 'Adventure', 'Thriller'];
 const SORT_OPTIONS = ['Hot', 'New', 'Top'] as const;
+
+const StoryList = dynamic(() => import('@/components/stories/StoryList').then(m => ({ default: m.StoryList })), {
+    ssr: false,
+    loading: () => (
+        <div className="space-y-0">
+            <StoryCardSkeleton count={3} />
+        </div>
+    )
+});
 
 export default function ExplorePage() {
     const [selectedGenre, setSelectedGenre] = useState('All');
@@ -69,6 +79,7 @@ export default function ExplorePage() {
                                         size="icon"
                                         className="rounded-full h-10 w-10 flex-shrink-0"
                                         onClick={handleSearchExpand}
+                                        aria-label="Open search"
                                     >
                                         <Search className="h-5 w-5" />
                                     </Button>
@@ -90,6 +101,7 @@ export default function ExplorePage() {
                                             size="icon"
                                             className="rounded-full h-10 w-10 flex-shrink-0"
                                             onClick={handleSearchCollapse}
+                                            aria-label="Close search"
                                         >
                                             <X className="h-5 w-5" />
                                         </Button>

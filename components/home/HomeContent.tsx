@@ -1,12 +1,25 @@
 'use client';
 
 import { useState } from 'react';
-import { StoryList } from '@/components/stories/StoryList';
-import { HomeTabs } from './HomeTabs';
+import dynamic from 'next/dynamic';
+import { StoryCardSkeleton } from '@/components/skeletons/StoryCardSkeleton';
 import { useAuth } from '@/lib/contexts/AuthContext';
 import { Sparkles, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
+
+const HomeTabs = dynamic(() => import('./HomeTabs').then(m => ({ default: m.HomeTabs })), {
+    ssr: false
+});
+
+const StoryList = dynamic(() => import('@/components/stories/StoryList').then(m => ({ default: m.StoryList })), {
+    ssr: false,
+    loading: () => (
+        <div className="space-y-0">
+            <StoryCardSkeleton count={3} />
+        </div>
+    )
+});
 
 export function HomeContent() {
     const { user } = useAuth();

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAuthUser } from '@/lib/middleware/auth';
 import connectDB from '@/lib/mongodb';
 import User from '@/lib/models/User';
+import Follow from '@/lib/models/Follow';
 
 export async function GET(
     request: NextRequest,
@@ -13,7 +14,7 @@ export async function GET(
         const params = await context.params;
         const { username } = params;
 
-        const user = await User.findOne({ username }).populate('followers', 'username displayName avatar bio');
+        const user = await User.findOne({ username }).select('_id').lean();
 
         if (!user) {
             return NextResponse.json(
@@ -22,13 +23,30 @@ export async function GET(
             );
         }
 
-        const followers = user.followers.map((u: any) => {
-            const userObj = u.toObject ? u.toObject() : u;
-            return {
-                ...userObj,
-                isFollowing: currentUser ? currentUser.following.some((id: any) => id.toString() === u._id.toString()) : false
-            };
-        });
+        const followDocs = await Follow.find({ following: user._id })
+            .populate('follower', 'username displayName avatar bio')
+            .lean();
+
+        const followerUsers = followDocs.map((doc: any) => doc.follower).filter(Boolean);
+
+        const followerIds = followerUsers.map((u: any) => u._id.toString());
+
+        let followingSet = new Set<string>();
+        if (currentUser) {
+            const currentFollowingDocs = await Follow.find({
+                follower: currentUser._id,
+                following: { $in: followerIds }
+            }).select('following').lean();
+
+            if (currentFollowingDocs.length > 0) {
+                followingSet = new Set(currentFollowingDocs.map((d: any) => d.following.toString()));
+            }
+        }
+
+        const followers = followerUsers.map((u: any) => ({
+            ...u,
+            isFollowing: followingSet.has(u._id.toString())
+        }));
 
         return NextResponse.json({
             followers

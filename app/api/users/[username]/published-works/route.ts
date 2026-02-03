@@ -44,7 +44,6 @@ export async function GET(
             Chapter.find({
                 author: user._id,
                 branchType: { $in: ['canonical', 'fanfiction'] }, // Only canonical and fanfiction
-                status: 'accepted', // 🔥 REQUIRED: exclude pending & rejected
             })
                 .select('_id chapterNumber title slug branchType createdAt story author parentChapter')
                 .populate('story', 'title description genre tags stats slug')

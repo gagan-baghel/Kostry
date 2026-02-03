@@ -37,7 +37,7 @@ export async function POST(request: NextRequest) {
 
         if (!user) {
             return NextResponse.json(
-                { error: 'Invalid email' },
+                { error: 'Invalid email or password' },
                 { status: 401 }
             );
         }

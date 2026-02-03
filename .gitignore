@@ -73,6 +73,7 @@ junit.xml
 # Optional (uncomment if used)
 # ------------------------------------
 # .storybook/
-# playwright-report/
+playwright-report/
+test-results/
 # cypress/videos/
 # cypress/screenshots/

@@ -9,6 +9,7 @@ import User from '@/lib/models/User';
 import { getAuthUser } from '@/lib/middleware/auth';
 import mongoose from 'mongoose';
 import { suggestedUsersCache, CacheKeys } from '@/lib/cache';
+import Follow from '@/lib/models/Follow';
 
 export async function GET(req: NextRequest) {
     try {
@@ -27,7 +28,8 @@ export async function GET(req: NextRequest) {
                 return NextResponse.json(cached, {
                     headers: {
                         'X-Cache': 'HIT',
-                        'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600',
+                        'Cache-Control': 'private, no-store',
+                        'Vary': 'Authorization',
                     },
                 });
             }
@@ -38,12 +40,17 @@ export async function GET(req: NextRequest) {
         const excludedUserIds: any[] = [];
         if (currentUser && currentUserId) {
             excludedUserIds.push(new mongoose.Types.ObjectId(currentUserId));
-            if (currentUser.following && currentUser.following.length > 0) {
-                // Ensure all IDs are ObjectIDs
-                const followingIds = currentUser.following.map((id: any) =>
+            const followDocs = await Follow.find({ follower: currentUser._id })
+                .select('following')
+                .lean();
+
+            let followingIds = followDocs.map((doc: any) => doc.following);
+
+            if (followingIds.length > 0) {
+                const normalized = followingIds.map((id: any) =>
                     typeof id === 'string' ? new mongoose.Types.ObjectId(id) : id
                 );
-                excludedUserIds.push(...followingIds);
+                excludedUserIds.push(...normalized);
             }
             query._id = { $nin: excludedUserIds };
         }
@@ -61,7 +68,7 @@ export async function GET(req: NextRequest) {
             const skip = totalCount > limit ? Math.floor(Math.random() * (totalCount - limit)) : 0;
 
             const users = await User.find(query)
-                .select('_id username displayName avatar followers')
+                .select('_id username displayName avatar')
                 .skip(skip)
                 .limit(limit)
                 .lean();
@@ -70,12 +77,22 @@ export async function GET(req: NextRequest) {
         }
 
         // Check if current user is following these users
+        let followingSet = new Set<string>();
+        if (currentUserId && randomUsers.length > 0) {
+            const ids = randomUsers.map((u: any) => u._id);
+            const followingDocs = await Follow.find({
+                follower: currentUserId,
+                following: { $in: ids }
+            }).select('following').lean();
+            followingSet = new Set(followingDocs.map((d: any) => d.following.toString()));
+        }
+
         const usersWithFollowStatus = randomUsers.map(user => ({
             _id: user._id.toString(),
             username: user.username,
             displayName: user.displayName,
             avatar: user.avatar,
-            isFollowing: currentUserId ? user.followers?.some((id: any) => id.toString() === currentUserId) : false
+            isFollowing: followingSet.has(user._id.toString())
         }));
 
         const response = {
@@ -89,12 +106,18 @@ export async function GET(req: NextRequest) {
             suggestedUsersCache.set(cacheKey, response, 300000);
         }
 
-        return NextResponse.json(response, {
-            headers: {
+        const headers = currentUserId
+            ? {
+                'X-Cache': 'MISS',
+                'Cache-Control': 'private, no-store',
+                'Vary': 'Authorization',
+            }
+            : {
                 'X-Cache': 'MISS',
                 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600',
-            },
-        });
+            };
+
+        return NextResponse.json(response, { headers });
     } catch (error: any) {
         console.error('Error fetching suggested users:', error);
         return NextResponse.json(

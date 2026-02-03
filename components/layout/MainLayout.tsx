@@ -1,13 +1,7 @@
-'use client';
-
-import React from 'react';
-import dynamic from 'next/dynamic';
 import { SidebarLeft } from './SidebarLeft';
 import { SidebarRight } from './SidebarRight';
-
-// PERFORMANCE: Dynamic imports for mobile-only components to reduce bundle for desktop users
-const MobileBottomNav = dynamic(() => import('./MobileBottomNav').then(m => ({ default: m.MobileBottomNav })), { ssr: false });
-const MobileMenu = dynamic(() => import('./MobileMenu').then(m => ({ default: m.MobileMenu })), { ssr: false });
+import { MobileBottomNav } from './MobileBottomNav';
+import { MobileMenu } from './MobileMenu';
 
 interface MainLayoutProps {
     children: React.ReactNode;
@@ -16,7 +10,7 @@ interface MainLayoutProps {
 
 // PERFORMANCE: Wrap in React.memo to prevent re-renders when props haven't changed
 // This prevents the entire layout from re-rendering when only content changes
-const MainLayoutComponent = ({ children, rightSidebar }: MainLayoutProps) => {
+export function MainLayout({ children, rightSidebar }: MainLayoutProps) {
     return (
         <>
             <div className="min-h-screen sm:h-screen sm:overflow-hidden bg-background flex justify-center">
@@ -45,7 +39,4 @@ const MainLayoutComponent = ({ children, rightSidebar }: MainLayoutProps) => {
             <MobileMenu />
         </>
     );
-};
-
-// PERFORMANCE: Export memoized version
-export const MainLayout = React.memo(MainLayoutComponent);
+}

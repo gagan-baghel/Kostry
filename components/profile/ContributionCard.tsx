@@ -121,7 +121,7 @@ export function ContributionCard({ contribution }: { contribution: Contribution 
                     </div>
 
                     {/* Rejection Info */}
-                    {contribution.rejectionMetadata && (
+                    {contribution.branchType === 'rejected' && contribution.rejectionMetadata && (
                         <div className="text-xs text-red-400/80 italic bg-red-500/5 border border-red-500/10 rounded-lg p-2">
                             <span className="font-bold">Rejected:</span> {contribution.rejectionMetadata.reason || 'No reason provided'}
                         </div>
