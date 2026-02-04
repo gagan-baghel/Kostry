@@ -56,8 +56,8 @@ const StoryCardComponent = ({ story, variant = 'feed' }: StoryCardProps) => {
     return (
         <div
             className={cn(
-                "group cursor-pointer px-3 sm:px-4 py-2.5 sm:py-3 border-b border-white/10 hover:bg-white/[0.02] transition-colors",
-                story.type === 'chapter' && "bg-purple-500/[0.015]"
+                "group cursor-pointer px-4 sm:px-5 py-3.5 sm:py-4 border-b border-border/60 hover:bg-card/40 transition-colors",
+                story.type === 'chapter' && "bg-purple-500/[0.02]"
             )}
             onClick={handleCardClick}
         >
@@ -96,7 +96,7 @@ const StoryCardComponent = ({ story, variant = 'feed' }: StoryCardProps) => {
                         <Badge
                             variant="secondary"
                             className={cn(
-                                "text-[9px] px-1.5 py-0.5 border shrink-0",
+                                "text-[9px] px-2 py-0.5 border shrink-0 rounded-full",
                                 story.type === 'chapter'
                                     ? "bg-muted text-muted-foreground border-border"
                                     : "bg-primary/10 text-primary border-primary/20 hover:bg-primary/20"

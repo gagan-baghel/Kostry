@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -17,26 +17,39 @@ interface SuggestedUser {
     isFollowing: boolean;
 }
 
+const SUGGESTED_CACHE_TTL_MS = 120000;
+let suggestedCache: { ts: number; data: SuggestedUser[] } | null = null;
+
 export function WhoToFollow() {
     const { user } = useAuth();
     const { isFollowing, toggleFollow, setFollowStatus } = useFollow();
     const [users, setUsers] = useState<SuggestedUser[]>([]);
     const [loading, setLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
 
     // Don't render if user is not logged in
     if (!user) {
         return null;
     }
 
-    useEffect(() => {
-        fetchSuggestedUsers();
-    }, []);
-
-    const fetchSuggestedUsers = async () => {
+    const fetchSuggestedUsers = useCallback(async (opts?: { force?: boolean; signal?: AbortSignal }) => {
         try {
             setLoading(true);
+            setError(null);
+
+            const force = opts?.force === true;
+            if (!force && suggestedCache && Date.now() - suggestedCache.ts < SUGGESTED_CACHE_TTL_MS) {
+                setUsers(suggestedCache.data);
+                suggestedCache.data.forEach((u) => {
+                    setFollowStatus(u._id, u.isFollowing || false);
+                });
+                setLoading(false);
+                return;
+            }
+
             const response = await fetch('/api/users/suggested', {
-                credentials: 'include'
+                credentials: 'include',
+                signal: opts?.signal,
             });
 
             if (!response.ok) {
@@ -44,25 +57,49 @@ export function WhoToFollow() {
             }
 
             const data = await response.json();
-            setUsers(data.users || []);
+            const list = data.users || [];
+            setUsers(list);
+            suggestedCache = { ts: Date.now(), data: list };
 
             // Initialize follow states in global context
-            data.users?.forEach((u: SuggestedUser) => {
+            list.forEach((u: SuggestedUser) => {
                 setFollowStatus(u._id, u.isFollowing || false);
             });
         } catch (err) {
+            if ((err as any)?.name === 'AbortError') return;
             console.error('Error fetching suggested users:', err);
+            setError('Unable to load suggestions.');
         } finally {
             setLoading(false);
         }
-    };
+    }, [setFollowStatus]);
+
+    useEffect(() => {
+        const controller = new AbortController();
+        if (suggestedCache && Date.now() - suggestedCache.ts < SUGGESTED_CACHE_TTL_MS) {
+            setUsers(suggestedCache.data);
+            setLoading(false);
+        }
+        fetchSuggestedUsers({ signal: controller.signal });
+        return () => controller.abort();
+    }, [fetchSuggestedUsers]);
 
     const handleFollow = async (userId: string, username: string) => {
         if (!user) {
             return;
         }
 
+        const wasFollowing = isFollowing(userId);
         await toggleFollow(userId, username);
+        if (!wasFollowing) {
+            setUsers((prev) => prev.filter((u) => u._id !== userId));
+            if (suggestedCache) {
+                suggestedCache = {
+                    ts: suggestedCache.ts,
+                    data: suggestedCache.data.filter((u) => u._id !== userId),
+                };
+            }
+        }
     };
 
     const getInitials = (name: string) => {
@@ -83,6 +120,25 @@ export function WhoToFollow() {
                 </CardHeader>
                 <CardContent className="space-y-4">
                     <UserCardSkeleton count={3} />
+                </CardContent>
+            </Card>
+        );
+    }
+
+    if (error) {
+        return (
+            <Card className="bg-card border-border">
+                <CardHeader>
+                    <CardTitle className="text-lg font-bold text-foreground">Who to follow</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-3 text-sm text-muted-foreground text-center">
+                    <p>{error}</p>
+                    <button
+                        className="text-primary text-sm font-medium hover:underline"
+                        onClick={() => fetchSuggestedUsers({ force: true })}
+                    >
+                        Try again
+                    </button>
                 </CardContent>
             </Card>
         );

@@ -5,13 +5,14 @@ import { useParams, useSearchParams, useRouter } from 'next/navigation';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { Button } from '@/components/ui/button';
 import { StoryDetailSkeleton } from '@/components/skeletons/StoryDetailSkeleton';
-import { GitBranch, BookOpen, ArrowLeft, ChevronDown, ChevronRight } from 'lucide-react';
+import { GitBranch, ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
 
 interface Chapter {
     _id: string;
     chapterNumber: string;
+    baseChapterNumber?: number;
     title: string;
     slug?: string;
     branchType: 'canonical' | 'fanfiction' | 'pending' | 'rejected';
@@ -29,11 +30,6 @@ interface Chapter {
         reason?: string;
     };
     createdAt: string;
-}
-
-interface TreeNode extends Chapter {
-    children: TreeNode[];
-    level: number;
 }
 
 interface UniverseStats {
@@ -86,8 +82,8 @@ export default function StoryUniversePage() {
     const [chapters, setChapters] = useState<Chapter[]>([]);
     const [stats, setStats] = useState<UniverseStats | null>(null);
     const [loading, setLoading] = useState(true);
-    const [expandedNodes, setExpandedNodes] = useState<Set<string>>(new Set());
     const [activeFilter, setActiveFilter] = useState<string>('all');
+    const [currentNodeId, setCurrentNodeId] = useState<string | null>(null);
 
     useEffect(() => {
         fetchUniverseData();
@@ -100,9 +96,6 @@ export default function StoryUniversePage() {
                 const data = await response.json();
                 setChapters(data.chapters);
                 setStats(data.stats);
-                // Expand all nodes by default
-                const allIds = data.chapters.map((ch: Chapter) => ch._id);
-                setExpandedNodes(new Set(allIds));
             }
         } catch (error) {
             console.error('Failed to fetch universe data:', error);
@@ -117,152 +110,40 @@ export default function StoryUniversePage() {
         return chapters.filter(ch => ch.branchType === activeFilter);
     }, [chapters, activeFilter]);
 
-    // Build hierarchical tree structure
-    const treeData = useMemo(() => {
-        const buildTree = (parentId: string | null | undefined, level: number = 0): TreeNode[] => {
-            return filteredChapters
-                .filter(ch => (parentId ? ch.parentChapter === parentId : !ch.parentChapter))
-                .map(ch => ({
-                    ...ch,
-                    children: buildTree(ch._id, level + 1),
-                    level
-                }))
-                .sort((a, b) => {
-                    // Sort canonical before others, then by creation date
-                    if (a.branchType !== b.branchType) {
-                        return a.branchType === 'canonical' ? -1 : 1;
-                    }
-                    return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
-                });
-        };
-        return buildTree(null);
+    const chapterById = useMemo(() => {
+        const map = new Map<string, Chapter>();
+        for (const chapter of filteredChapters) {
+            map.set(chapter._id, chapter);
+        }
+        return map;
     }, [filteredChapters]);
 
-    const toggleNode = (nodeId: string) => {
-        setExpandedNodes(prev => {
-            const newSet = new Set(prev);
-            if (newSet.has(nodeId)) {
-                newSet.delete(nodeId);
-            } else {
-                newSet.add(nodeId);
-            }
-            return newSet;
-        });
-    };
+    const childrenByParent = useMemo(() => {
+        const groups = new Map<string | null, Chapter[]>();
+        for (const chapter of filteredChapters) {
+            const parentId = chapter.parentChapter || null;
+            const list = groups.get(parentId) || [];
+            list.push(chapter);
+            groups.set(parentId, list);
+        }
+        for (const [, list] of groups) {
+            list.sort((a, b) => {
+                if (a.branchType !== b.branchType) {
+                    return a.branchType === 'canonical' ? -1 : 1;
+                }
+                return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+            });
+        }
+        return groups;
+    }, [filteredChapters]);
 
-    const expandAll = () => {
-        const allIds = filteredChapters.map(ch => ch._id);
-        setExpandedNodes(new Set(allIds));
-    };
-
-    const collapseAll = () => {
-        setExpandedNodes(new Set());
-    };
-
-    const renderNode = (node: TreeNode) => {
-        const isExpanded = expandedNodes.has(node._id);
-        const hasChildren = node.children.length > 0;
-        const isFocused = focusChapterId === node._id;
-        const config = BRANCH_TYPE_CONFIG[node.branchType];
-
-        return (
-            <div key={node._id} className="relative">
-                <div className={cn(
-                    "relative pl-8 sm:pl-16 group",
-                    node.level > 0 && "ml-4 sm:ml-8",
-                    isFocused && "ring-2 ring-primary rounded-xl"
-                )}>
-                    {/* Connector Dot */}
-                    <div className={cn(
-                        "absolute left-[14px] sm:left-[30px] top-4 sm:top-6 h-2 w-2 sm:h-3 sm:w-3 rounded-full border-2 bg-background z-10",
-                        config.borderColor.replace('border-', 'border-')
-                    )} />
-
-                    {/* Branch Line */}
-                    {node.branchType !== 'canonical' && (
-                        <div className={cn(
-                            "absolute left-[16px] sm:left-[33px] top-5 sm:top-7 w-4 sm:w-8 h-4 sm:h-8 border-l border-b border-dashed rounded-bl-xl -z-0",
-                            config.borderColor.replace('border-', 'border-').replace('/20', '/30')
-                        )} />
-                    )}
-
-                    <div className={cn(
-                        "p-2.5 sm:p-4 rounded-lg sm:rounded-xl border transition-all duration-300 relative",
-                        config.bgColor,
-                        config.borderColor,
-                        "hover:border-opacity-50"
-                    )}>
-                        <div className="flex items-start justify-between gap-2 sm:gap-4">
-                            <div className="flex-1 min-w-0">
-                                <div className="flex items-center gap-1 sm:gap-2 mb-1.5 sm:mb-2 flex-wrap">
-                                    {/* Expand/Collapse Button */}
-                                    {hasChildren && (
-                                        <button
-                                            onClick={(e) => {
-                                                e.preventDefault();
-                                                toggleNode(node._id);
-                                            }}
-                                            className="p-0.5 sm:p-1 hover:bg-white/10 rounded transition-colors"
-                                        >
-                                            {isExpanded ? (
-                                                <ChevronDown className="h-2.5 w-2.5 sm:h-3 sm:w-3 text-muted-foreground" />
-                                            ) : (
-                                                <ChevronRight className="h-2.5 w-2.5 sm:h-3 sm:w-3 text-muted-foreground" />
-                                            )}
-                                        </button>
-                                    )}
-                                    <span className={cn(
-                                        "px-1.5 sm:px-2 py-0.5 rounded text-[8px] sm:text-[10px] uppercase tracking-wider font-bold border",
-                                        config.bgColor,
-                                        config.color,
-                                        config.borderColor
-                                    )}>
-                                        {config.icon} Ch. {node.chapterNumber}
-                                    </span>
-                                    <span className={cn("text-[8px] sm:text-[10px] font-bold", config.color)}>
-                                        {config.label}
-                                    </span>
-                                    {hasChildren && (
-                                        <span className="text-[8px] sm:text-[10px] text-muted-foreground hidden sm:inline">
-                                            {node.children.length} {node.children.length === 1 ? 'branch' : 'branches'}
-                                        </span>
-                                    )}
-                                    <span className="text-[8px] sm:text-[10px] text-muted-foreground hidden sm:inline">
-                                        {new Date(node.createdAt).toLocaleDateString()}
-                                    </span>
-                                </div>
-                                <Link href={`/stories/${storySlug}/chapters/${node.slug || node._id}`}>
-                                    <h3 className="text-sm sm:text-base font-bold text-foreground hover:text-primary transition-colors line-clamp-2">
-                                        {node.title}
-                                    </h3>
-                                </Link>
-                                <p className="text-[10px] sm:text-xs text-muted-foreground mt-0.5 sm:mt-1 truncate">
-                                    by {node.author?.displayName || 'Unknown'}
-                                </p>
-                                {node.rejectionMetadata && (
-                                    <div className="mt-1 sm:mt-2 text-[10px] sm:text-xs text-red-400/80 italic line-clamp-2">
-                                        Rejected: {node.rejectionMetadata.reason || 'No reason provided'}
-                                    </div>
-                                )}
-                            </div>
-                            <Link href={`/stories/${storySlug}/chapters/${node.slug || node._id}`} className="hidden sm:block">
-                                <Button variant="ghost" size="icon" className="opacity-0 group-hover:opacity-100 transition-opacity h-8 w-8">
-                                    <BookOpen className="h-3.5 w-3.5 text-muted-foreground" />
-                                </Button>
-                            </Link>
-                        </div>
-                    </div>
-                </div>
-
-                {/* Render children if expanded */}
-                {hasChildren && isExpanded && (
-                    <div className="mt-2 sm:mt-4 space-y-2 sm:space-y-4">
-                        {node.children.map((child) => renderNode(child))}
-                    </div>
-                )}
-            </div>
-        );
-    };
+    useEffect(() => {
+        if (currentNodeId !== null) return;
+        const rootChildren = childrenByParent.get(null) || [];
+        if (rootChildren.length > 0) {
+            setCurrentNodeId(rootChildren[0]._id);
+        }
+    }, [childrenByParent, currentNodeId]);
 
     if (loading) {
         return (
@@ -271,6 +152,8 @@ export default function StoryUniversePage() {
             </MainLayout>
         );
     }
+
+    const rootChapter = (childrenByParent.get(null) || [])[0] || null;
 
     return (
         <MainLayout>
@@ -367,45 +250,132 @@ export default function StoryUniversePage() {
                     </div>
                 )}
 
-                {/* Controls */}
-                <div className="border-b border-border px-2 sm:px-4 py-1.5 sm:py-2 flex justify-end gap-1.5 sm:gap-2">
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={expandAll}
-                        className="h-7 sm:h-8 text-[10px] sm:text-xs px-2 sm:px-3"
-                    >
-                        Expand All
-                    </Button>
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={collapseAll}
-                        className="h-7 sm:h-8 text-[10px] sm:text-xs px-2 sm:px-3"
-                    >
-                        Collapse All
-                    </Button>
-                </div>
-
-                {/* Tree Visualization */}
+                {/* Step-by-Step Branch Navigator */}
                 <div className="flex-1 overflow-auto p-3 sm:p-6 md:p-8">
-                    <div className="max-w-4xl mx-auto space-y-2 sm:space-y-4 relative">
-                        {/* Central Timeline Line */}
-                        <div className="absolute left-4 sm:left-8 top-2 sm:top-4 bottom-2 sm:bottom-4 w-px bg-border" />
+                    <div className="rounded-2xl border border-border bg-card/30 p-4 sm:p-6">
+                        <div className="relative">
+                            <div className="absolute left-3 sm:left-6 top-4 bottom-4 w-0.5 bg-border" />
+                            <div className="flex items-start gap-4 sm:gap-6">
+                                <div className="relative">
+                                    <div className="h-12 w-12 sm:h-14 sm:w-14 rounded-full border-2 border-primary bg-background text-primary font-black flex items-center justify-center text-sm sm:text-base">
+                                        {currentNodeId ? chapterById.get(currentNodeId)?.chapterNumber || 'R' : 'R'}
+                                    </div>
+                                </div>
+                                <div className="flex-1">
+                                    <div className="flex items-center justify-between mb-3">
+                                        <div>
+                                            <h2 className="text-base sm:text-lg font-black text-foreground">
+                                                {currentNodeId
+                                                    ? chapterById.get(currentNodeId)?.title || `Chapter ${chapterById.get(currentNodeId)?.chapterNumber}`
+                                                    : 'Root'}
+                                            </h2>
+                                            <p className="text-[10px] sm:text-xs text-muted-foreground">
+                                                {currentNodeId
+                                                    ? `Ch. ${chapterById.get(currentNodeId)?.chapterNumber}`
+                                                    : 'Start of Story'}
+                                            </p>
+                                        </div>
+                                        <div className="flex items-center gap-3">
+                                            {rootChapter && (
+                                                <Link
+                                                    href={`/stories/${storySlug}/chapters/${rootChapter.slug || rootChapter._id}`}
+                                                    className="text-xs font-bold text-primary hover:text-primary/80"
+                                                >
+                                                    Open root chapter
+                                                </Link>
+                                            )}
+                                            {currentNodeId && chapterById.get(currentNodeId)?.parentChapter && (
+                                                <button
+                                                    onClick={() => setCurrentNodeId(chapterById.get(currentNodeId)?.parentChapter || null)}
+                                                    className="text-xs font-bold text-muted-foreground hover:text-foreground"
+                                                >
+                                                    Back to parent
+                                                </button>
+                                            )}
+                                        </div>
+                                    </div>
 
-                        {treeData.map((node) => renderNode(node))}
+                                    <div className="space-y-3 transition-all duration-300">
+                                        {(childrenByParent.get(currentNodeId) || []).map((chapter) => {
+                                            const config = BRANCH_TYPE_CONFIG[chapter.branchType];
+                                            const isFocused = focusChapterId === chapter._id;
+                                            return (
+                                                <button
+                                                    key={chapter._id}
+                                                    onClick={() => setCurrentNodeId(chapter._id)}
+                                                    className={cn(
+                                                        "w-full text-left rounded-xl border p-3 sm:p-4 transition-all duration-300 hover:shadow-md hover:-translate-y-0.5",
+                                                        config.bgColor,
+                                                        config.borderColor,
+                                                        isFocused && "ring-2 ring-primary"
+                                                    )}
+                                                >
+                                                    <div className="flex items-center gap-2 mb-2 flex-wrap">
+                                                        <span className={cn(
+                                                            "px-2 py-0.5 rounded text-[9px] uppercase tracking-wider font-bold border",
+                                                            config.bgColor,
+                                                            config.color,
+                                                            config.borderColor
+                                                        )}>
+                                                            {config.icon} Ch. {chapter.chapterNumber}
+                                                        </span>
+                                                        <span className={cn("text-[9px] font-bold", config.color)}>
+                                                            {config.label}
+                                                        </span>
+                                                        <span className="text-[9px] text-muted-foreground">
+                                                            {new Date(chapter.createdAt).toLocaleDateString()}
+                                                        </span>
+                                                    </div>
+                                                    <div className="flex items-start justify-between gap-3">
+                                                        <div className="min-w-0">
+                                                            <div className="text-sm font-bold text-foreground line-clamp-2">
+                                                                {chapter.title}
+                                                            </div>
+                                                            <div className="text-[10px] text-muted-foreground mt-1 truncate">
+                                                                by {chapter.author?.displayName || 'Unknown'}
+                                                            </div>
+                                                            {chapter.rejectionMetadata && (
+                                                                <div className="mt-2 text-[10px] text-red-400/80 italic line-clamp-2">
+                                                                    Rejected: {chapter.rejectionMetadata.reason || 'No reason provided'}
+                                                                </div>
+                                                            )}
+                                                        </div>
+                                                        <Link
+                                                            href={`/stories/${storySlug}/chapters/${chapter.slug || chapter._id}`}
+                                                            onClick={(e) => e.stopPropagation()}
+                                                            className="text-[10px] font-bold text-primary hover:text-primary/80 px-2.5 py-1 rounded-full border border-primary/30 bg-primary/10 hover:bg-primary/20"
+                                                        >
+                                                            Open
+                                                        </Link>
+                                                    </div>
+                                                </button>
+                                            );
+                                        })}
 
-                        {filteredChapters.length === 0 && (
-                            <div className="text-center py-20 pl-8">
-                                <GitBranch className="h-12 w-12 text-muted-foreground/20 mx-auto mb-4" />
-                                <p className="text-muted-foreground">
-                                    {activeFilter === 'all'
-                                        ? 'No chapters found in this universe.'
-                                        : `No ${BRANCH_TYPE_CONFIG[activeFilter as keyof typeof BRANCH_TYPE_CONFIG]?.label.toLowerCase()} chapters found.`}
-                                </p>
+                                        {(childrenByParent.get(currentNodeId) || []).length === 0 && (
+                                            <div className="text-center py-16">
+                                                <GitBranch className="h-12 w-12 text-muted-foreground/20 mx-auto mb-4" />
+                                                <p className="text-muted-foreground">
+                                                    No branches from this chapter.
+                                                </p>
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
                             </div>
-                        )}
+                        </div>
                     </div>
+
+                    {filteredChapters.length === 0 && (
+                        <div className="text-center py-20">
+                            <GitBranch className="h-12 w-12 text-muted-foreground/20 mx-auto mb-4" />
+                            <p className="text-muted-foreground">
+                                {activeFilter === 'all'
+                                    ? 'No chapters found in this universe.'
+                                    : `No ${BRANCH_TYPE_CONFIG[activeFilter as keyof typeof BRANCH_TYPE_CONFIG]?.label.toLowerCase()} chapters found.`}
+                            </p>
+                        </div>
+                    )}
                 </div>
             </div>
         </MainLayout>

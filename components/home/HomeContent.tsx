@@ -4,7 +4,7 @@ import { useState } from 'react';
 import dynamic from 'next/dynamic';
 import { StoryCardSkeleton } from '@/components/skeletons/StoryCardSkeleton';
 import { useAuth } from '@/lib/contexts/AuthContext';
-import { Sparkles, X } from 'lucide-react';
+import { Sparkles, X, Feather } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 
@@ -72,10 +72,41 @@ export function HomeContent() {
 
             <HomeTabs userLoggedIn={!!user} onTabChange={setActiveTab} />
 
+            {/* Composer */}
+            {user && (
+                <div className="p-3 sm:p-4 border-b border-border">
+                    <div className="rounded-2xl border border-border bg-card/30 p-3 sm:p-4">
+                        <div className="flex gap-3">
+                            <div className="shrink-0">
+                                <div className="h-10 w-10 rounded-full border border-primary/20 bg-primary/10 flex items-center justify-center text-sm font-black text-primary">
+                                    {user.displayName?.charAt(0) || user.username?.charAt(0) || 'U'}
+                                </div>
+                            </div>
+                            <div className="flex-1">
+                                <div className="text-sm sm:text-base text-muted-foreground mb-3">
+                                    What’s your next story branch?
+                                </div>
+                                <div className="flex items-center justify-between">
+                                    <div className="text-[10px] sm:text-xs text-muted-foreground">
+                                        Start with a title and a hook.
+                                    </div>
+                                    <Button asChild className="h-8 sm:h-9 rounded-full font-bold text-xs sm:text-sm px-4">
+                                        <Link href="/create">
+                                            <Feather className="h-3.5 w-3.5 mr-1.5" />
+                                            Create
+                                        </Link>
+                                    </Button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
+
             {/* Feed */}
             <div className="flex-1">
-                <div className="p-3 sm:p-4 border-b border-border">
-                    <h2 className="text-base sm:text-lg font-bold text-foreground flex items-center gap-2">
+                <div className="px-3 sm:px-4 py-3 border-b border-border bg-card/20">
+                    <h2 className="text-sm sm:text-base font-black text-foreground flex items-center gap-2">
                         {activeTab === 'foryou' ? 'Trending Now' : 'From Authors You Follow'}
                     </h2>
                 </div>
