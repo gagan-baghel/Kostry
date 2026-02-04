@@ -9,6 +9,7 @@ import { BookOpen, GitBranch, Heart, Share2, ArrowLeft, Bookmark } from 'lucide-
 import Link from 'next/link';
 import { useAuth } from '@/lib/contexts/AuthContext';
 import { cn } from '@/lib/utils';
+import { withCsrf } from '@/lib/utils/csrf';
 import { useReadTracking } from '@/hooks/useReadTracking';
 
 interface Story {
@@ -165,6 +166,7 @@ export default function StoryPage() {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
+                    ...withCsrf(),
                 },
                 credentials: 'include',
                 body: JSON.stringify({ storyId: story._id }),
@@ -196,6 +198,7 @@ export default function StoryPage() {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
+                    ...withCsrf(),
                 },
                 credentials: 'include',
                 body: JSON.stringify({ storyId: story._id }),

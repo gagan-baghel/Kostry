@@ -16,6 +16,7 @@ import {
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
+import { withCsrf } from '@/lib/utils/csrf';
 
 // Force dynamic rendering to prevent build-time prerendering
 export const dynamic = 'force-dynamic';
@@ -102,6 +103,7 @@ export default function MergeRequestDashboard() {
             const response = await fetch(`/api/merge-requests/${requestId}/${action}`, {
                 method: 'POST',
                 credentials: 'include',
+                headers: withCsrf(),
             });
 
             if (!response.ok) {

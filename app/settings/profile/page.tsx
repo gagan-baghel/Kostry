@@ -9,7 +9,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useAuth } from '@/lib/contexts/AuthContext';
 import { User, MapPin, Link as LinkIcon, ArrowLeft, Lock } from 'lucide-react';
 import Link from 'next/link';
-import { RecommendedUsers } from '@/components/layout/RecommendedUsers';
+import { withCsrf } from '@/lib/utils/csrf';
 
 import { MainLayout } from '@/components/layout/MainLayout';
 
@@ -78,6 +78,7 @@ export default function ProfileSettingsPage() {
                 method: 'PUT',
                 headers: {
                     'Content-Type': 'application/json',
+                    ...withCsrf(),
                 },
                 credentials: 'include',
                 body: JSON.stringify({
@@ -117,6 +118,7 @@ export default function ProfileSettingsPage() {
                 method: 'PUT',
                 headers: {
                     'Content-Type': 'application/json',
+                    ...withCsrf(),
                 },
                 credentials: 'include',
                 body: JSON.stringify(formData),

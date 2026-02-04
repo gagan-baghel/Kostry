@@ -11,5 +11,5 @@ These tests run against the local dev server at `http://localhost:3000`.
 - `npx playwright test`
 
 ## Notes
-- Tests use API login and set `localStorage.kostry_token` to avoid UI login.
+- Tests use API login and set auth cookies (`kostry_token`, `kostry_csrf`) to avoid UI login.
 - Test users are configured inside `tests/mobile.spec.ts`.

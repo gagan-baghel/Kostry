@@ -81,7 +81,7 @@ export function verifyToken(token: string): { userId: string; iat?: number } | n
     try {
         const decoded = jwt.verify(token, JWT_SECRET) as { userId: string; iat?: number };
         return decoded;
-    } catch (error) {
+    } catch {
         return null;
     }
 }

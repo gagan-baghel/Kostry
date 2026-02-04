@@ -7,6 +7,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAuthUser } from '@/lib/middleware/auth';
 import connectDB from '@/lib/mongodb';
 import Notification from '@/lib/models/Notification';
+import { csrfGuard } from '@/lib/csrf';
 
 export async function GET(request: NextRequest) {
     try {
@@ -80,6 +81,9 @@ export async function GET(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
     try {
+        const csrfError = csrfGuard(request);
+        if (csrfError) return csrfError;
+
         await connectDB();
         const user = await getAuthUser(request);
 

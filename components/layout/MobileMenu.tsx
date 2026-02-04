@@ -9,17 +9,13 @@ import {
     X,
     Search,
     User,
-    Settings,
     LogOut,
     Shield,
-    Key,
     FileText,
     Bookmark,
     Bell,
     GitBranch,
-    Clock,
     Lock,
-    Users,
     ChevronRight
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -177,7 +173,7 @@ export function MobileMenu() {
 
             {/* Menu Content */}
             <div className="px-4 py-4 space-y-6 pb-24">
-                {menuSections.map((section, sectionIndex) => (
+                {menuSections.map((section) => (
                     <div key={section.title}>
                         <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3 px-0">
                             {section.title}

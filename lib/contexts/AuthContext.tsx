@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
+import { withCsrf } from '@/lib/utils/csrf';
 
 interface User {
     id: string;
@@ -107,7 +108,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     // PERFORMANCE: Memoize logout to prevent recreation on every render
     const logout = useCallback(() => {
-        fetch('/api/auth/logout', { method: 'POST', credentials: 'include' })
+        fetch('/api/auth/logout', {
+            method: 'POST',
+            credentials: 'include',
+            headers: withCsrf()
+        })
             .catch(() => null);
         setUser(null);
     }, []);

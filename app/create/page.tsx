@@ -8,8 +8,9 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useAuth } from '@/lib/contexts/AuthContext';
-import { PenTool, ChevronRight, ChevronLeft, Book, FileText, ArrowLeft } from 'lucide-react';
+import { ChevronRight, Book, FileText, ArrowLeft } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { withCsrf } from '@/lib/utils/csrf';
 
 const GENRES = ['Fantasy', 'Sci-Fi', 'Mystery', 'Romance', 'Horror', 'Adventure', 'Thriller', 'Drama'];
 
@@ -56,6 +57,7 @@ export default function CreateStoryPage() {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
+                    ...withCsrf(),
                 },
                 credentials: 'include',
                 body: JSON.stringify({
