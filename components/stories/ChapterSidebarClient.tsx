@@ -20,6 +20,7 @@ export function ChapterSidebarClient({
     const {
         liked,
         bookmarked,
+        likeCount,
         handleLike,
         handleBookmark,
         handleShare,
@@ -43,6 +44,7 @@ export function ChapterSidebarClient({
                 handleShare,
             }}
             stats={{
+                likes: likeCount,
                 liked,
                 bookmarked,
             }}

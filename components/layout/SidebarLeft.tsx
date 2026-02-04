@@ -81,8 +81,8 @@ export const SidebarLeft = React.memo(function SidebarLeft() {
             {/* Logo */}
             <Link href="/" className="mb-6 px-4">
                 <div className="flex items-center gap-2 group">
-                    <Flame className="h-8 w-8 text-primary fill-primary/20 group-hover:scale-110 transition-transform" />
-                    <span className="text-2xl font-black text-foreground hidden xl:block tracking-tighter">KOSTRY</span>
+                    <Flame className="h-8 w-8 logo-icon group-hover:scale-110 transition-transform" />
+                    <span className="text-2xl font-black logo-text hidden xl:block tracking-tighter">KOSTRY</span>
                 </div>
             </Link>
 
