@@ -30,16 +30,13 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
     const [user, setUser] = useState<User | null>(null);
-    const [token, setToken] = useState<string | null>(null);
     const [loading, setLoading] = useState(true);
 
     // PERFORMANCE: Memoize fetchUser to prevent recreation on every render
-    const fetchUser = useCallback(async (authToken: string) => {
+    const fetchUser = useCallback(async () => {
         try {
             const response = await fetch('/api/auth/me', {
-                headers: {
-                    Authorization: `Bearer ${authToken}`,
-                },
+                credentials: 'include',
             });
 
             if (response.ok) {
@@ -47,27 +44,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 setUser(data.user);
             } else {
                 // Token invalid, clear it
-                localStorage.removeItem('kostry_token');
-                setToken(null);
+                setUser(null);
             }
         } catch (error) {
             console.error('Failed to fetch user:', error);
-            localStorage.removeItem('kostry_token');
-            setToken(null);
+            setUser(null);
         } finally {
             setLoading(false);
         }
     }, []);
 
     useEffect(() => {
-        // Check for stored token on mount
-        const storedToken = localStorage.getItem('kostry_token');
-        if (storedToken) {
-            setToken(storedToken);
-            fetchUser(storedToken);
-        } else {
-            setLoading(false);
-        }
+        // Check session cookie on mount
+        fetchUser();
     }, [fetchUser]);
 
     // PERFORMANCE: Memoize login to prevent recreation on every render
@@ -78,6 +67,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 'Content-Type': 'application/json',
             },
             body: JSON.stringify({ email, password }),
+            credentials: 'include',
         });
 
         if (!response.ok) {
@@ -87,8 +77,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         const data = await response.json();
         setUser(data.user);
-        setToken(data.token);
-        localStorage.setItem('kostry_token', data.token);
     }, []);
 
     // PERFORMANCE: Memoize signup to prevent recreation on every render
@@ -105,6 +93,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 'Content-Type': 'application/json',
             },
             body: JSON.stringify({ username, email, password, displayName, age }),
+            credentials: 'include',
         });
 
         if (!response.ok) {
@@ -114,28 +103,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         const data = await response.json();
         setUser(data.user);
-        setToken(data.token);
-        localStorage.setItem('kostry_token', data.token);
     }, []);
 
     // PERFORMANCE: Memoize logout to prevent recreation on every render
     const logout = useCallback(() => {
+        fetch('/api/auth/logout', { method: 'POST', credentials: 'include' })
+            .catch(() => null);
         setUser(null);
-        setToken(null);
-        localStorage.removeItem('kostry_token');
     }, []);
 
     // PERFORMANCE: Memoize context value to prevent all consumers from re-rendering
     // when the object reference changes but values haven't
     const contextValue = useMemo(() => ({
         user,
-        token,
+        token: null,
         loading,
         login,
         signup,
         logout,
         isAuthenticated: !!user,
-    }), [user, token, loading, login, signup, logout]);
+    }), [user, loading, login, signup, logout]);
 
     return (
         <AuthContext.Provider value={contextValue}>

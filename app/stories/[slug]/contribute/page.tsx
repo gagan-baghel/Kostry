@@ -25,7 +25,7 @@ export default function ContributePage() {
     const router = useRouter();
     const params = useParams();
     const searchParams = useSearchParams();
-    const { user, token, loading: authLoading } = useAuth();
+    const { user, loading: authLoading } = useAuth();
     const storySlug = params.slug as string;
     const fromChapterId = searchParams.get('from');
 
@@ -111,7 +111,7 @@ export default function ContributePage() {
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
 
-        if (!token) {
+        if (!user) {
             setError('You must be logged in to contribute');
             return;
         }
@@ -140,8 +140,8 @@ export default function ContributePage() {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
-                        Authorization: `Bearer ${token}`,
                     },
+                    credentials: 'include',
                     body: JSON.stringify({
                         storyId: story._id,
                         parentChapterId: parentChapter?._id,
@@ -162,8 +162,8 @@ export default function ContributePage() {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
-                        Authorization: `Bearer ${token}`,
                     },
+                    credentials: 'include',
                     body: JSON.stringify({
                         storyId: story._id,
                         parentChapterId: parentChapter?._id,

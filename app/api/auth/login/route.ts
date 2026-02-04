@@ -1,12 +1,12 @@
 // File: app/api/auth/login/route.ts
-// Purpose: Handles user login and returns authentication token.
-// Working: Validates credentials, checks password, generates JWT token.
+// Purpose: Handles user login and sets authentication cookie.
+// Working: Validates credentials, checks password, generates JWT cookie.
 // Used by: Login form component on the frontend.
 
 import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import User from '@/lib/models/User';
-import { comparePassword, generateToken } from '@/lib/auth';
+import { comparePassword, generateToken, getJwtCookieMaxAgeSeconds } from '@/lib/auth';
 
 export async function POST(request: NextRequest) {
     try {
@@ -14,10 +14,11 @@ export async function POST(request: NextRequest) {
 
         const body = await request.json();
         const { email, password } = body;
+        const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : email;
 
         // Basic Email Validation regex
         const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-        if (email && !emailRegex.test(email)) {
+        if (normalizedEmail && !emailRegex.test(normalizedEmail)) {
             return NextResponse.json(
                 { error: 'Invalid email format' },
                 { status: 400 }
@@ -25,7 +26,7 @@ export async function POST(request: NextRequest) {
         }
 
         // Validation
-        if (!email || !password) {
+        if (!normalizedEmail || !password) {
             return NextResponse.json(
                 { error: 'Email and password are required' },
                 { status: 400 }
@@ -33,7 +34,7 @@ export async function POST(request: NextRequest) {
         }
 
         // Find user
-        const user = await User.findOne({ email });
+        const user = await User.findOne({ email: normalizedEmail });
 
         if (!user) {
             return NextResponse.json(
@@ -55,7 +56,7 @@ export async function POST(request: NextRequest) {
         // Generate token
         const token = generateToken(user._id.toString());
 
-        return NextResponse.json({
+        const response = NextResponse.json({
             user: {
                 _id: user._id,
                 id: user._id.toString(),
@@ -67,8 +68,17 @@ export async function POST(request: NextRequest) {
                 bio: user.bio,
                 achievements: user.achievements || [],
             },
-            token,
         });
+
+        response.cookies.set('kostry_token', token, {
+            httpOnly: true,
+            sameSite: 'lax',
+            secure: process.env.NODE_ENV === 'production',
+            path: '/',
+            maxAge: getJwtCookieMaxAgeSeconds(),
+        });
+
+        return response;
     } catch (error) {
         console.error('Login error:', error);
         return NextResponse.json(

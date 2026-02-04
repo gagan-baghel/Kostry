@@ -18,7 +18,7 @@ export const dynamic = 'force-dynamic';
 
 export default function CreateStoryPage() {
     const router = useRouter();
-    const { user, token } = useAuth();
+    const { user } = useAuth();
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
     const [step, setStep] = useState(1);
@@ -43,7 +43,7 @@ export default function CreateStoryPage() {
     };
 
     const handleSubmit = async () => {
-        if (!token) {
+        if (!user) {
             setError('You must be logged in to create a story');
             return;
         }
@@ -56,8 +56,8 @@ export default function CreateStoryPage() {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`,
                 },
+                credentials: 'include',
                 body: JSON.stringify({
                     title: formData.title,
                     description: formData.description,

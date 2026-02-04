@@ -56,10 +56,10 @@ export async function GET(
             }
         });
 
-        // Filter out pending chapters if user is not the story author
-        const visibleChapters = isStoryAuthor
-            ? allChapters
-            : allChapters.filter(ch => ch.branchType !== 'pending');
+        // Exclude pending/rejected for non-authors; authors can see both
+        const visibleChapters = allChapters.filter(ch =>
+            isStoryAuthor || (ch.branchType !== 'pending' && ch.branchType !== 'rejected')
+        );
 
         // Group chapters by branch type for statistics
         const groupedByType = {
@@ -80,7 +80,7 @@ export async function GET(
         const headers = currentUser
             ? {
                 'Cache-Control': 'private, no-store',
-                'Vary': 'Authorization',
+                'Vary': 'Cookie',
             }
             : {
                 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',

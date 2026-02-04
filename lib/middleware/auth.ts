@@ -16,7 +16,9 @@ export interface AuthenticatedRequest extends NextRequest {
 export async function authenticate(request: NextRequest) {
     try {
         const authHeader = request.headers.get('authorization');
-        const token = extractToken(authHeader);
+        const headerToken = extractToken(authHeader);
+        const cookieToken = request.cookies.get('kostry_token')?.value || null;
+        const token = headerToken || cookieToken;
 
         if (!token) {
             return NextResponse.json(
@@ -45,6 +47,13 @@ export async function authenticate(request: NextRequest) {
             );
         }
 
+        if (user.passwordChangedAt && decoded.iat && decoded.iat * 1000 < user.passwordChangedAt.getTime()) {
+            return NextResponse.json(
+                { error: 'Invalid or expired token' },
+                { status: 401 }
+            );
+        }
+
         // Attach user to request (we'll use this pattern in route handlers)
         return { userId: decoded.userId, user };
     } catch (error) {
@@ -62,7 +71,9 @@ export async function authenticate(request: NextRequest) {
  */
 export async function getAuthUser(request: NextRequest) {
     const authHeader = request.headers.get('authorization');
-    const token = extractToken(authHeader);
+    const headerToken = extractToken(authHeader);
+    const cookieToken = request.cookies.get('kostry_token')?.value || null;
+    const token = headerToken || cookieToken;
 
     if (!token) {
         return null;
@@ -78,6 +89,9 @@ export async function getAuthUser(request: NextRequest) {
     let user = userCache.get(cacheKey);
 
     if (user) {
+        if (user.passwordChangedAt && decoded.iat && decoded.iat * 1000 < new Date(user.passwordChangedAt).getTime()) {
+            return null;
+        }
         return user;
     }
 
@@ -86,6 +100,9 @@ export async function getAuthUser(request: NextRequest) {
     user = await User.findById(decoded.userId).select('-password').lean();
 
     if (user) {
+        if (user.passwordChangedAt && decoded.iat && decoded.iat * 1000 < new Date(user.passwordChangedAt).getTime()) {
+            return null;
+        }
         // Cache for 60 seconds
         userCache.set(cacheKey, user, 60000);
     }

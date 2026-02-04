@@ -47,7 +47,7 @@ interface MergeRequest {
 
 export default function MergeRequestDashboard() {
     const router = useRouter();
-    const { user, token } = useAuth();
+    const { user } = useAuth();
     const [requests, setRequests] = useState<MergeRequest[]>([]);
     const [loading, setLoading] = useState(true);
     const [activeTab, setActiveTab] = useState('pending');
@@ -60,16 +60,14 @@ export default function MergeRequestDashboard() {
     }, [user, activeTab]);
 
     const fetchMergeRequests = async () => {
-        if (!token) return;
-
         try {
             setLoading(true);
             const response = await fetch(`/api/merge-requests?status=${activeTab}&_t=${Date.now()}`, {
                 cache: 'no-store',
                 headers: {
                     'Cache-Control': 'no-cache',
-                    Authorization: `Bearer ${token}`,
                 },
+                credentials: 'include',
             });
 
             if (response.ok) {
@@ -84,7 +82,7 @@ export default function MergeRequestDashboard() {
     };
 
     const handleAction = async (requestId: string, action: 'accept' | 'reject') => {
-        if (!token || processingId) return; // Prevent concurrent actions
+        if (!user || processingId) return; // Prevent concurrent actions
 
         setProcessingId(requestId);
 
@@ -103,7 +101,7 @@ export default function MergeRequestDashboard() {
         try {
             const response = await fetch(`/api/merge-requests/${requestId}/${action}`, {
                 method: 'POST',
-                headers: { Authorization: `Bearer ${token}` },
+                credentials: 'include',
             });
 
             if (!response.ok) {

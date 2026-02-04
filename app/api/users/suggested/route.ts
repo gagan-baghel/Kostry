@@ -29,7 +29,7 @@ export async function GET(req: NextRequest) {
                     headers: {
                         'X-Cache': 'HIT',
                         'Cache-Control': 'private, no-store',
-                        'Vary': 'Authorization',
+                        'Vary': 'Cookie',
                     },
                 });
             }
@@ -44,7 +44,7 @@ export async function GET(req: NextRequest) {
                 .select('following')
                 .lean();
 
-            let followingIds = followDocs.map((doc: any) => doc.following);
+            const followingIds = followDocs.map((doc: any) => doc.following);
 
             if (followingIds.length > 0) {
                 const normalized = followingIds.map((id: any) =>
@@ -110,7 +110,7 @@ export async function GET(req: NextRequest) {
             ? {
                 'X-Cache': 'MISS',
                 'Cache-Control': 'private, no-store',
-                'Vary': 'Authorization',
+                'Vary': 'Cookie',
             }
             : {
                 'X-Cache': 'MISS',

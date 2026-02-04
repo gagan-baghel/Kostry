@@ -77,12 +77,24 @@ export async function GET(request: NextRequest) {
             }
         }
 
+        // Sorting options
+        let sortOrder: Record<string, 1 | -1> = { createdAt: -1 };
+        if (sort === 'popular') {
+            sortOrder = { 'stats.totalLikes': -1, createdAt: -1 };
+        } else if (sort === 'new') {
+            sortOrder = { createdAt: -1 };
+        } else if (sort === 'trending') {
+            sortOrder = { 'stats.totalLikes': -1, 'stats.totalReads': -1, createdAt: -1 };
+        } else if (sort === 'following') {
+            sortOrder = { createdAt: -1 };
+        }
+
         // PERFORMANCE: Run queries in parallel with field selection
         const [stories, total] = await Promise.all([
             Story.find(query)
                 .select('title slug description genre tags stats createdAt author')
                 .populate('author', 'username displayName avatar')
-                .sort({ createdAt: -1 })
+                .sort(sortOrder)
                 .skip(skip)
                 .limit(limit)
                 .lean(),
@@ -131,7 +143,7 @@ export async function GET(request: NextRequest) {
         const headers = user
             ? {
                 'Cache-Control': 'private, no-store',
-                'Vary': 'Authorization',
+                'Vary': 'Cookie',
             }
             : {
                 // PERFORMANCE: Public cache for unauthenticated users

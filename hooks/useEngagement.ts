@@ -42,7 +42,7 @@ export function useEngagement({
     skipInitialFetch = false,
 }: UseEngagementProps & { skipInitialFetch?: boolean }): UseEngagementReturn {
     const router = useRouter();
-    const { user, token } = useAuth();
+    const { user } = useAuth();
 
     const [liked, setLiked] = useState(initialLiked);
     const [bookmarked, setBookmarked] = useState(initialBookmarked);
@@ -56,10 +56,10 @@ export function useEngagement({
 
     // Check like status on mount
     const checkLikeStatus = useCallback(async () => {
-        if (!targetId || !token) return;
+        if (!targetId || !user) return;
         try {
             const response = await fetch(`/api/likes/check?${targetParam}`, {
-                headers: { Authorization: `Bearer ${token}` },
+                credentials: 'include',
             });
             if (response.ok) {
                 const data = await response.json();
@@ -68,14 +68,14 @@ export function useEngagement({
         } catch (error) {
             console.error('Failed to check like status:', error);
         }
-    }, [targetId, token, targetParam]);
+    }, [targetId, user, targetParam]);
 
     // Check bookmark status on mount
     const checkBookmarkStatus = useCallback(async () => {
-        if (!targetId || !token) return;
+        if (!targetId || !user) return;
         try {
             const response = await fetch(`/api/bookmarks/check?${targetParam}`, {
-                headers: { Authorization: `Bearer ${token}` },
+                credentials: 'include',
             });
             if (response.ok) {
                 const data = await response.json();
@@ -84,7 +84,7 @@ export function useEngagement({
         } catch (error) {
             console.error('Failed to check bookmark status:', error);
         }
-    }, [targetId, token, targetParam]);
+    }, [targetId, user, targetParam]);
 
     // Fetch initial status only if not skipped
     // PERFORMANCE FIX: Skip fetch when engagement data is provided from API
@@ -99,7 +99,7 @@ export function useEngagement({
             const hasEngagementData = initialLiked !== undefined && initialBookmarked !== undefined;
             const shouldSkip = skipInitialFetch || hasEngagementData;
 
-            if (!shouldSkip && targetId && user && token) {
+            if (!shouldSkip && targetId && user) {
                 setLoading(true);
                 await Promise.all([checkLikeStatus(), checkBookmarkStatus()]);
                 setLoading(false);
@@ -109,7 +109,7 @@ export function useEngagement({
             }
         };
         fetchStatus();
-    }, [targetId, user, token, skipInitialFetch, initialLiked, initialBookmarked]);
+    }, [targetId, user, skipInitialFetch, initialLiked, initialBookmarked]);
 
     // Update state when initial values change
     useEffect(() => {
@@ -129,7 +129,7 @@ export function useEngagement({
         e?.stopPropagation();
 
         // Redirect to login if not authenticated
-        if (!user || !token) {
+        if (!user) {
             router.push('/login');
             return;
         }
@@ -150,8 +150,8 @@ export function useEngagement({
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`,
                 },
+                credentials: 'include',
                 body: JSON.stringify(body),
             });
 
@@ -170,14 +170,14 @@ export function useEngagement({
             setLiked(previousLiked);
             setLikeCount(previousCount);
         }
-    }, [user, token, router, liked, likeCount, targetType, targetId]);
+    }, [user, router, liked, likeCount, targetType, targetId]);
 
     // Handle bookmark action
     const handleBookmark = useCallback(async (e?: React.MouseEvent) => {
         e?.stopPropagation();
 
         // Redirect to login if not authenticated
-        if (!user || !token) {
+        if (!user) {
             router.push('/login');
             return;
         }
@@ -195,8 +195,8 @@ export function useEngagement({
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`,
                 },
+                credentials: 'include',
                 body: JSON.stringify(body),
             });
 
@@ -212,7 +212,7 @@ export function useEngagement({
             // Rollback on error
             setBookmarked(previousBookmarked);
         }
-    }, [user, token, router, bookmarked, targetType, targetId]);
+    }, [user, router, bookmarked, targetType, targetId]);
 
     // Handle share action
     const handleShare = useCallback(async (e?: React.MouseEvent) => {

@@ -33,6 +33,26 @@ export async function POST(request: NextRequest) {
         const targetType = chapterId ? 'Chapter' : 'Story';
         const targetId = chapterId || storyId;
 
+        if (targetType === 'Chapter') {
+            const Chapter = (await import('@/lib/models/Chapter')).default;
+            const chapter = await Chapter.findById(targetId).select('_id');
+            if (!chapter) {
+                return NextResponse.json(
+                    { error: 'Chapter not found' },
+                    { status: 404 }
+                );
+            }
+        } else {
+            const Story = (await import('@/lib/models/Story')).default;
+            const story = await Story.findById(targetId).select('_id');
+            if (!story) {
+                return NextResponse.json(
+                    { error: 'Story not found' },
+                    { status: 404 }
+                );
+            }
+        }
+
         // Check if already bookmarked
         const existingBookmark = await Bookmark.findOne({
             user: user._id,
@@ -96,6 +116,26 @@ export async function DELETE(request: NextRequest) {
 
         const targetType = chapterId ? 'Chapter' : 'Story';
         const targetId = chapterId || storyId;
+
+        if (targetType === 'Chapter') {
+            const Chapter = (await import('@/lib/models/Chapter')).default;
+            const chapter = await Chapter.findById(targetId).select('_id');
+            if (!chapter) {
+                return NextResponse.json(
+                    { error: 'Chapter not found' },
+                    { status: 404 }
+                );
+            }
+        } else {
+            const Story = (await import('@/lib/models/Story')).default;
+            const story = await Story.findById(targetId).select('_id');
+            if (!story) {
+                return NextResponse.json(
+                    { error: 'Story not found' },
+                    { status: 404 }
+                );
+            }
+        }
 
         // Find and delete bookmark
         const bookmark = await Bookmark.findOneAndDelete({
@@ -208,7 +248,7 @@ export async function GET(request: NextRequest) {
                         author: c.author,
                         stats: {
                             totalLikes: c.stats?.likes || 0,
-                            totalReads: c.stats?.views || 0,
+                            totalReads: c.stats?.reads || 0,
                             totalBranches: c.stats?.continuations || 0,
                             totalChapters: 0
                         },

@@ -58,14 +58,14 @@ export default function StoryPage() {
     const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set());
     const [fetchError, setFetchError] = useState<string | null>(null);
 
-    const { user, token } = useAuth();
+    const { user } = useAuth();
 
     // Track story read
     useReadTracking('story', story?._id || null, !loading && !!story);
 
     useEffect(() => {
         fetchAllData();
-    }, [storySlug, user?.id, token]);
+    }, [storySlug, user?.id]);
 
     const fetchAllData = async () => {
         try {
@@ -89,13 +89,13 @@ export default function StoryPage() {
             setLoading(false);
 
             // Phase 2: engagement checks (async, do not block render)
-            if (user && token && storyData.story?._id) {
+            if (user && storyData.story?._id) {
                 Promise.all([
                     fetch(`/api/likes/check?storyId=${storyData.story._id}`, {
-                        headers: { Authorization: `Bearer ${token}` }
+                        credentials: 'include'
                     }),
                     fetch(`/api/bookmarks/check?storyId=${storyData.story._id}`, {
-                        headers: { Authorization: `Bearer ${token}` }
+                        credentials: 'include'
                     })
                 ]).then(async ([likeRes, bookmarkRes]) => {
                     if (likeRes.ok) {
@@ -145,7 +145,7 @@ export default function StoryPage() {
     };
 
     const handleLike = async () => {
-        if (!token || !story) return;
+        if (!user || !story) return;
 
         const previousLiked = liked;
         const previousLikesCount = story.stats.totalLikes;
@@ -166,8 +166,8 @@ export default function StoryPage() {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`,
                 },
+                credentials: 'include',
                 body: JSON.stringify({ storyId: story._id }),
             });
 
@@ -190,15 +190,15 @@ export default function StoryPage() {
     };
 
     const handleBookmark = async () => {
-        if (!token || !story) return;
+        if (!user || !story) return;
 
         try {
             const response = await fetch('/api/bookmarks', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`,
                 },
+                credentials: 'include',
                 body: JSON.stringify({ storyId: story._id }),
             });
 

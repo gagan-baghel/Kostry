@@ -35,6 +35,24 @@ export async function POST(request: NextRequest) {
         const targetType = chapterId ? 'chapter' : 'story';
         const targetId = chapterId || storyId;
 
+        if (targetType === 'chapter') {
+            const chapter = await Chapter.findById(targetId).select('_id');
+            if (!chapter) {
+                return NextResponse.json(
+                    { error: 'Chapter not found' },
+                    { status: 404 }
+                );
+            }
+        } else {
+            const story = await Story.findById(targetId).select('_id');
+            if (!story) {
+                return NextResponse.json(
+                    { error: 'Story not found' },
+                    { status: 404 }
+                );
+            }
+        }
+
         // Check if already liked (checking both formats to avoid duplicates)
         const existingLike = await Like.findOne({
             user: user._id,
@@ -141,6 +159,24 @@ export async function DELETE(request: NextRequest) {
 
         const targetType = chapterId ? 'chapter' : 'story';
         const targetId = chapterId || storyId;
+
+        if (targetType === 'chapter') {
+            const chapter = await Chapter.findById(targetId).select('_id');
+            if (!chapter) {
+                return NextResponse.json(
+                    { error: 'Chapter not found' },
+                    { status: 404 }
+                );
+            }
+        } else {
+            const story = await Story.findById(targetId).select('_id');
+            if (!story) {
+                return NextResponse.json(
+                    { error: 'Story not found' },
+                    { status: 404 }
+                );
+            }
+        }
 
         // Find and delete like (robust query)
         const like = await Like.findOneAndDelete({
