@@ -7,6 +7,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import Story from '@/lib/models/Story';
 import Chapter from '@/lib/models/Chapter';
+import { EngagementService } from '@/lib/services/EngagementService';
 
 const READ_DEDUPE_TTL_MS = 60_000;
 const READ_DEDUPE_MAX_ENTRIES = 5_000;
@@ -91,11 +92,8 @@ export async function POST(request: NextRequest) {
 
         // Atomically increment the appropriate counter
         if (targetType === 'story') {
-            const story = await Story.findByIdAndUpdate(
-                targetId,
-                { $inc: { 'stats.totalReads': 1 } },
-                { new: true }
-            );
+            await EngagementService.incrementStoryReads(targetId, 1);
+            const story = await Story.findById(targetId).select('stats.totalReads');
 
             if (!story) {
                 return NextResponse.json(
@@ -110,11 +108,8 @@ export async function POST(request: NextRequest) {
             });
         } else {
             // targetType === 'chapter'
-            const chapter = await Chapter.findByIdAndUpdate(
-                targetId,
-                { $inc: { 'stats.reads': 1 } },
-                { new: true }
-            );
+            await EngagementService.incrementChapterReads(targetId, 1);
+            const chapter = await Chapter.findById(targetId).select('stats.reads story');
 
             if (!chapter) {
                 return NextResponse.json(
@@ -126,10 +121,7 @@ export async function POST(request: NextRequest) {
             // Also increment the parent story's read count (deduped per story)
             const storyDedupeKey = `${ip}:story:${chapter.story.toString()}`;
             if (shouldTrackRead(storyDedupeKey)) {
-                await Story.findByIdAndUpdate(
-                    chapter.story,
-                    { $inc: { 'stats.totalReads': 1 } }
-                );
+                await EngagementService.incrementStoryReads(chapter.story.toString(), 1);
             }
 
             return NextResponse.json({

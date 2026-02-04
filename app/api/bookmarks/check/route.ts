@@ -64,7 +64,12 @@ export async function GET(request: NextRequest) {
             target: resolvedTargetId,
         }).lean();
 
-        return NextResponse.json({ bookmarked: !!bookmark });
+        return NextResponse.json({ bookmarked: !!bookmark }, {
+            headers: {
+                'Cache-Control': 'private, no-store',
+                'Vary': 'Cookie',
+            }
+        });
     } catch (error: any) {
         console.error('Check bookmark error:', error);
         return NextResponse.json(

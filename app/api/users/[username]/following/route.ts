@@ -50,6 +50,11 @@ export async function GET(
 
         return NextResponse.json({
             following
+        }, {
+            headers: {
+                'Cache-Control': 'private, no-store',
+                'Vary': 'Cookie',
+            }
         });
 
     } catch (error: any) {

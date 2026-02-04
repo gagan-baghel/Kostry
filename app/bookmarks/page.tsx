@@ -2,7 +2,6 @@
 
 import { useState, useEffect } from 'react';
 import { MainLayout } from '@/components/layout/MainLayout';
-import { MobileMenuButton } from '@/components/layout/MobileMenu';
 import { StoryCard } from '@/components/stories/StoryCard';
 import { StoryCardSkeleton } from '@/components/skeletons/StoryCardSkeleton';
 import { useAuth } from '@/lib/contexts/AuthContext';
@@ -44,48 +43,7 @@ export default function BookmarksPage() {
             if (response.ok) {
                 const data = await response.json();
 
-                // ✅ CRITICAL: Guard against empty bookmarks and missing IDs
-                if (data.bookmarks.length > 0) {
-                    // Parallel fetch engagement status for all bookmarks
-                    const engagementPromises = data.bookmarks.map((bookmark: BookmarkItem) => {
-                        if (!bookmark.target?._id) {
-                            return Promise.resolve(null);
-                        }
-
-                        const query =
-                            bookmark.targetType === 'Chapter'
-                                ? `chapterId=${bookmark.target._id}`
-                                : `storyId=${bookmark.target._id}`;
-
-                        return fetch(`/api/likes/check?${query}`, {
-                            credentials: 'include'
-                        })
-                            .then(res => (res.ok ? res.json() : null))
-                            .catch(() => null);
-                    });
-
-                    const engagementResults = await Promise.allSettled(engagementPromises);
-
-                    // ✅ CRITICAL: Merge results back with index alignment
-                    const enriched = data.bookmarks.map((bookmark: BookmarkItem, i: number) => {
-                        const result = engagementResults[i];
-                        if (result?.status === 'fulfilled' && result.value) {
-                            return {
-                                ...bookmark,
-                                target: {
-                                    ...bookmark.target,
-                                    isLiked: result.value.liked,
-                                    isBookmarked: result.value.bookmarked,
-                                }
-                            };
-                        }
-                        return bookmark;
-                    });
-
-                    setBookmarks(enriched);
-                } else {
-                    setBookmarks(data.bookmarks);
-                }
+                setBookmarks(data.bookmarks);
             }
         } catch (error) {
             console.error('Failed to fetch bookmarks:', error);
@@ -157,10 +115,6 @@ export default function BookmarksPage() {
                         <p className="text-[10px] sm:text-xs text-muted-foreground">@{user.username}</p>
                     </div>
 
-                    {/* Mobile Menu - only on mobile, top-right */}
-                    <div className="sm:hidden">
-                        <MobileMenuButton />
-                    </div>
                 </header>
 
                 <div className="flex-1">

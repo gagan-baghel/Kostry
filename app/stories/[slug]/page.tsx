@@ -3,7 +3,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { MainLayout } from '@/components/layout/MainLayout';
-import { MobileMenuButton } from '@/components/layout/MobileMenu';
 import { Button } from '@/components/ui/button';
 import { StoryDetailSkeleton } from '@/components/skeletons/StoryDetailSkeleton';
 import { BookOpen, GitBranch, Heart, Share2, ArrowLeft, Bookmark } from 'lucide-react';
@@ -266,26 +265,16 @@ export default function StoryPage() {
         <MainLayout>
             <div className="flex flex-col min-h-screen pb-20 sm:pb-0">
                 {/* Sticky Header */}
-                <header className="sticky top-0 z-[70] bg-background/80 backdrop-blur-md border-b border-border flex items-center justify-between px-3 sm:px-4 py-2 gap-4">
-                    {/* Back Button - only on desktop */}
+                <header className="sticky top-0 z-[70] bg-background/80 backdrop-blur-md border-b border-border flex items-center px-3 sm:px-4 py-2 gap-3">
+                    {/* Back Button */}
                     <Button
                         variant="ghost"
                         size="icon"
-                        className="hidden sm:flex rounded-full h-8 w-8 sm:h-9 sm:w-9"
+                        className="rounded-full h-8 w-8 sm:h-9 sm:w-9"
                         onClick={() => router.back()}
                     >
                         <ArrowLeft className="h-4 w-4 sm:h-5 sm:w-5" />
                     </Button>
-
-                    <div className="flex-1">
-                        <h1 className="text-base sm:text-lg font-bold text-foreground leading-tight">Story</h1>
-                        <p className="text-[10px] sm:text-xs text-muted-foreground">{story.stats.totalChapters} chapters</p>
-                    </div>
-
-                    {/* Mobile Menu - only on mobile, top-right */}
-                    <div className="sm:hidden">
-                        <MobileMenuButton />
-                    </div>
                 </header>
 
                 <div className="p-2 sm:p-4 space-y-3 sm:space-y-6">

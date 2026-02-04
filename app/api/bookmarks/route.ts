@@ -7,6 +7,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import Bookmark from '@/lib/models/Bookmark';
 import { getAuthUser } from '@/lib/middleware/auth';
+import { EngagementService } from '@/lib/services/EngagementService';
 
 export async function POST(request: NextRequest) {
     try {
@@ -34,8 +35,7 @@ export async function POST(request: NextRequest) {
         const targetId = chapterId || storyId;
 
         if (targetType === 'Chapter') {
-            const Chapter = (await import('@/lib/models/Chapter')).default;
-            const chapter = await Chapter.findById(targetId).select('_id');
+            const chapter = await EngagementService.ensureChapterExists(targetId);
             if (!chapter) {
                 return NextResponse.json(
                     { error: 'Chapter not found' },
@@ -43,8 +43,7 @@ export async function POST(request: NextRequest) {
                 );
             }
         } else {
-            const Story = (await import('@/lib/models/Story')).default;
-            const story = await Story.findById(targetId).select('_id');
+            const story = await EngagementService.ensureStoryExists(targetId);
             if (!story) {
                 return NextResponse.json(
                     { error: 'Story not found' },
@@ -118,8 +117,7 @@ export async function DELETE(request: NextRequest) {
         const targetId = chapterId || storyId;
 
         if (targetType === 'Chapter') {
-            const Chapter = (await import('@/lib/models/Chapter')).default;
-            const chapter = await Chapter.findById(targetId).select('_id');
+            const chapter = await EngagementService.ensureChapterExists(targetId);
             if (!chapter) {
                 return NextResponse.json(
                     { error: 'Chapter not found' },
@@ -127,8 +125,7 @@ export async function DELETE(request: NextRequest) {
                 );
             }
         } else {
-            const Story = (await import('@/lib/models/Story')).default;
-            const story = await Story.findById(targetId).select('_id');
+            const story = await EngagementService.ensureStoryExists(targetId);
             if (!story) {
                 return NextResponse.json(
                     { error: 'Story not found' },
@@ -219,6 +216,22 @@ export async function GET(request: NextRequest) {
         const storyMap = new Map(stories.map(s => [s._id.toString(), s]));
         const chapterMap = new Map(chapters.map(c => [c._id.toString(), c]));
 
+        const Like = (await import('@/lib/models/Like')).default;
+        const userLikes = await Like.find({
+            user: user._id,
+            $or: [
+                { targetType: 'story', target: { $in: storyIds } },
+                { targetType: 'chapter', target: { $in: chapterIds } },
+            ]
+        }).select('target targetType').lean();
+
+        const likedStories = new Set(
+            userLikes.filter((l: any) => l.targetType === 'story').map((l: any) => l.target.toString())
+        );
+        const likedChapters = new Set(
+            userLikes.filter((l: any) => l.targetType === 'chapter').map((l: any) => l.target.toString())
+        );
+
         // 5. Attach targets to bookmarks and normalize data
         const bookmarks = rawBookmarks.map(b => {
             if (!b.targetType) return null;
@@ -233,6 +246,8 @@ export async function GET(request: NextRequest) {
                     target = {
                         ...s,
                         type: 'story',
+                        isLiked: likedStories.has(targetIdStr),
+                        isBookmarked: true,
                     };
                 }
             } else if (type === 'chapter') {
@@ -253,7 +268,9 @@ export async function GET(request: NextRequest) {
                             totalChapters: 0
                         },
                         createdAt: c.createdAt,
-                        type: 'chapter'
+                        type: 'chapter',
+                        isLiked: likedChapters.has(targetIdStr),
+                        isBookmarked: true,
                     };
                 }
             }
@@ -267,7 +284,12 @@ export async function GET(request: NextRequest) {
             };
         }).filter(b => b !== null && b.target !== null) as any[];
 
-        return NextResponse.json({ bookmarks });
+        return NextResponse.json({ bookmarks }, {
+            headers: {
+                'Cache-Control': 'private, no-store',
+                'Vary': 'Cookie',
+            }
+        });
     } catch (error: any) {
         console.error('Get bookmarks error:', error);
         return NextResponse.json(

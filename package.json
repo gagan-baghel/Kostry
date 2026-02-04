@@ -6,6 +6,7 @@
     "build": "next build",
     "dev": "next dev",
     "lint": "eslint .",
+    "reconcile:stats": "node scripts/reconcile-stats.js",
     "start": "next start",
     "test:e2e": "playwright test"
   },

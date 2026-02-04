@@ -7,20 +7,23 @@ import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import Story from '@/lib/models/Story';
 import { trendingCache, CacheKeys } from '@/lib/cache';
+import { getAuthUser } from '@/lib/middleware/auth';
+import { EngagementService } from '@/lib/services/EngagementService';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
     try {
-        // PERFORMANCE: Check cache first (60 second TTL)
+        const user = await getAuthUser(request);
         const cacheKey = CacheKeys.trending();
-        const cached = trendingCache.get(cacheKey);
+        const cached = !user ? trendingCache.get(cacheKey) : null;
 
         if (cached) {
             return NextResponse.json(cached, {
                 headers: {
                     'X-Cache': 'HIT',
                     'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',
+                    'Vary': 'Cookie',
                 },
             });
         }
@@ -33,23 +36,46 @@ export async function GET(request: NextRequest) {
             .populate('author', 'username displayName avatar')
             .sort({
                 'stats.totalLikes': -1,
+                'stats.totalReads': -1,
                 'stats.totalChapters': -1,
                 'createdAt': -1
             })
             .limit(4)
             .lean();
 
+        if (user && trendingStories.length > 0) {
+            const storyIds = trendingStories.map(s => s._id.toString());
+            const flags = await EngagementService.getEngagementFlags(
+                user._id.toString(),
+                'story',
+                storyIds
+            );
+
+            trendingStories.forEach((story: any) => {
+                story.isLiked = flags.liked.has(story._id.toString());
+                story.isBookmarked = flags.bookmarked.has(story._id.toString());
+            });
+        } else {
+            trendingStories.forEach((story: any) => {
+                story.isLiked = false;
+                story.isBookmarked = false;
+            });
+        }
+
         const response = {
             stories: trendingStories
         };
 
-        // Cache the response for 60 seconds
-        trendingCache.set(cacheKey, response, 60000);
+        if (!user) {
+            // Cache the response for 60 seconds for anonymous users
+            trendingCache.set(cacheKey, response, 60000);
+        }
 
         return NextResponse.json(response, {
             headers: {
                 'X-Cache': 'MISS',
                 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',
+                'Vary': 'Cookie',
             },
         });
 

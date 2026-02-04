@@ -81,14 +81,14 @@ export function ContributionCard({ contribution }: { contribution: Contribution 
 
     return (
         <Link href={universeUrl}>
-            <div className="group border-b border-border hover:bg-card/50 transition-all duration-200 p-4">
+            <div className="group border-b border-border hover:bg-card/50 transition-all duration-200 p-3 sm:p-4">
                 <div className="space-y-3">
                     {/* Story Title */}
                     <div>
-                        <h3 className="font-bold text-foreground group-hover:text-primary transition-colors">
+                        <h3 className="text-sm sm:text-base font-bold text-foreground group-hover:text-primary transition-colors">
                             {contribution.story.title}
                         </h3>
-                        <p className="text-sm text-muted-foreground line-clamp-2 mt-1">
+                        <p className="text-xs sm:text-sm text-muted-foreground line-clamp-2 mt-1">
                             {contribution.story.description}
                         </p>
                     </div>
@@ -116,7 +116,7 @@ export function ContributionCard({ contribution }: { contribution: Contribution 
                     </div>
 
                     {/* Chapter Title */}
-                    <div className="text-sm text-foreground/80">
+                    <div className="text-xs sm:text-sm text-foreground/80">
                         <span className="font-medium">"{contribution.title}"</span>
                     </div>
 
@@ -128,7 +128,7 @@ export function ContributionCard({ contribution }: { contribution: Contribution 
                     )}
 
                     {/* Metadata */}
-                    <div className="flex items-center gap-4 text-xs text-muted-foreground">
+                    <div className="flex items-center gap-3 text-[11px] sm:text-xs text-muted-foreground">
                         <span className="flex items-center gap-1">
                             <Calendar className="h-3 w-3" />
                             {new Date(contribution.createdAt).toLocaleDateString()}

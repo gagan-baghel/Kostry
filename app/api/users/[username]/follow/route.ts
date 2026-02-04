@@ -95,11 +95,15 @@ export async function POST(
             // Actually, safe to just return data. 
             // Note: withTransaction auto-commits if successful.
 
-            const followersCount = await Follow.countDocuments({ following: targetUser._id }).session(session);
+            const [followersCount, followingCount] = await Promise.all([
+                Follow.countDocuments({ following: targetUser._id }).session(session),
+                Follow.countDocuments({ follower: currentUser._id }).session(session),
+            ]);
 
             response = NextResponse.json({
                 isFollowing,
-                followersCount
+                followersCount,
+                followingCount,
             });
         });
 
