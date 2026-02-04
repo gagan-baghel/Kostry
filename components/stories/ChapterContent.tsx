@@ -153,7 +153,9 @@ export function ChapterContent({
 
                 {/* Mobile Actions (Inline) */}
                 {stats && actions && (
-                    <ChapterActions variant="mobile" stats={stats} actions={actions} />
+                    <div className="sm:hidden">
+                        <ChapterActions variant="mobile" stats={stats} actions={actions} />
+                    </div>
                 )}
 
                 {/* Comments Section */}

@@ -10,6 +10,7 @@ import {
     ChevronUp,
 } from 'lucide-react';
 import { ChapterActions } from './ChapterActions';
+import { withCsrf } from '@/lib/utils/csrf';
 
 interface ChapterSidebarProps {
     storyId: string;
@@ -43,6 +44,35 @@ export function ChapterSidebar({
     const totalBranches = canonicalBranches.length + fanBranches.length;
 
     const [isExpanded, setIsExpanded] = useState(totalBranches <= 2);
+    const [promoting, setPromoting] = useState(false);
+    const [promoted, setPromoted] = useState(false);
+
+    const isStoryAuthor = user && chapter?.story?.author?._id
+        ? user._id?.toString() === chapter.story.author._id.toString()
+        : false;
+
+    const canPromoteToCanon = isStoryAuthor && chapter.branchType === 'fanfiction' && !promoted;
+
+    const handlePromoteToCanon = async () => {
+        if (!canPromoteToCanon || promoting) return;
+        setPromoting(true);
+        try {
+            const response = await fetch(`/api/chapters/${chapter._id}/promote`, {
+                method: 'POST',
+                credentials: 'include',
+                headers: withCsrf(),
+            });
+            if (!response.ok) {
+                const data = await response.json().catch(() => ({}));
+                throw new Error(data.error || 'Failed to promote chapter');
+            }
+            setPromoted(true);
+        } catch (error) {
+            console.error('Promote to canon failed:', error);
+        } finally {
+            setPromoting(false);
+        }
+    };
 
     const visibleCanonical = isExpanded ? canonicalBranches : canonicalBranches.slice(0, 2);
     const remainingSlots = 2 - visibleCanonical.length;
@@ -65,6 +95,26 @@ export function ChapterSidebar({
                 }}
                 actions={actions}
             />
+
+            {(canPromoteToCanon || promoted) && (
+                <div className="bg-white/[0.02] backdrop-blur-sm border border-white/5 rounded-2xl p-4">
+                    <div className="text-[10px] font-bold text-white/40 uppercase tracking-wider mb-2">
+                        Author Tools
+                    </div>
+                    <Button
+                        onClick={handlePromoteToCanon}
+                        className="w-full bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30"
+                        disabled={promoting || promoted}
+                    >
+                        {promoting ? 'Promoting...' : promoted ? 'Canonized' : 'Accept as Canon'}
+                    </Button>
+                    {promoted && (
+                        <div className="mt-2 text-[11px] text-amber-300/80">
+                            Chapter promoted to canon.
+                        </div>
+                    )}
+                </div>
+            )}
 
             {/* Navigation Block */}
             <div className="bg-white/[0.02] backdrop-blur-sm border border-white/5 rounded-2xl p-6 flex flex-col max-h-[70vh]">
@@ -275,15 +325,6 @@ export function ChapterSidebar({
 
             </div>
 
-            {/* Story Map */}
-            <div className="rounded-2xl border border-white/5 p-6 opacity-50 hover:opacity-100 transition-opacity">
-                <h4 className="text-xs font-bold text-white/40 uppercase tracking-wider mb-2">
-                    Story Map
-                </h4>
-                <div className="h-24 bg-white/5 rounded flex items-center justify-center text-[10px] text-white/20">
-                    Visualization Coming Soon
-                </div>
-            </div>
         </div>
     );
 }
