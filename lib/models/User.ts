@@ -12,6 +12,7 @@ export interface IUser extends Document {
     website?: string;
     role: 'reader' | 'writer' | 'moderator' | 'admin';
     achievements: string[];
+    passwordChangedAt?: Date;
     createdAt: Date;
     updatedAt: Date;
 }
@@ -69,6 +70,9 @@ const UserSchema = new Schema<IUser>(
         achievements: [{
             type: String,
         }],
+        passwordChangedAt: {
+            type: Date,
+        },
     },
     {
         timestamps: true,

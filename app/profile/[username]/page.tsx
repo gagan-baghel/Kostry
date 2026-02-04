@@ -116,7 +116,7 @@ export default function ProfilePage() {
     const params = useParams();
     const router = useRouter();
     const username = params.username as string;
-    const { user: currentUser, token } = useAuth();
+    const { user: currentUser } = useAuth();
     const { isFollowing, toggleFollow, setFollowStatus, subscribeToFollowChanges } = useFollow();
 
     const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -148,7 +148,7 @@ export default function ProfilePage() {
                 setError(null);
 
                 const profileReq = fetch(`/api/users/${username}`, {
-                    headers: token ? { Authorization: `Bearer ${token}` } : {}
+                    credentials: 'include'
                 });
 
                 const storiesReq = fetch(`/api/stories?author=${username}`);
@@ -215,7 +215,7 @@ export default function ProfilePage() {
         return () => {
             cancelled = true;
         };
-    }, [username, isOwnProfile, token, setFollowStatus]);
+    }, [username, isOwnProfile, setFollowStatus]);
 
     useEffect(() => {
         const unsubscribe = subscribeToFollowChanges((data) => {
@@ -257,7 +257,7 @@ export default function ProfilePage() {
 
         try {
             const response = await fetch(`/api/users/${username}/${type}`, {
-                headers: token ? { Authorization: `Bearer ${token}` } : {}
+                credentials: 'include'
             });
 
             if (response.ok) {

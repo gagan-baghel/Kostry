@@ -21,12 +21,13 @@ export async function GET(
 
         const id = params.id;
 
+        const user = await getAuthUser(request);
         let story = null;
 
         // Try finding by ID first if it looks like an ObjectId
         if (mongoose.isValidObjectId(id)) {
             story = await Story.findById(id)
-                .select('title slug description genre tags stats createdAt author')
+                .select('title slug description genre tags stats createdAt author status')
                 .populate('author', 'username displayName avatar')
                 .lean();
         }
@@ -34,7 +35,7 @@ export async function GET(
         // If not found by ID (or not a valid ID), try finding by slug
         if (!story) {
             story = await Story.findOne({ slug: id })
-                .select('title slug description genre tags stats createdAt author')
+                .select('title slug description genre tags stats createdAt author status')
                 .populate('author', 'username displayName avatar')
                 .lean();
         }
@@ -44,6 +45,16 @@ export async function GET(
                 { error: 'Story not found' },
                 { status: 404 }
             );
+        }
+
+        if (story.status !== 'published') {
+            const isAuthor = user && story.author && story.author._id?.toString() === user._id.toString();
+            if (!isAuthor) {
+                return NextResponse.json(
+                    { error: 'Story not found' },
+                    { status: 404 }
+                );
+            }
         }
 
         // Get first chapter

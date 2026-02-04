@@ -123,11 +123,14 @@ export async function POST(request: NextRequest) {
                 );
             }
 
-            // Also increment the parent story's read count
-            await Story.findByIdAndUpdate(
-                chapter.story,
-                { $inc: { 'stats.totalReads': 1 } }
-            );
+            // Also increment the parent story's read count (deduped per story)
+            const storyDedupeKey = `${ip}:story:${chapter.story.toString()}`;
+            if (shouldTrackRead(storyDedupeKey)) {
+                await Story.findByIdAndUpdate(
+                    chapter.story,
+                    { $inc: { 'stats.totalReads': 1 } }
+                );
+            }
 
             return NextResponse.json({
                 success: true,

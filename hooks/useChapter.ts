@@ -4,7 +4,7 @@ import { useReadTracking } from './useReadTracking';
 import type { Chapter } from '@/lib/types';
 
 export function useChapter(storyId: string, chapterId: string) {
-    const { user, token } = useAuth();
+    const { user } = useAuth();
     const [chapter, setChapter] = useState<Chapter | null>(null);
     const [branches, setBranches] = useState<Chapter[]>([]);
     const [loading, setLoading] = useState(true);
@@ -39,13 +39,13 @@ export function useChapter(storyId: string, chapterId: string) {
 
     // Fetch engagement once we have the real chapter ID
     useEffect(() => {
-        if (!user || !token || !chapter?._id) return;
+        if (!user || !chapter?._id) return;
         Promise.all([
             fetch(`/api/likes/check?chapterId=${chapter._id}`, {
-                headers: { Authorization: `Bearer ${token}` }
+                credentials: 'include'
             }),
             fetch(`/api/bookmarks/check?chapterId=${chapter._id}`, {
-                headers: { Authorization: `Bearer ${token}` }
+                credentials: 'include'
             })
         ]).then(async ([likeRes, bookmarkRes]) => {
             if (likeRes.ok) {
@@ -59,11 +59,11 @@ export function useChapter(storyId: string, chapterId: string) {
         }).catch(() => {
             // Non-blocking: ignore engagement fetch errors
         });
-    }, [user, token, chapter?._id]);
+    }, [user, chapter?._id]);
 
     // PERFORMANCE: Memoize handleLike to prevent recreation on every render
     const handleLike = useCallback(async () => {
-        if (!token) return; // Should show login modal
+        if (!user) return; // Should show login modal
         if (!chapter) return;
 
         // Optimistic update
@@ -84,8 +84,8 @@ export function useChapter(storyId: string, chapterId: string) {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`,
                 },
+                credentials: 'include',
                 body: JSON.stringify({ chapterId: chapter._id }),
             });
 
@@ -107,18 +107,18 @@ export function useChapter(storyId: string, chapterId: string) {
                 }
             } : null);
         }
-    }, [token, chapter, liked]);
+    }, [user, chapter, liked]);
 
     // PERFORMANCE: Memoize handleBookmark to prevent recreation on every render
     const handleBookmark = useCallback(async () => {
-        if (!token || !chapter) return;
+        if (!user || !chapter) return;
         try {
             const response = await fetch('/api/bookmarks', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`,
                 },
+                credentials: 'include',
                 body: JSON.stringify({ chapterId: chapter._id }),
             });
             if (response.ok) {
@@ -128,7 +128,7 @@ export function useChapter(storyId: string, chapterId: string) {
         } catch (error) {
             console.error('Failed to bookmark chapter:', error);
         }
-    }, [token, chapter]);
+    }, [user, chapter]);
 
     // PERFORMANCE: Memoize handleShare to prevent recreation on every render
     const handleShare = useCallback(async () => {

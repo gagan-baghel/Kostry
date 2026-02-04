@@ -36,18 +36,16 @@ interface Notification {
 }
 
 export default function NotificationsPage() {
-    const { token, user: currentUser } = useAuth();
+    const { user: currentUser } = useAuth();
     const router = useRouter();
     const [notifications, setNotifications] = useState<Notification[]>([]);
     const [loading, setLoading] = useState(true);
 
     const fetchNotifications = async () => {
-        if (!token) return;
+        if (!currentUser) return;
         try {
             const response = await fetch('/api/notifications', {
-                headers: {
-                    Authorization: `Bearer ${token}`
-                }
+                credentials: 'include'
             });
 
             if (response.ok) {
@@ -67,7 +65,7 @@ export default function NotificationsPage() {
                     // Parallel fetch follow status for all notification senders
                     const followStatusPromises = uniqueUserIds.map((userId) =>
                         fetch(`/api/users/${userId}`, {
-                            headers: { Authorization: `Bearer ${token}` }
+                            credentials: 'include'
                         })
                             .then(res => res.ok ? res.json() : null)
                             .catch(() => null)
@@ -113,13 +111,11 @@ export default function NotificationsPage() {
     };
 
     const clearNotifications = async () => {
-        if (!token) return;
+        if (!currentUser) return;
         try {
             const response = await fetch('/api/notifications', {
                 method: 'DELETE',
-                headers: {
-                    Authorization: `Bearer ${token}`
-                }
+                credentials: 'include'
             });
             if (response.ok) {
                 setNotifications([]);
@@ -130,12 +126,12 @@ export default function NotificationsPage() {
     };
 
     useEffect(() => {
-        if (token) {
+        if (currentUser) {
             fetchNotifications();
         } else {
             setLoading(false);
         }
-    }, [token]);
+    }, [currentUser]);
 
     if (!currentUser && !loading) {
         return (

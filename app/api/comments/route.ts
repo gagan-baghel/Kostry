@@ -91,6 +91,13 @@ export async function POST(request: NextRequest) {
             parentComment: parentComment || undefined,
         });
 
+        if (targetType === 'chapter') {
+            const Chapter = (await import('@/lib/models/Chapter')).default;
+            await Chapter.findByIdAndUpdate(targetId, {
+                $inc: { 'stats.comments': 1 },
+            });
+        }
+
         const populatedComment = await Comment.findById(comment._id)
             .populate('author', 'username displayName avatar');
 

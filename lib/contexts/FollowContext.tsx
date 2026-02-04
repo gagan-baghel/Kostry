@@ -22,7 +22,7 @@ interface FollowContextType {
 const FollowContext = createContext<FollowContextType | undefined>(undefined);
 
 export function FollowProvider({ children }: { children: React.ReactNode }) {
-    const { token, user } = useAuth();
+    const { user } = useAuth();
     const [followingMap, setFollowingMap] = useState<Record<string, boolean>>({});
     const [version, setVersion] = useState(0);
     const inFlightRequests = useRef<Set<string>>(new Set());
@@ -60,7 +60,7 @@ export function FollowProvider({ children }: { children: React.ReactNode }) {
     }, []);
 
     const toggleFollow = useCallback(async (userId: string, username: string): Promise<boolean> => {
-        if (!user || !token) {
+        if (!user) {
             console.error('User must be authenticated to follow');
             throw new Error('Authentication required');
         }
@@ -86,8 +86,8 @@ export function FollowProvider({ children }: { children: React.ReactNode }) {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`
-                }
+                },
+                credentials: 'include',
             });
 
             if (!response.ok) {
@@ -126,7 +126,7 @@ export function FollowProvider({ children }: { children: React.ReactNode }) {
         } finally {
             inFlightRequests.current.delete(userId);
         }
-    }, [user, token, followingMap, notifyListeners]);
+    }, [user, followingMap, notifyListeners]);
 
     const subscribeToFollowChanges = useCallback((callback: (data: FollowChangeData) => void) => {
         changeListeners.current.add(callback);

@@ -22,25 +22,23 @@ interface BookmarkItem {
 }
 
 export default function BookmarksPage() {
-    const { token, user } = useAuth();
+    const { user } = useAuth();
     const router = useRouter();
     const [bookmarks, setBookmarks] = useState<BookmarkItem[]>([]);
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
-        if (token) {
+        if (user) {
             fetchBookmarks();
         } else {
             setLoading(false);
         }
-    }, [token]);
+    }, [user]);
 
     const fetchBookmarks = async () => {
         try {
             const response = await fetch('/api/bookmarks', {
-                headers: {
-                    Authorization: `Bearer ${token}`,
-                },
+                credentials: 'include',
             });
 
             if (response.ok) {
@@ -60,7 +58,7 @@ export default function BookmarksPage() {
                                 : `storyId=${bookmark.target._id}`;
 
                         return fetch(`/api/likes/check?${query}`, {
-                            headers: { Authorization: `Bearer ${token}` }
+                            credentials: 'include'
                         })
                             .then(res => (res.ok ? res.json() : null))
                             .catch(() => null);

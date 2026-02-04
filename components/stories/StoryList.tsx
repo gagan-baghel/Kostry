@@ -16,7 +16,7 @@ interface StoryListProps {
 }
 
 export function StoryList({ filter = 'trending', genre, authorId, search }: StoryListProps) {
-    const { token } = useAuth();
+    const { user } = useAuth();
     const [stories, setStories] = useState<Story[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
@@ -32,13 +32,8 @@ export function StoryList({ filter = 'trending', genre, authorId, search }: Stor
             if (authorId) params.append('author', authorId);
             if (search) params.append('search', search);
 
-            const headers: HeadersInit = {};
-            if (token) {
-                headers['Authorization'] = `Bearer ${token}`;
-            }
-
             const response = await fetch(`/api/stories?${params.toString()}`, {
-                headers
+                credentials: 'include'
             });
 
             if (!response.ok) {
@@ -52,7 +47,7 @@ export function StoryList({ filter = 'trending', genre, authorId, search }: Stor
         } finally {
             setLoading(false);
         }
-    }, [filter, genre, authorId, search, token]);
+    }, [filter, genre, authorId, search, user]);
 
     useEffect(() => {
         fetchStories();

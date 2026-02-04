@@ -18,7 +18,7 @@ export const dynamic = 'force-dynamic';
 
 export default function ProfileSettingsPage() {
     const router = useRouter();
-    const { user, token } = useAuth();
+    const { user } = useAuth();
     const [loading, setLoading] = useState(false);
     const [success, setSuccess] = useState('');
     const [error, setError] = useState('');
@@ -68,7 +68,7 @@ export default function ProfileSettingsPage() {
         setPasswordSuccess('');
 
         if (passwordData.newPassword !== passwordData.confirmPassword) {
-            setPasswordError('New passwords do not match');
+            setPasswordError("Passwords don't match");
             setPasswordLoading(false);
             return;
         }
@@ -78,8 +78,8 @@ export default function ProfileSettingsPage() {
                 method: 'PUT',
                 headers: {
                     'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`,
                 },
+                credentials: 'include',
                 body: JSON.stringify({
                     currentPassword: passwordData.currentPassword,
                     newPassword: passwordData.newPassword,
@@ -92,7 +92,7 @@ export default function ProfileSettingsPage() {
                 throw new Error(data.error || 'Failed to update password');
             }
 
-            setPasswordSuccess('Password updated successfully');
+            setPasswordSuccess('Password updated');
             setPasswordData({
                 currentPassword: '',
                 newPassword: '',
@@ -117,8 +117,8 @@ export default function ProfileSettingsPage() {
                 method: 'PUT',
                 headers: {
                     'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`,
                 },
+                credentials: 'include',
                 body: JSON.stringify(formData),
             });
 
@@ -128,7 +128,7 @@ export default function ProfileSettingsPage() {
                 throw new Error(data.error || 'Failed to update profile');
             }
 
-            setSuccess('Profile updated successfully');
+            setSuccess('Changes saved');
 
             setTimeout(() => {
                 router.refresh();
@@ -170,8 +170,8 @@ export default function ProfileSettingsPage() {
                         <ArrowLeft className="h-5 w-5" />
                     </Button>
                     <div>
-                        <h1 className="text-lg font-bold text-foreground leading-tight">Settings</h1>
-                        <p className="text-xs text-muted-foreground">Profile Information</p>
+                        <h1 className="text-lg font-bold text-foreground leading-tight">Profile Settings</h1>
+                        <p className="text-xs text-muted-foreground">Manage your public info</p>
                     </div>
                 </header>
 
@@ -191,7 +191,7 @@ export default function ProfileSettingsPage() {
                                 <Input
                                     id="displayName"
                                     name="displayName"
-                                    placeholder="Your display name"
+                                    placeholder="Display name"
                                     value={formData.displayName}
                                     onChange={handleChange}
                                     required
@@ -208,6 +208,7 @@ export default function ProfileSettingsPage() {
                                     value={formData.bio}
                                     onChange={handleChange}
                                     rows={4}
+                                    maxLength={500}
                                     className="bg-background/50 border-border focus:border-primary/50 transition-colors resize-none mb-1"
                                 />
                                 <div className="text-right text-[10px] text-muted-foreground">
@@ -239,7 +240,7 @@ export default function ProfileSettingsPage() {
                                     <Input
                                         id="website"
                                         name="website"
-                                        placeholder="https://..."
+                                        placeholder="https://example.com"
                                         value={formData.website}
                                         onChange={handleChange}
                                         className="bg-background/50 border-border focus:border-primary/50 transition-colors"

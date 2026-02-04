@@ -1,6 +1,6 @@
 // File: app/api/auth/password/route.ts
 // Purpose: Allows authenticated users to change their password.
-// Working: Validates current password, hashes new password, and updates user record.
+// Working: Validates current password, hashes new password, updates user record, and rotates auth cookie.
 // Used by: User settings page where password change is performed.
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -8,6 +8,7 @@ import { getAuthUser } from '@/lib/middleware/auth';
 import User from '@/lib/models/User';
 import connectDB from '@/lib/mongodb';
 import bcrypt from 'bcryptjs';
+import { generateToken, getJwtCookieMaxAgeSeconds } from '@/lib/auth';
 
 export async function PUT(request: NextRequest) {
     try {
@@ -60,11 +61,23 @@ export async function PUT(request: NextRequest) {
         // Hash new password
         const hashedPassword = await bcrypt.hash(newPassword, 10);
         user.password = hashedPassword;
+        user.passwordChangedAt = new Date();
         await user.save();
 
-        return NextResponse.json({
+        const newToken = generateToken(user._id.toString());
+        const response = NextResponse.json({
             message: 'Password updated successfully'
         });
+
+        response.cookies.set('kostry_token', newToken, {
+            httpOnly: true,
+            sameSite: 'lax',
+            secure: process.env.NODE_ENV === 'production',
+            path: '/',
+            maxAge: getJwtCookieMaxAgeSeconds(),
+        });
+
+        return response;
     } catch (error: any) {
         console.error('Update password error:', error);
         return NextResponse.json(

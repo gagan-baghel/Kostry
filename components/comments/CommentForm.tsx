@@ -23,7 +23,7 @@ export function CommentForm({
     placeholder = "Add a comment...",
     compact = false
 }: CommentFormProps) {
-    const { user, token } = useAuth();
+    const { user } = useAuth();
     const [content, setContent] = useState('');
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
@@ -31,7 +31,7 @@ export function CommentForm({
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
 
-        if (!token) {
+        if (!user) {
             setError('You must be logged in to comment');
             return;
         }
@@ -49,8 +49,8 @@ export function CommentForm({
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`,
                 },
+                credentials: 'include',
                 body: JSON.stringify({
                     targetType,
                     targetId,
