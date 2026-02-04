@@ -5,11 +5,7 @@ import { Button } from '@/components/ui/button';
 import { BookOpen, GitBranch, ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
-import connectDB from '@/lib/mongodb';
-import Story from '@/lib/models/Story';
-import Chapter from '@/lib/models/Chapter';
-import { withSiteUrl } from '@/lib/site';
-import { isValidObjectId } from 'mongoose';
+import { getSiteUrl, withSiteUrl } from '@/lib/site';
 import { StoryActionsClient } from '@/components/stories/StoryActionsClient';
 
 export const runtime = 'nodejs';
@@ -54,31 +50,28 @@ function serialize<T>(value: T): T {
 
 async function getStoryData(slug: string) {
     try {
-        await connectDB();
-
-        const query = isValidObjectId(slug) ? { _id: slug } : { slug };
-
-        const story = await Story.findOne(query)
-            .select('title slug description genre tags author stats createdAt updatedAt status')
-            .populate('author', 'username displayName')
-            .lean();
-
-        if (!story || story.status !== 'published') {
+        const baseUrl = getSiteUrl();
+        const storyRes = await fetch(`${baseUrl}/api/stories/${slug}`, {
+            cache: 'no-store',
+            credentials: 'include',
+        });
+        if (!storyRes.ok) {
+            return null;
+        }
+        const storyData = await storyRes.json();
+        if (!storyData?.story) {
             return null;
         }
 
-        const chapters = await Chapter.find({
-            story: story._id,
-            branchType: 'canonical'
-        })
-            .select('chapterNumber baseChapterNumber title slug branchType author createdAt')
-            .populate('author', 'username displayName')
-            .sort({ baseChapterNumber: 1, chapterNumber: 1, createdAt: 1 })
-            .lean();
+        const chaptersRes = await fetch(`${baseUrl}/api/stories/${slug}/chapters`, {
+            cache: 'no-store',
+            credentials: 'include',
+        });
+        const chaptersData = chaptersRes.ok ? await chaptersRes.json() : { chapters: [] };
 
         return {
-            story: serialize(story),
-            chapters: serialize(chapters),
+            story: serialize(storyData.story),
+            chapters: serialize(chaptersData.chapters || []),
         };
     } catch (error) {
         console.error('getStoryData failed:', error);
