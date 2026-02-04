@@ -8,6 +8,9 @@ import Chapter from '@/lib/models/Chapter';
 import { isValidObjectId } from 'mongoose';
 import { withSiteUrl } from '@/lib/site';
 
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
 function serialize<T>(value: T): T {
     return JSON.parse(JSON.stringify(value));
 }

@@ -12,6 +12,9 @@ import { withSiteUrl } from '@/lib/site';
 import { isValidObjectId } from 'mongoose';
 import { StoryActionsClient } from '@/components/stories/StoryActionsClient';
 
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
 interface Story {
     _id: string;
     title: string;
@@ -50,32 +53,37 @@ function serialize<T>(value: T): T {
 }
 
 async function getStoryData(slug: string) {
-    await connectDB();
+    try {
+        await connectDB();
 
-    const query = isValidObjectId(slug) ? { _id: slug } : { slug };
+        const query = isValidObjectId(slug) ? { _id: slug } : { slug };
 
-    const story = await Story.findOne(query)
-        .select('title slug description genre tags author stats createdAt updatedAt status')
-        .populate('author', 'username displayName')
-        .lean();
+        const story = await Story.findOne(query)
+            .select('title slug description genre tags author stats createdAt updatedAt status')
+            .populate('author', 'username displayName')
+            .lean();
 
-    if (!story || story.status !== 'published') {
+        if (!story || story.status !== 'published') {
+            return null;
+        }
+
+        const chapters = await Chapter.find({
+            story: story._id,
+            branchType: 'canonical'
+        })
+            .select('chapterNumber baseChapterNumber title slug branchType author createdAt')
+            .populate('author', 'username displayName')
+            .sort({ baseChapterNumber: 1, chapterNumber: 1, createdAt: 1 })
+            .lean();
+
+        return {
+            story: serialize(story),
+            chapters: serialize(chapters),
+        };
+    } catch (error) {
+        console.error('getStoryData failed:', error);
         return null;
     }
-
-    const chapters = await Chapter.find({
-        story: story._id,
-        branchType: 'canonical'
-    })
-        .select('chapterNumber baseChapterNumber title slug branchType author createdAt')
-        .populate('author', 'username displayName')
-        .sort({ baseChapterNumber: 1, chapterNumber: 1, createdAt: 1 })
-        .lean();
-
-    return {
-        story: serialize(story),
-        chapters: serialize(chapters),
-    };
 }
 
 function buildDescription(text?: string) {
@@ -87,39 +95,47 @@ function buildDescription(text?: string) {
 export async function generateMetadata(
     { params }: { params: Promise<{ slug: string }> }
 ): Promise<Metadata> {
-    const { slug } = await params;
-    const data = await getStoryData(slug);
+    try {
+        const { slug } = await params;
+        const data = await getStoryData(slug);
 
-    if (!data) {
+        if (!data) {
+            return {
+                title: 'Story Not Found',
+                description: 'This story could not be found.',
+            };
+        }
+
+        const { story } = data;
+        const description = buildDescription(story.description);
+        const canonicalPath = `/stories/${story.slug || story._id}`;
+        const canonical = withSiteUrl(canonicalPath);
+
         return {
-            title: 'Story Not Found',
-            description: 'This story could not be found.',
+            title: story.title,
+            description,
+            alternates: {
+                canonical: canonicalPath,
+            },
+            openGraph: {
+                title: story.title,
+                description,
+                url: canonical,
+                type: 'book',
+            },
+            twitter: {
+                card: 'summary_large_image',
+                title: story.title,
+                description,
+            },
+        };
+    } catch (error) {
+        console.error('generateMetadata failed:', error);
+        return {
+            title: 'Story',
+            description: 'Read stories on Kostry.',
         };
     }
-
-    const { story } = data;
-    const description = buildDescription(story.description);
-    const canonicalPath = `/stories/${story.slug || story._id}`;
-    const canonical = withSiteUrl(canonicalPath);
-
-    return {
-        title: story.title,
-        description,
-        alternates: {
-            canonical: canonicalPath,
-        },
-        openGraph: {
-            title: story.title,
-            description,
-            url: canonical,
-            type: 'book',
-        },
-        twitter: {
-            card: 'summary_large_image',
-            title: story.title,
-            description,
-        },
-    };
 }
 
 function groupChapters(chapters: Chapter[]) {
