@@ -150,7 +150,7 @@ export default function ContributePage() {
                 setError(errorData.error || 'Title already exists under this parent');
                 return;
             }
-        } catch (error) {
+        } catch {
             setError('Failed to validate chapter title');
             return;
         }

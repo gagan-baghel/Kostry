@@ -154,7 +154,6 @@ export default async function ChapterPage({
             <div className="container mx-auto px-2 sm:px-4 py-4 sm:py-8">
                 <script
                     type="application/ld+json"
-                    // eslint-disable-next-line react/no-danger
                     dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
                 />
                 <ChapterContentClient

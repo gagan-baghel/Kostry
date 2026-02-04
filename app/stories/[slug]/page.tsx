@@ -13,27 +13,6 @@ import { cache } from 'react';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-interface Story {
-    _id: string;
-    title: string;
-    description: string;
-    genre: string;
-    tags?: string[];
-    author: {
-        _id: string;
-        username: string;
-        displayName: string;
-    };
-    stats: {
-        totalChapters: number;
-        totalBranches: number;
-        totalReads: number;
-        totalLikes: number;
-    };
-    createdAt: string;
-    slug?: string;
-}
-
 interface Chapter {
     _id: string;
     chapterNumber: string;
@@ -211,7 +190,6 @@ export default async function StoryPage({
                 <div className="p-2 sm:p-4 space-y-3 sm:space-y-6">
                     <script
                         type="application/ld+json"
-                        // eslint-disable-next-line react/no-danger
                         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
                     />
                     {/* Story Details Card */}
