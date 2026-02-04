@@ -2,7 +2,6 @@
 
 import { useState, useEffect } from 'react';
 import { MainLayout } from '@/components/layout/MainLayout';
-import { MobileMenuButton } from '@/components/layout/MobileMenu';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { NotificationSkeleton } from '@/components/skeletons/NotificationSkeleton';
@@ -50,58 +49,7 @@ export default function NotificationsPage() {
 
             if (response.ok) {
                 const data = await response.json();
-
-                // ✅ CRITICAL: Guard against missing IDs
-                const uniqueUserIds = [
-                    ...new Set(
-                        data.notifications
-                            .filter((n: Notification) => n.type === 'new_follower' && n.from?._id)
-                            .map((n: Notification) => n.from?._id)
-                            .filter(Boolean)
-                    )
-                ] as string[];
-
-                if (uniqueUserIds.length > 0) {
-                    // Parallel fetch follow status for all notification senders
-                    const followStatusPromises = uniqueUserIds.map((userId) =>
-                        fetch(`/api/users/${userId}`, {
-                            credentials: 'include'
-                        })
-                            .then(res => res.ok ? res.json() : null)
-                            .catch(() => null)
-                    );
-
-                    const results = await Promise.allSettled(followStatusPromises);
-
-                    // ✅ CRITICAL: Build follow status map
-                    const followStatusMap = new Map<string, boolean>();
-                    results.forEach((result, i) => {
-                        if (result.status === 'fulfilled' && result.value?.user) {
-                            followStatusMap.set(
-                                uniqueUserIds[i],
-                                result.value.user.isFollowing
-                            );
-                        }
-                    });
-
-                    // Enrich notifications with follow status
-                    const enriched = data.notifications.map((notification: Notification) => {
-                        if (notification.type !== 'new_follower' || !notification.from) {
-                            return notification;
-                        }
-                        return {
-                            ...notification,
-                            from: {
-                                ...notification.from,
-                                isFollowing: followStatusMap.get(notification.from?._id) ?? false
-                            }
-                        };
-                    });
-
-                    setNotifications(enriched);
-                } else {
-                    setNotifications(data.notifications);
-                }
+                setNotifications(data.notifications);
             }
         } catch (error) {
             console.error('Failed to fetch notifications:', error);
@@ -178,7 +126,7 @@ export default function NotificationsPage() {
                             <Button
                                 variant="ghost"
                                 size="icon"
-                                className="rounded-full text-muted-foreground hover:text-destructive hover:bg-destructive/10 h-8 w-8 sm:h-10 sm:w-10"
+                                className="rounded-full text-muted-foreground hover:text-destructive hover:bg-destructive/10 h-9 w-9 sm:h-10 sm:w-10"
                                 onClick={clearNotifications}
                                 title="Clear all"
                             >
@@ -186,10 +134,6 @@ export default function NotificationsPage() {
                             </Button>
                         )}
 
-                        {/* Mobile Menu - only on mobile, top-right */}
-                        <div className="sm:hidden">
-                            <MobileMenuButton />
-                        </div>
                     </div>
                 </header>
 
@@ -260,21 +204,21 @@ export default function NotificationsPage() {
                                         <Link
                                             key={notification._id}
                                             href={href}
-                                            className="block p-4 hover:bg-card/50 transition-colors"
-                                        >
-                                            {content}
-                                        </Link>
-                                    );
-                                }
-
-                                return (
-                                    <div
-                                        key={notification._id}
-                                        className="block p-4 hover:bg-card/50 transition-colors"
+                                        className="block p-3 sm:p-4 hover:bg-card/50 transition-colors"
                                     >
                                         {content}
-                                    </div>
+                                    </Link>
                                 );
+                            }
+
+                            return (
+                                <div
+                                    key={notification._id}
+                                    className="block p-3 sm:p-4 hover:bg-card/50 transition-colors"
+                                >
+                                    {content}
+                                </div>
+                            );
                             })}
                         </div>
                     ) : (

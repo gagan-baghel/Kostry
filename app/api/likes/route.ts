@@ -6,9 +6,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import Like from '@/lib/models/Like';
-import Chapter from '@/lib/models/Chapter';
-import Story from '@/lib/models/Story';
 import { getAuthUser } from '@/lib/middleware/auth';
+import { EngagementService } from '@/lib/services/EngagementService';
 
 export async function POST(request: NextRequest) {
     try {
@@ -36,7 +35,7 @@ export async function POST(request: NextRequest) {
         const targetId = chapterId || storyId;
 
         if (targetType === 'chapter') {
-            const chapter = await Chapter.findById(targetId).select('_id');
+            const chapter = await EngagementService.ensureChapterExists(targetId);
             if (!chapter) {
                 return NextResponse.json(
                     { error: 'Chapter not found' },
@@ -44,7 +43,7 @@ export async function POST(request: NextRequest) {
                 );
             }
         } else {
-            const story = await Story.findById(targetId).select('_id');
+            const story = await EngagementService.ensureStoryExists(targetId);
             if (!story) {
                 return NextResponse.json(
                     { error: 'Story not found' },
@@ -68,19 +67,9 @@ export async function POST(request: NextRequest) {
 
             // Update stats (prevent negative counts)
             if (targetType === 'chapter') {
-                const chapter = await Chapter.findById(targetId);
-                if (chapter && chapter.stats.likes > 0) {
-                    await Chapter.findByIdAndUpdate(targetId, {
-                        $inc: { 'stats.likes': -1 },
-                    });
-                }
+                await EngagementService.incrementChapterLikes(targetId, -1);
             } else {
-                const story = await Story.findById(targetId);
-                if (story && story.stats.totalLikes > 0) {
-                    await Story.findByIdAndUpdate(targetId, {
-                        $inc: { 'stats.totalLikes': -1 },
-                    });
-                }
+                await EngagementService.incrementStoryLikes(targetId, -1);
             }
 
             return NextResponse.json({
@@ -112,13 +101,9 @@ export async function POST(request: NextRequest) {
 
         // Update stats
         if (targetType === 'chapter') {
-            await Chapter.findByIdAndUpdate(targetId, {
-                $inc: { 'stats.likes': 1 },
-            });
+            await EngagementService.incrementChapterLikes(targetId, 1);
         } else {
-            await Story.findByIdAndUpdate(targetId, {
-                $inc: { 'stats.totalLikes': 1 },
-            });
+            await EngagementService.incrementStoryLikes(targetId, 1);
         }
 
         return NextResponse.json({
@@ -161,7 +146,7 @@ export async function DELETE(request: NextRequest) {
         const targetId = chapterId || storyId;
 
         if (targetType === 'chapter') {
-            const chapter = await Chapter.findById(targetId).select('_id');
+            const chapter = await EngagementService.ensureChapterExists(targetId);
             if (!chapter) {
                 return NextResponse.json(
                     { error: 'Chapter not found' },
@@ -169,7 +154,7 @@ export async function DELETE(request: NextRequest) {
                 );
             }
         } else {
-            const story = await Story.findById(targetId).select('_id');
+            const story = await EngagementService.ensureStoryExists(targetId);
             if (!story) {
                 return NextResponse.json(
                     { error: 'Story not found' },
@@ -196,19 +181,9 @@ export async function DELETE(request: NextRequest) {
 
         // Update stats (prevent negative counts)
         if (targetType === 'chapter') {
-            const chapter = await Chapter.findById(targetId);
-            if (chapter && chapter.stats.likes > 0) {
-                await Chapter.findByIdAndUpdate(targetId, {
-                    $inc: { 'stats.likes': -1 },
-                });
-            }
+            await EngagementService.incrementChapterLikes(targetId, -1);
         } else {
-            const story = await Story.findById(targetId);
-            if (story && story.stats.totalLikes > 0) {
-                await Story.findByIdAndUpdate(targetId, {
-                    $inc: { 'stats.totalLikes': -1 },
-                });
-            }
+            await EngagementService.incrementStoryLikes(targetId, -1);
         }
 
         return NextResponse.json({

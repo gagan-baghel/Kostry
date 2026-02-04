@@ -26,12 +26,32 @@ export async function GET(request: NextRequest) {
             .sort({ createdAt: -1 })
             .lean();
 
+        const fromUserIds = notifications
+            .map((n: any) => n.metadata?.fromUserId?._id || n.metadata?.promotedBy?._id)
+            .filter(Boolean)
+            .map((id: any) => id.toString());
+
+        let followingSet = new Set<string>();
+        if (fromUserIds.length > 0) {
+            const Follow = (await import('@/lib/models/Follow')).default;
+            const followDocs = await Follow.find({
+                follower: user._id,
+                following: { $in: fromUserIds }
+            }).select('following').lean();
+            followingSet = new Set(followDocs.map((doc: any) => doc.following.toString()));
+        }
+
         const mappedNotifications = notifications.map((n: any) => {
             const fromUser = n.metadata?.fromUserId || n.metadata?.promotedBy || null;
             return {
                 _id: n._id.toString(),
                 type: n.type,
-                from: fromUser,
+                from: fromUser
+                    ? {
+                        ...fromUser,
+                        isFollowing: followingSet.has(fromUser._id.toString())
+                    }
+                    : null,
                 read: n.read ?? false,
                 createdAt: n.createdAt,
                 title: n.title,
@@ -42,6 +62,11 @@ export async function GET(request: NextRequest) {
 
         return NextResponse.json({
             notifications: mappedNotifications
+        }, {
+            headers: {
+                'Cache-Control': 'private, no-store',
+                'Vary': 'Cookie',
+            }
         });
 
     } catch (error: any) {
@@ -68,7 +93,12 @@ export async function DELETE(request: NextRequest) {
         // Clear all notifications
         await Notification.deleteMany({ user: user._id });
 
-        return NextResponse.json({ message: 'Notifications cleared' });
+        return NextResponse.json({ message: 'Notifications cleared' }, {
+            headers: {
+                'Cache-Control': 'private, no-store',
+                'Vary': 'Cookie',
+            }
+        });
 
     } catch (error: any) {
         console.error('Clear notifications error:', error);

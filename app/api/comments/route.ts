@@ -7,6 +7,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import Comment from '@/lib/models/Comment';
 import { getAuthUser } from '@/lib/middleware/auth';
+import { EngagementService } from '@/lib/services/EngagementService';
 
 // Get comments for a target
 export async function GET(request: NextRequest) {
@@ -17,6 +18,8 @@ export async function GET(request: NextRequest) {
         const targetType = searchParams.get('targetType');
         const targetId = searchParams.get('targetId');
         const parentComment = searchParams.get('parentComment');
+        const cursor = searchParams.get('cursor');
+        const limit = parseInt(searchParams.get('limit') || '100');
 
         if (!targetType || !targetId) {
             return NextResponse.json(
@@ -38,12 +41,37 @@ export async function GET(request: NextRequest) {
         // Note: We removed the "else" clause that filtered out nested comments
         // This allows the frontend to build the complete comment tree
 
+        const parseCursor = (raw: string | null) => {
+            if (!raw) return null;
+            try {
+                const decoded = Buffer.from(raw, 'base64url').toString('utf8');
+                return JSON.parse(decoded) as { createdAt: string; _id: string };
+            } catch {
+                return null;
+            }
+        };
+
+        const cursorData = parseCursor(cursor);
+        if (cursorData) {
+            query.$or = [
+                { createdAt: { $lt: new Date(cursorData.createdAt) } },
+                { createdAt: new Date(cursorData.createdAt), _id: { $lt: cursorData._id } },
+            ];
+        }
+
         const comments = await Comment.find(query)
             .populate('author', 'username displayName avatar')
             .sort({ createdAt: -1 })
-            .limit(100);
+            .limit(limit);
 
-        return NextResponse.json({ comments });
+        const nextCursor = comments.length > 0
+            ? Buffer.from(JSON.stringify({
+                createdAt: comments[comments.length - 1].createdAt.toISOString(),
+                _id: comments[comments.length - 1]._id.toString()
+            })).toString('base64url')
+            : null;
+
+        return NextResponse.json({ comments, pagination: { limit, nextCursor } });
     } catch (error: any) {
         console.error('Get comments error:', error);
         return NextResponse.json(
@@ -92,10 +120,7 @@ export async function POST(request: NextRequest) {
         });
 
         if (targetType === 'chapter') {
-            const Chapter = (await import('@/lib/models/Chapter')).default;
-            await Chapter.findByIdAndUpdate(targetId, {
-                $inc: { 'stats.comments': 1 },
-            });
+            await EngagementService.incrementChapterComments(targetId, 1);
         }
 
         const populatedComment = await Comment.findById(comment._id)

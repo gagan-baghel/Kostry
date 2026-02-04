@@ -56,9 +56,9 @@ export async function GET(
             }
         });
 
-        // Exclude pending/rejected for non-authors; authors can see both
+        // Exclude rejected for everyone; only story author can see pending
         const visibleChapters = allChapters.filter(ch =>
-            isStoryAuthor || (ch.branchType !== 'pending' && ch.branchType !== 'rejected')
+            ch.branchType !== 'rejected' && (isStoryAuthor || ch.branchType !== 'pending')
         );
 
         // Group chapters by branch type for statistics

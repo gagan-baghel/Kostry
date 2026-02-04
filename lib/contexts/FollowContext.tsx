@@ -7,6 +7,7 @@ interface FollowChangeData {
     userId: string;
     isFollowing: boolean;
     followersCount?: number;
+    followingCount?: number;
 }
 
 interface FollowContextType {
@@ -108,7 +109,8 @@ export function FollowProvider({ children }: { children: React.ReactNode }) {
             notifyListeners({
                 userId,
                 isFollowing: data.isFollowing,
-                followersCount: data.followersCount
+                followersCount: data.followersCount,
+                followingCount: data.followingCount
             });
 
             return data.isFollowing;

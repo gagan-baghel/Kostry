@@ -142,25 +142,14 @@ export default function ProfilePage() {
         const requestId = ++requestIdRef.current;
         let cancelled = false;
 
-        const fetchAllData = async () => {
+        const fetchBaseData = async () => {
             try {
                 setLoading(true);
                 setError(null);
 
-                const profileReq = fetch(`/api/users/${username}`, {
-                    credentials: 'include'
-                });
-
-                const storiesReq = fetch(`/api/stories?author=${username}`);
-
-                const worksReq = isOwnProfile
-                    ? fetch(`/api/users/${username}/contributions`)
-                    : fetch(`/api/users/${username}/published-works`);
-
-                const [profileRes, storiesRes, worksRes] = await Promise.allSettled([
-                    profileReq,
-                    storiesReq,
-                    worksReq
+                const [profileRes, storiesRes] = await Promise.allSettled([
+                    fetch(`/api/users/${username}`, { credentials: 'include' }),
+                    fetch(`/api/stories?author=${username}`)
                 ]);
 
                 if (cancelled || requestId !== requestIdRef.current) return;
@@ -185,18 +174,6 @@ export default function ProfilePage() {
                 } else {
                     setStories([]);
                 }
-
-                if (worksRes.status === 'fulfilled' && worksRes.value.ok) {
-                    const data = await worksRes.value.json();
-                    if (isOwnProfile) {
-                        setContributions(data.contributions || []);
-                    } else {
-                        setPublishedWorks(data.publishedWorks || []);
-                    }
-                } else {
-                    if (isOwnProfile) setContributions([]);
-                    else setPublishedWorks([]);
-                }
             } catch (err: any) {
                 if (!cancelled) {
                     console.error('Profile load error:', err);
@@ -210,12 +187,36 @@ export default function ProfilePage() {
             }
         };
 
-        fetchAllData();
+        fetchBaseData();
 
         return () => {
             cancelled = true;
         };
-    }, [username, isOwnProfile, setFollowStatus]);
+    }, [username, setFollowStatus]);
+
+    useEffect(() => {
+        if (!profile) return;
+        if (activeTab === 'contributions' && contributions.length === 0) {
+            fetch(`/api/users/${username}/contributions`)
+                .then(res => res.ok ? res.json() : null)
+                .then(data => {
+                    if (data?.contributions) {
+                        setContributions(data.contributions);
+                    }
+                })
+                .catch(() => null);
+        }
+        if (activeTab === 'published' && publishedWorks.length === 0) {
+            fetch(`/api/users/${username}/published-works`)
+                .then(res => res.ok ? res.json() : null)
+                .then(data => {
+                    if (data?.publishedWorks) {
+                        setPublishedWorks(data.publishedWorks);
+                    }
+                })
+                .catch(() => null);
+        }
+    }, [activeTab, profile, username, contributions.length, publishedWorks.length]);
 
     useEffect(() => {
         const unsubscribe = subscribeToFollowChanges((data) => {
@@ -234,10 +235,23 @@ export default function ProfilePage() {
                         : null
                 );
             }
+            if (typeof data.followingCount === 'number' && currentUser) {
+                setProfile((prev) =>
+                    prev
+                        ? {
+                            ...prev,
+                            socialStats: {
+                                ...prev.socialStats,
+                                following: isOwnProfile ? data.followingCount! : prev.socialStats.following
+                            }
+                        }
+                        : null
+                );
+            }
         });
 
         return unsubscribe;
-    }, [subscribeToFollowChanges, profile]);
+    }, [subscribeToFollowChanges, profile, currentUser, isOwnProfile]);
 
     const handleFollow = async () => {
         if (!currentUser || !profile) return;
@@ -305,7 +319,7 @@ export default function ProfilePage() {
         <MainLayout>
             <div className="flex flex-col min-h-screen pb-20 sm:pb-0">
                 {/* Sticky Header with Menu/Back Button */}
-                <header className="sticky top-0 z-[70] bg-background/80 backdrop-blur-md border-b border-border flex items-center justify-between px-3 sm:px-4 py-2 gap-4">
+                <header className="sticky top-0 z-[70] bg-background/80 backdrop-blur-md border-b border-border flex items-center justify-between px-3 sm:px-4 py-2 gap-2">
                     {/* Back Button - only on desktop */}
                     <Button
                         variant="ghost"
@@ -327,22 +341,21 @@ export default function ProfilePage() {
                     </div>
                 </header>
 
-                {/* Profile Cover & Avatar Area */}
-                <div className="relative pb-4">
-                    {/* Cover Photo Mockup */}
-                    <div className="h-32 sm:h-40 bg-card border-b border-border" />
-
-                    <div className="px-3 sm:px-4 -mt-12 sm:-mt-16 flex justify-between items-end">
-                        <div className="relative">
-                            <div className="h-24 w-24 sm:h-32 sm:w-32 rounded-full bg-background p-1">
-                                <div className="h-full w-full rounded-full bg-primary/10 border-4 border-background flex items-center justify-center text-3xl sm:text-4xl font-black text-primary">
-                                    {(profile.displayName || profile.username || '?').charAt(0).toUpperCase()}
-                                </div>
+                {/* Profile Header */}
+                <div className="px-3 sm:px-4 pt-2.5 sm:pt-4 pb-2 sm:pb-3">
+                    <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-start gap-3 min-w-0">
+                            <div className="h-11 w-11 sm:h-16 sm:w-16 rounded-full bg-primary/10 border border-border flex items-center justify-center text-base sm:text-2xl font-black text-primary shrink-0">
+                                {(profile.displayName || profile.username || '?').charAt(0).toUpperCase()}
+                            </div>
+                            <div className="min-w-0">
+                                <h2 className="text-base sm:text-xl font-black text-foreground truncate">{profile.displayName || profile.username}</h2>
+                                <p className="text-xs sm:text-[15px] text-muted-foreground">@{profile.username}</p>
                             </div>
                         </div>
-                        <div className="pb-4">
+                        <div className="pt-0.5">
                             {isOwnProfile ? (
-                                <Button asChild variant="outline" className="rounded-full font-bold border-border hover:bg-card">
+                                <Button asChild variant="outline" className="rounded-full font-bold border-border hover:bg-card h-8 px-3 text-xs sm:h-9 sm:px-4 sm:text-sm">
                                     <Link href="/settings/profile">
                                         Edit profile
                                     </Link>
@@ -352,7 +365,7 @@ export default function ProfilePage() {
                                     onClick={handleFollow}
                                     disabled={!currentUser}
                                     className={cn(
-                                        "rounded-full font-bold px-6",
+                                        "rounded-full font-bold px-3 h-8 text-xs sm:h-9 sm:px-4 sm:text-sm",
                                         isFollowing(profile._id) ? "bg-background border border-border text-foreground hover:border-destructive hover:text-destructive hover:bg-destructive/5" : "bg-foreground text-background hover:bg-foreground/90"
                                     )}
                                 >
@@ -363,17 +376,14 @@ export default function ProfilePage() {
                     </div>
 
                     {/* Profile Info */}
-                    <div className="px-4 mt-2 space-y-3">
+                    <div className="mt-2 space-y-1.5 sm:space-y-3">
                         <div>
-                            <h2 className="text-xl font-black text-foreground">{profile.displayName || profile.username}</h2>
-                            <p className="text-[15px] text-muted-foreground">@{profile.username}</p>
+                            {profile.bio && (
+                                <p className="text-sm sm:text-[15px] text-foreground/90 leading-tight">{profile.bio}</p>
+                            )}
                         </div>
 
-                        {profile.bio && (
-                            <p className="text-[15px] text-foreground/90 leading-tight">{profile.bio}</p>
-                        )}
-
-                        <div className="flex flex-wrap gap-x-4 gap-y-2 text-[15px] text-muted-foreground">
+                        <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs sm:text-[15px] text-muted-foreground">
                             {profile.location && (
                                 <div className="flex items-center gap-1">
                                     <MapPin className="h-4 w-4" />
@@ -392,7 +402,7 @@ export default function ProfilePage() {
                             </div>
                         </div>
 
-                        <div className="flex gap-4 text-[15px]">
+                        <div className="flex gap-4 text-xs sm:text-[15px]">
                             <button onClick={() => openFollowList('following')} className="hover:underline">
                                 <span className="font-bold text-foreground">{profile.socialStats.following}</span>
                                 <span className="text-muted-foreground ml-1">Following</span>
@@ -406,17 +416,17 @@ export default function ProfilePage() {
                 </div>
 
                 {/* Tabs */}
-                <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-2 w-full">
+                <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-1 w-full">
                     <TabsList className="bg-transparent border-b border-border w-full justify-start h-auto p-0 rounded-none overflow-x-auto no-scrollbar">
                         {(isOwnProfile ? ['stories', 'contributions', 'activity'] : ['stories', 'published', 'activity']).map(tab => (
                             <TabsTrigger
                                 key={tab}
                                 value={tab}
-                                className="flex-1 px-4 py-4 text-[15px] font-bold capitalize transition-colors relative group data-[state=active]:bg-transparent data-[state=active]:text-foreground text-muted-foreground hover:bg-card/50"
+                                className="flex-1 px-3 py-3 text-[13px] sm:text-[15px] font-bold capitalize transition-colors relative group data-[state=active]:bg-transparent data-[state=active]:text-foreground text-muted-foreground hover:bg-card/50"
                             >
                                 <span>{tab === 'published' ? 'Published Works' : tab}</span>
                                 {activeTab === tab && (
-                                    <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-14 h-1 bg-primary rounded-full" />
+                                    <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-12 h-0.5 bg-primary rounded-full" />
                                 )}
                             </TabsTrigger>
                         ))}

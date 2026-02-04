@@ -47,7 +47,12 @@ export async function GET(request: NextRequest) {
             target: targetId
         }).lean();
 
-        return NextResponse.json({ liked: !!like });
+        return NextResponse.json({ liked: !!like }, {
+            headers: {
+                'Cache-Control': 'private, no-store',
+                'Vary': 'Cookie',
+            }
+        });
     } catch (error: any) {
         console.error('Check like error:', error);
         return NextResponse.json(

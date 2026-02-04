@@ -31,7 +31,12 @@ export async function GET(request: NextRequest) {
         const query: any = {};
 
         // Apply filters if provided
-        if (status) query.status = status;
+        if (status) {
+            query.status = status;
+        } else {
+            // Default to core lifecycle statuses only
+            query.status = { $in: ['pending', 'accepted', 'rejected'] };
+        }
         if (storyId) query.story = storyId;
         if (submitter) query.submitter = submitter;
 
@@ -79,7 +84,12 @@ export async function GET(request: NextRequest) {
             proposedChapter: mr.chapter
         }));
 
-        return NextResponse.json({ mergeRequests: formattedRequests });
+        return NextResponse.json({ mergeRequests: formattedRequests }, {
+            headers: {
+                'Cache-Control': 'private, no-store',
+                'Vary': 'Cookie',
+            }
+        });
     } catch (error: any) {
         console.error('Get merge requests error:', error);
         return NextResponse.json(

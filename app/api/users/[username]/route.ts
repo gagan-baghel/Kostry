@@ -152,7 +152,8 @@ export async function GET(
         }, {
             headers: {
                 // PERFORMANCE: Private cache (contains PII and user-specific state)
-                'Cache-Control': 'private, max-age=60',
+                'Cache-Control': 'private, no-store',
+                'Vary': 'Cookie',
             },
         });
     } catch (error: any) {

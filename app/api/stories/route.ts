@@ -7,6 +7,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import Story from '@/lib/models/Story';
 import { getAuthUser } from '@/lib/middleware/auth';
+import { EngagementService } from '@/lib/services/EngagementService';
 
 export async function GET(request: NextRequest) {
     try {
@@ -15,6 +16,7 @@ export async function GET(request: NextRequest) {
         const { searchParams } = new URL(request.url);
         const page = parseInt(searchParams.get('page') || '1');
         const limit = parseInt(searchParams.get('limit') || '20');
+        const cursor = searchParams.get('cursor');
         const genre = searchParams.get('genre');
         const author = searchParams.get('author');
         const search = searchParams.get('search');
@@ -89,13 +91,62 @@ export async function GET(request: NextRequest) {
             sortOrder = { createdAt: -1 };
         }
 
+        const sortFields = Object.entries(sortOrder).map(([field, dir]) => ({ field, dir }));
+
+        const parseCursor = (raw: string | null) => {
+            if (!raw) return null;
+            try {
+                const decoded = Buffer.from(raw, 'base64url').toString('utf8');
+                return JSON.parse(decoded) as { values: Record<string, any>; _id: string };
+            } catch {
+                return null;
+            }
+        };
+
+        const cursorData = parseCursor(cursor);
+
+        const normalizeCursorValue = (field: string, value: any) => {
+            if (field === 'createdAt' && typeof value === 'string') {
+                return new Date(value);
+            }
+            return value;
+        };
+
+        const buildCursorFilter = () => {
+            if (!cursorData) return null;
+            const or: any[] = [];
+            let prefix: Record<string, any> = {};
+            for (const { field, dir } of sortFields) {
+                if (!(field in cursorData.values)) {
+                    return null;
+                }
+                const cursorValue = normalizeCursorValue(field, cursorData.values[field]);
+                const cmp = dir === -1 ? '$lt' : '$gt';
+                or.push({
+                    ...prefix,
+                    [field]: { [cmp]: cursorValue }
+                });
+                prefix = { ...prefix, [field]: cursorValue };
+            }
+            const lastDir = sortFields[sortFields.length - 1]?.dir ?? -1;
+            const idCmp = lastDir === -1 ? '$lt' : '$gt';
+            or.push({
+                ...prefix,
+                _id: { [idCmp]: cursorData._id }
+            });
+            return { $or: or };
+        };
+
+        const cursorFilter = buildCursorFilter();
+
         // PERFORMANCE: Run queries in parallel with field selection
         const [stories, total] = await Promise.all([
             Story.find(query)
                 .select('title slug description genre tags stats createdAt author')
                 .populate('author', 'username displayName avatar')
                 .sort(sortOrder)
-                .skip(skip)
+                .skip(cursorData ? 0 : skip)
+                .find(cursorFilter ? cursorFilter : {})
                 .limit(limit)
                 .lean(),
             Story.countDocuments(query)
@@ -106,30 +157,16 @@ export async function GET(request: NextRequest) {
         // By batching likes and bookmarks here, we prevent N+1 queries (2N extra requests).
         // Frontend components MUST use this data and skip individual /api/likes/check calls.
         if (user && stories.length > 0) {
-            const storyIds = stories.map(s => s._id);
-            const Like = (await import('@/lib/models/Like')).default;
-            const Bookmark = (await import('@/lib/models/Bookmark')).default;
+            const storyIds = stories.map(s => s._id.toString());
+            const flags = await EngagementService.getEngagementFlags(
+                user._id.toString(),
+                'story',
+                storyIds
+            );
 
-            const [userLikes, userBookmarks] = await Promise.all([
-                Like.find({
-                    user: user._id,
-                    targetType: 'story',
-                    target: { $in: storyIds }
-                }).select('target').lean(),
-                Bookmark.find({
-                    user: user._id,
-                    targetType: 'Story', // Note: Bookmark model uses capitalized 'Story'
-                    target: { $in: storyIds }
-                }).select('target').lean()
-            ]);
-
-            const likedStoryIds = new Set(userLikes.map((like: any) => like.target.toString()));
-            const bookmarkedStoryIds = new Set(userBookmarks.map((bookmark: any) => bookmark.target.toString()));
-
-            // Attach status to stories
             stories.forEach((story: any) => {
-                story.isLiked = likedStoryIds.has(story._id.toString());
-                story.isBookmarked = bookmarkedStoryIds.has(story._id.toString());
+                story.isLiked = flags.liked.has(story._id.toString());
+                story.isBookmarked = flags.bookmarked.has(story._id.toString());
             });
         } else {
             // For unauthenticated users, explicitly set engagement fields to false
@@ -151,6 +188,22 @@ export async function GET(request: NextRequest) {
                 'Vary': 'Cookie',
             };
 
+        const getValueByPath = (obj: any, path: string) => {
+            return path.split('.').reduce((acc, key) => (acc ? acc[key] : undefined), obj);
+        };
+
+        const nextCursor = stories.length > 0
+            ? Buffer.from(JSON.stringify({
+                values: sortFields.reduce((acc: Record<string, any>, { field }) => {
+                    const last = stories[stories.length - 1] as any;
+                    const value = getValueByPath(last, field);
+                    acc[field] = value instanceof Date ? value.toISOString() : value;
+                    return acc;
+                }, {}),
+                _id: (stories[stories.length - 1] as any)._id.toString()
+            })).toString('base64url')
+            : null;
+
         return NextResponse.json({
             stories,
             pagination: {
@@ -158,6 +211,7 @@ export async function GET(request: NextRequest) {
                 limit,
                 total,
                 totalPages: Math.ceil(total / limit),
+                nextCursor,
             },
         }, {
             headers,
