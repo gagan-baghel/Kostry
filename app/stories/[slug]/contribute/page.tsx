@@ -132,6 +132,29 @@ export default function ContributePage() {
             return;
         }
 
+        try {
+            const params = new URLSearchParams({
+                storyId: story._id,
+                title: formData.title.trim(),
+            });
+            if (parentChapter?._id) {
+                params.set('parentChapterId', parentChapter._id);
+            }
+
+            const validationResponse = await fetch(`/api/chapters/validate-title?${params.toString()}`, {
+                credentials: 'include',
+            });
+
+            if (!validationResponse.ok) {
+                const errorData = await validationResponse.json();
+                setError(errorData.error || 'Title already exists under this parent');
+                return;
+            }
+        } catch (error) {
+            setError('Failed to validate chapter title');
+            return;
+        }
+
         setSubmitting(true);
         setError('');
 

@@ -72,7 +72,14 @@ export async function GET(request: NextRequest) {
             })
             .populate('targetParent', 'branchId title chapterNumber slug')
             .populate('submitter', 'username displayName avatar')
-            .populate('story', 'title _id') // Ensure story title is populated for dashboard
+            .populate({
+                path: 'story',
+                select: 'title _id author',
+                populate: {
+                    path: 'author',
+                    select: '_id username displayName',
+                },
+            })
             .sort({ createdAt: -1 })
             .lean();
 
@@ -84,7 +91,15 @@ export async function GET(request: NextRequest) {
             proposedChapter: mr.chapter
         }));
 
-        return NextResponse.json({ mergeRequests: formattedRequests }, {
+        const filteredRequests = formattedRequests.filter((mr: any) => {
+            if (mr.status !== 'pending') return true;
+            const submitterId = mr.submitter?._id?.toString();
+            const storyAuthorId = mr.story?.author?._id?.toString();
+            const userId = user._id.toString();
+            return submitterId === userId || storyAuthorId === userId;
+        });
+
+        return NextResponse.json({ mergeRequests: filteredRequests }, {
             headers: {
                 'Cache-Control': 'private, no-store',
                 'Vary': 'Cookie',
