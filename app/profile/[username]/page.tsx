@@ -434,7 +434,9 @@ export default function ProfilePage() {
 
                     <TabsContent value="stories" className="m-0 border-none">
                         {stories.length > 0 ? (
-                            stories.map((story) => <StoryCard key={story._id} story={story} />)
+                            stories.map((story) => (
+                                <StoryCard key={story._id} story={story} variant="profile" />
+                            ))
                         ) : (
                             <div className="py-12 text-center text-muted-foreground">No stories written yet</div>
                         )}

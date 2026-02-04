@@ -120,7 +120,7 @@ export default function BookmarksPage() {
                 <div className="flex-1">
                     {bookmarks.length > 0 ? (
                         bookmarks.map((b) => (
-                            b.target && <StoryCard key={b._id} story={b.target} />
+                            b.target && <StoryCard key={b._id} story={b.target} variant="bookmarks" />
                         ))
                     ) : (
                         <div className="p-12 text-center space-y-4 max-w-sm mx-auto mt-10">

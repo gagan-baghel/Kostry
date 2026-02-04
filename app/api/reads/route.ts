@@ -8,6 +8,7 @@ import connectDB from '@/lib/mongodb';
 import Story from '@/lib/models/Story';
 import Chapter from '@/lib/models/Chapter';
 import { EngagementService } from '@/lib/services/EngagementService';
+import { checkRateLimit } from '@/lib/rate-limit';
 
 const READ_DEDUPE_TTL_MS = 60_000;
 const READ_DEDUPE_MAX_ENTRIES = 5_000;
@@ -50,6 +51,19 @@ function shouldTrackRead(key: string): boolean {
 
 export async function POST(request: NextRequest) {
     try {
+        const rate = checkRateLimit(request, {
+            key: 'reads:track',
+            limit: 120,
+            windowMs: 60_000,
+        });
+        if (!rate.allowed) {
+            const retryAfter = Math.max(1, Math.ceil((rate.resetAt - Date.now()) / 1000));
+            return NextResponse.json(
+                { error: 'Too many read events. Please try again later.' },
+                { status: 429, headers: { 'Retry-After': String(retryAfter) } }
+            );
+        }
+
         await connectDB();
 
         const body = await request.json();

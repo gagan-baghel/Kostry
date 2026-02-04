@@ -8,6 +8,7 @@ import connectDB from '@/lib/mongodb';
 import Comment from '@/lib/models/Comment';
 import { getAuthUser } from '@/lib/middleware/auth';
 import { EngagementService } from '@/lib/services/EngagementService';
+import { checkRateLimit } from '@/lib/rate-limit';
 
 // Get comments for a target
 export async function GET(request: NextRequest) {
@@ -19,7 +20,8 @@ export async function GET(request: NextRequest) {
         const targetId = searchParams.get('targetId');
         const parentComment = searchParams.get('parentComment');
         const cursor = searchParams.get('cursor');
-        const limit = parseInt(searchParams.get('limit') || '100');
+        const requestedLimit = parseInt(searchParams.get('limit') || '50');
+        const limit = Math.min(Math.max(requestedLimit, 1), 100);
 
         if (!targetType || !targetId) {
             return NextResponse.json(
@@ -84,6 +86,19 @@ export async function GET(request: NextRequest) {
 // Create a comment
 export async function POST(request: NextRequest) {
     try {
+        const rate = checkRateLimit(request, {
+            key: 'comments:create',
+            limit: 30,
+            windowMs: 60_000,
+        });
+        if (!rate.allowed) {
+            const retryAfter = Math.max(1, Math.ceil((rate.resetAt - Date.now()) / 1000));
+            return NextResponse.json(
+                { error: 'Too many comments. Please slow down.' },
+                { status: 429, headers: { 'Retry-After': String(retryAfter) } }
+            );
+        }
+
         await connectDB();
 
         const user = await getAuthUser(request);
