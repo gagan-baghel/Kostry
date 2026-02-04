@@ -34,14 +34,16 @@ export interface UseEngagementReturn {
  * Centralized hook for engagement actions (like, bookmark, share)
  * Supports both story and chapter targets with optimistic updates and rollback
  */
-export function useEngagement({
-    targetType,
-    targetId,
-    initialLikeCount = 0,
-    initialLiked = false,
-    initialBookmarked = false,
-    skipInitialFetch = false,
-}: UseEngagementProps & { skipInitialFetch?: boolean }): UseEngagementReturn {
+export function useEngagement(props: UseEngagementProps & { skipInitialFetch?: boolean }): UseEngagementReturn {
+    const {
+        targetType,
+        targetId,
+        initialLikeCount = 0,
+        skipInitialFetch = false,
+    } = props;
+    const initialLiked = props.initialLiked ?? false;
+    const initialBookmarked = props.initialBookmarked ?? false;
+    const hasEngagementData = props.initialLiked !== undefined && props.initialBookmarked !== undefined;
     const router = useRouter();
     const { user } = useAuth();
 
@@ -97,7 +99,6 @@ export function useEngagement({
             // 1. skipInitialFetch is explicitly true, OR
             // 2. Both initial engagement values are defined (including false)
             //    This means the data came from /api/stories batch response
-            const hasEngagementData = initialLiked !== undefined && initialBookmarked !== undefined;
             const shouldSkip = skipInitialFetch || hasEngagementData;
 
             if (!shouldSkip && targetId && user) {
@@ -110,7 +111,7 @@ export function useEngagement({
             }
         };
         fetchStatus();
-    }, [targetId, user, skipInitialFetch, initialLiked, initialBookmarked]);
+    }, [targetId, user, skipInitialFetch, hasEngagementData]);
 
     // Update state when initial values change
     useEffect(() => {

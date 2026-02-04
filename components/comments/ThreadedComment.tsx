@@ -93,7 +93,7 @@ export const ThreadedComment = React.memo(function ThreadedComment({
                     ) : (
                         <Avatar className="h-6 w-6 sm:h-7 sm:w-7 shrink-0 mt-0.5">
                             <AvatarImage src={comment.author.avatar} />
-                            <AvatarFallback className="bg-gradient-to-br from-purple-500 to-blue-500 text-white text-[10px] sm:text-xs">
+                            <AvatarFallback className="bg-primary/20 text-primary text-[10px] sm:text-xs">
                                 {comment.author.displayName.charAt(0).toUpperCase()}
                             </AvatarFallback>
                         </Avatar>
@@ -119,15 +119,15 @@ export const ThreadedComment = React.memo(function ThreadedComment({
                         <ChevronUp
                             className={cn(
                                 "h-4 w-4 sm:h-5 sm:w-5",
-                                voted === 'up' ? 'text-orange-500 fill-orange-500' : 'text-muted-foreground'
+                                voted === 'up' ? 'text-primary fill-primary' : 'text-muted-foreground'
                             )}
                         />
                     </button>
                     <span
                         className={cn(
                             "text-[10px] sm:text-xs font-bold tabular-nums",
-                            voted === 'up' && "text-orange-500",
-                            voted === 'down' && "text-blue-500",
+                            voted === 'up' && "text-primary",
+                            voted === 'down' && "text-muted-foreground",
                             !voted && "text-foreground"
                         )}
                     >
@@ -145,7 +145,7 @@ export const ThreadedComment = React.memo(function ThreadedComment({
                         <ChevronDown
                             className={cn(
                                 "h-4 w-4 sm:h-5 sm:w-5",
-                                voted === 'down' ? 'text-blue-500 fill-blue-500' : 'text-muted-foreground'
+                                voted === 'down' ? 'text-muted-foreground fill-muted-foreground' : 'text-muted-foreground'
                             )}
                         />
                     </button>

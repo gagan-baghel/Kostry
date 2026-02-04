@@ -61,13 +61,13 @@ export function ChapterContent({
                                 Chapter {chapter.chapterNumber}
                             </Badge>
                             {chapter.branchType === 'fanfiction' && (
-                                <Badge variant="outline" className="border-purple-500/30 text-purple-400 bg-purple-500/5 px-2 py-0.5 text-[9px] flex-shrink-0">
+                                <Badge variant="outline" className="border-[rgb(var(--accent-fan-rgb)/0.35)] text-[rgb(var(--accent-fan-rgb))] bg-[rgb(var(--accent-fan-rgb)/0.08)] px-2 py-0.5 text-[9px] flex-shrink-0">
                                     Fan Fiction
                                 </Badge>
                             )}
                             <span className="text-white/40 text-[11px] flex-shrink-0">•</span>
                             <span className="text-white/40 text-[11px] flex-shrink-0">
-                                {new Date(chapter.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
+                                {chapter.createdAtLabel || chapter.createdAt}
                             </span>
                             <span className="text-white/40 text-[11px] flex-shrink-0">•</span>
                             <span className="flex items-center gap-1 text-white/40 text-[11px] flex-shrink-0">
@@ -89,13 +89,13 @@ export function ChapterContent({
                             Chapter {chapter.chapterNumber}
                         </Badge>
                         {chapter.branchType === 'fanfiction' && (
-                            <Badge variant="outline" className="border-purple-500/30 text-purple-400 bg-purple-500/5 px-3 py-1 text-xs">
+                            <Badge variant="outline" className="border-[rgb(var(--accent-fan-rgb)/0.35)] text-[rgb(var(--accent-fan-rgb))] bg-[rgb(var(--accent-fan-rgb)/0.08)] px-3 py-1 text-xs">
                                 Fan Fiction
                             </Badge>
                         )}
                         <span className="text-white/20">•</span>
                         <span className="text-white/40 text-xs">
-                            {new Date(chapter.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
+                            {chapter.createdAtLabel || chapter.createdAt}
                         </span>
                         <span className="text-white/20">•</span>
                         <span className="flex items-center gap-1.5 text-white/40 text-xs normal-case">

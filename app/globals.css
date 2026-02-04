@@ -4,75 +4,91 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
+  /* Brand + Theme Tokens (edit here to reskin the app) */
+  --brand-primary: #FF6B35;
+  --brand-secondary: #2F3336;
+  --brand-background: #000000;
+  --brand-surface: #16181C;
+  --brand-foreground: #E7E9EA;
+  --brand-muted: #71767B;
+  --brand-destructive: #F4212E;
+
+  --accent-fan-rgb: 139 92 246;
+  --accent-fan: rgb(var(--accent-fan-rgb));
+
+  --logo-primary: var(--brand-primary);
+  --logo-secondary: #FFFFFF;
+  --logo-text: var(--brand-foreground);
+
   /* X/Reddit-inspired minimal color scheme */
-  --background: #000000;
-  --foreground: #E7E9EA;
-  --card: #16181C;
-  --card-foreground: #E7E9EA;
-  --popover: #16181C;
-  --popover-foreground: #E7E9EA;
-  --primary: #FF6B35;
+  --background: var(--brand-background);
+  --foreground: var(--brand-foreground);
+  --card: var(--brand-surface);
+  --card-foreground: var(--brand-foreground);
+  --popover: var(--brand-surface);
+  --popover-foreground: var(--brand-foreground);
+  --primary: var(--brand-primary);
   --primary-foreground: #000000;
-  --secondary: #2F3336;
-  --secondary-foreground: #E7E9EA;
-  --muted: #2F3336;
-  --muted-foreground: #71767B;
-  --accent: #FF6B35;
+  --secondary: var(--brand-secondary);
+  --secondary-foreground: var(--brand-foreground);
+  --muted: var(--brand-secondary);
+  --muted-foreground: var(--brand-muted);
+  --accent: var(--brand-primary);
   --accent-foreground: #000000;
-  --destructive: #F4212E;
-  --destructive-foreground: #E7E9EA;
-  --border: #2F3336;
-  --input: #16181C;
-  --ring: #FF6B35;
-  --chart-1: #FF6B35;
+  --destructive: var(--brand-destructive);
+  --destructive-foreground: var(--brand-foreground);
+  --border: var(--brand-secondary);
+  --input: var(--brand-surface);
+  --ring: var(--brand-primary);
+  --chart-1: var(--brand-primary);
   --chart-2: #1D9BF0;
   --chart-3: #00BA7C;
   --chart-4: #F91880;
   --chart-5: #FFD400;
   --radius: 0.5rem;
-  --sidebar: #000000;
-  --sidebar-foreground: #E7E9EA;
-  --sidebar-primary: #FF6B35;
+  --sidebar: var(--brand-background);
+  --sidebar-foreground: var(--brand-foreground);
+  --sidebar-primary: var(--brand-primary);
   --sidebar-primary-foreground: #000000;
-  --sidebar-accent: #2F3336;
-  --sidebar-accent-foreground: #E7E9EA;
-  --sidebar-border: #2F3336;
-  --sidebar-ring: #FF6B35;
+  --sidebar-accent: var(--brand-secondary);
+  --sidebar-accent-foreground: var(--brand-foreground);
+  --sidebar-border: var(--brand-secondary);
+  --sidebar-ring: var(--brand-primary);
 }
 
 .dark {
-  --background: #000000;
-  --foreground: #E7E9EA;
-  --card: #16181C;
-  --card-foreground: #E7E9EA;
-  --popover: #16181C;
-  --popover-foreground: #E7E9EA;
-  --primary: #FF6B35;
+  --background: var(--brand-background);
+  --foreground: var(--brand-foreground);
+  --card: var(--brand-surface);
+  --card-foreground: var(--brand-foreground);
+  --popover: var(--brand-surface);
+  --popover-foreground: var(--brand-foreground);
+  --primary: var(--brand-primary);
   --primary-foreground: #000000;
-  --secondary: #2F3336;
-  --secondary-foreground: #E7E9EA;
-  --muted: #2F3336;
-  --muted-foreground: #71767B;
-  --accent: #FF6B35;
+  --secondary: var(--brand-secondary);
+  --secondary-foreground: var(--brand-foreground);
+  --muted: var(--brand-secondary);
+  --muted-foreground: var(--brand-muted);
+  --accent: var(--brand-primary);
   --accent-foreground: #000000;
-  --destructive: #F4212E;
-  --destructive-foreground: #E7E9EA;
-  --border: #2F3336;
-  --input: #16181C;
-  --ring: #FF6B35;
-  --chart-1: #FF6B35;
+  --destructive: var(--brand-destructive);
+  --destructive-foreground: var(--brand-foreground);
+  --border: var(--brand-secondary);
+  --input: var(--brand-surface);
+  --ring: var(--brand-primary);
+  --chart-1: var(--brand-primary);
   --chart-2: #1D9BF0;
   --chart-3: #00BA7C;
   --chart-4: #F91880;
   --chart-5: #FFD400;
-  --sidebar: #000000;
-  --sidebar-foreground: #E7E9EA;
-  --sidebar-primary: #FF6B35;
+  --sidebar: var(--brand-background);
+  --sidebar-foreground: var(--brand-foreground);
+  --sidebar-primary: var(--brand-primary);
   --sidebar-primary-foreground: #000000;
-  --sidebar-accent: #2F3336;
-  --sidebar-accent-foreground: #E7E9EA;
-  --sidebar-border: #2F3336;
-  --sidebar-ring: #FF6B35;
+  --sidebar-accent: var(--brand-secondary);
+  --sidebar-accent-foreground: var(--brand-foreground);
+  --sidebar-border: var(--brand-secondary);
+  --sidebar-ring: var(--brand-primary);
 }
 
 @theme inline {
@@ -173,6 +189,16 @@
 
   .pulse-glow {
     animation: pulse-glow 2s infinite;
+  }
+
+  .logo-icon {
+    color: var(--logo-primary);
+    fill: var(--logo-primary);
+    opacity: 0.9;
+  }
+
+  .logo-text {
+    color: var(--logo-text);
   }
 
   /* Mobile-specific utilities */

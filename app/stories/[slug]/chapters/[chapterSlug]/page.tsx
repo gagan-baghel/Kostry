@@ -12,6 +12,17 @@ function serialize<T>(value: T): T {
     return JSON.parse(JSON.stringify(value));
 }
 
+function formatDateLabel(dateValue?: string | Date): string {
+    if (!dateValue) return '';
+    const date = new Date(dateValue);
+    return new Intl.DateTimeFormat('en-US', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+        timeZone: 'UTC',
+    }).format(date);
+}
+
 async function getChapterData(chapterSlug: string) {
     await connectDB();
 
@@ -42,7 +53,10 @@ async function getChapterData(chapterSlug: string) {
         .sort({ branchType: 1, branchId: 1 })
         .lean();
 
-    return { chapter: serialize(chapter), branches: serialize(branches) };
+    const chapterSerialized: any = serialize(chapter);
+    chapterSerialized.createdAtLabel = formatDateLabel(chapterSerialized.createdAt);
+
+    return { chapter: chapterSerialized, branches: serialize(branches) };
 }
 
 function buildDescription(content?: string) {

@@ -96,7 +96,7 @@ export function CommentForm({
                 disabled={loading}
             />
             {error && (
-                <p className="text-xs sm:text-sm text-red-500">{error}</p>
+                <p className="text-xs sm:text-sm text-destructive">{error}</p>
             )}
             <div className="flex justify-end gap-2">
                 {compact && (
@@ -114,7 +114,7 @@ export function CommentForm({
                     type="submit"
                     disabled={loading || content.trim().length === 0}
                     size={compact ? "sm" : "default"}
-                    className="bg-amber-500 hover:bg-amber-600 text-black"
+                    className="bg-primary hover:bg-primary/90 text-primary-foreground"
                 >
                     <Send className={compact ? "h-3 w-3 mr-1.5" : "h-4 w-4 mr-2"} />
                     {loading ? 'Posting...' : compact ? 'Reply' : 'Post Comment'}
