@@ -5,6 +5,7 @@ import { ChapterContentClient } from '@/components/stories/ChapterContentClient'
 import { ChapterSidebarClient } from '@/components/stories/ChapterSidebarClient';
 import { withSiteUrl } from '@/lib/site';
 import { headers } from 'next/headers';
+import { cache } from 'react';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -24,15 +25,11 @@ function formatDateLabel(dateValue?: string | Date): string {
     }).format(date);
 }
 
-async function getChapterData(chapterSlug: string) {
-    const headerStore = await headers();
-    const host = headerStore.get('x-forwarded-host') || headerStore.get('host');
-    const proto = headerStore.get('x-forwarded-proto') || 'http';
-    const baseUrl = host ? `${proto}://${host}` : '';
-
+const getChapterData = cache(async (chapterSlug: string, baseUrl: string, cookie: string | null) => {
+    const requestHeaders = cookie ? { cookie } : undefined;
     const response = await fetch(`${baseUrl}/api/chapters/${chapterSlug}`, {
         cache: 'no-store',
-        credentials: 'include',
+        headers: requestHeaders,
     });
     if (!response.ok) {
         return null;
@@ -47,6 +44,15 @@ async function getChapterData(chapterSlug: string) {
         chapter: chapterSerialized,
         branches: serialize(data.children || []),
     };
+});
+
+async function getRequestContext() {
+    const headerStore = await headers();
+    const host = headerStore.get('x-forwarded-host') || headerStore.get('host');
+    const proto = headerStore.get('x-forwarded-proto') || 'http';
+    const baseUrl = host ? `${proto}://${host}` : '';
+    const cookie = headerStore.get('cookie');
+    return { baseUrl, cookie };
 }
 
 function buildDescription(content?: string) {
@@ -63,7 +69,8 @@ export async function generateMetadata(
     { params }: { params: Promise<{ slug: string; chapterSlug: string }> }
 ): Promise<Metadata> {
     const { slug, chapterSlug } = await params;
-    const data = await getChapterData(chapterSlug);
+    const { baseUrl, cookie } = await getRequestContext();
+    const data = await getChapterData(chapterSlug, baseUrl, cookie);
 
     if (!data) {
         return {
@@ -103,7 +110,8 @@ export default async function ChapterPage({
     params: Promise<{ slug: string; chapterSlug: string }>;
 }) {
     const { slug, chapterSlug } = await params;
-    const data = await getChapterData(chapterSlug);
+    const { baseUrl, cookie } = await getRequestContext();
+    const data = await getChapterData(chapterSlug, baseUrl, cookie);
 
     if (!data) {
         notFound();

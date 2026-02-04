@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils';
 import { getSiteUrl, withSiteUrl } from '@/lib/site';
 import { StoryActionsClient } from '@/components/stories/StoryActionsClient';
 import { headers } from 'next/headers';
+import { cache } from 'react';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -49,16 +50,20 @@ function serialize<T>(value: T): T {
     return JSON.parse(JSON.stringify(value));
 }
 
-async function getStoryData(slug: string) {
+const getStoryData = cache(async (slug: string, baseUrl: string, cookie: string | null) => {
     try {
-        const headerStore = await headers();
-        const host = headerStore.get('x-forwarded-host') || headerStore.get('host');
-        const proto = headerStore.get('x-forwarded-proto') || 'http';
-        const baseUrl = host ? `${proto}://${host}` : getSiteUrl();
-        const storyRes = await fetch(`${baseUrl}/api/stories/${slug}`, {
-            cache: 'no-store',
-            credentials: 'include',
-        });
+        const requestHeaders = cookie ? { cookie } : undefined;
+        const [storyRes, chaptersRes] = await Promise.all([
+            fetch(`${baseUrl}/api/stories/${slug}`, {
+                cache: 'no-store',
+                headers: requestHeaders,
+            }),
+            fetch(`${baseUrl}/api/stories/${slug}/chapters`, {
+                cache: 'no-store',
+                headers: requestHeaders,
+            }),
+        ]);
+
         if (!storyRes.ok) {
             return null;
         }
@@ -67,10 +72,6 @@ async function getStoryData(slug: string) {
             return null;
         }
 
-        const chaptersRes = await fetch(`${baseUrl}/api/stories/${slug}/chapters`, {
-            cache: 'no-store',
-            credentials: 'include',
-        });
         const chaptersData = chaptersRes.ok ? await chaptersRes.json() : { chapters: [] };
 
         return {
@@ -81,6 +82,15 @@ async function getStoryData(slug: string) {
         console.error('getStoryData failed:', error);
         return null;
     }
+});
+
+async function getRequestContext() {
+    const headerStore = await headers();
+    const host = headerStore.get('x-forwarded-host') || headerStore.get('host');
+    const proto = headerStore.get('x-forwarded-proto') || 'http';
+    const baseUrl = host ? `${proto}://${host}` : getSiteUrl();
+    const cookie = headerStore.get('cookie');
+    return { baseUrl, cookie };
 }
 
 function buildDescription(text?: string) {
@@ -94,7 +104,8 @@ export async function generateMetadata(
 ): Promise<Metadata> {
     try {
         const { slug } = await params;
-        const data = await getStoryData(slug);
+        const { baseUrl, cookie } = await getRequestContext();
+        const data = await getStoryData(slug, baseUrl, cookie);
 
         if (!data) {
             return {
@@ -153,7 +164,8 @@ export default async function StoryPage({
     params: Promise<{ slug: string }>;
 }) {
     const { slug } = await params;
-    const data = await getStoryData(slug);
+    const { baseUrl, cookie } = await getRequestContext();
+    const data = await getStoryData(slug, baseUrl, cookie);
 
     if (!data) {
         notFound();
