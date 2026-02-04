@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { getSiteUrl, withSiteUrl } from '@/lib/site';
 import { StoryActionsClient } from '@/components/stories/StoryActionsClient';
+import { headers } from 'next/headers';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -50,7 +51,10 @@ function serialize<T>(value: T): T {
 
 async function getStoryData(slug: string) {
     try {
-        const baseUrl = getSiteUrl();
+        const headerStore = await headers();
+        const host = headerStore.get('x-forwarded-host') || headerStore.get('host');
+        const proto = headerStore.get('x-forwarded-proto') || 'http';
+        const baseUrl = host ? `${proto}://${host}` : getSiteUrl();
         const storyRes = await fetch(`${baseUrl}/api/stories/${slug}`, {
             cache: 'no-store',
             credentials: 'include',
