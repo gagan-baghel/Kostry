@@ -3,10 +3,8 @@ import type { Metadata } from 'next';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { ChapterContentClient } from '@/components/stories/ChapterContentClient';
 import { ChapterSidebarClient } from '@/components/stories/ChapterSidebarClient';
-import connectDB from '@/lib/mongodb';
-import Chapter from '@/lib/models/Chapter';
-import { isValidObjectId } from 'mongoose';
 import { withSiteUrl } from '@/lib/site';
+import { headers } from 'next/headers';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -27,39 +25,28 @@ function formatDateLabel(dateValue?: string | Date): string {
 }
 
 async function getChapterData(chapterSlug: string) {
-    await connectDB();
+    const headerStore = await headers();
+    const host = headerStore.get('x-forwarded-host') || headerStore.get('host');
+    const proto = headerStore.get('x-forwarded-proto') || 'http';
+    const baseUrl = host ? `${proto}://${host}` : '';
 
-    const query = isValidObjectId(chapterSlug)
-        ? { _id: chapterSlug }
-        : { slug: chapterSlug };
+    const response = await fetch(`${baseUrl}/api/chapters/${chapterSlug}`, {
+        cache: 'no-store',
+        credentials: 'include',
+    });
+    if (!response.ok) {
+        return null;
+    }
+    const data = await response.json();
+    if (!data?.chapter) return null;
 
-    const chapter = await Chapter.findOne(query)
-        .select('story author branchOwner parentChapter title slug content chapterNumber baseChapterNumber branchType stats createdAt updatedAt')
-        .populate('author', 'username displayName avatar')
-        .populate('branchOwner', 'username displayName')
-        .populate('parentChapter', 'title slug _id chapterNumber')
-        .populate({
-            path: 'story',
-            select: 'title slug author',
-            populate: { path: 'author', select: '_id username displayName' }
-        })
-        .lean();
-
-    if (!chapter) return null;
-
-    const branches = await Chapter.find({
-        parentChapter: chapter._id,
-        branchType: { $in: ['canonical', 'fanfiction'] }
-    })
-        .select('title slug chapterNumber branchType author createdAt')
-        .populate('author', 'username displayName avatar')
-        .sort({ branchType: 1, branchId: 1 })
-        .lean();
-
-    const chapterSerialized: any = serialize(chapter);
+    const chapterSerialized: any = serialize(data.chapter);
     chapterSerialized.createdAtLabel = formatDateLabel(chapterSerialized.createdAt);
 
-    return { chapter: chapterSerialized, branches: serialize(branches) };
+    return {
+        chapter: chapterSerialized,
+        branches: serialize(data.children || []),
+    };
 }
 
 function buildDescription(content?: string) {
