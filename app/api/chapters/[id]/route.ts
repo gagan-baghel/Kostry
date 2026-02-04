@@ -6,6 +6,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import Chapter from '@/lib/models/Chapter';
+import { getAuthUser } from '@/lib/middleware/auth';
 
 export async function GET(
     request: NextRequest,
@@ -15,6 +16,7 @@ export async function GET(
         await connectDB();
         const params = await context.params;
         const { isValidObjectId } = await import('mongoose');
+        const user = await getAuthUser(request);
 
         const query = isValidObjectId(params.id)
             ? { _id: params.id }
@@ -37,6 +39,24 @@ export async function GET(
                 { error: 'Chapter not found' },
                 { status: 404 }
             );
+        }
+
+        if (chapter.branchType === 'pending') {
+            if (!user) {
+                return NextResponse.json(
+                    { error: 'Chapter not found' },
+                    { status: 404 }
+                );
+            }
+            const userId = user._id.toString();
+            const authorId = chapter.author?._id?.toString();
+            const storyAuthorId = chapter.story?.author?._id?.toString();
+            if (userId !== authorId && userId !== storyAuthorId) {
+                return NextResponse.json(
+                    { error: 'Chapter not found' },
+                    { status: 404 }
+                );
+            }
         }
 
         // Get children chapters (exclude pending and rejected)

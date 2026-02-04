@@ -1,0 +1,55 @@
+import { NextRequest, NextResponse } from 'next/server';
+import connectDB from '@/lib/mongodb';
+import Chapter from '@/lib/models/Chapter';
+import { getAuthUser } from '@/lib/middleware/auth';
+
+function escapeRegExp(value: string) {
+    return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+export async function GET(request: NextRequest) {
+    try {
+        await connectDB();
+
+        const user = await getAuthUser(request);
+        if (!user) {
+            return NextResponse.json(
+                { error: 'Authentication required' },
+                { status: 401 }
+            );
+        }
+
+        const { searchParams } = new URL(request.url);
+        const storyId = searchParams.get('storyId');
+        const parentChapterId = searchParams.get('parentChapterId');
+        const title = searchParams.get('title')?.trim();
+
+        if (!storyId || !title) {
+            return NextResponse.json(
+                { error: 'Story ID and title are required' },
+                { status: 400 }
+            );
+        }
+
+        const existing = await Chapter.findOne({
+            story: storyId,
+            parentChapter: parentChapterId ? parentChapterId : null,
+            title: { $regex: `^${escapeRegExp(title)}$`, $options: 'i' },
+        }).lean();
+
+        if (existing) {
+            return NextResponse.json(
+                { error: 'A chapter with this title already exists under the same parent' },
+                { status: 409 }
+            );
+        }
+
+        return NextResponse.json({ ok: true });
+    } catch (error: any) {
+        console.error('Validate chapter title error:', error);
+        return NextResponse.json(
+            { error: 'Failed to validate chapter title' },
+            { status: 500 }
+        );
+    }
+}

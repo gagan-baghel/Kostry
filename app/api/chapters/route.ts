@@ -13,6 +13,32 @@ import { getAuthUser } from '@/lib/middleware/auth';
 import { getNextCanonicalBranch, getNextFanfictionBranch, promoteLineageToCanonical } from '@/lib/utils/branching';
 import { csrfGuard } from '@/lib/csrf';
 
+function escapeRegExp(value: string) {
+    return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+async function ensureUniqueTitleUnderParent(params: {
+    storyId: string;
+    parentChapterId: string | null;
+    title: string;
+    session?: mongoose.ClientSession;
+}) {
+    const normalizedTitle = params.title.trim();
+    const existing = await Chapter.findOne(
+        {
+            story: params.storyId,
+            parentChapter: params.parentChapterId ? params.parentChapterId : null,
+            title: { $regex: `^${escapeRegExp(normalizedTitle)}$`, $options: 'i' },
+        },
+        undefined,
+        params.session ? { session: params.session } : undefined
+    ).lean();
+
+    if (existing) {
+        throw new Error('A chapter with this title already exists under the same parent');
+    }
+}
+
 export async function POST(request: NextRequest) {
     try {
         const csrfError = csrfGuard(request);
@@ -55,6 +81,19 @@ export async function POST(request: NextRequest) {
                 return NextResponse.json(
                     { error: 'Only the story author can create Chapter 1' },
                     { status: 403 }
+                );
+            }
+
+            try {
+                await ensureUniqueTitleUnderParent({
+                    storyId,
+                    parentChapterId: null,
+                    title,
+                });
+            } catch (error: any) {
+                return NextResponse.json(
+                    { error: error.message },
+                    { status: 400 }
                 );
             }
 
@@ -210,6 +249,13 @@ export async function POST(request: NextRequest) {
                         throw new Error('Branch consistency validation failed: canonical numbering gap detected');
                     }
 
+                    await ensureUniqueTitleUnderParent({
+                        storyId,
+                        parentChapterId,
+                        title,
+                        session,
+                    });
+
                     // STEP 2: AUTO-PROMOTION (if extending non-canonical chapter)
                     if (parentChapterId) {
                         await promoteLineageToCanonical(parentChapterId, user._id, storyId, session);
@@ -314,6 +360,19 @@ export async function POST(request: NextRequest) {
                 );
             }
 
+            try {
+                await ensureUniqueTitleUnderParent({
+                    storyId,
+                    parentChapterId,
+                    title,
+                });
+            } catch (error: any) {
+                return NextResponse.json(
+                    { error: error.message },
+                    { status: 400 }
+                );
+            }
+
             // Create chapter as pending with temporary values
             const chapter = await Chapter.create({
                 story: storyId,
@@ -387,6 +446,13 @@ export async function POST(request: NextRequest) {
                 if (!isValid) {
                     throw new Error('Branch consistency validation failed');
                 }
+
+                await ensureUniqueTitleUnderParent({
+                    storyId,
+                    parentChapterId,
+                    title,
+                    session,
+                });
 
                 // STEP 2: Get next fan-fiction branch ID (atomic counter increment on parent)
                 const branchInfo = await getNextFanfictionBranch(parentChapterId, storyId, session);
