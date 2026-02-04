@@ -38,30 +38,30 @@ export function ChapterContent({
 
     return (
         <div className="pb-20 sm:pb-32 px-3 sm:px-4 md:px-0">
-            <header className="mb-6 sm:mb-12 pt-3 sm:pt-6">
+            <header className="mb-4 sm:mb-8 pt-2 sm:pt-4">
                 {/* Back Button - Desktop only */}
                 <Link href={`/stories/${storySlug}`} className="hidden sm:block">
-                    <Button variant="ghost" className="mb-6 pl-0 hover:bg-transparent hover:text-amber-500 transition-colors">
+                    <Button variant="ghost" className="mb-4 pl-0 hover:bg-transparent hover:text-amber-500 transition-colors">
                         <ArrowLeft className="h-4 w-4 mr-2" />
                         Back to Story
                     </Button>
                 </Link>
 
                 {/* Mobile: Reddit-style compact header */}
-                <div className="block sm:hidden mb-3">
-                    <div className="flex items-center gap-2 mb-3">
-                        <Avatar className="h-8 w-8 border border-white/10 flex-shrink-0">
+                <div className="block sm:hidden mb-2">
+                    <div className="flex items-center gap-2 mb-2">
+                        <Avatar className="h-7 w-7 border border-white/10 flex-shrink-0">
                             <AvatarImage src={chapter.author.avatar} />
                             <AvatarFallback className="bg-white/10 text-white/60 text-xs">
                                 {chapter.author.displayName?.[0]}
                             </AvatarFallback>
                         </Avatar>
                         <div className="flex items-center gap-1.5 flex-wrap min-w-0 flex-1">
-                            <Badge variant="outline" className="border-white/10 text-white/60 bg-white/5 px-2 py-0.5 text-[9px] flex-shrink-0">
+                            <Badge variant="outline" className="border-white/10 text-white/60 bg-white/5 px-1.5 py-0.5 text-[9px] flex-shrink-0">
                                 Chapter {chapter.chapterNumber}
                             </Badge>
                             {chapter.branchType === 'fanfiction' && (
-                                <Badge variant="outline" className="border-[rgb(var(--accent-fan-rgb)/0.35)] text-[rgb(var(--accent-fan-rgb))] bg-[rgb(var(--accent-fan-rgb)/0.08)] px-2 py-0.5 text-[9px] flex-shrink-0">
+                                <Badge variant="outline" className="border-[rgb(var(--accent-fan-rgb)/0.35)] text-[rgb(var(--accent-fan-rgb))] bg-[rgb(var(--accent-fan-rgb)/0.08)] px-1.5 py-0.5 text-[9px] flex-shrink-0">
                                     Fan Fiction
                                 </Badge>
                             )}
@@ -76,7 +76,7 @@ export function ChapterContent({
                             </span>
                         </div>
                     </div>
-                    <div className="text-xs text-white/70 mb-2">
+                    <div className="text-[11px] text-white/70 mb-1">
                         <span className="font-semibold">{chapter.author.displayName}</span>
                         <span className="text-white/40 ml-1">@{chapter.author.username}</span>
                     </div>
@@ -84,12 +84,12 @@ export function ChapterContent({
 
                 {/* Desktop: Original layout */}
                 <div className="hidden sm:block">
-                    <div className="flex items-center gap-3 justify-center md:justify-start mb-6 text-xs font-bold tracking-wider uppercase flex-wrap">
-                        <Badge variant="outline" className="border-white/10 text-white/60 bg-white/5 hover:bg-white/10 px-3 py-1 text-xs">
+                    <div className="flex items-center gap-3 justify-center md:justify-start mb-4 text-xs font-bold tracking-wider uppercase flex-wrap">
+                        <Badge variant="outline" className="border-white/10 text-white/60 bg-white/5 hover:bg-white/10 px-2.5 py-1 text-xs">
                             Chapter {chapter.chapterNumber}
                         </Badge>
                         {chapter.branchType === 'fanfiction' && (
-                            <Badge variant="outline" className="border-[rgb(var(--accent-fan-rgb)/0.35)] text-[rgb(var(--accent-fan-rgb))] bg-[rgb(var(--accent-fan-rgb)/0.08)] px-3 py-1 text-xs">
+                            <Badge variant="outline" className="border-[rgb(var(--accent-fan-rgb)/0.35)] text-[rgb(var(--accent-fan-rgb))] bg-[rgb(var(--accent-fan-rgb)/0.08)] px-2.5 py-1 text-xs">
                                 Fan Fiction
                             </Badge>
                         )}
@@ -106,20 +106,20 @@ export function ChapterContent({
                 </div>
 
                 {/* Title - larger on mobile like Reddit */}
-                <h1 className="text-[22px] leading-snug sm:text-3xl md:text-4xl lg:text-5xl font-serif font-bold text-white mb-4 sm:mb-8">
+                <h1 className="text-[20px] leading-snug sm:text-2xl md:text-3xl lg:text-4xl font-sans font-semibold text-white mb-3 sm:mb-6">
                     {chapter.title}
                 </h1>
 
                 {/* Desktop: Author info */}
-                <div className="hidden sm:flex items-center gap-4 justify-center md:justify-start">
-                    <Avatar className="h-10 w-10 border border-white/10">
+                <div className="hidden sm:flex items-center gap-3 justify-center md:justify-start">
+                    <Avatar className="h-9 w-9 border border-white/10">
                         <AvatarImage src={chapter.author.avatar} />
                         <AvatarFallback className="bg-white/10 text-white/60 text-sm">
                             {chapter.author.displayName?.[0]}
                         </AvatarFallback>
                     </Avatar>
                     <div className="text-left">
-                        <div className="text-sm font-bold text-white/90">
+                        <div className="text-sm font-semibold text-white/90">
                             {chapter.author.displayName}
                         </div>
                         <div className="text-xs text-white/40">
@@ -145,7 +145,7 @@ export function ChapterContent({
                 </article>
 
                 {/* Divider */}
-                <div className="my-8 sm:my-16 flex items-center gap-4">
+                <div className="my-6 sm:my-12 flex items-center gap-4">
                     <div className="h-px bg-gradient-to-r from-transparent via-white/10 to-transparent w-full"></div>
                     <div className="text-white/20">§</div>
                     <div className="h-px bg-gradient-to-r from-transparent via-white/10 to-transparent w-full"></div>

@@ -1,6 +1,5 @@
 'use client';
 
-import { Badge } from '@/components/ui/badge';
 import { GitBranch, Heart, Eye, Bookmark, Share2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -56,82 +55,38 @@ const StoryCardComponent = ({ story, variant = 'feed' }: StoryCardProps) => {
     return (
         <div
             className={cn(
-                "group cursor-pointer px-4 sm:px-5 py-3.5 sm:py-4 border-b border-border/60 hover:bg-card/40 transition-colors",
+                "group cursor-pointer px-4 sm:px-5 py-3 sm:py-3.5 border-b border-border/60 hover:bg-card/40 transition-colors",
                 story.type === 'chapter' && "bg-purple-500/[0.02]"
             )}
             onClick={handleCardClick}
         >
-            <div className="flex gap-2.5 sm:gap-3">
-                {/* Avatar */}
-                <div className="shrink-0 pt-0.5">
-                    <div className={cn(
-                        "h-8 w-8 sm:h-9 sm:w-9 rounded-full border flex items-center justify-center",
-                        story.type === 'chapter'
-                            ? "bg-purple-500/10 border-purple-500/20"
-                            : "bg-primary/10 border-primary/20"
-                    )}>
-                        <span className={cn(
-                            "font-bold text-[11px] sm:text-xs",
-                            story.type === 'chapter' ? "text-purple-500" : "text-primary"
-                        )}>
-                            {story.author?.displayName?.charAt(0) || 'U'}
-                        </span>
-                    </div>
-                </div>
-
-                <div className="flex-1 min-w-0 space-y-0.5">
-                    {/* Top line */}
-                    <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-1.5 min-w-0">
+            <div className="flex">
+                <div className="flex-1 min-w-0 space-y-1">
+                    {/* Title + Meta Row */}
+                    <div className="flex items-center gap-2">
+                        <div className="min-w-0">
+                            <div className="flex items-center gap-2 min-w-0">
+                                <h3 className="text-[15px] sm:text-[16px] font-semibold text-foreground leading-snug group-hover:text-primary/90 transition-colors truncate">
+                                    {story.title}
+                                </h3>
+                                <span className="text-[11px] sm:text-[12px] text-muted-foreground shrink-0">
+                                    · {timeAgoText}
+                                </span>
+                            </div>
                             <Link
                                 href={`/profile/${story.author?.username || ''}`}
-                                className="font-semibold text-foreground hover:underline truncate text-[13px] sm:text-[14px]"
+                                className="text-[11px] sm:text-[12px] text-muted-foreground hover:underline truncate"
                                 onClick={(e) => e.stopPropagation()}
                             >
-                                {story.author?.displayName || 'Anonymous'}
+                                @{story.author?.username || 'unknown'}
                             </Link>
-                            <span className="text-muted-foreground text-[10px]">·</span>
-                            <span className="text-muted-foreground text-[10px] whitespace-nowrap">{timeAgoText}</span>
                         </div>
-                        <Badge
-                            variant="secondary"
-                            className={cn(
-                                "text-[9px] px-2 py-0.5 border shrink-0 rounded-full",
-                                story.type === 'chapter'
-                                    ? "bg-muted text-muted-foreground border-border"
-                                    : "bg-primary/10 text-primary border-primary/20 hover:bg-primary/20"
-                            )}
-                        >
-                            {story.genre}
-                        </Badge>
                     </div>
 
-                    <div className="text-[10px] text-muted-foreground truncate">@{story.author?.username || 'unknown'}</div>
-
-                    {/* Title */}
-                    <h3 className="text-[15px] sm:text-[16px] font-extrabold text-foreground leading-snug group-hover:text-primary/90 transition-colors">
-                        {story.title}
-                    </h3>
-
-                    {/* Description */}
-                    <p className="text-[12px] sm:text-[13px] text-foreground/80 line-clamp-2 leading-relaxed">
+                    {/* Description (post-style) */}
+                    <p className="text-[13px] sm:text-[14px] text-foreground/85 line-clamp-2 leading-relaxed">
                         {story.description}
                     </p>
-
-                    {/* Tags */}
-                    {(story.type === 'chapter' || (story.tags && story.tags.length > 0)) && (
-                        <div className="flex flex-wrap gap-2 pt-1">
-                            {story.type === 'chapter' && (
-                                <Badge variant="secondary" className="bg-purple-500/10 text-purple-500 border-purple-500/20 hover:bg-purple-500/20 text-[8px] font-black tracking-widest px-1.5 py-0.5 uppercase">
-                                    Chapter
-                                </Badge>
-                            )}
-                            {story.tags?.slice(0, 2).map(tag => (
-                                <span key={tag} className="text-primary/80 hover:underline text-[10px]">#{tag}</span>
-                            ))}
-                        </div>
-                    )}
-
                     {/* Actions */}
                     <div className="flex items-center justify-between pt-1 text-muted-foreground">
                         <div className="flex items-center gap-4">
