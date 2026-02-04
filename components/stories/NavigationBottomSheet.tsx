@@ -11,6 +11,7 @@ import {
     X,
 } from 'lucide-react';
 import Link from 'next/link';
+import { withCsrf } from '@/lib/utils/csrf';
 
 interface NavigationBottomSheetProps {
     isOpen: boolean;
@@ -37,6 +38,34 @@ export function NavigationBottomSheet({
     const totalBranches = canonicalBranches.length + fanBranches.length;
 
     const [isExpanded, setIsExpanded] = useState(totalBranches <= 2);
+    const [promoting, setPromoting] = useState(false);
+    const [promoted, setPromoted] = useState(false);
+
+    const isStoryAuthor = user && chapter?.story?.author?._id
+        ? user._id?.toString() === chapter.story.author._id.toString()
+        : false;
+    const canPromoteToCanon = isStoryAuthor && chapter.branchType === 'fanfiction' && !promoted;
+
+    const handlePromoteToCanon = async () => {
+        if (!canPromoteToCanon || promoting) return;
+        setPromoting(true);
+        try {
+            const response = await fetch(`/api/chapters/${chapter._id}/promote`, {
+                method: 'POST',
+                credentials: 'include',
+                headers: withCsrf(),
+            });
+            if (!response.ok) {
+                const data = await response.json().catch(() => ({}));
+                throw new Error(data.error || 'Failed to promote chapter');
+            }
+            setPromoted(true);
+        } catch (error) {
+            console.error('Promote to canon failed:', error);
+        } finally {
+            setPromoting(false);
+        }
+    };
 
     // Prevent body scroll when sheet is open
     useEffect(() => {
@@ -96,6 +125,25 @@ export function NavigationBottomSheet({
 
                 {/* Content */}
                 <div className="p-6 space-y-4 overflow-y-auto overscroll-contain flex-1">
+                    {(canPromoteToCanon || promoted) && (
+                        <div className="bg-white/[0.03] border border-amber-500/20 rounded-2xl p-4">
+                            <div className="text-[10px] font-bold text-white/40 uppercase tracking-wider mb-2">
+                                Author Tools
+                            </div>
+                            <Button
+                                onClick={handlePromoteToCanon}
+                                className="w-full bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30"
+                                disabled={promoting || promoted}
+                            >
+                                {promoting ? 'Promoting...' : promoted ? 'Canonized' : 'Accept as Canon'}
+                            </Button>
+                            {promoted && (
+                                <div className="mt-2 text-[11px] text-amber-300/80">
+                                    Chapter promoted to canon.
+                                </div>
+                            )}
+                        </div>
+                    )}
 
                     {/* Chapter Indicator */}
                     <div className="flex items-center gap-2 flex-wrap">

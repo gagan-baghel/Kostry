@@ -25,6 +25,11 @@ export async function GET(
             .populate('author', 'username displayName avatar')
             .populate('branchOwner', 'username displayName')
             .populate('parentChapter', 'title slug _id chapterNumber')
+            .populate({
+                path: 'story',
+                select: 'title slug author',
+                populate: { path: 'author', select: '_id username displayName' }
+            })
             .lean();
 
         if (!chapter) {

@@ -1,16 +1,16 @@
-'use client';
-
-import { useState, useEffect, useMemo } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { Button } from '@/components/ui/button';
-import { StoryDetailSkeleton } from '@/components/skeletons/StoryDetailSkeleton';
-import { BookOpen, GitBranch, Heart, Share2, ArrowLeft, Bookmark } from 'lucide-react';
+import { BookOpen, GitBranch, ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
-import { useAuth } from '@/lib/contexts/AuthContext';
 import { cn } from '@/lib/utils';
-import { withCsrf } from '@/lib/utils/csrf';
-import { useReadTracking } from '@/hooks/useReadTracking';
+import connectDB from '@/lib/mongodb';
+import Story from '@/lib/models/Story';
+import Chapter from '@/lib/models/Chapter';
+import { withSiteUrl } from '@/lib/site';
+import { isValidObjectId } from 'mongoose';
+import { StoryActionsClient } from '@/components/stories/StoryActionsClient';
 
 interface Story {
     _id: string;
@@ -45,224 +45,125 @@ interface Chapter {
     createdAt: string;
 }
 
-export default function StoryPage() {
-    const params = useParams();
-    const router = useRouter();
-    const storySlug = params.slug as string;
+function serialize<T>(value: T): T {
+    return JSON.parse(JSON.stringify(value));
+}
 
-    const [story, setStory] = useState<Story | null>(null);
-    const [chapters, setChapters] = useState<Chapter[]>([]);
-    const [loading, setLoading] = useState(true);
-    const [liked, setLiked] = useState(false);
-    const [bookmarked, setBookmarked] = useState(false);
-    const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set());
-    const [fetchError, setFetchError] = useState<string | null>(null);
+async function getStoryData(slug: string) {
+    await connectDB();
 
-    const { user } = useAuth();
+    const query = isValidObjectId(slug) ? { _id: slug } : { slug };
 
-    // Track story read
-    useReadTracking('story', story?._id || null, !loading && !!story);
+    const story = await Story.findOne(query)
+        .select('title slug description genre tags author stats createdAt updatedAt status')
+        .populate('author', 'username displayName')
+        .lean();
 
-    useEffect(() => {
-        fetchAllData();
-    }, [storySlug, user?.id]);
-
-    const fetchAllData = async () => {
-        try {
-            setLoading(true);
-            setFetchError(null);
-
-            // Phase 1: story + chapters
-            const [storyRes, chaptersRes] = await Promise.all([
-                fetch(`/api/stories/${storySlug}`),
-                fetch(`/api/stories/${storySlug}/chapters`)
-            ]);
-
-            if (!storyRes.ok) throw new Error('Story fetch failed');
-            if (!chaptersRes.ok) throw new Error('Chapters fetch failed');
-
-            const storyData = await storyRes.json();
-            const chaptersData = await chaptersRes.json();
-
-            setStory(storyData.story);
-            setChapters(chaptersData.chapters);
-            setLoading(false);
-
-            // Phase 2: engagement checks (async, do not block render)
-            if (user && storyData.story?._id) {
-                Promise.all([
-                    fetch(`/api/likes/check?storyId=${storyData.story._id}`, {
-                        credentials: 'include'
-                    }),
-                    fetch(`/api/bookmarks/check?storyId=${storyData.story._id}`, {
-                        credentials: 'include'
-                    })
-                ]).then(async ([likeRes, bookmarkRes]) => {
-                    if (likeRes.ok) {
-                        const data = await likeRes.json();
-                        setLiked(data.liked);
-                    }
-                    if (bookmarkRes.ok) {
-                        const data = await bookmarkRes.json();
-                        setBookmarked(data.bookmarked);
-                    }
-                }).catch(() => {
-                    // Non-blocking: ignore engagement fetch errors
-                });
-            }
-
-        } catch (err) {
-            console.error('Fetch failed:', err);
-            setFetchError('Failed to load story data');
-            setLoading(false);
-        } finally {
-            // Loading already cleared after core data
-        }
-    };
-
-    const groupedChapters = useMemo(() => {
-        const groups: Record<string, Chapter[]> = {};
-        chapters.forEach(chapter => {
-            const mainChapterNum = chapter.chapterNumber.split('.')[0];
-            if (!groups[mainChapterNum]) {
-                groups[mainChapterNum] = [];
-            }
-            groups[mainChapterNum].push(chapter);
-        });
-        return groups;
-    }, [chapters]);
-
-    const toggleGroup = (groupKey: string) => {
-        setCollapsedGroups(prev => {
-            const newSet = new Set(prev);
-            if (newSet.has(groupKey)) {
-                newSet.delete(groupKey);
-            } else {
-                newSet.add(groupKey);
-            }
-            return newSet;
-        });
-    };
-
-    const handleLike = async () => {
-        if (!user || !story) return;
-
-        const previousLiked = liked;
-        const previousLikesCount = story.stats.totalLikes;
-
-        setLiked(!previousLiked);
-        setStory(prev => prev ? {
-            ...prev,
-            stats: {
-                ...prev.stats,
-                totalLikes: previousLiked
-                    ? prev.stats.totalLikes - 1
-                    : prev.stats.totalLikes + 1
-            }
-        } : null);
-
-        try {
-            const response = await fetch('/api/likes', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    ...withCsrf(),
-                },
-                credentials: 'include',
-                body: JSON.stringify({ storyId: story._id }),
-            });
-
-            if (!response.ok) throw new Error('Like failed');
-
-            const data = await response.json();
-            setLiked(data.liked);
-
-        } catch (error) {
-            console.error('Failed to like story:', error);
-            setLiked(previousLiked);
-            setStory(prev => prev ? {
-                ...prev,
-                stats: {
-                    ...prev.stats,
-                    totalLikes: previousLikesCount
-                }
-            } : null);
-        }
-    };
-
-    const handleBookmark = async () => {
-        if (!user || !story) return;
-
-        try {
-            const response = await fetch('/api/bookmarks', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    ...withCsrf(),
-                },
-                credentials: 'include',
-                body: JSON.stringify({ storyId: story._id }),
-            });
-
-            if (response.ok) {
-                const data = await response.json();
-                setBookmarked(data.bookmarked);
-            }
-
-        } catch (error) {
-            console.error('Failed to bookmark story:', error);
-        }
-    };
-
-    const handleShare = async () => {
-        if (navigator.share) {
-            try {
-                await navigator.share({
-                    title: story?.title,
-                    text: `Read "${story?.title}" on Kostry`,
-                    url: window.location.href,
-                });
-            } catch (err) {
-                console.error('Share failed:', err);
-            }
-        } else {
-            navigator.clipboard.writeText(window.location.href);
-        }
-    };
-
-    if (loading) {
-        return (
-            <MainLayout>
-                <StoryDetailSkeleton />
-            </MainLayout>
-        );
+    if (!story || story.status !== 'published') {
+        return null;
     }
 
-    if (fetchError) {
-        return (
-            <MainLayout>
-                <div className="p-20 text-center space-y-4">
-                    <h1 className="text-xl font-bold text-foreground">{fetchError}</h1>
-                    <Button onClick={fetchAllData} variant="outline">
-                        Retry
-                    </Button>
-                </div>
-            </MainLayout>
-        );
+    const chapters = await Chapter.find({
+        story: story._id,
+        branchType: 'canonical'
+    })
+        .select('chapterNumber baseChapterNumber title slug branchType author createdAt')
+        .populate('author', 'username displayName')
+        .sort({ baseChapterNumber: 1, chapterNumber: 1, createdAt: 1 })
+        .lean();
+
+    return {
+        story: serialize(story),
+        chapters: serialize(chapters),
+    };
+}
+
+function buildDescription(text?: string) {
+    if (!text) return 'Read this story on Kostry.';
+    const normalized = text.replace(/\s+/g, ' ').trim();
+    return normalized.length > 160 ? `${normalized.slice(0, 157)}...` : normalized;
+}
+
+export async function generateMetadata(
+    { params }: { params: Promise<{ slug: string }> }
+): Promise<Metadata> {
+    const { slug } = await params;
+    const data = await getStoryData(slug);
+
+    if (!data) {
+        return {
+            title: 'Story Not Found',
+            description: 'This story could not be found.',
+        };
     }
 
-    if (!story) {
-        return (
-            <MainLayout>
-                <div className="p-20 text-center space-y-4">
-                    <h1 className="text-2xl font-bold text-foreground">Universe not found</h1>
-                    <Button onClick={() => router.push('/explore')} variant="outline" className="border-border">
-                        Return to Explore
-                    </Button>
-                </div>
-            </MainLayout>
-        );
+    const { story } = data;
+    const description = buildDescription(story.description);
+    const canonicalPath = `/stories/${story.slug || story._id}`;
+    const canonical = withSiteUrl(canonicalPath);
+
+    return {
+        title: story.title,
+        description,
+        alternates: {
+            canonical: canonicalPath,
+        },
+        openGraph: {
+            title: story.title,
+            description,
+            url: canonical,
+            type: 'book',
+        },
+        twitter: {
+            card: 'summary_large_image',
+            title: story.title,
+            description,
+        },
+    };
+}
+
+function groupChapters(chapters: Chapter[]) {
+    const groups: Record<string, Chapter[]> = {};
+    chapters.forEach(chapter => {
+        const mainChapterNum = chapter.chapterNumber.split('.')[0];
+        if (!groups[mainChapterNum]) {
+            groups[mainChapterNum] = [];
+        }
+        groups[mainChapterNum].push(chapter);
+    });
+    return groups;
+}
+
+export default async function StoryPage({
+    params
+}: {
+    params: Promise<{ slug: string }>;
+}) {
+    const { slug } = await params;
+    const data = await getStoryData(slug);
+
+    if (!data) {
+        notFound();
     }
+
+    const { story, chapters } = data;
+    const groupedChapters = groupChapters(chapters);
+    const canonicalPath = `/stories/${story.slug || story._id}`;
+    const canonicalUrl = withSiteUrl(canonicalPath);
+
+    const jsonLd = {
+        '@context': 'https://schema.org',
+        '@type': 'CreativeWorkSeries',
+        name: story.title,
+        description: story.description,
+        url: canonicalUrl,
+        author: {
+            '@type': 'Person',
+            name: story.author?.displayName || story.author?.username || 'Author',
+        },
+        datePublished: story.createdAt,
+        dateModified: story.updatedAt || story.createdAt,
+    };
 
     return (
         <MainLayout>
@@ -274,13 +175,20 @@ export default function StoryPage() {
                         variant="ghost"
                         size="icon"
                         className="rounded-full h-8 w-8 sm:h-9 sm:w-9"
-                        onClick={() => router.back()}
+                        asChild
                     >
-                        <ArrowLeft className="h-4 w-4 sm:h-5 sm:w-5" />
+                        <Link href="/explore" aria-label="Back to Explore">
+                            <ArrowLeft className="h-4 w-4 sm:h-5 sm:w-5" />
+                        </Link>
                     </Button>
                 </header>
 
                 <div className="p-2 sm:p-4 space-y-3 sm:space-y-6">
+                    <script
+                        type="application/ld+json"
+                        // eslint-disable-next-line react/no-danger
+                        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+                    />
                     {/* Story Details Card */}
                     <div className="space-y-2 sm:space-y-4">
                         <div className="flex items-center gap-1 sm:gap-2 flex-wrap">
@@ -316,33 +224,11 @@ export default function StoryPage() {
                                 </div>
                             </Link>
 
-                            <div className="flex gap-1 sm:gap-2 flex-shrink-0">
-                                <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    className={cn(
-                                        "rounded-full h-7 w-7 sm:h-9 sm:w-9 transition-colors",
-                                        liked ? "text-red-500 bg-red-500/10" : "text-muted-foreground hover:text-red-500 hover:bg-red-500/10"
-                                    )}
-                                    onClick={handleLike}
-                                >
-                                    <Heart className={cn("h-4 w-4 sm:h-5 sm:w-5", liked && "fill-current")} />
-                                </Button>
-                                <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    className={cn(
-                                        "rounded-full h-7 w-7 sm:h-9 sm:w-9 transition-colors",
-                                        bookmarked ? "text-amber-500 bg-amber-500/10" : "text-muted-foreground hover:text-amber-500 hover:bg-amber-500/10"
-                                    )}
-                                    onClick={handleBookmark}
-                                >
-                                    <Bookmark className={cn("h-4 w-4 sm:h-5 sm:w-5", bookmarked && "fill-current")} />
-                                </Button>
-                                <Button variant="ghost" size="icon" className="rounded-full h-7 w-7 sm:h-9 sm:w-9 text-muted-foreground hover:text-primary hover:bg-primary/10" onClick={handleShare}>
-                                    <Share2 className="h-4 w-4 sm:h-5 sm:w-5" />
-                                </Button>
-                            </div>
+                            <StoryActionsClient
+                                storyId={story._id}
+                                title={story.title}
+                                initialLikeCount={story.stats?.totalLikes || 0}
+                            />
                         </div>
 
                         <div className="flex gap-4 sm:gap-6 text-xs sm:text-[14px]">
@@ -382,36 +268,65 @@ export default function StoryPage() {
                         <div className="space-y-4 sm:space-y-6">
                             {Object.entries(groupedChapters).map(([mainChapterNum, groupChapters]) => {
                                 const hasSubChapters = groupChapters.length > 1 || groupChapters[0].chapterNumber.includes('.');
-                                const isCollapsed = collapsedGroups.has(mainChapterNum);
 
                                 return (
                                     <div key={mainChapterNum} className="space-y-2 sm:space-y-3">
                                         {hasSubChapters && (
-                                            <button
-                                                onClick={() => toggleGroup(mainChapterNum)}
-                                                className="w-full flex items-center justify-between p-3 sm:p-4 rounded-xl border border-border bg-card/50 hover:bg-card transition-all group"
-                                            >
-                                                <div className="flex items-center gap-2 sm:gap-3">
-                                                    <div className={cn(
-                                                        "h-6 w-6 sm:h-7 sm:w-7 rounded-full border-2 border-primary/30 flex items-center justify-center transition-transform",
-                                                        !isCollapsed && "rotate-90"
-                                                    )}>
-                                                        <ChevronRight className="h-3 w-3 sm:h-4 sm:w-4 text-primary" />
+                                            <details open className="group">
+                                                <summary className="list-none w-full flex items-center justify-between p-3 sm:p-4 rounded-xl border border-border bg-card/50 hover:bg-card transition-all cursor-pointer">
+                                                    <div className="flex items-center gap-2 sm:gap-3">
+                                                        <div className="h-6 w-6 sm:h-7 sm:w-7 rounded-full border-2 border-primary/30 flex items-center justify-center transition-transform group-open:rotate-90">
+                                                            <ChevronRight className="h-3 w-3 sm:h-4 sm:w-4 text-primary" />
+                                                        </div>
+                                                        <h3 className="text-sm sm:text-base font-black text-foreground">
+                                                            Chapter {mainChapterNum}
+                                                        </h3>
+                                                        <span className="text-[10px] sm:text-xs text-muted-foreground">
+                                                            ({groupChapters.length} {groupChapters.length === 1 ? 'path' : 'paths'})
+                                                        </span>
                                                     </div>
-                                                    <h3 className="text-sm sm:text-base font-black text-foreground">
-                                                        Chapter {mainChapterNum}
-                                                    </h3>
-                                                    <span className="text-[10px] sm:text-xs text-muted-foreground">
-                                                        ({groupChapters.length} {groupChapters.length === 1 ? 'path' : 'paths'})
-                                                    </span>
+                                                </summary>
+                                                <div className="space-y-2 sm:space-y-3 pt-2 sm:pt-3">
+                                                    {groupChapters.map((chapter) => (
+                                                        <Link key={chapter._id} href={`/stories/${story.slug || story._id}/chapters/${chapter.slug || chapter._id}`}>
+                                                            <div className="group relative rounded-xl sm:rounded-2xl border border-border bg-card/30 hover:bg-card/50 transition-all duration-300 p-3 sm:p-5">
+                                                                <div className="flex items-center justify-between gap-2 sm:gap-4">
+                                                                    <div className="space-y-1 sm:space-y-2 flex-1 min-w-0">
+                                                                        <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                                                                            <span className={cn(
+                                                                                "px-1.5 sm:px-2 py-0.5 rounded text-[9px] sm:text-[10px] font-black uppercase tracking-widest border flex-shrink-0",
+                                                                                chapter.branchType === 'canonical'
+                                                                                    ? "bg-foreground text-background border-foreground"
+                                                                                    : "bg-primary/10 text-primary border-primary/20"
+                                                                            )}>
+                                                                                Ch. {chapter.chapterNumber}
+                                                                            </span>
+                                                                            <span className="text-[9px] sm:text-[11px] text-muted-foreground font-bold hidden sm:inline">
+                                                                                {new Date(chapter.createdAt).toLocaleDateString()}
+                                                                            </span>
+                                                                        </div>
+                                                                        <h3 className="text-sm sm:text-lg font-black text-foreground group-hover:text-primary transition-colors line-clamp-2">
+                                                                            {chapter.title}
+                                                                        </h3>
+                                                                        <div className="flex items-center gap-1 sm:gap-1.5">
+                                                                            <span className="text-[10px] sm:text-xs text-muted-foreground">Contribution by</span>
+                                                                            <span className="text-[10px] sm:text-xs text-foreground font-bold truncate">{chapter.author.displayName}</span>
+                                                                        </div>
+                                                                    </div>
+                                                                    <div className="h-6 w-6 sm:h-8 sm:w-8 rounded-full border border-border flex items-center justify-center text-muted-foreground group-hover:border-primary group-hover:text-primary transition-all flex-shrink-0">
+                                                                        <ChevronRight className="h-3 w-3 sm:h-4 sm:w-4" />
+                                                                    </div>
+                                                                </div>
+                                                            </div>
+                                                        </Link>
+                                                    ))}
                                                 </div>
-                                            </button>
+                                            </details>
                                         )}
-
-                                        {!isCollapsed && (
+                                        {!hasSubChapters && (
                                             <div className="space-y-2 sm:space-y-3">
                                                 {groupChapters.map((chapter) => (
-                                                    <Link key={chapter._id} href={`/stories/${storySlug}/chapters/${chapter.slug || chapter._id}`}>
+                                                    <Link key={chapter._id} href={`/stories/${story.slug || story._id}/chapters/${chapter.slug || chapter._id}`}>
                                                         <div className="group relative rounded-xl sm:rounded-2xl border border-border bg-card/30 hover:bg-card/50 transition-all duration-300 p-3 sm:p-5">
                                                             <div className="flex items-center justify-between gap-2 sm:gap-4">
                                                                 <div className="space-y-1 sm:space-y-2 flex-1 min-w-0">
