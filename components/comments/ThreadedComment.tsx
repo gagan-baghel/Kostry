@@ -202,14 +202,6 @@ export const ThreadedComment = React.memo(function ThreadedComment({
                                     </button>
                                 )}
 
-                                <button className="text-muted-foreground hover:text-foreground font-medium">
-                                    Award
-                                </button>
-
-                                <button className="text-muted-foreground hover:text-foreground font-medium">
-                                    Share
-                                </button>
-
                                 <DropdownMenu>
                                     <DropdownMenuTrigger asChild>
                                         <button className="text-muted-foreground hover:text-foreground" aria-label="More options">

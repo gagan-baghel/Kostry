@@ -10,19 +10,14 @@ export function StoryCardSkeleton({ count = 1 }: StoryCardSkeletonProps) {
             {Array.from({ length: count }).map((_, index) => (
                 <div
                     key={index}
-                    className="flex gap-3 sm:gap-4 p-3 sm:p-4 border-b border-border min-h-[180px] sm:min-h-[200px]"
+                    className="flex px-4 sm:px-5 py-3.5 sm:py-4 border-b border-border/60 min-h-[160px] sm:min-h-[180px]"
                 >
-                    {/* Avatar */}
-                    <div className="shrink-0">
-                        <Skeleton className="h-9 w-9 sm:h-10 sm:w-10 rounded-full bg-muted" />
-                    </div>
-
                     <div className="flex-1 space-y-2 sm:space-y-2.5 min-w-0">
                         {/* Author Info */}
                         <div className="flex items-center gap-1.5">
                             <Skeleton className="h-4 w-24 sm:w-28 bg-muted" />
-                            <Skeleton className="h-4 w-20 sm:w-24 bg-muted" />
-                            <Skeleton className="h-4 w-8 bg-muted" />
+                            <Skeleton className="h-4 w-10 bg-muted" />
+                            <Skeleton className="h-4 w-14 bg-muted" />
                         </div>
 
                         {/* Title - 2 lines */}
@@ -38,30 +33,23 @@ export function StoryCardSkeleton({ count = 1 }: StoryCardSkeletonProps) {
                             <Skeleton className="h-4 w-2/3 bg-muted" />
                         </div>
 
-                        {/* Genre Badge & Tags */}
-                        <div className="flex gap-1.5 sm:gap-2 pt-1">
-                            <Skeleton className="h-5 w-16 sm:w-20 rounded-full bg-muted" />
-                            <Skeleton className="h-5 w-12 sm:w-16 rounded-full bg-muted" />
-                            <Skeleton className="h-5 w-14 sm:w-18 rounded-full bg-muted" />
-                        </div>
-
                         {/* Action Icons Row */}
                         <div className="flex items-center gap-8 sm:gap-12 pt-1 sm:pt-2">
                             <div className="flex items-center gap-1.5 sm:gap-2">
-                                <Skeleton className="h-8 w-8 sm:h-9 sm:w-9 rounded-full bg-muted" />
+                                <Skeleton className="h-6 w-6 sm:h-7 sm:w-7 rounded-full bg-muted" />
                                 <Skeleton className="h-4 w-6 bg-muted" />
                             </div>
                             <div className="flex items-center gap-1.5 sm:gap-2">
-                                <Skeleton className="h-8 w-8 sm:h-9 sm:w-9 rounded-full bg-muted" />
+                                <Skeleton className="h-6 w-6 sm:h-7 sm:w-7 rounded-full bg-muted" />
                                 <Skeleton className="h-4 w-6 bg-muted" />
                             </div>
                             <div className="flex items-center gap-1.5 sm:gap-2">
-                                <Skeleton className="h-8 w-8 sm:h-9 sm:w-9 rounded-full bg-muted" />
+                                <Skeleton className="h-6 w-6 sm:h-7 sm:w-7 rounded-full bg-muted" />
                                 <Skeleton className="h-4 w-6 bg-muted" />
                             </div>
-                            <div className="flex items-center gap-0">
-                                <Skeleton className="h-8 w-8 sm:h-9 sm:w-9 rounded-full bg-muted" />
-                                <Skeleton className="h-8 w-8 sm:h-9 sm:w-9 rounded-full bg-muted" />
+                            <div className="flex items-center gap-2">
+                                <Skeleton className="h-6 w-6 sm:h-7 sm:w-7 rounded-full bg-muted" />
+                                <Skeleton className="h-6 w-6 sm:h-7 sm:w-7 rounded-full bg-muted" />
                             </div>
                         </div>
                     </div>

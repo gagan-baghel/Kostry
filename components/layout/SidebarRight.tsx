@@ -120,8 +120,6 @@ export const SidebarRight = React.memo(function SidebarRight() {
                     <Link href="/terms" className="hover:underline">Terms of Service</Link>
                     <Link href="/privacy" className="hover:underline">Privacy Policy</Link>
                     <Link href="/cookies" className="hover:underline">Cookie Policy</Link>
-                    <Link href="/accessibility" className="hover:underline">Accessibility</Link>
-                    <Link href="/ads" className="hover:underline">Ads info</Link>
                     <span>© 2026 Kostry Corp.</span>
                 </div>
             </div>

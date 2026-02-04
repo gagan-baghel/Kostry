@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { useParams, useSearchParams, useRouter } from 'next/navigation';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { Button } from '@/components/ui/button';
-import { StoryDetailSkeleton } from '@/components/skeletons/StoryDetailSkeleton';
+import { UniverseSkeleton } from '@/components/skeletons/UniverseSkeleton';
 import { GitBranch, ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
@@ -148,7 +148,7 @@ export default function StoryUniversePage() {
     if (loading) {
         return (
             <MainLayout>
-                <StoryDetailSkeleton />
+                <UniverseSkeleton />
             </MainLayout>
         );
     }
