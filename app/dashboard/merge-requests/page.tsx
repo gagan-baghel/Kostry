@@ -53,6 +53,7 @@ export default function MergeRequestDashboard() {
     const [loading, setLoading] = useState(true);
     const [activeTab, setActiveTab] = useState('pending');
     const [processingId, setProcessingId] = useState<string | null>(null);
+    const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
 
     useEffect(() => {
         if (user) {
@@ -127,6 +128,18 @@ export default function MergeRequestDashboard() {
         }
     };
 
+    const toggleExpanded = (requestId: string) => {
+        setExpandedIds(prev => {
+            const next = new Set(prev);
+            if (next.has(requestId)) {
+                next.delete(requestId);
+            } else {
+                next.add(requestId);
+            }
+            return next;
+        });
+    };
+
     if (!user) {
         return (
             <MainLayout>
@@ -197,7 +210,9 @@ export default function MergeRequestDashboard() {
                                 ) : (
                                     requests
                                         .filter(r => r.status === activeTab)
-                                        .map((request) => (
+                                        .map((request) => {
+                                            const isExpanded = expandedIds.has(request._id);
+                                            return (
                                             <div
                                                 key={request._id}
                                                 className="group relative rounded-2xl border border-border bg-card/30 hover:bg-card/50 transition-all duration-300 p-6 space-y-6"
@@ -243,6 +258,14 @@ export default function MergeRequestDashboard() {
                                                                 <div className="text-xs text-primary font-bold">Chapter {request.parentChapter?.chapterNumber || '?'}</div>
                                                                 <div className="text-[15px] text-foreground font-bold">{request.parentChapter?.title || 'Unknown Chapter'}</div>
                                                             </div>
+                                                            {request.parentChapter?._id && (
+                                                                <Link
+                                                                    href={`/stories/${request.story._id}/chapters/${request.parentChapter.slug || request.parentChapter._id}`}
+                                                                    className="inline-flex text-xs font-bold text-primary hover:text-primary/80"
+                                                                >
+                                                                    Open chapter
+                                                                </Link>
+                                                            )}
                                                         </div>
 
                                                         <div className="p-4 rounded-xl border border-border bg-background/50 space-y-2">
@@ -254,12 +277,32 @@ export default function MergeRequestDashboard() {
                                                                 <div className="text-xs text-primary font-bold">Chapter {request.proposedChapter?.chapterNumber || '?'}</div>
                                                                 <div className="text-[15px] text-foreground font-bold">{request.proposedChapter?.title || 'Untitled'}</div>
                                                             </div>
+                                                            {request.proposedChapter?._id && (
+                                                                <Link
+                                                                    href={`/stories/${request.story._id}/chapters/${request.proposedChapter.slug || request.proposedChapter._id}`}
+                                                                    className="inline-flex text-xs font-bold text-primary hover:text-primary/80"
+                                                                >
+                                                                    Open proposed
+                                                                </Link>
+                                                            )}
                                                         </div>
                                                     </div>
 
-                                                    <div className="p-4 rounded-xl border border-border bg-card/20 italic text-[14px] text-muted-foreground/80 line-clamp-3 leading-relaxed">
+                                                    <div className={cn(
+                                                        "p-4 rounded-xl border border-border bg-card/20 italic text-[14px] text-muted-foreground/80 leading-relaxed",
+                                                        isExpanded ? "" : "line-clamp-3"
+                                                    )}>
                                                         "{request.proposedChapter?.content || 'No content provided'}"
                                                     </div>
+                                                    {request.proposedChapter?.content && request.proposedChapter.content.length > 220 && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => toggleExpanded(request._id)}
+                                                            className="text-xs font-bold text-primary hover:text-primary/80"
+                                                        >
+                                                            {isExpanded ? 'Show less' : 'Read full'}
+                                                        </button>
+                                                    )}
 
                                                     {request.reviewerNotes && (
                                                         <div className="p-4 rounded-xl border border-dashed border-border bg-card/5">
@@ -289,7 +332,8 @@ export default function MergeRequestDashboard() {
                                                     )}
                                                 </div>
                                             </div>
-                                        ))
+                                            );
+                                        })
                                 )}
                             </TabsContent>
                         </div>

@@ -62,16 +62,16 @@ export async function GET(request: NextRequest) {
         }
 
         const mergeRequests = await MergeRequest.find(query)
-            .populate('chapter')
-            .populate('targetParent', 'branchId title chapterNumber')
-            .populate('submitter', 'username displayName avatar')
             .populate({
                 path: 'chapter',
+                select: 'title slug story content chapterNumber author',
                 populate: {
                     path: 'author',
                     select: 'username displayName avatar',
                 },
             })
+            .populate('targetParent', 'branchId title chapterNumber slug')
+            .populate('submitter', 'username displayName avatar')
             .populate('story', 'title _id') // Ensure story title is populated for dashboard
             .sort({ createdAt: -1 })
             .lean();
