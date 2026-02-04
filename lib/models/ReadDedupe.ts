@@ -3,7 +3,7 @@ import mongoose, { Schema } from 'mongoose';
 const ReadDedupeSchema = new Schema(
     {
         key: { type: String, required: true, unique: true, index: true },
-        expiresAt: { type: Date, required: true, index: true },
+        expiresAt: { type: Date, required: true },
     },
     { timestamps: true }
 );

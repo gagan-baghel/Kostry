@@ -316,10 +316,11 @@ export function ChapterSidebar({
                         </Button>
                     ) : (
                         <Button
+                            asChild
                             variant="outline"
                             className="w-full border-border/60 text-muted-foreground hover:text-foreground hover:bg-card text-xs"
                         >
-                            Login to Contribute
+                            <NextLink href="/login">Login to Contribute</NextLink>
                         </Button>
                     )}
                 </div>
