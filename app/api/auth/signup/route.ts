@@ -7,9 +7,23 @@ import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import User from '@/lib/models/User';
 import { hashPassword, generateToken, getJwtCookieMaxAgeSeconds } from '@/lib/auth';
+import { checkRateLimit } from '@/lib/rate-limit';
 
 export async function POST(request: NextRequest) {
     try {
+        const rate = checkRateLimit(request, {
+            key: 'auth:signup',
+            limit: 5,
+            windowMs: 60_000,
+        });
+        if (!rate.allowed) {
+            const retryAfter = Math.max(1, Math.ceil((rate.resetAt - Date.now()) / 1000));
+            return NextResponse.json(
+                { error: 'Too many signup attempts. Please try again later.' },
+                { status: 429, headers: { 'Retry-After': String(retryAfter) } }
+            );
+        }
+
         await connectDB();
 
         const body = await request.json();

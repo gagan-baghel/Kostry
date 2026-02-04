@@ -57,6 +57,7 @@ export interface StoryCardData {
 export interface StoryCardProps {
     story: StoryCardData;
     compact?: boolean;
+    variant?: 'feed' | 'profile' | 'bookmarks';
 }
 
 /** Story list item (minimal data for listings) */

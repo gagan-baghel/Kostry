@@ -13,9 +13,10 @@ interface StoryListProps {
     genre?: string;
     authorId?: string;
     search?: string;
+    variant?: 'feed' | 'profile' | 'bookmarks';
 }
 
-export function StoryList({ filter = 'trending', genre, authorId, search }: StoryListProps) {
+export function StoryList({ filter = 'trending', genre, authorId, search, variant = 'feed' }: StoryListProps) {
     const { user } = useAuth();
     const [stories, setStories] = useState<Story[]>([]);
     const [loading, setLoading] = useState(true);
@@ -80,7 +81,7 @@ export function StoryList({ filter = 'trending', genre, authorId, search }: Stor
     return (
         <div className="space-y-3">
             {stories.map((story) => (
-                <StoryCard key={story._id} story={story} />
+                <StoryCard key={story._id} story={story} variant={variant} />
             ))}
         </div>
     );

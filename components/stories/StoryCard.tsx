@@ -11,7 +11,7 @@ import type { StoryCardProps } from '@/lib/types';
 
 // PERFORMANCE: Wrap in React.memo to prevent re-renders when props haven't changed
 // This is critical for list performance - prevents all cards from re-rendering when one changes
-const StoryCardComponent = ({ story }: StoryCardProps) => {
+const StoryCardComponent = ({ story, variant = 'feed' }: StoryCardProps) => {
     const router = useRouter();
 
     // Use centralized engagement hook
@@ -46,6 +46,12 @@ const StoryCardComponent = ({ story }: StoryCardProps) => {
     const handleCardClick = useCallback(() => {
         router.push(`/stories/${story.slug || story._id}`);
     }, [router, story.slug, story._id]);
+
+    const showLike = variant === 'profile' || variant === 'bookmarks';
+    const showShare = variant === 'profile' || variant === 'bookmarks';
+    const showBookmark = true;
+    const showBranchCount = true;
+    const showReads = true;
 
     return (
         <div
@@ -128,48 +134,62 @@ const StoryCardComponent = ({ story }: StoryCardProps) => {
 
                     {/* Actions */}
                     <div className="flex items-center justify-between pt-1 text-muted-foreground">
-                        <button
-                            className={cn(
-                                "flex items-center gap-1 text-[10px] transition-colors",
-                                liked ? "text-red-500" : "hover:text-red-500"
+                        <div className="flex items-center gap-4">
+                            {showLike && (
+                                <button
+                                    className={cn(
+                                        "flex items-center gap-1 text-[10px] transition-colors",
+                                        liked ? "text-red-500" : "hover:text-red-500"
+                                    )}
+                                    onClick={handleLike}
+                                    aria-label={liked ? "Unlike story" : "Like story"}
+                                >
+                                    <Heart className={cn("h-3.5 w-3.5", liked && "fill-current")} />
+                                    <span>{likeCount}</span>
+                                </button>
                             )}
-                            onClick={handleLike}
-                            aria-label={liked ? "Unlike story" : "Like story"}
-                        >
-                            <Heart className={cn("h-3.5 w-3.5", liked && "fill-current")} />
-                            <span>{likeCount}</span>
-                        </button>
 
-                        <div className="flex items-center gap-1 text-[10px]">
-                            <Eye className="h-3.5 w-3.5" />
-                            <span>{story.stats.totalReads}</span>
+                            {showReads && (
+                                <div className="flex items-center gap-1 text-[10px]">
+                                    <Eye className="h-3.5 w-3.5" />
+                                    <span>{story.stats.totalReads}</span>
+                                </div>
+                            )}
+
+                            {showBranchCount && (
+                                <div className="flex items-center gap-1 text-[10px]">
+                                    <GitBranch className="h-3.5 w-3.5" />
+                                    <span>{story.stats.totalBranches}</span>
+                                </div>
+                            )}
                         </div>
 
-                        <div className="flex items-center gap-1 text-[10px]">
-                            <GitBranch className="h-3.5 w-3.5" />
-                            <span>{story.stats.totalBranches}</span>
-                        </div>
-
-                        <button
-                            className={cn(
-                                "p-1 rounded-full transition-colors",
-                                bookmarked
-                                    ? "text-amber-500 bg-amber-500/10"
-                                    : "hover:bg-primary/10 hover:text-amber-500"
+                        <div className="flex items-center gap-2">
+                            {showBookmark && (
+                                <button
+                                    className={cn(
+                                        "p-1 rounded-full transition-colors",
+                                        bookmarked
+                                            ? "text-amber-500 bg-amber-500/10"
+                                            : "hover:bg-primary/10 hover:text-amber-500"
+                                    )}
+                                    onClick={handleBookmark}
+                                    aria-label={bookmarked ? "Remove bookmark" : "Bookmark story"}
+                                >
+                                    <Bookmark className={cn("h-3.5 w-3.5", bookmarked && "fill-current")} />
+                                </button>
                             )}
-                            onClick={handleBookmark}
-                            aria-label={bookmarked ? "Remove bookmark" : "Bookmark story"}
-                        >
-                            <Bookmark className={cn("h-3.5 w-3.5", bookmarked && "fill-current")} />
-                        </button>
 
-                        <button
-                            className="p-1 rounded-full hover:bg-primary/10 hover:text-primary transition-colors"
-                            onClick={handleShare}
-                            aria-label="Share story"
-                        >
-                            <Share2 className="h-3.5 w-3.5" />
-                        </button>
+                            {showShare && (
+                                <button
+                                    className="p-1 rounded-full hover:bg-primary/10 hover:text-primary transition-colors"
+                                    onClick={handleShare}
+                                    aria-label="Share story"
+                                >
+                                    <Share2 className="h-3.5 w-3.5" />
+                                </button>
+                            )}
+                        </div>
                     </div>
                 </div>
             </div>
