@@ -1,4 +1,6 @@
 import { NextRequest } from 'next/server';
+import connectDB from '@/lib/mongodb';
+import RateLimit from '@/lib/models/RateLimit';
 
 type RateLimitConfig = {
     key: string;
@@ -32,7 +34,7 @@ export function getClientIp(request: NextRequest): string {
     return forwardedFor || request.headers.get('x-real-ip') || request.ip || 'unknown';
 }
 
-export function checkRateLimit(request: NextRequest, config: RateLimitConfig): RateLimitResult {
+function checkRateLimitMemory(request: NextRequest, config: RateLimitConfig): RateLimitResult {
     const store = getStore();
     const ip = getClientIp(request);
     const now = Date.now();
@@ -52,4 +54,50 @@ export function checkRateLimit(request: NextRequest, config: RateLimitConfig): R
     existing.count += 1;
     store.set(key, existing);
     return { allowed: true, remaining: Math.max(0, config.limit - existing.count), resetAt: existing.resetAt };
+}
+
+export async function checkRateLimit(request: NextRequest, config: RateLimitConfig): Promise<RateLimitResult> {
+    if (process.env.RATE_LIMIT_STORE === 'memory') {
+        return checkRateLimitMemory(request, config);
+    }
+
+    await connectDB();
+
+    const ip = getClientIp(request);
+    const now = new Date();
+    const resetAt = new Date(now.getTime() + config.windowMs);
+    const expiresAt = new Date(resetAt.getTime());
+    const key = `${config.key}:${ip}`;
+
+    const resetDoc = await RateLimit.findOneAndUpdate(
+        { key, resetAt: { $lte: now } },
+        { $set: { count: 1, resetAt, expiresAt } },
+        { new: true }
+    );
+
+    if (resetDoc) {
+        return { allowed: true, remaining: config.limit - 1, resetAt: resetAt.getTime() };
+    }
+
+    const incremented = await RateLimit.findOneAndUpdate(
+        { key, resetAt: { $gt: now }, count: { $lt: config.limit } },
+        { $inc: { count: 1 } },
+        { new: true }
+    );
+
+    if (incremented) {
+        return {
+            allowed: true,
+            remaining: Math.max(0, config.limit - incremented.count),
+            resetAt: incremented.resetAt.getTime(),
+        };
+    }
+
+    const existing = await RateLimit.findOne({ key }).lean();
+    if (!existing) {
+        await RateLimit.create({ key, count: 1, resetAt, expiresAt });
+        return { allowed: true, remaining: config.limit - 1, resetAt: resetAt.getTime() };
+    }
+
+    return { allowed: false, remaining: 0, resetAt: existing.resetAt.getTime() };
 }

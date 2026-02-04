@@ -9,9 +9,13 @@ import User from '@/lib/models/User';
 import connectDB from '@/lib/mongodb';
 import bcrypt from 'bcryptjs';
 import { generateToken, getJwtCookieMaxAgeSeconds } from '@/lib/auth';
+import { csrfGuard, generateCsrfToken, setCsrfCookie } from '@/lib/csrf';
 
 export async function PUT(request: NextRequest) {
     try {
+        const csrfError = csrfGuard(request);
+        if (csrfError) return csrfError;
+
         const authenticatedUser = await getAuthUser(request);
 
         if (!authenticatedUser) {
@@ -76,6 +80,7 @@ export async function PUT(request: NextRequest) {
             path: '/',
             maxAge: getJwtCookieMaxAgeSeconds(),
         });
+        setCsrfCookie(response, generateCsrfToken());
 
         return response;
     } catch (error: any) {

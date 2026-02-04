@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useAuth } from '@/lib/contexts/AuthContext';
+import { withCsrf } from '@/lib/utils/csrf';
 import { useReadTracking } from './useReadTracking';
 import type { Chapter } from '@/lib/types';
 
@@ -84,6 +85,7 @@ export function useChapter(storyId: string, chapterId: string) {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
+                    ...withCsrf(),
                 },
                 credentials: 'include',
                 body: JSON.stringify({ chapterId: chapter._id }),
@@ -117,6 +119,7 @@ export function useChapter(storyId: string, chapterId: string) {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
+                    ...withCsrf(),
                 },
                 credentials: 'include',
                 body: JSON.stringify({ chapterId: chapter._id }),

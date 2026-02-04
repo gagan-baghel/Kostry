@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
-import { GitBranch, Calendar, User } from 'lucide-react';
+import { GitBranch, Calendar } from 'lucide-react';
 
 interface Contribution {
     _id: string;

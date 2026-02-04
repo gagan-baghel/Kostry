@@ -14,7 +14,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { CommentForm } from './CommentForm';
 import { cn } from '@/lib/utils';
-import type { Comment, ThreadedCommentProps } from '@/lib/types';
+import type { ThreadedCommentProps } from '@/lib/types';
 
 export const ThreadedComment = React.memo(function ThreadedComment({
     comment,
@@ -74,7 +74,6 @@ export const ThreadedComment = React.memo(function ThreadedComment({
     }, [collapsed]);
 
     // Calculate indentation (12px per level on desktop, 8px on mobile)
-    const indentClass = depth > 0 ? `ml-3 sm:ml-4 md:ml-6` : '';
     const hasReplies = comment.replies && comment.replies.length > 0;
 
     return (

@@ -8,10 +8,11 @@ import connectDB from '@/lib/mongodb';
 import User from '@/lib/models/User';
 import { hashPassword, generateToken, getJwtCookieMaxAgeSeconds } from '@/lib/auth';
 import { checkRateLimit } from '@/lib/rate-limit';
+import { generateCsrfToken, setCsrfCookie } from '@/lib/csrf';
 
 export async function POST(request: NextRequest) {
     try {
-        const rate = checkRateLimit(request, {
+        const rate = await checkRateLimit(request, {
             key: 'auth:signup',
             limit: 5,
             windowMs: 60_000,
@@ -124,6 +125,7 @@ export async function POST(request: NextRequest) {
             path: '/',
             maxAge: getJwtCookieMaxAgeSeconds(),
         });
+        setCsrfCookie(response, generateCsrfToken());
 
         return response;
     } catch (error: any) {

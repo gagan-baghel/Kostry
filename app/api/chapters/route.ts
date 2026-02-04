@@ -11,9 +11,13 @@ import Story from '@/lib/models/Story';
 import MergeRequest from '@/lib/models/MergeRequest';
 import { getAuthUser } from '@/lib/middleware/auth';
 import { getNextCanonicalBranch, getNextFanfictionBranch, promoteLineageToCanonical } from '@/lib/utils/branching';
+import { csrfGuard } from '@/lib/csrf';
 
 export async function POST(request: NextRequest) {
     try {
+        const csrfError = csrfGuard(request);
+        if (csrfError) return csrfError;
+
         await connectDB();
 
         const user = await getAuthUser(request);

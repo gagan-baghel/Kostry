@@ -12,15 +12,9 @@ import { UserListModal } from '@/components/profile/UserListModal';
 import { ProfileHeaderSkeleton } from '@/components/skeletons/ProfileHeaderSkeleton';
 import { cn } from '@/lib/utils';
 import {
-    User,
-    BookOpen,
-    GitBranch,
-    Heart,
     Calendar,
     MapPin,
     Link as LinkIcon,
-    Crown,
-    Sparkles,
     ArrowLeft
 } from 'lucide-react';
 import { useAuth } from '@/lib/contexts/AuthContext';

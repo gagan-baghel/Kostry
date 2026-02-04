@@ -8,6 +8,7 @@ import connectDB from '@/lib/mongodb';
 import Story from '@/lib/models/Story';
 import { getAuthUser } from '@/lib/middleware/auth';
 import { EngagementService } from '@/lib/services/EngagementService';
+import { csrfGuard } from '@/lib/csrf';
 
 export async function GET(request: NextRequest) {
     try {
@@ -227,6 +228,9 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
     try {
+        const csrfError = csrfGuard(request);
+        if (csrfError) return csrfError;
+
         await connectDB();
 
         const user = await getAuthUser(request);

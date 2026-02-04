@@ -5,7 +5,7 @@ import { useParams, useSearchParams, useRouter } from 'next/navigation';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { Button } from '@/components/ui/button';
 import { StoryDetailSkeleton } from '@/components/skeletons/StoryDetailSkeleton';
-import { GitBranch, BookOpen, ArrowLeft, Filter, ChevronDown, ChevronRight } from 'lucide-react';
+import { GitBranch, BookOpen, ArrowLeft, ChevronDown, ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
 

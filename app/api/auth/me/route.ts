@@ -5,6 +5,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthUser } from '@/lib/middleware/auth';
+import { csrfGuard, generateCsrfToken, setCsrfCookie } from '@/lib/csrf';
 import User from '@/lib/models/User';
 import connectDB from '@/lib/mongodb';
 
@@ -19,7 +20,7 @@ export async function GET(request: NextRequest) {
             );
         }
 
-        return NextResponse.json({
+        const response = NextResponse.json({
             user: {
                 _id: user._id,
                 id: user._id.toString(),
@@ -34,6 +35,11 @@ export async function GET(request: NextRequest) {
                 achievements: user.achievements || [],
             },
         });
+        const existingCsrf = request.cookies.get('kostry_csrf')?.value;
+        if (!existingCsrf) {
+            setCsrfCookie(response, generateCsrfToken());
+        }
+        return response;
     } catch (error: any) {
         console.error('Get user error:', error);
         return NextResponse.json(
@@ -46,6 +52,9 @@ export async function GET(request: NextRequest) {
 
 export async function PUT(request: NextRequest) {
     try {
+        const csrfError = csrfGuard(request);
+        if (csrfError) return csrfError;
+
         const user = await getAuthUser(request);
 
         if (!user) {

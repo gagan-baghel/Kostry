@@ -5,11 +5,15 @@ import connectDB from '@/lib/mongodb';
 import User from '@/lib/models/User';
 import Follow from '@/lib/models/Follow';
 import Notification from '@/lib/models/Notification';
+import { csrfGuard } from '@/lib/csrf';
 
 export async function POST(
     request: NextRequest,
     context: { params: Promise<{ username: string }> }
 ) {
+    const csrfError = csrfGuard(request);
+    if (csrfError) return csrfError;
+
     await connectDB();
     const currentUser = await getAuthUser(request);
 

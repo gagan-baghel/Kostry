@@ -8,9 +8,13 @@ import connectDB from '@/lib/mongodb';
 import Like from '@/lib/models/Like';
 import { getAuthUser } from '@/lib/middleware/auth';
 import { EngagementService } from '@/lib/services/EngagementService';
+import { csrfGuard } from '@/lib/csrf';
 
 export async function POST(request: NextRequest) {
     try {
+        const csrfError = csrfGuard(request);
+        if (csrfError) return csrfError;
+
         await connectDB();
 
         const user = await getAuthUser(request);
@@ -121,6 +125,9 @@ export async function POST(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
     try {
+        const csrfError = csrfGuard(request);
+        if (csrfError) return csrfError;
+
         await connectDB();
 
         const user = await getAuthUser(request);

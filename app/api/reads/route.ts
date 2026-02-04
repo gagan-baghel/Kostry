@@ -9,49 +9,17 @@ import Story from '@/lib/models/Story';
 import Chapter from '@/lib/models/Chapter';
 import { EngagementService } from '@/lib/services/EngagementService';
 import { checkRateLimit } from '@/lib/rate-limit';
+import { csrfGuard } from '@/lib/csrf';
+import { shouldTrackRead } from '@/lib/read-dedupe';
 
 const READ_DEDUPE_TTL_MS = 60_000;
-const READ_DEDUPE_MAX_ENTRIES = 5_000;
-
-type ReadDedupeCache = Map<string, number>;
-
-function getReadDedupeCache(): ReadDedupeCache {
-    const globalAny = globalThis as typeof globalThis & { __readDedupeCache?: ReadDedupeCache };
-    if (!globalAny.__readDedupeCache) {
-        globalAny.__readDedupeCache = new Map();
-    }
-    return globalAny.__readDedupeCache;
-}
-
-function shouldTrackRead(key: string): boolean {
-    const cache = getReadDedupeCache();
-    const now = Date.now();
-    const last = cache.get(key);
-
-    if (last && now - last < READ_DEDUPE_TTL_MS) {
-        return false;
-    }
-
-    cache.set(key, now);
-
-    if (cache.size > READ_DEDUPE_MAX_ENTRIES) {
-        const overflow = cache.size - READ_DEDUPE_MAX_ENTRIES;
-        let removed = 0;
-        for (const cacheKey of cache.keys()) {
-            cache.delete(cacheKey);
-            removed += 1;
-            if (removed >= overflow) {
-                break;
-            }
-        }
-    }
-
-    return true;
-}
 
 export async function POST(request: NextRequest) {
     try {
-        const rate = checkRateLimit(request, {
+        const csrfError = csrfGuard(request);
+        if (csrfError) return csrfError;
+
+        const rate = await checkRateLimit(request, {
             key: 'reads:track',
             limit: 120,
             windowMs: 60_000,
@@ -97,7 +65,7 @@ export async function POST(request: NextRequest) {
         const ip = forwardedFor || request.headers.get('x-real-ip') || request.ip || 'unknown';
         const dedupeKey = `${ip}:${targetType}:${targetId}`;
 
-        if (!shouldTrackRead(dedupeKey)) {
+        if (!await shouldTrackRead(dedupeKey, READ_DEDUPE_TTL_MS)) {
             return NextResponse.json({
                 success: true,
                 deduped: true,
@@ -134,7 +102,7 @@ export async function POST(request: NextRequest) {
 
             // Also increment the parent story's read count (deduped per story)
             const storyDedupeKey = `${ip}:story:${chapter.story.toString()}`;
-            if (shouldTrackRead(storyDedupeKey)) {
+            if (await shouldTrackRead(storyDedupeKey, READ_DEDUPE_TTL_MS)) {
                 await EngagementService.incrementStoryReads(chapter.story.toString(), 1);
             }
 

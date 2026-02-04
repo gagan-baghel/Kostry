@@ -56,7 +56,7 @@ export async function authenticate(request: NextRequest) {
 
         // Attach user to request (we'll use this pattern in route handlers)
         return { userId: decoded.userId, user };
-    } catch (error) {
+    } catch {
         return NextResponse.json(
             { error: 'Authentication failed' },
             { status: 401 }

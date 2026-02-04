@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { withCsrf } from '@/lib/utils/csrf';
 
 /**
  * Hook to track read events atomically with session-based deduplication
@@ -47,7 +48,9 @@ export function useReadTracking(
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
+                        ...withCsrf(),
                     },
+                    credentials: 'include',
                     body: JSON.stringify({
                         targetType,
                         targetId,
@@ -59,7 +62,7 @@ export function useReadTracking(
                     sessionStorage.removeItem(trackingKey);
                     hasTracked.current = false;
                 }
-            } catch (error) {
+            } catch {
                 // Silently fail - don't block UI
                 // Remove session marker to allow retry
                 sessionStorage.removeItem(trackingKey);

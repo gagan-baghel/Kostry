@@ -5,12 +5,16 @@ import connectDB from '@/lib/mongodb';
 import MergeRequest from '@/lib/models/MergeRequest';
 import Chapter from '@/lib/models/Chapter';
 import { getAuthUser } from '@/lib/middleware/auth';
+import { csrfGuard } from '@/lib/csrf';
 
 export async function POST(
     request: NextRequest,
     context: { params: Promise<{ id: string }> }
 ) {
     try {
+        const csrfError = csrfGuard(request);
+        if (csrfError) return csrfError;
+
         await connectDB();
         const { id } = await context.params;
 

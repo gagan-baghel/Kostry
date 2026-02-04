@@ -8,9 +8,13 @@ import connectDB from '@/lib/mongodb';
 import Bookmark from '@/lib/models/Bookmark';
 import { getAuthUser } from '@/lib/middleware/auth';
 import { EngagementService } from '@/lib/services/EngagementService';
+import { csrfGuard } from '@/lib/csrf';
 
 export async function POST(request: NextRequest) {
     try {
+        const csrfError = csrfGuard(request);
+        if (csrfError) return csrfError;
+
         await connectDB();
 
         const user = await getAuthUser(request);
@@ -69,7 +73,7 @@ export async function POST(request: NextRequest) {
         }
 
         // Create bookmark
-        const newBookmark = await Bookmark.create({
+        const _bookmark = await Bookmark.create({
             user: user._id,
             targetType,
             target: targetId,
@@ -92,6 +96,9 @@ export async function POST(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
     try {
+        const csrfError = csrfGuard(request);
+        if (csrfError) return csrfError;
+
         await connectDB();
 
         const user = await getAuthUser(request);
