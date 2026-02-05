@@ -47,11 +47,14 @@ export async function authenticate(request: NextRequest) {
             );
         }
 
-        if (user.passwordChangedAt && decoded.iat && decoded.iat * 1000 < user.passwordChangedAt.getTime()) {
-            return NextResponse.json(
-                { error: 'Invalid or expired token' },
-                { status: 401 }
-            );
+        if (user.passwordChangedAt && decoded.iat) {
+            const passwordChangedAtSeconds = Math.floor(user.passwordChangedAt.getTime() / 1000);
+            if (decoded.iat < passwordChangedAtSeconds) {
+                return NextResponse.json(
+                    { error: 'Invalid or expired token' },
+                    { status: 401 }
+                );
+            }
         }
 
         // Attach user to request (we'll use this pattern in route handlers)
@@ -89,8 +92,11 @@ export async function getAuthUser(request: NextRequest) {
     let user = userCache.get(cacheKey);
 
     if (user) {
-        if (user.passwordChangedAt && decoded.iat && decoded.iat * 1000 < new Date(user.passwordChangedAt).getTime()) {
-            return null;
+        if (user.passwordChangedAt && decoded.iat) {
+            const passwordChangedAtSeconds = Math.floor(new Date(user.passwordChangedAt).getTime() / 1000);
+            if (decoded.iat < passwordChangedAtSeconds) {
+                return null;
+            }
         }
         return user;
     }
@@ -100,8 +106,11 @@ export async function getAuthUser(request: NextRequest) {
     user = await User.findById(decoded.userId).select('-password').lean();
 
     if (user) {
-        if (user.passwordChangedAt && decoded.iat && decoded.iat * 1000 < new Date(user.passwordChangedAt).getTime()) {
-            return null;
+        if (user.passwordChangedAt && decoded.iat) {
+            const passwordChangedAtSeconds = Math.floor(new Date(user.passwordChangedAt).getTime() / 1000);
+            if (decoded.iat < passwordChangedAtSeconds) {
+                return null;
+            }
         }
         // Cache for 60 seconds
         userCache.set(cacheKey, user, 60000);
