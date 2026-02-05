@@ -102,9 +102,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             throw new Error(error.error || 'Signup failed');
         }
 
-        const data = await response.json();
-        setUser(data.user);
-    }, []);
+        await response.json();
+
+        try {
+            await login(email, password);
+        } catch (error) {
+            setUser(null);
+            throw new Error('Account created, but automatic login failed. Please log in.');
+        }
+    }, [login]);
 
     // PERFORMANCE: Memoize logout to prevent recreation on every render
     const logout = useCallback(() => {
