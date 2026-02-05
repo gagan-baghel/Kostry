@@ -12,6 +12,7 @@ import MergeRequest from '@/lib/models/MergeRequest';
 import { getAuthUser } from '@/lib/middleware/auth';
 import { getNextCanonicalBranch, getNextFanfictionBranch, promoteLineageToCanonical } from '@/lib/utils/branching';
 import { csrfGuard } from '@/lib/csrf';
+import { handleApiError } from '@/lib/api/handle-api-error';
 
 function escapeRegExp(value: string) {
     return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -533,13 +534,6 @@ export async function POST(request: NextRequest) {
         );
     } catch (error: any) {
         console.error('Create chapter error:', error);
-        return NextResponse.json(
-            {
-                error: 'Failed to create chapter',
-                details: error.message,
-                stack: error.stack
-            },
-            { status: 500 }
-        );
+        return handleApiError(error, 'Failed to create chapter');
     }
 }

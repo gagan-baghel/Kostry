@@ -9,6 +9,7 @@ import Like from '@/lib/models/Like';
 import { getAuthUser } from '@/lib/middleware/auth';
 import { EngagementService } from '@/lib/services/EngagementService';
 import { csrfGuard } from '@/lib/csrf';
+import { handleApiError } from '@/lib/api/handle-api-error';
 
 export async function POST(request: NextRequest) {
     try {
@@ -116,10 +117,7 @@ export async function POST(request: NextRequest) {
         });
     } catch (error: any) {
         console.error('Like error:', error);
-        return NextResponse.json(
-            { error: 'Failed to like content' },
-            { status: 500 }
-        );
+        return handleApiError(error, 'Failed to like content');
     }
 }
 
@@ -198,9 +196,6 @@ export async function DELETE(request: NextRequest) {
         });
     } catch (error: any) {
         console.error('Unlike error:', error);
-        return NextResponse.json(
-            { error: 'Failed to unlike content' },
-            { status: 500 }
-        );
+        return handleApiError(error, 'Failed to unlike content');
     }
 }

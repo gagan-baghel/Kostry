@@ -10,13 +10,14 @@ import type { StoryCardProps } from '@/lib/types';
 
 // PERFORMANCE: Wrap in React.memo to prevent re-renders when props haven't changed
 // This is critical for list performance - prevents all cards from re-rendering when one changes
-const StoryCardComponent = ({ story, variant = 'feed' }: StoryCardProps) => {
+const StoryCardComponent = ({ story, variant = 'feed', subtitle }: StoryCardProps) => {
     const router = useRouter();
 
     // Use centralized engagement hook
     // PERFORMANCE: /api/stories provides batched engagement data (isLiked, isBookmarked)
     // for all stories in a single request. We pass this data as initial values, and the
     // hook will automatically skip fetching since both values are defined.
+    const targetType = story.type === 'chapter' ? 'chapter' : 'story';
     const {
         liked,
         bookmarked,
@@ -25,7 +26,7 @@ const StoryCardComponent = ({ story, variant = 'feed' }: StoryCardProps) => {
         handleBookmark,
         handleShare,
     } = useEngagement({
-        targetType: 'story',
+        targetType,
         targetId: story._id,
         initialLikeCount: story.stats?.totalLikes ?? 0,
         initialLiked: story.isLiked ?? false,
@@ -33,12 +34,12 @@ const StoryCardComponent = ({ story, variant = 'feed' }: StoryCardProps) => {
     });
 
     // PERFORMANCE: Memoize timeAgo computation to avoid recalculating on every render
-    const timeAgoText = useMemo(() => {
-        const seconds = Math.floor((new Date().getTime() - new Date(story.createdAt).getTime()) / 1000);
-        if (seconds < 60) return 'just now';
-        if (seconds < 3600) return `${Math.floor(seconds / 60)}m`;
-        if (seconds < 86400) return `${Math.floor(seconds / 3600)}h`;
-        return `${Math.floor(seconds / 86400)}d`;
+    const dateLabel = useMemo(() => {
+        return new Date(story.createdAt).toLocaleDateString('en-US', {
+            month: 'short',
+            day: 'numeric',
+            year: 'numeric'
+        });
     }, [story.createdAt]);
 
     // PERFORMANCE: Memoize handleCardClick to prevent recreation on every render
@@ -60,19 +61,36 @@ const StoryCardComponent = ({ story, variant = 'feed' }: StoryCardProps) => {
             )}
             onClick={handleCardClick}
         >
-            <div className="flex">
-                <div className="flex-1 min-w-0 space-y-1">
+            <div className="flex gap-2.5 sm:gap-3">
+                {/* Avatar */}
+                <div className="shrink-0 pt-0.5">
+                    <div className={cn(
+                        "h-8 w-8 sm:h-9 sm:w-9 rounded-full border flex items-center justify-center",
+                        story.type === 'chapter'
+                            ? "bg-purple-500/10 border-purple-500/20"
+                            : "bg-primary/10 border-primary/20"
+                    )}>
+                        <span className={cn(
+                            "font-bold text-[11px] sm:text-xs",
+                            story.type === 'chapter' ? "text-purple-500" : "text-primary"
+                        )}>
+                            {story.author?.displayName?.charAt(0) || 'U'}
+                        </span>
+                    </div>
+                </div>
+
+            <div className="flex-1 min-w-0 space-y-1">
                     {/* Title + Meta Row */}
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                            <div className="flex items-center gap-2 min-w-0">
-                                <h3 className="text-[15px] sm:text-[16px] font-semibold text-foreground leading-snug group-hover:text-primary/90 transition-colors truncate">
-                                    {story.title}
-                                </h3>
-                                <span className="text-[11px] sm:text-[12px] text-muted-foreground shrink-0">
-                                    · {timeAgoText}
-                                </span>
-                            </div>
+                            <h3 className="text-[15px] sm:text-[16px] font-semibold text-foreground leading-snug group-hover:text-primary/90 transition-colors truncate">
+                                {story.title}
+                            </h3>
+                            {subtitle && (
+                                <div className="text-[11px] sm:text-[12px] text-muted-foreground truncate">
+                                    {subtitle}
+                                </div>
+                            )}
                             <Link
                                 href={`/profile/${story.author?.username || ''}`}
                                 className="text-[11px] sm:text-[12px] text-muted-foreground hover:underline truncate"
@@ -80,6 +98,9 @@ const StoryCardComponent = ({ story, variant = 'feed' }: StoryCardProps) => {
                             >
                                 @{story.author?.username || 'unknown'}
                             </Link>
+                        </div>
+                        <div className="text-[11px] sm:text-[12px] text-muted-foreground shrink-0">
+                            {dateLabel}
                         </div>
                     </div>
 

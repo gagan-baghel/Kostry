@@ -6,6 +6,7 @@ import User from '@/lib/models/User';
 import Follow from '@/lib/models/Follow';
 import Notification from '@/lib/models/Notification';
 import { csrfGuard } from '@/lib/csrf';
+import { handleApiError } from '@/lib/api/handle-api-error';
 
 export async function POST(
     request: NextRequest,
@@ -117,11 +118,7 @@ export async function POST(
         // If not, it's a real 500.
         // check if response is set? 
         // Note: withTransaction generally throws if it fails all retries.
-
-        return NextResponse.json(
-            { error: 'Failed to update follow status' },
-            { status: 500 }
-        );
+        return handleApiError(error as any, 'Failed to update follow status');
     } finally {
         session.endSession();
     }

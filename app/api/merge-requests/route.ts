@@ -25,6 +25,7 @@ export async function GET(request: NextRequest) {
         const { searchParams } = new URL(request.url);
         const storyId = searchParams.get('storyId');
         const status = searchParams.get('status');
+        const includeCounts = searchParams.get('includeCounts') === '1';
         const submitter = searchParams.get('submitter');
 
 
@@ -99,7 +100,21 @@ export async function GET(request: NextRequest) {
             return submitterId === userId || storyAuthorId === userId;
         });
 
-        return NextResponse.json({ mergeRequests: filteredRequests }, {
+        let counts: Record<string, number> | undefined;
+        if (includeCounts) {
+            const countsQuery = { ...query };
+            delete (countsQuery as any).status;
+            const grouped = await MergeRequest.aggregate([
+                { $match: countsQuery },
+                { $group: { _id: '$status', count: { $sum: 1 } } },
+            ]);
+            counts = grouped.reduce<Record<string, number>>((acc, item: any) => {
+                acc[item._id] = item.count;
+                return acc;
+            }, {});
+        }
+
+        return NextResponse.json({ mergeRequests: filteredRequests, counts }, {
             headers: {
                 'Cache-Control': 'private, no-store',
                 'Vary': 'Cookie',

@@ -20,7 +20,7 @@
   --logo-secondary: #FFFFFF;
   --logo-text: var(--brand-foreground);
 
-  /* X/Reddit-inspired minimal color scheme */
+
   --background: var(--brand-background);
   --foreground: var(--brand-foreground);
   --card: var(--brand-surface);

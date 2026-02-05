@@ -10,6 +10,7 @@ import { getAuthUser } from '@/lib/middleware/auth';
 import { EngagementService } from '@/lib/services/EngagementService';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { csrfGuard } from '@/lib/csrf';
+import { handleApiError } from '@/lib/api/handle-api-error';
 
 // Get comments for a target
 export async function GET(request: NextRequest) {
@@ -151,9 +152,6 @@ export async function POST(request: NextRequest) {
         );
     } catch (error: any) {
         console.error('Create comment error:', error);
-        return NextResponse.json(
-            { error: 'Failed to create comment' },
-            { status: 500 }
-        );
+        return handleApiError(error, 'Failed to create comment');
     }
 }

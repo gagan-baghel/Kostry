@@ -6,6 +6,7 @@ import Story from '@/lib/models/Story';
 import { getAuthUser } from '@/lib/middleware/auth';
 import { csrfGuard } from '@/lib/csrf';
 import { getNextCanonicalBranch, promoteLineageToCanonical } from '@/lib/utils/branching';
+import { handleApiError } from '@/lib/api/handle-api-error';
 
 export async function POST(
     request: NextRequest,
@@ -117,9 +118,6 @@ export async function POST(
         return NextResponse.json({ success: true });
     } catch (error: any) {
         console.error('Promote to canon error:', error);
-        return NextResponse.json(
-            { error: 'Failed to promote chapter' },
-            { status: 500 }
-        );
+        return handleApiError(error, 'Failed to promote chapter');
     }
 }

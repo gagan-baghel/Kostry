@@ -47,7 +47,6 @@ export function ChapterContent({
                     </Button>
                 </Link>
 
-                {/* Mobile: Reddit-style compact header */}
                 <div className="block sm:hidden mb-2">
                     <div className="flex items-center gap-2 mb-2">
                         <Avatar className="h-7 w-7 border border-white/10 flex-shrink-0">
@@ -105,7 +104,7 @@ export function ChapterContent({
                     </div>
                 </div>
 
-                {/* Title - larger on mobile like Reddit */}
+
                 <h1 className="text-[20px] leading-snug sm:text-2xl md:text-3xl lg:text-4xl font-sans font-semibold text-white mb-3 sm:mb-6">
                     {chapter.title}
                 </h1>

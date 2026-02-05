@@ -21,10 +21,35 @@ export async function GET(request: NextRequest) {
             );
         }
 
-        const notifications = await Notification.find({ user: user._id })
+        const { searchParams } = new URL(request.url);
+        const limit = Math.min(parseInt(searchParams.get('limit') || '20', 10), 50);
+        const cursor = searchParams.get('cursor');
+
+        const query: any = { user: user._id };
+        const parseCursor = (raw: string | null) => {
+            if (!raw) return null;
+            try {
+                const decoded = Buffer.from(raw, 'base64url').toString('utf8');
+                return JSON.parse(decoded) as { createdAt: string; _id: string };
+            } catch {
+                return null;
+            }
+        };
+
+        const cursorData = parseCursor(cursor);
+        if (cursorData?.createdAt) {
+            const cursorDate = new Date(cursorData.createdAt);
+            query.$or = [
+                { createdAt: { $lt: cursorDate } },
+                { createdAt: cursorDate, _id: { $lt: cursorData._id } },
+            ];
+        }
+
+        const notifications = await Notification.find(query)
             .populate('metadata.promotedBy', 'username displayName avatar')
             .populate('metadata.fromUserId', 'username displayName avatar')
-            .sort({ createdAt: -1 })
+            .sort({ createdAt: -1, _id: -1 })
+            .limit(limit)
             .lean();
 
         const fromUserIds = notifications
@@ -61,8 +86,16 @@ export async function GET(request: NextRequest) {
             };
         });
 
+        const nextCursor = notifications.length > 0
+            ? Buffer.from(JSON.stringify({
+                createdAt: (notifications[notifications.length - 1] as any).createdAt?.toISOString?.() || (notifications[notifications.length - 1] as any).createdAt,
+                _id: (notifications[notifications.length - 1] as any)._id.toString()
+            })).toString('base64url')
+            : null;
+
         return NextResponse.json({
-            notifications: mappedNotifications
+            notifications: mappedNotifications,
+            pagination: { nextCursor }
         }, {
             headers: {
                 'Cache-Control': 'private, no-store',

@@ -11,6 +11,7 @@ import { EngagementService } from '@/lib/services/EngagementService';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { csrfGuard } from '@/lib/csrf';
 import { shouldTrackRead } from '@/lib/read-dedupe';
+import { handleApiError } from '@/lib/api/handle-api-error';
 
 const READ_DEDUPE_TTL_MS = 60_000;
 
@@ -113,9 +114,6 @@ export async function POST(request: NextRequest) {
         }
     } catch (error: any) {
         console.error('Track read error:', error);
-        return NextResponse.json(
-            { error: 'Failed to track read' },
-            { status: 500 }
-        );
+        return handleApiError(error, 'Failed to track read');
     }
 }
