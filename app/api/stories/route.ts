@@ -10,6 +10,7 @@ import { getAuthUser } from '@/lib/middleware/auth';
 import { EngagementService } from '@/lib/services/EngagementService';
 import { csrfGuard } from '@/lib/csrf';
 import { handleApiError } from '@/lib/api/handle-api-error';
+import { normalizeUnicode } from '@/lib/utils/unicode';
 
 export async function GET(request: NextRequest) {
     try {
@@ -244,21 +245,25 @@ export async function POST(request: NextRequest) {
 
         const body = await request.json();
         const { title, description, genre, coverImage, chapterTitle, chapterContent, tags } = body;
+        const normalizedTitle = typeof title === 'string' ? normalizeUnicode(title) : title;
+        const normalizedDescription = typeof description === 'string' ? normalizeUnicode(description) : description;
+        const normalizedChapterTitle = typeof chapterTitle === 'string' ? normalizeUnicode(chapterTitle) : chapterTitle;
+        const normalizedChapterContent = typeof chapterContent === 'string' ? normalizeUnicode(chapterContent) : chapterContent;
 
         // Validation
-        if (!title || !description || !chapterTitle || !chapterContent) {
+        if (!normalizedTitle || !normalizedDescription || !normalizedChapterTitle || !normalizedChapterContent) {
             return NextResponse.json(
                 { error: 'Title, description, chapter title, and content are required' },
                 { status: 400 }
             );
         }
-        if (title.length > 200) {
+        if (normalizedTitle.length > 200) {
             return NextResponse.json(
                 { error: 'Title is too long (max 200 characters).' },
                 { status: 400 }
             );
         }
-        if (chapterTitle.length > 200) {
+        if (normalizedChapterTitle.length > 200) {
             return NextResponse.json(
                 { error: 'Chapter title is too long (max 200 characters).' },
                 { status: 400 }
@@ -268,19 +273,19 @@ export async function POST(request: NextRequest) {
         // Create story
         // Generate base slug
         const { slugify } = await import('@/lib/utils/slugify');
-        let slug = slugify(title);
+        let slug = slugify(normalizedTitle);
 
         // Ensure uniqueness
         let counter = 1;
         while (await Story.findOne({ slug })) {
-            slug = `${slugify(title)}-${counter}`;
+            slug = `${slugify(normalizedTitle)}-${counter}`;
             counter++;
         }
 
         const story = await Story.create({
-            title,
+            title: normalizedTitle,
             slug,
-            description,
+            description: normalizedDescription,
             author: user._id,
             genre: genre || 'General',
             coverImage,
@@ -299,14 +304,14 @@ export async function POST(request: NextRequest) {
             const Chapter = (await import('@/lib/models/Chapter')).default;
 
             const { slugify } = await import('@/lib/utils/slugify');
-            const chapterSlug = `${story.slug}-${slugify(chapterTitle)}`;
+            const chapterSlug = `${story.slug}-${slugify(normalizedChapterTitle)}`;
 
             await Chapter.create({
                 story: story._id,
                 author: user._id,
-                title: chapterTitle,
+                title: normalizedChapterTitle,
                 slug: chapterSlug,
-                content: chapterContent,
+                content: normalizedChapterContent,
                 chapterNumber: '1',
                 baseChapterNumber: 1,
                 branchId: '1',

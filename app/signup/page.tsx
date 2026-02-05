@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -28,17 +28,24 @@ export default function SignupPage() {
         }
     }, [user, router]);
 
+    const passwordError = useMemo(() => {
+        if (!password) return '';
+        if (password.length < 8) return 'Password must be at least 8 characters';
+        return '';
+    }, [password]);
+
+    const confirmPasswordError = useMemo(() => {
+        if (!confirmPassword) return '';
+        if (password !== confirmPassword) return 'Passwords do not match';
+        return '';
+    }, [password, confirmPassword]);
+
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setError('');
 
-        if (password !== confirmPassword) {
-            setError('Passwords do not match');
-            return;
-        }
-
-        if (password.length < 8) {
-            setError('Password must be at least 8 characters');
+        if (passwordError || confirmPasswordError) {
+            setError(passwordError || confirmPasswordError);
             return;
         }
 
@@ -136,6 +143,13 @@ export default function SignupPage() {
                                     minLength={8}
                                     className="bg-background border-border h-10 rounded-xl px-4"
                                 />
+                                <div className="min-h-[18px] text-xs" aria-live="polite">
+                                    {passwordError ? (
+                                        <span className="text-destructive font-medium">{passwordError}</span>
+                                    ) : (
+                                        <span className="text-muted-foreground">At least 8 characters</span>
+                                    )}
+                                </div>
                             </div>
                             <div className="space-y-1.5">
                                 <Label htmlFor="confirmPassword" className="text-sm font-bold text-foreground">Confirm Password</Label>
@@ -148,6 +162,13 @@ export default function SignupPage() {
                                     required
                                     className="bg-background border-border h-10 rounded-xl px-4"
                                 />
+                                <div className="min-h-[18px] text-xs" aria-live="polite">
+                                    {confirmPasswordError ? (
+                                        <span className="text-destructive font-medium">{confirmPasswordError}</span>
+                                    ) : (
+                                        <span className="text-muted-foreground">Re-enter your password</span>
+                                    )}
+                                </div>
                             </div>
                         </div>
 

@@ -11,6 +11,7 @@ import { EngagementService } from '@/lib/services/EngagementService';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { csrfGuard } from '@/lib/csrf';
 import { handleApiError } from '@/lib/api/handle-api-error';
+import { normalizeUnicode } from '@/lib/utils/unicode';
 
 // Get comments for a target
 export async function GET(request: NextRequest) {
@@ -116,15 +117,16 @@ export async function POST(request: NextRequest) {
 
         const body = await request.json();
         const { targetType, targetId, content, parentComment } = body;
+        const normalizedContent = typeof content === 'string' ? normalizeUnicode(content) : content;
 
-        if (!targetType || !targetId || !content) {
+        if (!targetType || !targetId || !normalizedContent) {
             return NextResponse.json(
                 { error: 'targetType, targetId, and content are required' },
                 { status: 400 }
             );
         }
 
-        if (content.length > 2000) {
+        if (normalizedContent.length > 2000) {
             return NextResponse.json(
                 { error: 'Comment too long (max 2000 characters)' },
                 { status: 400 }
@@ -135,7 +137,7 @@ export async function POST(request: NextRequest) {
             targetType,
             targetId,
             author: user._id,
-            content,
+            content: normalizedContent,
             parentComment: parentComment || undefined,
         });
 

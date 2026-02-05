@@ -13,6 +13,7 @@ import { getAuthUser } from '@/lib/middleware/auth';
 import { getNextCanonicalBranch, getNextFanfictionBranch, promoteLineageToCanonical } from '@/lib/utils/branching';
 import { csrfGuard } from '@/lib/csrf';
 import { handleApiError } from '@/lib/api/handle-api-error';
+import { normalizeUnicode } from '@/lib/utils/unicode';
 
 function escapeRegExp(value: string) {
     return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -57,9 +58,11 @@ export async function POST(request: NextRequest) {
 
         const body = await request.json();
         const { storyId, parentChapterId, title, content, submitForMerge, branchType } = body;
+        const normalizedTitle = typeof title === 'string' ? normalizeUnicode(title) : title;
+        const normalizedContent = typeof content === 'string' ? normalizeUnicode(content) : content;
 
         // Validation
-        if (!storyId || !title || !content) {
+        if (!storyId || !normalizedTitle || !normalizedContent) {
             return NextResponse.json(
                 { error: 'Story ID, title, and content are required' },
                 { status: 400 }
@@ -89,7 +92,7 @@ export async function POST(request: NextRequest) {
                 await ensureUniqueTitleUnderParent({
                     storyId,
                     parentChapterId: null,
-                    title,
+                    title: normalizedTitle,
                 });
             } catch (error: any) {
                 return NextResponse.json(
@@ -124,14 +127,14 @@ export async function POST(request: NextRequest) {
 
             // Create Chapter 1
             const { slugify } = await import('@/lib/utils/slugify');
-            const chapterSlug = `${story.slug ? story.slug : 'story'}-${slugify(title)}`;
+            const chapterSlug = `${story.slug ? story.slug : 'story'}-${slugify(normalizedTitle)}`;
 
             const chapter = await Chapter.create({
                 story: storyId,
                 author: user._id,
-                title,
+                title: normalizedTitle,
                 slug: chapterSlug,
-                content,
+                content: normalizedContent,
                 chapterNumber: '1', // String format
                 baseChapterNumber: 1, // Sequential number
                 branchId: '1',
@@ -218,7 +221,7 @@ export async function POST(request: NextRequest) {
         // If user is the story author, add chapter directly to canonical branch
         if (isStoryAuthor) {
             const { slugify } = await import('@/lib/utils/slugify');
-            let chapterSlug = `${story.slug || 'story'}-${slugify(title)}`;
+            let chapterSlug = `${story.slug || 'story'}-${slugify(normalizedTitle)}`;
 
             // Basic collision avoidance
             const existingSlug = await Chapter.findOne({ slug: chapterSlug });
@@ -253,7 +256,7 @@ export async function POST(request: NextRequest) {
                     await ensureUniqueTitleUnderParent({
                         storyId,
                         parentChapterId,
-                        title,
+                        title: normalizedTitle,
                         session,
                     });
 
@@ -269,9 +272,9 @@ export async function POST(request: NextRequest) {
                     const [createdChapter] = await Chapter.create([{
                         story: storyId,
                         author: user._id,
-                        title,
+                        title: normalizedTitle,
                         slug: chapterSlug,
-                        content,
+                        content: normalizedContent,
                         chapterNumber: branchInfo.chapterNumber,
                         baseChapterNumber: branchInfo.baseChapterNumber,
                         branchId: branchInfo.branchId,
@@ -365,7 +368,7 @@ export async function POST(request: NextRequest) {
                 await ensureUniqueTitleUnderParent({
                     storyId,
                     parentChapterId,
-                    title,
+                    title: normalizedTitle,
                 });
             } catch (error: any) {
                 return NextResponse.json(
@@ -378,9 +381,9 @@ export async function POST(request: NextRequest) {
             const chapter = await Chapter.create({
                 story: storyId,
                 author: user._id,
-                title,
-                slug: slugify(title) + '-pending-' + Date.now(), // Temporary slug
-                content,
+                title: normalizedTitle,
+                slug: slugify(normalizedTitle) + '-pending-' + Date.now(), // Temporary slug
+                content: normalizedContent,
                 chapterNumber: `${baseChapterNumber}-pending`, // Temporary number
                 baseChapterNumber,
                 branchId: `${parentChapter.branchId}-pending-${Date.now()}`, // Temporary ID
@@ -414,7 +417,7 @@ export async function POST(request: NextRequest) {
 
         // Self-publish as fan-fiction immediately
         const { slugify } = await import('@/lib/utils/slugify');
-        let chapterSlug = `${story.slug || 'story'}-${slugify(title)}`;
+        let chapterSlug = `${story.slug || 'story'}-${slugify(normalizedTitle)}`;
 
         // Basic collision avoidance
         const existingSlug = await Chapter.findOne({ slug: chapterSlug });
@@ -451,7 +454,7 @@ export async function POST(request: NextRequest) {
                 await ensureUniqueTitleUnderParent({
                     storyId,
                     parentChapterId,
-                    title,
+                    title: normalizedTitle,
                     session,
                 });
 
@@ -462,9 +465,9 @@ export async function POST(request: NextRequest) {
                 const [createdChapter] = await Chapter.create([{
                     story: storyId,
                     author: user._id,
-                    title,
+                    title: normalizedTitle,
                     slug: chapterSlug,
-                    content,
+                    content: normalizedContent,
                     chapterNumber: branchInfo.chapterNumber,
                     baseChapterNumber: branchInfo.baseChapterNumber,
                     branchId: branchInfo.branchId,
