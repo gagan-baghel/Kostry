@@ -6,6 +6,7 @@ import MergeRequest from '@/lib/models/MergeRequest';
 import Chapter from '@/lib/models/Chapter';
 import { getAuthUser } from '@/lib/middleware/auth';
 import { csrfGuard } from '@/lib/csrf';
+import { handleApiError } from '@/lib/api/handle-api-error';
 
 export async function POST(
     request: NextRequest,
@@ -202,9 +203,17 @@ export async function POST(
         });
     } catch (error: unknown) {
         console.error('Accept merge request error:', error);
-        return NextResponse.json(
-            { error: 'Failed to accept merge request' },
-            { status: 500 }
-        );
+        if (error instanceof Error) {
+            if (error.message.includes('Submission has already been processed')) {
+                return NextResponse.json({ error: error.message }, { status: 400 });
+            }
+            if (error.message.includes('Parent chapter not found')) {
+                return NextResponse.json({ error: error.message }, { status: 404 });
+            }
+            if (error.message.includes('Branch consistency validation failed')) {
+                return NextResponse.json({ error: error.message }, { status: 409 });
+            }
+        }
+        return handleApiError(error as any, 'Failed to accept merge request');
     }
 }

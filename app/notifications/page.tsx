@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
@@ -40,24 +40,45 @@ export default function NotificationsPage() {
     const router = useRouter();
     const [notifications, setNotifications] = useState<Notification[]>([]);
     const [loading, setLoading] = useState(true);
+    const [loadingMore, setLoadingMore] = useState(false);
+    const [cursor, setCursor] = useState<string | null>(null);
+    const [hasMore, setHasMore] = useState(true);
+    const sentinelRef = useRef<HTMLDivElement | null>(null);
 
-    const fetchNotifications = async () => {
+    const fetchNotifications = useCallback(async (opts?: { append?: boolean }) => {
         if (!currentUser) return;
         try {
-            const response = await fetch('/api/notifications', {
+            const isAppend = opts?.append === true;
+            if (isAppend) {
+                setLoadingMore(true);
+            } else {
+                setLoading(true);
+                setNotifications([]);
+                setCursor(null);
+                setHasMore(true);
+            }
+            const params = new URLSearchParams();
+            params.append('limit', '10');
+            if (isAppend && cursor) params.append('cursor', cursor);
+
+            const response = await fetch(`/api/notifications?${params.toString()}`, {
                 credentials: 'include'
             });
 
             if (response.ok) {
                 const data = await response.json();
-                setNotifications(data.notifications);
+                setNotifications((prev) => isAppend ? [...prev, ...(data.notifications || [])] : (data.notifications || []));
+                const next = data.pagination?.nextCursor || null;
+                setCursor(next);
+                setHasMore(Boolean(next));
             }
         } catch (error) {
             console.error('Failed to fetch notifications:', error);
         } finally {
             setLoading(false);
+            setLoadingMore(false);
         }
-    };
+    }, [currentUser, cursor]);
 
     const clearNotifications = async () => {
         if (!currentUser) return;
@@ -69,6 +90,8 @@ export default function NotificationsPage() {
             });
             if (response.ok) {
                 setNotifications([]);
+                setCursor(null);
+                setHasMore(false);
             }
         } catch (error) {
             console.error('Failed to clear notifications:', error);
@@ -77,11 +100,26 @@ export default function NotificationsPage() {
 
     useEffect(() => {
         if (currentUser) {
-            fetchNotifications();
+            fetchNotifications({ append: false });
         } else {
             setLoading(false);
         }
     }, [currentUser]);
+
+    useEffect(() => {
+        if (!sentinelRef.current || loading || loadingMore || !hasMore) return;
+        const el = sentinelRef.current;
+        const observer = new IntersectionObserver(
+            (entries) => {
+                if (entries[0]?.isIntersecting && hasMore && !loadingMore) {
+                    fetchNotifications({ append: true });
+                }
+            },
+            { rootMargin: '200px' }
+        );
+        observer.observe(el);
+        return () => observer.disconnect();
+    }, [hasMore, loading, loadingMore, cursor, fetchNotifications]);
 
     if (!currentUser && !loading) {
         return (
@@ -222,6 +260,12 @@ export default function NotificationsPage() {
                                 </div>
                             );
                             })}
+                            {loadingMore && (
+                                <div className="divide-y divide-border">
+                                    <NotificationSkeleton count={3} />
+                                </div>
+                            )}
+                            {hasMore && <div ref={sentinelRef} className="h-6" />}
                         </div>
                     ) : (
                         <div className="flex flex-col items-center justify-center p-12 text-center space-y-3">

@@ -53,6 +53,7 @@ export default function MergeRequestDashboard() {
     const [loading, setLoading] = useState(true);
     const [activeTab, setActiveTab] = useState('pending');
     const [processingId, setProcessingId] = useState<string | null>(null);
+    const [counts, setCounts] = useState<Record<string, number> | null>(null);
     const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
 
     useEffect(() => {
@@ -64,7 +65,7 @@ export default function MergeRequestDashboard() {
     const fetchMergeRequests = async () => {
         try {
             setLoading(true);
-            const response = await fetch(`/api/merge-requests?status=${activeTab}&_t=${Date.now()}`, {
+            const response = await fetch(`/api/merge-requests?status=${activeTab}&includeCounts=1&_t=${Date.now()}`, {
                 cache: 'no-store',
                 headers: {
                     'Cache-Control': 'no-cache',
@@ -75,6 +76,9 @@ export default function MergeRequestDashboard() {
             if (response.ok) {
                 const data = await response.json();
                 setRequests(data.mergeRequests);
+                if (data.counts) {
+                    setCounts(data.counts);
+                }
             }
         } catch (error) {
             console.error('Failed to fetch merge requests:', error);
@@ -153,7 +157,10 @@ export default function MergeRequestDashboard() {
         );
     }
 
-    const pendingCount = requests.filter(r => r.status === 'pending').length;
+    const pendingCount = counts?.pending ?? requests.filter(r => r.status === 'pending').length;
+    const totalCount = counts
+        ? Object.values(counts).reduce((sum, val) => sum + (val || 0), 0)
+        : requests.length;
 
     return (
         <MainLayout>
@@ -170,7 +177,7 @@ export default function MergeRequestDashboard() {
                     </Button>
                     <div>
                         <h1 className="text-lg font-bold text-foreground leading-tight">Merge Requests</h1>
-                        <p className="text-xs text-muted-foreground">{requests.length} contributions</p>
+                        <p className="text-xs text-muted-foreground">{totalCount} contributions</p>
                     </div>
                 </header>
 

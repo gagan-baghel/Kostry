@@ -88,13 +88,22 @@ export async function generateMetadata(
         title: `${chapter.title} — ${chapter.story?.title || 'Story'}`,
         description,
         alternates: {
-            canonical: canonicalPath,
+            canonical,
         },
         openGraph: {
             title: chapter.title,
             description,
             url: canonical,
             type: 'article',
+            siteName: 'Kostry',
+            authors: chapter.author?.displayName
+                ? [chapter.author.displayName]
+                : chapter.author?.username
+                    ? [chapter.author.username]
+                    : undefined,
+            publishedTime: chapter.createdAt,
+            modifiedTime: chapter.updatedAt || chapter.createdAt,
+            section: chapter.story?.title || undefined,
         },
         twitter: {
             card: 'summary_large_image',

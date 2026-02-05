@@ -9,6 +9,7 @@ import User from '@/lib/models/User';
 import { hashPassword, generateToken, getJwtCookieMaxAgeSeconds } from '@/lib/auth';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { generateCsrfToken, setCsrfCookie } from '@/lib/csrf';
+import { handleApiError } from '@/lib/api/handle-api-error';
 
 export async function POST(request: NextRequest) {
     try {
@@ -130,9 +131,6 @@ export async function POST(request: NextRequest) {
         return response;
     } catch (error: any) {
         console.error('Signup error:', error);
-        return NextResponse.json(
-            { error: 'Failed to create account' },
-            { status: 500 }
-        );
+        return handleApiError(error, 'Failed to create account');
     }
 }

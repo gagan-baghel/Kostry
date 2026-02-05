@@ -8,6 +8,7 @@ import { getAuthUser } from '@/lib/middleware/auth';
 import { csrfGuard, generateCsrfToken, setCsrfCookie } from '@/lib/csrf';
 import User from '@/lib/models/User';
 import connectDB from '@/lib/mongodb';
+import { handleApiError } from '@/lib/api/handle-api-error';
 
 export async function GET(request: NextRequest) {
     try {
@@ -119,9 +120,6 @@ export async function PUT(request: NextRequest) {
         });
     } catch (error: any) {
         console.error('Update user error:', error);
-        return NextResponse.json(
-            { error: 'Failed to update profile' },
-            { status: 500 }
-        );
+        return handleApiError(error, 'Failed to update profile');
     }
 }

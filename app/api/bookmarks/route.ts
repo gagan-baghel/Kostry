@@ -9,6 +9,7 @@ import Bookmark from '@/lib/models/Bookmark';
 import { getAuthUser } from '@/lib/middleware/auth';
 import { EngagementService } from '@/lib/services/EngagementService';
 import { csrfGuard } from '@/lib/csrf';
+import { handleApiError } from '@/lib/api/handle-api-error';
 
 export async function POST(request: NextRequest) {
     try {
@@ -87,10 +88,7 @@ export async function POST(request: NextRequest) {
         });
     } catch (error: any) {
         console.error('Bookmark error:', error);
-        return NextResponse.json(
-            { error: 'Failed to bookmark content' },
-            { status: 500 }
-        );
+        return handleApiError(error, 'Failed to bookmark content');
     }
 }
 
@@ -160,10 +158,7 @@ export async function DELETE(request: NextRequest) {
         });
     } catch (error: any) {
         console.error('Remove bookmark error:', error);
-        return NextResponse.json(
-            { error: 'Failed to remove bookmark' },
-            { status: 500 }
-        );
+        return handleApiError(error, 'Failed to remove bookmark');
     }
 }
 
@@ -182,6 +177,8 @@ export async function GET(request: NextRequest) {
         const { searchParams } = new URL(request.url);
         // Allow case-insensitive type param, but we mostly care about fetching all
         const typeParam = searchParams.get('type');
+        const limit = Math.min(parseInt(searchParams.get('limit') || '20', 10), 50);
+        const cursor = searchParams.get('cursor');
 
         const query: any = { user: user._id };
         if (typeParam) {
@@ -189,8 +186,30 @@ export async function GET(request: NextRequest) {
             query.targetType = new RegExp(`^${typeParam}$`, 'i');
         }
 
+        const parseCursor = (raw: string | null) => {
+            if (!raw) return null;
+            try {
+                const decoded = Buffer.from(raw, 'base64url').toString('utf8');
+                return JSON.parse(decoded) as { createdAt: string; _id: string };
+            } catch {
+                return null;
+            }
+        };
+
+        const cursorData = parseCursor(cursor);
+        if (cursorData?.createdAt) {
+            const cursorDate = new Date(cursorData.createdAt);
+            query.$or = [
+                { createdAt: { $lt: cursorDate } },
+                { createdAt: cursorDate, _id: { $lt: cursorData._id } },
+            ];
+        }
+
         // 1. Fetch raw bookmarks (without populate, to avoid refPath errors)
-        const rawBookmarks = await Bookmark.find(query).sort({ createdAt: -1 }).lean();
+        const rawBookmarks = await Bookmark.find(query)
+            .sort({ createdAt: -1, _id: -1 })
+            .limit(limit)
+            .lean();
 
 
         // 2. Separate IDs by type (handle both cases)
@@ -252,6 +271,12 @@ export async function GET(request: NextRequest) {
                 if (s && s.slug) {
                     target = {
                         ...s,
+                        stats: {
+                            totalLikes: s.stats?.totalLikes ?? 0,
+                            totalReads: s.stats?.totalReads ?? 0,
+                            totalBranches: s.stats?.totalBranches ?? 0,
+                            totalChapters: s.stats?.totalChapters ?? 0,
+                        },
                         type: 'story',
                         isLiked: likedStories.has(targetIdStr),
                         isBookmarked: true,
@@ -291,7 +316,14 @@ export async function GET(request: NextRequest) {
             };
         }).filter(b => b !== null && b.target !== null) as any[];
 
-        return NextResponse.json({ bookmarks }, {
+        const nextCursor = rawBookmarks.length > 0
+            ? Buffer.from(JSON.stringify({
+                createdAt: (rawBookmarks[rawBookmarks.length - 1] as any).createdAt?.toISOString?.() || (rawBookmarks[rawBookmarks.length - 1] as any).createdAt,
+                _id: (rawBookmarks[rawBookmarks.length - 1] as any)._id.toString()
+            })).toString('base64url')
+            : null;
+
+        return NextResponse.json({ bookmarks, pagination: { nextCursor } }, {
             headers: {
                 'Cache-Control': 'private, no-store',
                 'Vary': 'Cookie',

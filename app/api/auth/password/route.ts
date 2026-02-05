@@ -10,6 +10,7 @@ import connectDB from '@/lib/mongodb';
 import bcrypt from 'bcryptjs';
 import { generateToken, getJwtCookieMaxAgeSeconds } from '@/lib/auth';
 import { csrfGuard, generateCsrfToken, setCsrfCookie } from '@/lib/csrf';
+import { handleApiError } from '@/lib/api/handle-api-error';
 
 export async function PUT(request: NextRequest) {
     try {
@@ -85,9 +86,6 @@ export async function PUT(request: NextRequest) {
         return response;
     } catch (error: any) {
         console.error('Update password error:', error);
-        return NextResponse.json(
-            { error: 'Failed to update password' },
-            { status: 500 }
-        );
+        return handleApiError(error, 'Failed to update password');
     }
 }

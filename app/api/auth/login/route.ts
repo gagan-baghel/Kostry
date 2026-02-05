@@ -9,6 +9,7 @@ import User from '@/lib/models/User';
 import { comparePassword, generateToken, getJwtCookieMaxAgeSeconds } from '@/lib/auth';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { generateCsrfToken, setCsrfCookie } from '@/lib/csrf';
+import { handleApiError } from '@/lib/api/handle-api-error';
 
 export async function POST(request: NextRequest) {
     try {
@@ -97,9 +98,6 @@ export async function POST(request: NextRequest) {
         return response;
     } catch (error) {
         console.error('Login error:', error);
-        return NextResponse.json(
-            { error: 'Login failed' },
-            { status: 500 }
-        );
+        return handleApiError(error, 'Login failed');
     }
 }

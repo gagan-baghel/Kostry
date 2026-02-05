@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { StoryCard } from '@/components/stories/StoryCard';
 import { StoryCardSkeleton } from '@/components/skeletons/StoryCardSkeleton';
@@ -25,32 +25,67 @@ export default function BookmarksPage() {
     const router = useRouter();
     const [bookmarks, setBookmarks] = useState<BookmarkItem[]>([]);
     const [loading, setLoading] = useState(true);
+    const [loadingMore, setLoadingMore] = useState(false);
+    const [cursor, setCursor] = useState<string | null>(null);
+    const [hasMore, setHasMore] = useState(true);
+    const sentinelRef = useRef<HTMLDivElement | null>(null);
 
     useEffect(() => {
         if (user) {
-            fetchBookmarks();
+            fetchBookmarks({ append: false });
         } else {
             setLoading(false);
         }
     }, [user]);
 
-    const fetchBookmarks = async () => {
+    const fetchBookmarks = useCallback(async (opts?: { append?: boolean }) => {
         try {
-            const response = await fetch('/api/bookmarks', {
+            const isAppend = opts?.append === true;
+            if (isAppend) {
+                setLoadingMore(true);
+            } else {
+                setLoading(true);
+                setBookmarks([]);
+                setCursor(null);
+                setHasMore(true);
+            }
+            const params = new URLSearchParams();
+            params.append('limit', '10');
+            if (isAppend && cursor) params.append('cursor', cursor);
+
+            const response = await fetch(`/api/bookmarks?${params.toString()}`, {
                 credentials: 'include',
             });
 
             if (response.ok) {
                 const data = await response.json();
-
-                setBookmarks(data.bookmarks);
+                setBookmarks((prev) => isAppend ? [...prev, ...(data.bookmarks || [])] : (data.bookmarks || []));
+                const next = data.pagination?.nextCursor || null;
+                setCursor(next);
+                setHasMore(Boolean(next));
             }
         } catch (error) {
             console.error('Failed to fetch bookmarks:', error);
         } finally {
             setLoading(false);
+            setLoadingMore(false);
         }
-    };
+    }, [cursor]);
+
+    useEffect(() => {
+        if (!sentinelRef.current || loading || loadingMore || !hasMore) return;
+        const el = sentinelRef.current;
+        const observer = new IntersectionObserver(
+            (entries) => {
+                if (entries[0]?.isIntersecting && hasMore && !loadingMore) {
+                    fetchBookmarks({ append: true });
+                }
+            },
+            { rootMargin: '200px' }
+        );
+        observer.observe(el);
+        return () => observer.disconnect();
+    }, [hasMore, loading, loadingMore, cursor, user, fetchBookmarks]);
 
     if (loading) {
         return (
@@ -119,9 +154,13 @@ export default function BookmarksPage() {
 
                 <div className="flex-1">
                     {bookmarks.length > 0 ? (
-                        bookmarks.map((b) => (
-                            b.target && <StoryCard key={b._id} story={b.target} variant="bookmarks" />
-                        ))
+                        <>
+                            {bookmarks.map((b) => (
+                                b.target && <StoryCard key={b._id} story={b.target} variant="bookmarks" />
+                            ))}
+                            {loadingMore && <StoryCardSkeleton count={2} />}
+                            {hasMore && <div ref={sentinelRef} className="h-6" />}
+                        </>
                     ) : (
                         <div className="p-12 text-center space-y-4 max-w-sm mx-auto mt-10">
                             <h2 className="text-2xl font-bold text-foreground">No bookmarks yet</h2>

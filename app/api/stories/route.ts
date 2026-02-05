@@ -9,6 +9,7 @@ import Story from '@/lib/models/Story';
 import { getAuthUser } from '@/lib/middleware/auth';
 import { EngagementService } from '@/lib/services/EngagementService';
 import { csrfGuard } from '@/lib/csrf';
+import { handleApiError } from '@/lib/api/handle-api-error';
 
 export async function GET(request: NextRequest) {
     try {
@@ -251,6 +252,18 @@ export async function POST(request: NextRequest) {
                 { status: 400 }
             );
         }
+        if (title.length > 200) {
+            return NextResponse.json(
+                { error: 'Title is too long (max 200 characters).' },
+                { status: 400 }
+            );
+        }
+        if (chapterTitle.length > 200) {
+            return NextResponse.json(
+                { error: 'Chapter title is too long (max 200 characters).' },
+                { status: 400 }
+            );
+        }
 
         // Create story
         // Generate base slug
@@ -320,9 +333,6 @@ export async function POST(request: NextRequest) {
 
     } catch (error: any) {
         console.error('Create story error:', error);
-        return NextResponse.json(
-            { error: error.message || 'Failed to create story' },
-            { status: 500 }
-        );
+        return handleApiError(error, 'Failed to create story');
     }
 }

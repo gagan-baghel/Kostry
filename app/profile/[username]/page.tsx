@@ -349,7 +349,7 @@ export default function ProfilePage() {
                         </div>
                         <div className="pt-0.5">
                             {isOwnProfile ? (
-                                <Button asChild variant="outline" className="rounded-full font-bold border-border hover:bg-card h-8 px-3 text-xs sm:h-9 sm:px-4 sm:text-sm">
+                                <Button asChild variant="outline" className="rounded-full font-bold border-border text-foreground hover:bg-card/60 hover:text-foreground h-8 px-3 text-xs sm:h-9 sm:px-4 sm:text-sm">
                                     <Link href="/settings/profile">
                                         Edit profile
                                     </Link>

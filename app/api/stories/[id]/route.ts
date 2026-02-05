@@ -9,6 +9,7 @@ import Story from '@/lib/models/Story';
 import Chapter from '@/lib/models/Chapter';
 import { getAuthUser } from '@/lib/middleware/auth';
 import { csrfGuard } from '@/lib/csrf';
+import { handleApiError } from '@/lib/api/handle-api-error';
 
 export async function GET(
     request: NextRequest,
@@ -144,10 +145,7 @@ export async function PUT(
         return NextResponse.json({ story: updatedStory });
     } catch (error: any) {
         console.error('Update story error:', error);
-        return NextResponse.json(
-            { error: 'Failed to update story' },
-            { status: 500 }
-        );
+        return handleApiError(error, 'Failed to update story');
     }
 }
 
@@ -210,9 +208,6 @@ export async function DELETE(
         });
     } catch (error: any) {
         console.error('Delete story error:', error);
-        return NextResponse.json(
-            { error: 'Failed to delete story' },
-            { status: 500 }
-        );
+        return handleApiError(error, 'Failed to delete story');
     }
 }

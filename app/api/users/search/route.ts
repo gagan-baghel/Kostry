@@ -1,0 +1,77 @@
+import { NextRequest, NextResponse } from 'next/server';
+import connectDB from '@/lib/mongodb';
+import User from '@/lib/models/User';
+import Follow from '@/lib/models/Follow';
+import { getAuthUser } from '@/lib/middleware/auth';
+
+function escapeRegExp(value: string) {
+    return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+export async function GET(request: NextRequest) {
+    try {
+        await connectDB();
+
+        const { searchParams } = new URL(request.url);
+        const q = (searchParams.get('q') || '').trim();
+        const limit = Math.min(parseInt(searchParams.get('limit') || '10', 10), 20);
+
+        if (!q) {
+            return NextResponse.json({ users: [] }, {
+                headers: {
+                    'Cache-Control': 'no-store',
+                },
+            });
+        }
+
+        const currentUser = await getAuthUser(request);
+        const regex = new RegExp(escapeRegExp(q), 'i');
+
+        const query: any = {
+            $or: [
+                { username: { $regex: regex } },
+                { displayName: { $regex: regex } }
+            ]
+        };
+
+        if (currentUser?._id) {
+            query._id = { $ne: currentUser._id };
+        }
+
+        const users = await User.find(query)
+            .select('_id username displayName avatar')
+            .limit(limit)
+            .lean();
+
+        let followingSet = new Set<string>();
+        if (currentUser?._id && users.length > 0) {
+            const ids = users.map((u: any) => u._id);
+            const followDocs = await Follow.find({
+                follower: currentUser._id,
+                following: { $in: ids }
+            }).select('following').lean();
+            followingSet = new Set(followDocs.map((doc: any) => doc.following.toString()));
+        }
+
+        const results = users.map((u: any) => ({
+            _id: u._id.toString(),
+            username: u.username,
+            displayName: u.displayName,
+            avatar: u.avatar,
+            isFollowing: followingSet.has(u._id.toString())
+        }));
+
+        return NextResponse.json({ users: results }, {
+            headers: {
+                'Cache-Control': 'private, no-store',
+                'Vary': 'Cookie',
+            }
+        });
+    } catch (error: any) {
+        console.error('User search error:', error);
+        return NextResponse.json(
+            { error: 'Failed to search users' },
+            { status: 500 }
+        );
+    }
+}
