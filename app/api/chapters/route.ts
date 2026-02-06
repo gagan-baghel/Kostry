@@ -11,7 +11,6 @@ import Story from '@/lib/models/Story';
 import MergeRequest from '@/lib/models/MergeRequest';
 import { getAuthUser } from '@/lib/middleware/auth';
 import { getNextCanonicalBranch, getNextFanfictionBranch, promoteLineageToCanonical } from '@/lib/utils/branching';
-import { csrfGuard } from '@/lib/csrf';
 import { handleApiError } from '@/lib/api/handle-api-error';
 import { normalizeUnicode } from '@/lib/utils/unicode';
 import { normalizeTitle } from '@/lib/utils/normalize-title';
@@ -61,9 +60,6 @@ async function buildUniqueSlug(params: {
 
 export async function POST(request: NextRequest) {
     try {
-        const csrfError = csrfGuard(request);
-        if (csrfError) return csrfError;
-
         await connectDB();
 
         const user = await getAuthUser(request);

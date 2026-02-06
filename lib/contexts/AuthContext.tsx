@@ -121,10 +121,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }, [fetchUser, setActiveSignUp, signUp, signUpLoaded]);
 
     // PERFORMANCE: Memoize logout to prevent recreation on every render
-    const logout = useCallback(() => {
-        signOut()
-            .catch(() => null);
-        setUser(null);
+    const logout = useCallback(async () => {
+        try {
+            await signOut({ redirectUrl: '/login' });
+        } catch {
+            // Ignore sign-out errors to avoid blocking UI
+        } finally {
+            setUser(null);
+        }
     }, [signOut]);
 
     // PERFORMANCE: Memoize context value to prevent all consumers from re-rendering

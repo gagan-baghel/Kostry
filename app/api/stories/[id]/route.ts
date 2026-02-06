@@ -8,7 +8,6 @@ import connectDB from '@/lib/mongodb';
 import Story from '@/lib/models/Story';
 import Chapter from '@/lib/models/Chapter';
 import { getAuthUser } from '@/lib/middleware/auth';
-import { csrfGuard } from '@/lib/csrf';
 import { handleApiError } from '@/lib/api/handle-api-error';
 
 export async function GET(
@@ -95,9 +94,6 @@ export async function PUT(
     context: { params: Promise<{ id: string }> }
 ) {
     try {
-        const csrfError = csrfGuard(request);
-        if (csrfError) return csrfError;
-
         await connectDB();
 
         const params = await context.params;
@@ -154,9 +150,6 @@ export async function DELETE(
     context: { params: Promise<{ id: string }> }
 ) {
     try {
-        const csrfError = csrfGuard(request);
-        if (csrfError) return csrfError;
-
         await connectDB();
 
         const params = await context.params;

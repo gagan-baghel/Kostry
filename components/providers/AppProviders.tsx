@@ -4,7 +4,6 @@ import React from 'react';
 import { AuthProvider } from '@/lib/contexts/AuthContext';
 import { FollowProvider } from '@/lib/contexts/FollowContext';
 import { MobileMenuProvider } from '@/components/layout/MobileMenu';
-import { QueryProvider } from '@/components/providers/QueryProvider';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 
 /**
@@ -17,15 +16,13 @@ import { ErrorBoundary } from '@/components/ErrorBoundary';
 export function AppProviders({ children }: { children: React.ReactNode }) {
     return (
         <ErrorBoundary>
-            <QueryProvider>
-                <AuthProvider>
-                    <FollowProvider>
-                        <MobileMenuProvider>
-                            {children}
-                        </MobileMenuProvider>
-                    </FollowProvider>
-                </AuthProvider>
-            </QueryProvider>
+            <AuthProvider>
+                <FollowProvider>
+                    <MobileMenuProvider>
+                        {children}
+                    </MobileMenuProvider>
+                </FollowProvider>
+            </AuthProvider>
         </ErrorBoundary>
     );
 }

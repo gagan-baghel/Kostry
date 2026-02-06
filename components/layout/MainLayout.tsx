@@ -2,7 +2,6 @@ import { SidebarLeft } from './SidebarLeft';
 import { SidebarRight } from './SidebarRight';
 import { MobileBottomNav } from './MobileBottomNav';
 import { MobileMenu } from './MobileMenu';
-import { DbHealthBanner } from './DbHealthBanner';
 
 interface MainLayoutProps {
     children: React.ReactNode;
@@ -23,7 +22,6 @@ export function MainLayout({ children, rightSidebar }: MainLayoutProps) {
 
                     {/* Center Feed - Full width on mobile, constrained on desktop */}
                     <main className="flex-1 w-full min-w-0 sm:max-w-[600px] sm:border-r border-border min-h-screen sm:h-screen overflow-y-auto overflow-x-hidden custom-scrollbar pb-20 sm:pb-0">
-                        <DbHealthBanner />
                         {children}
                     </main>
 

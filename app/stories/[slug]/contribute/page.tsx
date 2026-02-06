@@ -11,7 +11,6 @@ import { useAuth } from '@/lib/contexts/AuthContext';
 import { ArrowLeft, GitBranch, Send, FileText, CheckCircle2 } from 'lucide-react';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
-import { withCsrf } from '@/lib/utils/csrf';
 
 interface Chapter {
     _id: string;
@@ -164,7 +163,6 @@ export default function ContributePage() {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
-                        ...withCsrf(),
                     },
                     credentials: 'include',
                     body: JSON.stringify({
@@ -187,7 +185,6 @@ export default function ContributePage() {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
-                        ...withCsrf(),
                     },
                     credentials: 'include',
                     body: JSON.stringify({

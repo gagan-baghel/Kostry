@@ -3,7 +3,6 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/contexts/AuthContext';
-import { withCsrf } from '@/lib/utils/csrf';
 
 /** Target type for engagement actions */
 export type EngagementTarget = 'story' | 'chapter';
@@ -152,7 +151,6 @@ export function useEngagement(props: UseEngagementProps & { skipInitialFetch?: b
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    ...withCsrf(),
                 },
                 credentials: 'include',
                 body: JSON.stringify(body),
@@ -198,7 +196,6 @@ export function useEngagement(props: UseEngagementProps & { skipInitialFetch?: b
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    ...withCsrf(),
                 },
                 credentials: 'include',
                 body: JSON.stringify(body),

@@ -23,51 +23,6 @@ export const appMetadata = {
 } as const;
 
 // =============================================================================
-// LOGO ASSETS
-// =============================================================================
-
-/**
- * Logo asset paths relative to /public directory
- */
-export const logoAssets = {
-    /** SVG icon (primary) */
-    icon: '/icon.svg',
-
-    /** Dark mode icon (32x32) */
-    iconDark: '/icon-dark-32x32.png',
-
-    /** Light mode icon (32x32) */
-    iconLight: '/icon-light-32x32.png',
-
-    /** Apple touch icon */
-    appleIcon: '/apple-icon.png',
-
-    /** Placeholder logo SVG */
-    placeholderSvg: '/placeholder-logo.svg',
-
-    /** Placeholder logo PNG */
-    placeholderPng: '/placeholder-logo.png',
-} as const;
-
-// =============================================================================
-// PLACEHOLDER ASSETS
-// =============================================================================
-
-/**
- * Placeholder asset paths for fallback content
- */
-export const placeholderAssets = {
-    /** Default user avatar */
-    user: '/placeholder-user.jpg',
-
-    /** Default image placeholder */
-    image: '/placeholder.jpg',
-
-    /** SVG placeholder */
-    imageSvg: '/placeholder.svg',
-} as const;
-
-// =============================================================================
 // THEME METADATA
 // =============================================================================
 
@@ -83,22 +38,4 @@ export const themeMetadata = {
 
     /** Background color for app manifest */
     backgroundColor: '#000000',
-} as const;
-
-// =============================================================================
-// SOCIAL / SEO
-// =============================================================================
-
-/**
- * Social media and SEO configuration
- */
-export const socialConfig = {
-    /** Open Graph image dimensions */
-    ogImage: {
-        width: 1200,
-        height: 630,
-    },
-
-    /** Twitter card type */
-    twitterCard: 'summary_large_image' as const,
 } as const;

@@ -10,7 +10,6 @@ import { Bell, Trash2, User, ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { formatDistanceToNow } from 'date-fns';
-import { withCsrf } from '@/lib/utils/csrf';
 
 // Force dynamic rendering to prevent build-time prerendering
 export const dynamic = 'force-dynamic';
@@ -86,7 +85,6 @@ export default function NotificationsPage() {
             const response = await fetch('/api/notifications', {
                 method: 'DELETE',
                 credentials: 'include',
-                headers: withCsrf(),
             });
             if (response.ok) {
                 setNotifications([]);

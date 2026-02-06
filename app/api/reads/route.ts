@@ -9,7 +9,6 @@ import Story from '@/lib/models/Story';
 import Chapter from '@/lib/models/Chapter';
 import { EngagementService } from '@/lib/services/EngagementService';
 import { checkRateLimit } from '@/lib/rate-limit';
-import { csrfGuard } from '@/lib/csrf';
 import { shouldTrackRead } from '@/lib/read-dedupe';
 import { handleApiError } from '@/lib/api/handle-api-error';
 
@@ -17,9 +16,6 @@ const READ_DEDUPE_TTL_MS = 60_000;
 
 export async function POST(request: NextRequest) {
     try {
-        const csrfError = csrfGuard(request);
-        if (csrfError) return csrfError;
-
         const rate = await checkRateLimit(request, {
             key: 'reads:track',
             limit: 120,

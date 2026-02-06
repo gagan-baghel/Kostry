@@ -5,7 +5,6 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { useAuth } from '@/lib/contexts/AuthContext';
 import { Send } from 'lucide-react';
-import { withCsrf } from '@/lib/utils/csrf';
 
 interface CommentFormProps {
     targetType: 'story' | 'chapter' | 'comment';
@@ -50,7 +49,6 @@ export function CommentForm({
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    ...withCsrf(),
                 },
                 credentials: 'include',
                 body: JSON.stringify({

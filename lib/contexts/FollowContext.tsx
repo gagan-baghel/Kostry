@@ -2,7 +2,6 @@
 
 import React, { createContext, useContext, useState, useCallback, useRef, useMemo } from 'react';
 import { useAuth } from './AuthContext';
-import { withCsrf } from '@/lib/utils/csrf';
 
 interface FollowChangeData {
     userId: string;
@@ -88,7 +87,6 @@ export function FollowProvider({ children }: { children: React.ReactNode }) {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    ...withCsrf(),
                 },
                 credentials: 'include',
             });

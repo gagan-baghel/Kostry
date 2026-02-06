@@ -10,7 +10,6 @@ import {
     ChevronUp,
 } from 'lucide-react';
 import { ChapterActions } from './ChapterActions';
-import { withCsrf } from '@/lib/utils/csrf';
 
 interface ChapterSidebarProps {
     storyId: string;
@@ -62,7 +61,6 @@ export function ChapterSidebar({
             const response = await fetch(`/api/chapters/${chapter._id}/promote`, {
                 method: 'POST',
                 credentials: 'include',
-                headers: withCsrf(),
             });
             if (!response.ok) {
                 const data = await response.json().catch(() => ({}));

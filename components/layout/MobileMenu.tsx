@@ -92,8 +92,7 @@ export function MobileMenu() {
     const handleLogout = useCallback(() => {
         logout();
         closeMenu();
-        router.push('/');
-    }, [logout, closeMenu, router]);
+    }, [logout, closeMenu]);
 
     // PERFORMANCE: Memoize menuSections to prevent recreation on every render
     const menuSections = useMemo(() => [

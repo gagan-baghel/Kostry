@@ -8,9 +8,6 @@ import { TrendingUp, MessageSquare } from 'lucide-react';
 import Link from 'next/link';
 import { useAuth } from '@/lib/contexts/AuthContext';
 
-const TRENDING_CACHE_TTL_MS = 120000;
-let trendingCache: { ts: number; data: any[] } | null = null;
-
 // PERFORMANCE: Wrap in React.memo to prevent re-renders when props haven't changed
 export const SidebarRight = React.memo(function SidebarRight() {
     const { user } = useAuth();
@@ -19,14 +16,7 @@ export const SidebarRight = React.memo(function SidebarRight() {
     const [error, setError] = useState<string | null>(null);
 
     // PERFORMANCE: Memoize fetchTrending to prevent recreation on every render
-    const fetchTrending = useCallback(async (opts?: { force?: boolean; signal?: AbortSignal }) => {
-        const force = opts?.force === true;
-        if (!force && trendingCache && Date.now() - trendingCache.ts < TRENDING_CACHE_TTL_MS) {
-            setTrendingUniverses(trendingCache.data);
-            setLoading(false);
-            return;
-        }
-
+    const fetchTrending = useCallback(async (opts?: { signal?: AbortSignal }) => {
         try {
             setLoading(true);
             setError(null);
@@ -34,7 +24,6 @@ export const SidebarRight = React.memo(function SidebarRight() {
             if (response.ok) {
                 const data = await response.json();
                 setTrendingUniverses(data.stories || []);
-                trendingCache = { ts: Date.now(), data: data.stories || [] };
             } else {
                 throw new Error('Failed to fetch trending stories');
             }
@@ -49,10 +38,6 @@ export const SidebarRight = React.memo(function SidebarRight() {
 
     useEffect(() => {
         const controller = new AbortController();
-        if (trendingCache && Date.now() - trendingCache.ts < TRENDING_CACHE_TTL_MS) {
-            setTrendingUniverses(trendingCache.data);
-            setLoading(false);
-        }
         fetchTrending({ signal: controller.signal });
         return () => {
             controller.abort();
@@ -79,7 +64,7 @@ export const SidebarRight = React.memo(function SidebarRight() {
                             <div>{error}</div>
                             <button
                                 className="text-primary text-sm font-medium hover:underline"
-                                onClick={() => fetchTrending({ force: true })}
+                                onClick={() => fetchTrending()}
                             >
                                 Try again
                             </button>
