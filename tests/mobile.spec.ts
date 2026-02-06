@@ -1,61 +1,38 @@
-import { test, expect, APIRequestContext, Page } from '@playwright/test';
+import { test, expect, Page, Browser } from '@playwright/test';
+import { clerk } from '@clerk/testing/playwright';
 
 const USERS = {
-  gagan: { email: 'gagan@gmail.com', password: '12345678' },
-  stan: { email: 'stan@gmail.com', password: '12345678' },
+  gagan: {
+    email: process.env.TEST_USER_GAGAN_EMAIL || 'gagan@gmail.com',
+    password: process.env.TEST_USER_GAGAN_PASSWORD || '12345678',
+  },
+  stan: {
+    email: process.env.TEST_USER_STAN_EMAIL || 'stan@gmail.com',
+    password: process.env.TEST_USER_STAN_PASSWORD || '12345678',
+  },
 };
 
-function extractCookie(setCookieHeader: string | string[] | undefined, name: string): string | null {
-  if (!setCookieHeader) return null;
-  const headers = Array.isArray(setCookieHeader) ? setCookieHeader : [setCookieHeader];
-  const match = headers.find((value) => value.startsWith(`${name}=`));
-  if (!match) return null;
-  const value = match.split(';')[0]?.split('=')[1];
-  return value || null;
+async function loginViaClerk(page: Page, email: string, password: string) {
+  await page.goto('/');
+  await clerk.signIn({
+    page,
+    signInParams: {
+      strategy: 'password',
+      identifier: email,
+      password,
+    },
+  });
 }
 
-async function loginViaApi(request: APIRequestContext, page: Page | null, email: string, password: string) {
-  const res = await request.post('/api/auth/login', {
-    data: { email, password },
-  });
+async function getAuthedUser(page: Page) {
+  const res = await page.request.get('/api/auth/me');
   expect(res.ok()).toBeTruthy();
   const data = await res.json();
-
-  const setCookie = res.headers()['set-cookie'];
-  const authCookie = extractCookie(setCookie, 'kostry_token');
-  const csrfCookie = extractCookie(setCookie, 'kostry_csrf');
-  expect(authCookie).toBeTruthy();
-  expect(csrfCookie).toBeTruthy();
-
-  if (page) {
-    await page.context().addCookies([
-      {
-        name: 'kostry_token',
-        value: authCookie as string,
-        domain: 'localhost',
-        path: '/',
-      },
-      {
-        name: 'kostry_csrf',
-        value: csrfCookie as string,
-        domain: 'localhost',
-        path: '/',
-      }
-    ]);
-  }
-
-  const cookieHeader = `kostry_token=${authCookie}; kostry_csrf=${csrfCookie}`;
-
-  return { cookieHeader, csrfToken: csrfCookie as string, user: data.user };
+  return data.user;
 }
 
-async function createStory(request: APIRequestContext, auth: { cookieHeader: string; csrfToken: string }, title: string) {
-  const res = await request.post('/api/stories', {
-    headers: {
-      Cookie: auth.cookieHeader,
-      'x-csrf-token': auth.csrfToken,
-      'Content-Type': 'application/json'
-    },
+async function createStory(page: Page, title: string) {
+  const res = await page.request.post('/api/stories', {
     data: {
       title,
       description: 'Playwright test story',
@@ -68,6 +45,14 @@ async function createStory(request: APIRequestContext, auth: { cookieHeader: str
   expect(res.ok()).toBeTruthy();
   const data = await res.json();
   return data.story;
+}
+
+async function newSignedInPage(browser: Browser, email: string, password: string) {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await loginViaClerk(page, email, password);
+  const user = await getAuthedUser(page);
+  return { context, page, user };
 }
 
 test.describe('Mobile UI smoke checks', () => {
@@ -92,8 +77,9 @@ test.describe('Mobile UI smoke checks', () => {
 });
 
 test.describe('Authenticated mobile flows', () => {
-  test('Login via token shows Home and allows navigation to profile', async ({ page, request }) => {
-    const { user } = await loginViaApi(request, page, USERS.gagan.email, USERS.gagan.password);
+  test('Login via Clerk shows Home and allows navigation to profile', async ({ page }) => {
+    await loginViaClerk(page, USERS.gagan.email, USERS.gagan.password);
+    const user = await getAuthedUser(page);
 
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Home' })).toBeVisible();
@@ -107,61 +93,61 @@ test.describe('Authenticated mobile flows', () => {
     await expect(page).toHaveURL(new RegExp(`/profile/${encodedUsername}`));
   });
 
-  test('Follow/unfollow via API reflects in profile stats', async ({ page, request }) => {
-    const gaganAuth = await loginViaApi(request, page, USERS.gagan.email, USERS.gagan.password);
-    const stanAuth = await loginViaApi(request, null, USERS.stan.email, USERS.stan.password);
+  test('Follow/unfollow via API reflects in profile stats', async ({ browser, page }) => {
+    await loginViaClerk(page, USERS.gagan.email, USERS.gagan.password);
+    const gaganUser = await getAuthedUser(page);
+    const { context: stanContext, page: stanPage, user: stanUser } = await newSignedInPage(
+      browser,
+      USERS.stan.email,
+      USERS.stan.password
+    );
 
     // Gagan follows Stan
-    const followRes = await request.post(`/api/users/${stanAuth.user.username}/follow`, {
-      headers: {
-        Cookie: gaganAuth.cookieHeader,
-        'x-csrf-token': gaganAuth.csrfToken,
-      },
-    });
+    const followRes = await page.request.post(`/api/users/${stanUser.username}/follow`);
     expect(followRes.ok()).toBeTruthy();
 
-    await page.goto(`/profile/${stanAuth.user.username}`);
+    await page.goto(`/profile/${stanUser.username}`);
     await expect(page.getByText('Followers')).toBeVisible();
 
     // Unfollow to clean up
-    const unfollowRes = await request.post(`/api/users/${stanAuth.user.username}/follow`, {
-      headers: {
-        Cookie: gaganAuth.cookieHeader,
-        'x-csrf-token': gaganAuth.csrfToken,
-      },
-    });
+    const unfollowRes = await page.request.post(`/api/users/${stanUser.username}/follow`);
     expect(unfollowRes.ok()).toBeTruthy();
+
+    await stanContext.close();
   });
 
-  test('Story creation persists tags and appears in story page', async ({ page, request }) => {
-    const auth = await loginViaApi(request, page, USERS.gagan.email, USERS.gagan.password);
+  test('Story creation persists tags and appears in story page', async ({ page }) => {
+    await loginViaClerk(page, USERS.gagan.email, USERS.gagan.password);
     const title = `PW Story ${Date.now()}`;
-    const story = await createStory(request, auth, title);
+    const story = await createStory(page, title);
 
     await page.goto(`/stories/${story.slug}`);
     await expect(page.getByText(title)).toBeVisible();
     await expect(page.getByText('#test', { exact: true })).toBeVisible();
   });
 
-  test('Merge request submit + accept flow (API)', async ({ request }) => {
-    const gaganAuth = await loginViaApi(request, null, USERS.gagan.email, USERS.gagan.password);
-    const stanAuth = await loginViaApi(request, null, USERS.stan.email, USERS.stan.password);
+  test('Merge request submit + accept flow (API)', async ({ browser }) => {
+    const { context: gaganContext, page: gaganPage } = await newSignedInPage(
+      browser,
+      USERS.gagan.email,
+      USERS.gagan.password
+    );
+    const { context: stanContext, page: stanPage } = await newSignedInPage(
+      browser,
+      USERS.stan.email,
+      USERS.stan.password
+    );
 
-    const story = await createStory(request, gaganAuth, `MR Story ${Date.now()}`);
+    const story = await createStory(gaganPage, `MR Story ${Date.now()}`);
 
     // Get canonical Chapter 1
-    const chapterRes = await request.get(`/api/stories/${story.slug}/chapters`);
+    const chapterRes = await gaganPage.request.get(`/api/stories/${story.slug}/chapters`);
     expect(chapterRes.ok()).toBeTruthy();
     const chapterData = await chapterRes.json();
     const parentChapterId = chapterData.chapters[0]._id;
 
     // Stan submits a merge request (pending chapter)
-    const submitRes = await request.post('/api/chapters', {
-      headers: {
-        Cookie: stanAuth.cookieHeader,
-        'x-csrf-token': stanAuth.csrfToken,
-        'Content-Type': 'application/json'
-      },
+    const submitRes = await stanPage.request.post('/api/chapters', {
       data: {
         storyId: story._id,
         parentChapterId,
@@ -174,12 +160,10 @@ test.describe('Authenticated mobile flows', () => {
     const submitData = await submitRes.json();
 
     // Gagan accepts
-    const acceptRes = await request.post(`/api/merge-requests/${submitData.mergeRequest._id}/accept`, {
-      headers: {
-        Cookie: gaganAuth.cookieHeader,
-        'x-csrf-token': gaganAuth.csrfToken,
-      },
-    });
+    const acceptRes = await gaganPage.request.post(`/api/merge-requests/${submitData.mergeRequest._id}/accept`);
     expect(acceptRes.ok()).toBeTruthy();
+
+    await gaganContext.close();
+    await stanContext.close();
   });
 });

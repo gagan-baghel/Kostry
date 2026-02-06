@@ -6,13 +6,16 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAuth } from '@/lib/contexts/AuthContext';
+import { useSignUp, useUser } from '@clerk/nextjs';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Flame } from 'lucide-react';
+import { Flame, Loader2 } from 'lucide-react';
 
 export default function SignupPage() {
-    const { signup, user } = useAuth();
+    const { user } = useAuth();
     const router = useRouter();
+    const { signUp, isLoaded, setActive } = useSignUp();
+    const { isSignedIn, isLoaded: userLoaded } = useUser();
     const totalSteps = 3;
     const [step, setStep] = useState(0);
     const [username, setUsername] = useState('');
@@ -23,12 +26,41 @@ export default function SignupPage() {
     const [confirmPassword, setConfirmPassword] = useState('');
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
+    const [googleLoading, setGoogleLoading] = useState(false);
+    const [verifying, setVerifying] = useState(false);
+    const [verificationCode, setVerificationCode] = useState('');
 
     useEffect(() => {
         if (user) {
             router.push('/');
         }
     }, [user, router]);
+
+    useEffect(() => {
+        if (userLoaded && isSignedIn) {
+            router.push('/');
+        }
+    }, [isSignedIn, router, userLoaded]);
+
+    useEffect(() => {
+        if (!isLoaded || !signUp) return;
+        const needsEmailVerification =
+            signUp.status === 'missing_requirements' &&
+            Array.isArray(signUp.unverifiedFields) &&
+            signUp.unverifiedFields.includes('email_address');
+        if (needsEmailVerification) {
+            setVerifying(true);
+        }
+    }, [isLoaded, signUp]);
+
+    useEffect(() => {
+        if (!isLoaded || !signUp) return;
+        if (signUp.status === 'complete' && signUp.createdSessionId) {
+            setActive({ session: signUp.createdSessionId })
+                .then(() => router.push('/'))
+                .catch(() => null);
+        }
+    }, [isLoaded, router, setActive, signUp]);
 
     const passwordError = useMemo(() => {
         if (!password) return '';
@@ -82,6 +114,41 @@ export default function SignupPage() {
         e.preventDefault();
         setError('');
 
+        if (!isLoaded || !signUp) {
+            setError('Authentication is not ready yet.');
+            return;
+        }
+
+        if (isSignedIn) {
+            router.push('/');
+            return;
+        }
+
+        if (verifying) {
+            setLoading(true);
+            try {
+                const result = await signUp.attemptEmailAddressVerification({
+                    code: verificationCode,
+                });
+                if (result.status === 'complete' && result.createdSessionId) {
+                    await setActive({ session: result.createdSessionId });
+                    router.push('/');
+                    return;
+                }
+                setError('Verification requires additional steps.');
+            } catch (err: any) {
+                const message = err?.errors?.[0]?.message || err.message || 'Verification failed.';
+                if (message.includes('Session already exists')) {
+                    router.push('/');
+                    return;
+                }
+                setError(message);
+            } finally {
+                setLoading(false);
+            }
+            return;
+        }
+
         if (step < totalSteps - 1) {
             handleNext();
             return;
@@ -100,13 +167,53 @@ export default function SignupPage() {
         setLoading(true);
 
         try {
-            await signup(username, email, password, displayName, age ? parseInt(age) : undefined);
-            router.push('/');
+            await signUp.create({
+                emailAddress: email,
+                password,
+                unsafeMetadata: {
+                    username: username.trim(),
+                    displayName: displayName.trim(),
+                    age: age ? parseInt(age) : undefined,
+                },
+            });
+
+            await signUp.prepareEmailAddressVerification({ strategy: 'email_code' });
+            setVerifying(true);
         } catch (err: any) {
-            setError(err.message || 'Failed to create account. Please try again.');
+            const message = err?.errors?.[0]?.message || err.message || 'Failed to create account. Please try again.';
+            if (message.includes('Session already exists')) {
+                router.push('/');
+                return;
+            }
+            setError(message);
         } finally {
             setLoading(false);
         }
+    };
+
+    const handleGoogle = async () => {
+        setError('');
+        if (!isLoaded || !signUp) {
+            setError('Authentication is not ready yet.');
+            return;
+        }
+        setGoogleLoading(true);
+        if (age && (parseInt(age) < 13 || parseInt(age) > 120)) {
+            setError('Age must be between 13 and 120');
+            return;
+        }
+        const meta: Record<string, unknown> = {};
+        if (username.trim()) meta.username = username.trim();
+        if (displayName.trim()) meta.displayName = displayName.trim();
+        if (age) meta.age = parseInt(age);
+        if (Object.keys(meta).length > 0) {
+            await signUp.update({ unsafeMetadata: meta });
+        }
+        await signUp.authenticateWithRedirect({
+            strategy: 'oauth_google',
+            redirectUrl: '/signup',
+            redirectUrlComplete: '/',
+        });
     };
 
     return (
@@ -122,16 +229,18 @@ export default function SignupPage() {
                     </div>
 
                     <form onSubmit={handleSubmit} className="space-y-3 sm:space-y-4 bg-card/30 p-4 sm:p-6 rounded-2xl border border-border backdrop-blur-sm">
-                        <div className="flex items-center justify-between text-xs text-muted-foreground">
-                            <span>Step {step + 1} of {totalSteps}</span>
-                            <span>
-                                {step === 0 && 'Account basics'}
-                                {step === 1 && 'Contact details'}
-                                {step === 2 && 'Secure your account'}
-                            </span>
-                        </div>
+                        {!verifying && (
+                            <div className="flex items-center justify-between text-xs text-muted-foreground">
+                                <span>Step {step + 1} of {totalSteps}</span>
+                                <span>
+                                    {step === 0 && 'Account basics'}
+                                    {step === 1 && 'Contact details'}
+                                    {step === 2 && 'Secure your account'}
+                                </span>
+                            </div>
+                        )}
 
-                        {step === 0 && (
+                        {!verifying && step === 0 && (
                             <div className="space-y-2.5">
                                 <div className="space-y-1.5">
                                     <Label htmlFor="username" className="text-sm font-bold text-foreground">Username</Label>
@@ -162,7 +271,7 @@ export default function SignupPage() {
                             </div>
                         )}
 
-                        {step === 1 && (
+                        {!verifying && step === 1 && (
                             <div className="space-y-2.5">
                                 <div className="space-y-1.5">
                                     <Label htmlFor="age" className="text-sm font-bold text-foreground">Age <span className="text-muted-foreground font-normal">(optional)</span></Label>
@@ -192,7 +301,7 @@ export default function SignupPage() {
                             </div>
                         )}
 
-                        {step === 2 && (
+                        {!verifying && step === 2 && (
                             <div className="space-y-2.5">
                                 <div className="space-y-1.5">
                                     <Label htmlFor="password" className="text-sm font-bold text-foreground">Password</Label>
@@ -236,42 +345,96 @@ export default function SignupPage() {
                             </div>
                         )}
 
+                        {verifying && (
+                            <div className="space-y-2.5">
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="verificationCode" className="text-sm font-bold text-foreground">Verification Code</Label>
+                                    <Input
+                                        id="verificationCode"
+                                        type="text"
+                                        inputMode="numeric"
+                                        placeholder="123456"
+                                        value={verificationCode}
+                                        onChange={(e) => setVerificationCode(e.target.value)}
+                                        required
+                                        className="bg-background border-border h-10 rounded-xl px-4"
+                                    />
+                                </div>
+                                <p className="text-xs text-muted-foreground">
+                                    We sent a verification code to your email. Enter it to complete signup.
+                                </p>
+                            </div>
+                        )}
+
                         {error && (
                             <div className="text-sm text-destructive bg-destructive/10 p-3 rounded-xl border border-destructive/20 font-medium">
                                 {error}
                             </div>
                         )}
 
-                        <div className="flex items-center gap-2 mt-3">
-                            <Button
-                                type="button"
-                                variant="outline"
-                                className="h-11 rounded-xl px-4"
-                                onClick={handleBack}
-                                disabled={step === 0}
-                            >
-                                Back
-                            </Button>
+                        {!verifying && (
+                            <div className="flex items-center gap-2 mt-3">
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    className="h-11 rounded-xl px-4"
+                                    onClick={handleBack}
+                                    disabled={step === 0}
+                                >
+                                    Back
+                                </Button>
+                                <Button
+                                    type="submit"
+                                    className="flex-1 h-11 bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-xl text-base shadow-lg shadow-primary/20"
+                                    disabled={loading}
+                                >
+                                    {step === totalSteps - 1
+                                        ? (loading ? 'Creating account...' : 'Sign Up')
+                                        : 'Next'}
+                                </Button>
+                            </div>
+                        )}
+
+                        {verifying && (
                             <Button
                                 type="submit"
-                                className="flex-1 h-11 bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-xl text-base shadow-lg shadow-primary/20"
-                                disabled={loading}
+                                className="w-full h-11 bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-xl text-base shadow-lg shadow-primary/20"
+                                disabled={loading || !verificationCode.trim()}
                             >
-                                {step === totalSteps - 1
-                                    ? (loading ? 'Creating account...' : 'Sign Up')
-                                    : 'Next'}
+                                {loading ? 'Verifying...' : 'Verify Email'}
                             </Button>
-                        </div>
+                        )}
 
-                        {/* OR Divider */}
-                        <div className="relative py-2">
-                            <div className="absolute inset-0 flex items-center">
-                                <div className="w-full border-t border-border"></div>
-                            </div>
-                            <div className="relative flex justify-center text-xs uppercase">
-                                <span className="bg-card/30 px-2 text-muted-foreground font-bold">OR</span>
-                            </div>
-                        </div>
+                        {!verifying && (
+                            <>
+                                {/* OR Divider */}
+                                <div className="relative py-2">
+                                    <div className="absolute inset-0 flex items-center">
+                                        <div className="w-full border-t border-border"></div>
+                                    </div>
+                                    <div className="relative flex justify-center text-xs uppercase">
+                                        <span className="bg-card/30 px-2 text-muted-foreground font-bold">OR</span>
+                                    </div>
+                                </div>
+
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    className="w-full h-11 rounded-xl font-bold border-border bg-background text-foreground hover:bg-card hover:text-foreground"
+                                    onClick={handleGoogle}
+                                    disabled={googleLoading}
+                                >
+                                    {googleLoading ? (
+                                        <span className="inline-flex items-center gap-2">
+                                            <Loader2 className="h-4 w-4 animate-spin" />
+                                            Redirecting...
+                                        </span>
+                                    ) : (
+                                        'Continue with Google'
+                                    )}
+                                </Button>
+                            </>
+                        )}
                     </form>
 
                     {/* Login Link */}

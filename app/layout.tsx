@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from 'next/font/google'
 import dynamic from 'next/dynamic'
 import { AppProviders } from '@/components/providers/AppProviders'
 import { appMetadata, themeMetadata } from '@/lib/theme/branding'
+import { ClerkProvider, SignInButton, SignUpButton, SignedIn, SignedOut, UserButton } from '@clerk/nextjs'
 import './globals.css'
 
 // PERFORMANCE: Dynamic imports for non-critical components to reduce initial bundle size
@@ -43,15 +44,26 @@ export default function RootLayout({
     children: React.ReactNode
 }>) {
     return (
-        <html lang="en" className="dark" style={{ colorScheme: 'dark' }} suppressHydrationWarning>
-            <body className={`${geistSans.variable} ${geistMono.variable} font-sans antialiased bg-background text-foreground`} suppressHydrationWarning>
-                <AppProviders>
-                    {children}
-                </AppProviders>
-            </body>
-            {/* PERFORMANCE: Load non-critical scripts after body to prevent render blocking */}
-            <PerformanceOptimizations />
-            <Analytics />
-        </html>
+        <ClerkProvider>
+            <html lang="en" className="dark" style={{ colorScheme: 'dark' }} suppressHydrationWarning>
+                <body className={`${geistSans.variable} ${geistMono.variable} font-sans antialiased bg-background text-foreground`} suppressHydrationWarning>
+                    <div className="hidden">
+                        <SignedOut>
+                            <SignInButton />
+                            <SignUpButton />
+                        </SignedOut>
+                        <SignedIn>
+                            <UserButton />
+                        </SignedIn>
+                    </div>
+                    <AppProviders>
+                        {children}
+                    </AppProviders>
+                </body>
+                {/* PERFORMANCE: Load non-critical scripts after body to prevent render blocking */}
+                <PerformanceOptimizations />
+                <Analytics />
+            </html>
+        </ClerkProvider>
     )
 }

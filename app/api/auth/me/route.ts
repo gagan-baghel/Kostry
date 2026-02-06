@@ -4,21 +4,78 @@
 // Used by: Frontend components that need current user info (e.g., profile page).
 
 import { NextRequest, NextResponse } from 'next/server';
+import { auth, clerkClient } from '@clerk/nextjs/server';
 import { getAuthUser } from '@/lib/middleware/auth';
-import { csrfGuard, generateCsrfToken, setCsrfCookie } from '@/lib/csrf';
 import User from '@/lib/models/User';
 import connectDB from '@/lib/mongodb';
 import { handleApiError } from '@/lib/api/handle-api-error';
 
+function pickUsername(input: unknown): string | null {
+    if (typeof input !== 'string') return null;
+    const trimmed = input.trim();
+    return trimmed.length >= 3 ? trimmed : null;
+}
+
+async function ensureUniqueUsername(base: string): Promise<string> {
+    let candidate = base;
+    let suffix = 0;
+    while (await User.exists({ username: candidate })) {
+        suffix += 1;
+        candidate = `${base}${suffix}`;
+    }
+    return candidate;
+}
+
 export async function GET(request: NextRequest) {
     try {
-        const user = await getAuthUser(request);
-
-        if (!user) {
+        const { isAuthenticated, userId } = await auth();
+        if (!isAuthenticated || !userId) {
             return NextResponse.json(
                 { error: 'Authentication required' },
                 { status: 401 }
             );
+        }
+
+        await connectDB();
+        let user = await User.findOne({ clerkUserId: userId });
+
+        if (!user) {
+            const client = await clerkClient();
+            const clerkUser = await client.users.getUser(userId);
+            const primaryEmail = clerkUser.emailAddresses.find(
+                (email) => email.id === clerkUser.primaryEmailAddressId
+            )?.emailAddress;
+            const unsafe = (clerkUser.unsafeMetadata || {}) as Record<string, unknown>;
+            const usernameFromMetadata = pickUsername(unsafe.username);
+            const usernameFromClerk = pickUsername(clerkUser.username);
+            const baseUsername =
+                usernameFromMetadata ||
+                usernameFromClerk ||
+                `user${clerkUser.id.slice(-6)}`;
+            const username = await ensureUniqueUsername(baseUsername);
+
+            const displayName =
+                (typeof unsafe.displayName === 'string' && unsafe.displayName.trim()) ||
+                [clerkUser.firstName, clerkUser.lastName].filter(Boolean).join(' ') ||
+                username;
+
+            const age =
+                typeof unsafe.age === 'number'
+                    ? unsafe.age
+                    : typeof unsafe.age === 'string'
+                        ? Number(unsafe.age)
+                        : undefined;
+
+            user = await User.create({
+                clerkUserId: clerkUser.id,
+                username,
+                email: primaryEmail || `${username}@example.com`,
+                displayName,
+                age: Number.isFinite(age as number) ? (age as number) : undefined,
+                avatar: clerkUser.imageUrl || undefined,
+                role: 'writer',
+                achievements: [],
+            });
         }
 
         const response = NextResponse.json({
@@ -36,10 +93,6 @@ export async function GET(request: NextRequest) {
                 achievements: user.achievements || [],
             },
         });
-        const existingCsrf = request.cookies.get('kostry_csrf')?.value;
-        if (!existingCsrf) {
-            setCsrfCookie(response, generateCsrfToken());
-        }
         return response;
     } catch (error: any) {
         console.error('Get user error:', error);
@@ -53,9 +106,6 @@ export async function GET(request: NextRequest) {
 
 export async function PUT(request: NextRequest) {
     try {
-        const csrfError = csrfGuard(request);
-        if (csrfError) return csrfError;
-
         const user = await getAuthUser(request);
 
         if (!user) {
@@ -66,7 +116,7 @@ export async function PUT(request: NextRequest) {
         }
 
         const body = await request.json();
-        const { displayName, bio, location, website } = body;
+        const { displayName, bio, location, website, username } = body;
 
         // Validation
         if (displayName && displayName.length > 50) {
@@ -79,6 +129,12 @@ export async function PUT(request: NextRequest) {
         if (bio && bio.length > 500) {
             return NextResponse.json(
                 { error: 'Bio must be less than 500 characters' },
+                { status: 400 }
+            );
+        }
+        if (username && (username.length < 3 || username.length > 30)) {
+            return NextResponse.json(
+                { error: 'Username must be between 3 and 30 characters' },
                 { status: 400 }
             );
         }
@@ -99,6 +155,19 @@ export async function PUT(request: NextRequest) {
         if (bio !== undefined) userDoc.bio = bio;
         if (location !== undefined) userDoc.location = location;
         if (website !== undefined) userDoc.website = website;
+        if (username && username !== userDoc.username) {
+            const existing = await User.findOne({
+                _id: { $ne: userDoc._id },
+                username: { $regex: new RegExp(`^${username}$`, 'i') }
+            }).select('_id').lean();
+            if (existing) {
+                return NextResponse.json(
+                    { error: 'Username already taken' },
+                    { status: 400 }
+                );
+            }
+            userDoc.username = username;
+        }
 
         await userDoc.save();
 

@@ -53,6 +53,7 @@ export function ChapterSidebar({
         : false;
 
     const canPromoteToCanon = isStoryAuthor && chapter.branchType === 'fanfiction' && !promoted;
+    const isPendingChapter = chapter.branchType === 'pending' || chapter.branchType === 'rejected';
 
     const handlePromoteToCanon = async () => {
         if (!canPromoteToCanon || promoting) return;
@@ -178,38 +179,40 @@ export function ChapterSidebar({
                         </div>
                     )}
 
-                    {/* Next Options Header */}
-                    <div className="flex items-center justify-between mb-4">
-                        <div className="flex items-center gap-2">
-                            <GitBranch className="h-4 w-4 text-primary" />
-                            <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
-                                Next Options • {canonicalBranches.length} Official • {fanBranches.length} Fan
-                            </h3>
-                        </div>
+                    {!isPendingChapter && (
+                        <div className="flex items-center justify-between mb-4">
+                            <div className="flex items-center gap-2">
+                                <GitBranch className="h-4 w-4 text-primary" />
+                                <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
+                                    Next Options • {canonicalBranches.length} Official • {fanBranches.length} Fan
+                                </h3>
+                            </div>
 
-                        {totalBranches > 2 && (
-                            <button
-                                onClick={() => setIsExpanded(!isExpanded)}
-                                className="flex items-center gap-1 text-[10px] text-muted-foreground hover:text-foreground transition-colors"
-                            >
-                                {isExpanded ? (
-                                    <>
-                                        <span>Show Less</span>
-                                        <ChevronUp className="h-3 w-3" />
-                                    </>
-                                ) : (
-                                    <>
-                                        <span>Show All</span>
-                                        <ChevronDown className="h-3 w-3" />
-                                    </>
-                                )}
-                            </button>
-                        )}
-                    </div>
+                            {totalBranches > 2 && (
+                                <button
+                                    onClick={() => setIsExpanded(!isExpanded)}
+                                    className="flex items-center gap-1 text-[10px] text-muted-foreground hover:text-foreground transition-colors"
+                                >
+                                    {isExpanded ? (
+                                        <>
+                                            <span>Show Less</span>
+                                            <ChevronUp className="h-3 w-3" />
+                                        </>
+                                    ) : (
+                                        <>
+                                            <span>Show All</span>
+                                            <ChevronDown className="h-3 w-3" />
+                                        </>
+                                    )}
+                                </button>
+                            )}
+                        </div>
+                    )}
                 </div>
 
                 {/* Scrollable Branch List */}
-                <div className="flex-1 overflow-y-auto pr-1 space-y-6">
+                {!isPendingChapter && (
+                    <div className="flex-1 overflow-y-auto pr-1 space-y-6">
 
                     {/* Canonical */}
                     {visibleCanonical.length > 0 && (
@@ -301,29 +304,32 @@ export function ChapterSidebar({
                         </div>
                     )}
 
-                </div>
+                    </div>
+                )}
 
                 {/* CTA */}
-                <div className="shrink-0 mt-6 pt-6 border-t border-border/60">
-                    {user ? (
-                        <Button
-                            className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-bold h-10 text-xs tracking-wide uppercase"
-                            onClick={() =>
-                                (window.location.href = `/stories/${storyId}/contribute?from=${chapter._id}`)
-                            }
-                        >
-                            Write Next Chapter
-                        </Button>
-                    ) : (
-                        <Button
-                            asChild
-                            variant="outline"
-                            className="w-full border-border/60 text-muted-foreground hover:text-foreground hover:bg-card text-xs"
-                        >
-                            <NextLink href="/login">Login to Contribute</NextLink>
-                        </Button>
-                    )}
-                </div>
+                {!isPendingChapter && (
+                    <div className="shrink-0 mt-6 pt-6 border-t border-border/60">
+                        {user ? (
+                            <Button
+                                className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-bold h-10 text-xs tracking-wide uppercase"
+                                onClick={() =>
+                                    (window.location.href = `/stories/${storyId}/contribute?from=${chapter._id}`)
+                                }
+                            >
+                                Write Next Chapter
+                            </Button>
+                        ) : (
+                            <Button
+                                asChild
+                                variant="outline"
+                                className="w-full border-border/60 text-muted-foreground hover:text-foreground hover:bg-card text-xs"
+                            >
+                                <NextLink href="/login">Login to Contribute</NextLink>
+                            </Button>
+                        )}
+                    </div>
+                )}
 
             </div>
 

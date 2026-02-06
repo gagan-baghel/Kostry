@@ -1,7 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
-import { withCsrf } from '@/lib/utils/csrf';
+import { useClerk, useSignIn, useSignUp, useUser } from '@clerk/nextjs';
 
 interface User {
     id: string;
@@ -32,6 +32,10 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
     const [user, setUser] = useState<User | null>(null);
     const [loading, setLoading] = useState(true);
+    const { isLoaded: userLoaded, isSignedIn } = useUser();
+    const { signOut } = useClerk();
+    const { signIn, setActive: setActiveSignIn, isLoaded: signInLoaded } = useSignIn();
+    const { signUp, setActive: setActiveSignUp, isLoaded: signUpLoaded } = useSignUp();
 
     // PERFORMANCE: Memoize fetchUser to prevent recreation on every render
     const fetchUser = useCallback(async () => {
@@ -56,29 +60,34 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }, []);
 
     useEffect(() => {
-        // Check session cookie on mount
+        if (!userLoaded) return;
+        if (!isSignedIn) {
+            setUser(null);
+            setLoading(false);
+            return;
+        }
+        // Check session on mount
         fetchUser();
-    }, [fetchUser]);
+    }, [fetchUser, isSignedIn, userLoaded]);
 
     // PERFORMANCE: Memoize login to prevent recreation on every render
     const login = useCallback(async (email: string, password: string) => {
-        const response = await fetch('/api/auth/login', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({ email, password }),
-            credentials: 'include',
+        if (!signInLoaded || !signIn) {
+            throw new Error('Authentication is not ready yet.');
+        }
+        const result = await signIn.create({
+            identifier: email,
+            password,
         });
 
-        if (!response.ok) {
-            const error = await response.json();
-            throw new Error(error.error || 'Login failed');
+        if (result.status === 'complete' && result.createdSessionId) {
+            await setActiveSignIn({ session: result.createdSessionId });
+            await fetchUser();
+            return;
         }
 
-        const data = await response.json();
-        setUser(data.user);
-    }, []);
+        throw new Error('Login requires additional verification.');
+    }, [fetchUser, setActiveSignIn, signIn, signInLoaded]);
 
     // PERFORMANCE: Memoize signup to prevent recreation on every render
     const signup = useCallback(async (
@@ -88,40 +97,35 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         displayName: string,
         age?: number
     ) => {
-        const response = await fetch('/api/auth/signup', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
+        if (!signUpLoaded || !signUp) {
+            throw new Error('Authentication is not ready yet.');
+        }
+
+        const result = await signUp.create({
+            emailAddress: email,
+            password,
+            unsafeMetadata: {
+                username,
+                displayName,
+                age,
             },
-            body: JSON.stringify({ username, email, password, displayName, age }),
-            credentials: 'include',
         });
 
-        if (!response.ok) {
-            const error = await response.json();
-            throw new Error(error.error || 'Signup failed');
+        if (result.status === 'complete' && result.createdSessionId) {
+            await setActiveSignUp({ session: result.createdSessionId });
+            await fetchUser();
+            return;
         }
 
-        await response.json();
-
-        try {
-            await login(email, password);
-        } catch (error) {
-            setUser(null);
-            throw new Error('Account created, but automatic login failed. Please log in.');
-        }
-    }, [login]);
+        throw new Error('Signup requires additional verification.');
+    }, [fetchUser, setActiveSignUp, signUp, signUpLoaded]);
 
     // PERFORMANCE: Memoize logout to prevent recreation on every render
     const logout = useCallback(() => {
-        fetch('/api/auth/logout', {
-            method: 'POST',
-            credentials: 'include',
-            headers: withCsrf()
-        })
+        signOut()
             .catch(() => null);
         setUser(null);
-    }, []);
+    }, [signOut]);
 
     // PERFORMANCE: Memoize context value to prevent all consumers from re-rendering
     // when the object reference changes but values haven't

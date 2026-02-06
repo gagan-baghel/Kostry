@@ -1,15 +1,14 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useAuth } from '@/lib/contexts/AuthContext';
-import { User, MapPin, Link as LinkIcon, ArrowLeft, Lock } from 'lucide-react';
+import { User, MapPin, Link as LinkIcon, ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
-import { withCsrf } from '@/lib/utils/csrf';
 
 import { MainLayout } from '@/components/layout/MainLayout';
 
@@ -24,6 +23,7 @@ export default function ProfileSettingsPage() {
     const [error, setError] = useState('');
 
     const [formData, setFormData] = useState({
+        username: '',
         displayName: '',
         bio: '',
         location: '',
@@ -31,6 +31,7 @@ export default function ProfileSettingsPage() {
     });
 
     const [initialFormData, setInitialFormData] = useState({
+        username: '',
         displayName: '',
         bio: '',
         location: '',
@@ -39,19 +40,11 @@ export default function ProfileSettingsPage() {
 
     const [isEditing, setIsEditing] = useState(false);
 
-    const [passwordData, setPasswordData] = useState({
-        currentPassword: '',
-        newPassword: '',
-        confirmPassword: '',
-    });
-
-    const [passwordLoading, setPasswordLoading] = useState(false);
-    const [passwordError, setPasswordError] = useState('');
-    const [passwordSuccess, setPasswordSuccess] = useState('');
 
     useEffect(() => {
         if (user) {
             const nextData = {
+                username: user.username || '',
                 displayName: user.displayName || '',
                 bio: user.bio || '',
                 location: user.location || '',
@@ -63,6 +56,7 @@ export default function ProfileSettingsPage() {
     }, [user]);
 
     const isDirty =
+        formData.username !== initialFormData.username ||
         formData.displayName !== initialFormData.displayName ||
         formData.bio !== initialFormData.bio ||
         formData.location !== initialFormData.location ||
@@ -73,56 +67,58 @@ export default function ProfileSettingsPage() {
         setFormData(prev => ({ ...prev, [name]: value }));
     };
 
-    const handlePasswordChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const { name, value } = e.target;
-        setPasswordData(prev => ({ ...prev, [name]: value }));
-    };
+    const usernameCache = useRef<Map<string, { available: boolean; suggestions: string[] }>>(new Map());
+    const [usernameChecking, setUsernameChecking] = useState(false);
+    const [usernameStatus, setUsernameStatus] = useState<{ available: boolean | null; suggestions: string[]; message: string }>({
+        available: null,
+        suggestions: [],
+        message: '',
+    });
 
-    const handlePasswordSubmit = async (e: React.FormEvent) => {
-        e.preventDefault();
-        setPasswordLoading(true);
-        setPasswordError('');
-        setPasswordSuccess('');
+    const normalizedUsername = useMemo(() => formData.username.trim(), [formData.username]);
 
-        if (passwordData.newPassword !== passwordData.confirmPassword) {
-            setPasswordError("Passwords don't match");
-            setPasswordLoading(false);
+    useEffect(() => {
+        const value = normalizedUsername;
+        if (!value || value.length < 3 || value === initialFormData.username) {
+            setUsernameStatus({ available: null, suggestions: [], message: '' });
             return;
         }
 
-        try {
-            const response = await fetch('/api/auth/password', {
-                method: 'PUT',
-                headers: {
-                    'Content-Type': 'application/json',
-                    ...withCsrf(),
-                },
-                credentials: 'include',
-                body: JSON.stringify({
-                    currentPassword: passwordData.currentPassword,
-                    newPassword: passwordData.newPassword,
-                }),
+        const cached = usernameCache.current.get(value.toLowerCase());
+        if (cached) {
+            setUsernameStatus({
+                available: cached.available,
+                suggestions: cached.suggestions,
+                message: cached.available ? 'Username available.' : 'Username already taken.',
             });
-
-            const data = await response.json();
-
-            if (!response.ok) {
-                throw new Error(data.error || 'Failed to update password');
-            }
-
-            setPasswordSuccess('Password updated');
-            setPasswordData({
-                currentPassword: '',
-                newPassword: '',
-                confirmPassword: '',
-            });
-
-        } catch (err: any) {
-            setPasswordError(err.message);
-        } finally {
-            setPasswordLoading(false);
+            return;
         }
-    };
+
+        setUsernameChecking(true);
+        const timer = setTimeout(async () => {
+            try {
+                const res = await fetch(`/api/users/username-check?username=${encodeURIComponent(value)}`);
+                if (!res.ok) {
+                    setUsernameStatus({ available: null, suggestions: [], message: '' });
+                    return;
+                }
+                const data = await res.json();
+                usernameCache.current.set(value.toLowerCase(), data);
+                setUsernameStatus({
+                    available: data.available,
+                    suggestions: data.suggestions || [],
+                    message: data.available ? 'Username available.' : 'Username already taken.',
+                });
+            } catch {
+                setUsernameStatus({ available: null, suggestions: [], message: '' });
+            } finally {
+                setUsernameChecking(false);
+            }
+        }, 450);
+
+        return () => clearTimeout(timer);
+    }, [initialFormData.username, normalizedUsername]);
+
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -135,7 +131,6 @@ export default function ProfileSettingsPage() {
                 method: 'PUT',
                 headers: {
                     'Content-Type': 'application/json',
-                    ...withCsrf(),
                 },
                 credentials: 'include',
                 body: JSON.stringify(formData),
@@ -161,6 +156,7 @@ export default function ProfileSettingsPage() {
             setLoading(false);
         }
     };
+
 
     if (!user) {
         return (
@@ -223,6 +219,33 @@ export default function ProfileSettingsPage() {
                         <form onSubmit={handleSubmit} className="space-y-3 sm:space-y-6 bg-card/30 border border-border p-4 sm:p-6 rounded-2xl">
                             {isEditing ? (
                                 <>
+                                    <div className="space-y-2">
+                                        <Label htmlFor="username" className="text-sm font-semibold">Username</Label>
+                                        <Input
+                                            id="username"
+                                            name="username"
+                                            placeholder="username"
+                                            value={formData.username}
+                                            onChange={handleChange}
+                                            required
+                                            minLength={3}
+                                            maxLength={30}
+                                            className="bg-background/50 border-border focus:border-primary/50 transition-colors"
+                                        />
+                                        {usernameChecking && (
+                                            <div className="text-xs text-muted-foreground">Checking availability...</div>
+                                        )}
+                                        {usernameStatus.message && (
+                                            <div className={`text-xs ${usernameStatus.available ? 'text-emerald-500' : 'text-destructive'}`}>
+                                                {usernameStatus.message}
+                                            </div>
+                                        )}
+                                        {!usernameStatus.available && usernameStatus.suggestions.length > 0 && (
+                                            <div className="text-xs text-muted-foreground">
+                                                Similar: {usernameStatus.suggestions.join(', ')}
+                                            </div>
+                                        )}
+                                    </div>
                                     <div className="space-y-2">
                                         <Label htmlFor="displayName" className="text-sm font-semibold">Display Name</Label>
                                         <Input
@@ -288,6 +311,12 @@ export default function ProfileSettingsPage() {
                             ) : (
                                 <div className="space-y-4">
                                     <div>
+                                        <div className="text-xs text-muted-foreground mb-1">Username</div>
+                                        <div className="text-sm font-semibold text-foreground">
+                                            {formData.username || 'Not set'}
+                                        </div>
+                                    </div>
+                                    <div>
                                         <div className="text-xs text-muted-foreground mb-1">Display Name</div>
                                         <div className="text-sm font-semibold text-foreground">
                                             {formData.displayName || 'Not set'}
@@ -332,7 +361,7 @@ export default function ProfileSettingsPage() {
                                 <div className="flex flex-col sm:flex-row gap-2">
                                     <Button
                                         type="submit"
-                                        disabled={loading || !isDirty}
+                                        disabled={loading || !isDirty || usernameStatus.available === false}
                                         className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-full h-11"
                                     >
                                         {loading ? 'Saving...' : 'Save Changes'}
@@ -356,79 +385,20 @@ export default function ProfileSettingsPage() {
                     </div>
 
                     {/* Password Section */}
-                    <div className="space-y-6 pb-10">
+                    <div className="space-y-3 sm:space-y-6 pb-10">
                         <div className="flex items-center gap-3">
                             <div className="p-2 rounded-full bg-primary/10 border border-primary/20">
-                                <Lock className="h-4 w-4 text-primary" />
+                                <div className="h-4 w-4 text-primary" />
                             </div>
                             <h2 className="text-xl font-bold text-foreground">Security</h2>
                         </div>
-
-                        <form onSubmit={handlePasswordSubmit} className="space-y-3 sm:space-y-6 bg-card/30 border border-border p-4 sm:p-6 rounded-2xl">
-                            <div className="space-y-2">
-                                <Label htmlFor="currentPassword" className="text-sm font-semibold">Current Password</Label>
-                                <Input
-                                    id="currentPassword"
-                                    name="currentPassword"
-                                    type="password"
-                                    placeholder="••••••••"
-                                    value={passwordData.currentPassword}
-                                    onChange={handlePasswordChange}
-                                    required
-                                    className="bg-background/50 border-border focus:border-primary/50 transition-colors"
-                                />
-                            </div>
-
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-6">
-                                <div className="space-y-2">
-                                    <Label htmlFor="newPassword" className="text-sm font-semibold">New Password</Label>
-                                    <Input
-                                        id="newPassword"
-                                        name="newPassword"
-                                        type="password"
-                                        placeholder="••••••••"
-                                        value={passwordData.newPassword}
-                                        onChange={handlePasswordChange}
-                                        required
-                                        className="bg-background/50 border-border focus:border-primary/50 transition-colors"
-                                    />
-                                </div>
-
-                                <div className="space-y-2">
-                                    <Label htmlFor="confirmPassword" className="text-sm font-semibold">Confirm Password</Label>
-                                    <Input
-                                        id="confirmPassword"
-                                        name="confirmPassword"
-                                        type="password"
-                                        placeholder="••••••••"
-                                        value={passwordData.confirmPassword}
-                                        onChange={handlePasswordChange}
-                                        required
-                                        className="bg-background/50 border-border focus:border-primary/50 transition-colors"
-                                    />
-                                </div>
-                            </div>
-
-                            {passwordError && (
-                                <div className="bg-destructive/10 border border-destructive/20 rounded-lg p-3 text-destructive text-sm font-medium">
-                                    {passwordError}
-                                </div>
-                            )}
-
-                            {passwordSuccess && (
-                                <div className="bg-primary/10 border border-primary/20 rounded-lg p-3 text-primary text-sm font-medium">
-                                    {passwordSuccess}
-                                </div>
-                            )}
-
-                            <Button
-                                type="submit"
-                                disabled={passwordLoading}
-                                className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-full h-11"
-                            >
-                                {passwordLoading ? 'Updating...' : 'Update Password'}
-                            </Button>
-                        </form>
+                        <div className="bg-card/30 border border-border p-4 sm:p-6 rounded-2xl text-sm text-muted-foreground">
+                            Use{' '}
+                            <Link href="/forgot-password" className="text-primary font-bold hover:underline">
+                                Forgot password
+                            </Link>{' '}
+                            to set or reset your password.
+                        </div>
                     </div>
                 </div>
             </div>

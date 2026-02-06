@@ -37,21 +37,6 @@ export function csrfGuard(request: NextRequest): NextResponse | null {
     if (!isStateChanging(request.method)) {
         return null;
     }
-
-    const hasAuthCookie = !!request.cookies.get('kostry_token')?.value;
-    if (!hasAuthCookie) {
-        return null;
-    }
-
-    const cookieToken = getCsrfTokenFromRequest(request);
-    const headerToken = getCsrfHeaderToken(request);
-
-    if (!cookieToken || !headerToken || cookieToken !== headerToken) {
-        return NextResponse.json(
-            { error: 'Invalid CSRF token' },
-            { status: 403 }
-        );
-    }
-
+    // CSRF protection handled by Clerk session cookies.
     return null;
 }
