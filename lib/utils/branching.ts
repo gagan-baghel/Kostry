@@ -189,21 +189,6 @@ export async function validateBranchConsistency(
     return true;
 }
 
-/**
- * Check if a user can accept/reject merge requests for a branch
- */
-export async function canManageBranch(
-    userId: mongoose.Types.ObjectId,
-    parentChapterId: mongoose.Types.ObjectId
-): Promise<boolean> {
-    const parentChapter = await Chapter.findById(parentChapterId);
-
-    if (!parentChapter) {
-        return false;
-    }
-
-    return parentChapter.branchOwner.toString() === userId.toString();
-}
 
 /**
  * Recursively promote a lineage of non-canonical chapters to canonical.

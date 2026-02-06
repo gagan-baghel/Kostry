@@ -207,45 +207,7 @@ ChapterSchema.methods.lock = async function () {
     return this.save();
 };
 
-// Static method to get next canonical branch ID
-ChapterSchema.statics.getNextCanonicalBranchId = async function (
-    parentBranchId: string,
-    storyId: mongoose.Types.ObjectId
-) {
-    const parentChapter = await this.findOne({ story: storyId, branchId: parentBranchId });
 
-    if (!parentChapter) {
-        throw new Error('Parent chapter not found');
-    }
-
-    const canonicalChildren = await this.find({
-        parentChapter: parentChapter._id,
-        branchType: 'canonical',
-    });
-
-    const nextNumber = canonicalChildren.length + 1;
-    return `${parentBranchId}.${nextNumber}`;
-};
-
-// Static method to get next fan-fiction branch ID
-ChapterSchema.statics.getNextFanfictionBranchId = async function (
-    parentBranchId: string,
-    storyId: mongoose.Types.ObjectId
-) {
-    const parentChapter = await this.findOne({ story: storyId, branchId: parentBranchId });
-
-    if (!parentChapter) {
-        throw new Error('Parent chapter not found');
-    }
-
-    const fanfictionChildren = await this.find({
-        parentChapter: parentChapter._id,
-        branchType: { $in: ['fanfiction', 'independent'] },
-    });
-
-    const nextLetter = String.fromCharCode(65 + fanfictionChildren.length); // A, B, C, ...
-    return `${parentBranchId}.${nextLetter}`;
-};
 
 // Prevent overwrite err in dev mode
 if (process.env.NODE_ENV === 'development' && mongoose.models.Chapter) {

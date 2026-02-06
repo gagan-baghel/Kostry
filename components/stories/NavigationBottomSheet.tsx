@@ -11,7 +11,6 @@ import {
     X,
 } from 'lucide-react';
 import Link from 'next/link';
-import { withCsrf } from '@/lib/utils/csrf';
 
 interface NavigationBottomSheetProps {
     isOpen: boolean;
@@ -54,7 +53,6 @@ export function NavigationBottomSheet({
             const response = await fetch(`/api/chapters/${chapter._id}/promote`, {
                 method: 'POST',
                 credentials: 'include',
-                headers: withCsrf(),
             });
             if (!response.ok) {
                 const data = await response.json().catch(() => ({}));

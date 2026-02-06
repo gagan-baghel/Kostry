@@ -151,7 +151,6 @@ export const SidebarLeft = React.memo(function SidebarLeft() {
                             <DropdownMenuItem
                                 onClick={() => {
                                     logout();
-                                    router.push('/login');
                                 }}
                                 className="text-destructive focus:text-destructive focus:bg-destructive/10 cursor-pointer"
                             >

@@ -5,7 +5,6 @@ import connectDB from '@/lib/mongodb';
 import MergeRequest from '@/lib/models/MergeRequest';
 import Chapter from '@/lib/models/Chapter';
 import { getAuthUser } from '@/lib/middleware/auth';
-import { csrfGuard } from '@/lib/csrf';
 import { handleApiError } from '@/lib/api/handle-api-error';
 import { validateStringField } from '@/lib/api/validation';
 
@@ -34,9 +33,6 @@ export async function POST(
     context: { params: Promise<{ id: string }> }
 ) {
     try {
-        const csrfError = csrfGuard(request);
-        if (csrfError) return csrfError;
-
         await connectDB();
         const { id } = await context.params;
 

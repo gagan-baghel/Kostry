@@ -4,7 +4,6 @@ import connectDB from '@/lib/mongodb';
 import Chapter from '@/lib/models/Chapter';
 import Story from '@/lib/models/Story';
 import { getAuthUser } from '@/lib/middleware/auth';
-import { csrfGuard } from '@/lib/csrf';
 import { getNextCanonicalBranch, promoteLineageToCanonical } from '@/lib/utils/branching';
 import { handleApiError } from '@/lib/api/handle-api-error';
 
@@ -13,9 +12,6 @@ export async function POST(
     context: { params: Promise<{ id: string }> }
 ) {
     try {
-        const csrfError = csrfGuard(request);
-        if (csrfError) return csrfError;
-
         await connectDB();
         const user = await getAuthUser(request);
         if (!user) {

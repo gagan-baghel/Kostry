@@ -1,5 +1,4 @@
 import { useEffect, useRef } from 'react';
-import { withCsrf } from '@/lib/utils/csrf';
 
 /**
  * Hook to track read events atomically with session-based deduplication
@@ -48,7 +47,6 @@ export function useReadTracking(
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
-                        ...withCsrf(),
                     },
                     credentials: 'include',
                     body: JSON.stringify({

@@ -9,7 +9,6 @@ import Comment from '@/lib/models/Comment';
 import { getAuthUser } from '@/lib/middleware/auth';
 import { EngagementService } from '@/lib/services/EngagementService';
 import { checkRateLimit } from '@/lib/rate-limit';
-import { csrfGuard } from '@/lib/csrf';
 import { handleApiError } from '@/lib/api/handle-api-error';
 import { normalizeUnicode } from '@/lib/utils/unicode';
 import { isValidObjectId, validateStringField } from '@/lib/api/validation';
@@ -90,9 +89,6 @@ export async function GET(request: NextRequest) {
 // Create a comment
 export async function POST(request: NextRequest) {
     try {
-        const csrfError = csrfGuard(request);
-        if (csrfError) return csrfError;
-
         const rate = await checkRateLimit(request, {
             key: 'comments:create',
             limit: 30,

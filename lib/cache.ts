@@ -77,7 +77,6 @@ class LRUCache<T = any> {
 
 // Global cache instances
 export const userCache = new LRUCache<any>(1000); // Cache up to 1000 users
-export const storiesCache = new LRUCache<any>(500); // Cache up to 500 story lists
 export const suggestedUsersCache = new LRUCache<any>(100); // Cache suggested users per user
 export const trendingCache = new LRUCache<any>(10); // Cache trending lists
 
@@ -87,7 +86,6 @@ export const trendingCache = new LRUCache<any>(10); // Cache trending lists
 
 export const CacheKeys = {
     user: (userId: string) => `user:${userId}`,
-    stories: (params: string) => `stories:${params}`,
     trending: () => `trending:stories`,
     suggestedUsers: (userId: string) => `suggested:${userId}`,
     authUser: (userId: string) => `auth:${userId}`,
