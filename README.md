@@ -1,1261 +1,823 @@
+KOSTRY ENGINEERING DOCUMENTATION
+================================
+Version: 2026-02-06
+Owner: Kostry Engineering
+Scope: Complete repository reverse-engineering and operational guide
+
+--------------------------------------------------------------------------------
+TABLE OF CONTENTS
+--------------------------------------------------------------------------------
+1. Product Overview
+2. Architecture Summary
+3. Runtime Data Flow
+4. Directory Structure
+5. Database Models and Indexes
+6. Authentication and Authorization
+7. API Surface and Behavior
+8. Core Algorithms and Domain Rules
+9. Frontend Architecture
+10. State Management
+11. Performance Optimizations
+12. Security Posture and Risks
+13. Technical Debt and Known Gaps
+14. File-by-File Breakdown
+15. Sequence Diagrams (ASCII)
+16. Onboarding Guide
+
+--------------------------------------------------------------------------------
+1. PRODUCT OVERVIEW
+--------------------------------------------------------------------------------
+Kostry is a collaborative storytelling platform that treats each chapter as a node
+in a branching graph. The primary product promise is that every reader can become
+an author, while original story owners maintain canonical authority over their
+stories. The system supports two main outcomes for contributions:
+
+1. Canonical chapters approved by the branch owner
+2. Fan-fiction chapters published immediately or after rejection
+
+The core user journeys include:
+
+1. Discover stories and chapters via feed and explore surfaces
+2. Read chapters in a dedicated reader view with branch navigation
+3. Contribute new chapters either as merge requests or fan-fiction
+4. Review and accept or reject merge requests
+5. Follow other writers and receive notifications
+
+The implemented product features match this scope. There is no full tree graph
+visualization with graph rendering; instead, the universe is navigated using a
+step-by-step tree explorer UI.
+
+--------------------------------------------------------------------------------
+2. ARCHITECTURE SUMMARY
+--------------------------------------------------------------------------------
+Frameworks and runtime:
+
+1. Next.js App Router (server components and API routes)
+2. React 19
+3. TypeScript
+4. MongoDB with Mongoose
+5. Clerk for authentication
+6. Tailwind CSS 4 and Radix UI
+
+Architecture style:
+
+1. Monolithic Next.js app combining UI and API routes
+2. Server-side API routes in `app/api` using Mongoose models in `lib/models`
+3. Client-side state via React Context + local component state
+4. Minimal shared service layer in `lib/services` for engagement updates
+5. Lightweight caching in memory (per process)
+
+Key design decisions and tradeoffs:
+
+1. API routes are directly coupled to Mongoose models. This yields speed of
+   implementation but reduces separation of concerns and testability.
+2. Branch numbering is handled centrally in `lib/utils/branching.ts` with atomic
+   counters on parent chapters. This avoids races but requires transaction usage
+   and strong index constraints.
+3. Reads and rate limits are stored either in MongoDB or in-process memory based
+   on environment flags. This simplifies setup, but limits scalability when the
+   app scales horizontally.
+
+What breaks if removed:
+
+1. Removing `lib/mongodb.ts` breaks all API routes and any server component that
+   relies on database access (sitemap, metadata generation, etc.).
+2. Removing `lib/utils/branching.ts` breaks chapter creation and merge workflows
+   because canonical and fan-fiction numbering depends on it.
+3. Removing `AuthProvider` in `components/providers/AppProviders.tsx` breaks
+   authentication state for all client-side pages.
+4. Removing `lib/services/EngagementService.ts` breaks likes, bookmarks, and
+   read counters and causes the UI to show stale or incorrect engagement data.
+
+--------------------------------------------------------------------------------
+3. RUNTIME DATA FLOW
+--------------------------------------------------------------------------------
+This section describes how requests move through the system.
+
+3.1 Story Feed (Home/Explore)
+
+1. Client requests `GET /api/stories` with filters.
+2. API resolves author filters, builds query, executes optimized `find` with
+   `lean()` and `select()` and populates author.
+3. If authenticated, engagement flags (likes, bookmarks) are batch-loaded via
+   `EngagementService.getEngagementFlags`.
+4. Client renders `StoryCard` list with engagement states and load-more
+   pagination using a cursor.
+
+3.2 Story Detail
+
+1. Server component `app/stories/[slug]/page.tsx` fetches story and chapters via
+   internal API calls.
+2. Story and chapter list are grouped client-side to show branch sets per
+   base chapter number.
+3. Story actions (like, bookmark, share) are handled by `StoryActionsClient`.
+
+3.3 Chapter Reader
+
+1. Server component `app/stories/[slug]/chapters/[chapterSlug]/page.tsx` calls
+   `GET /api/chapters/:id`.
+2. Chapter response includes chapter, parent, story, and child branches.
+3. Client-side `ChapterContentClient` binds engagement actions and read tracking.
+4. The navigation side panel and mobile bottom sheet show canonical and fan
+   branches, with promotion controls for story authors.
+
+3.4 Contribute Chapter
+
+1. Client form posts to `POST /api/chapters`.
+2. For story author, it creates canonical chapter directly.
+3. For non-author:
+   a. Submit merge request (pending) if `submitForMerge` is true
+   b. Otherwise create fan-fiction branch immediately
+4. Branch counters and chapter numbering are assigned inside MongoDB
+   transactions to prevent races.
+
+--------------------------------------------------------------------------------
+4. DIRECTORY STRUCTURE
+--------------------------------------------------------------------------------
+Top-level structure:
+
+1. `app`           Next.js App Router pages and API routes
+2. `components`    Reusable UI components and feature modules
+3. `hooks`         Client hooks for engagement, reads, debouncing, chapters
+4. `lib`           Models, services, utils, contexts, theme tokens
+5. `public`        Static assets
+6. `scripts`       Maintenance scripts for data integrity
+7. `tests`         Playwright tests
+
+--------------------------------------------------------------------------------
+5. DATABASE MODELS AND INDEXES
+--------------------------------------------------------------------------------
+All models live in `lib/models` and are Mongoose schemas.
 
-Kostry is a complete social storytelling platform built on the philosophy that every reader can become a co-author and every story can evolve through collective imagination, transforming storytelling from a solitary act into a vibrant, collaborative ecosystem. It bridges the gap between passionate readers and creative writers, allowing stories to grow organically through community participation while always respecting original authorship. 
-
-The platform empowers collaborative creation through its Open Universe model, where anyone can branch the narrative from any point while the original author maintains exclusive approval rights for the canonical storyline.
-
-Powered by a Git-like story graph, every chapter becomes a node and every continuation forms a branch, enabling contributors to explore “What If?” scenarios from any chapter. They can publish their work as standalone expansions or submit them for merge into the official storyline, and all submissions undergo automated quality checks, community voting, and appear in the author’s merge review dashboard. When approved, the contributor’s work becomes a new canonical timeline—allowing multiple official versions (2.1, 2.2, 2.3) to coexist—while rejected or unsuited chapters become independent fan-fiction universes that can continue expanding freely. Contributors may publish expansions even while merge requests are pending, marked as “Inspired by Chapter X,” and authors may later adopt fan-fiction into canon, preserving both the original expansion and the newly canonical version. The user experience includes a clean chapter-by-chapter reader view, branch indicators, an expansion drawer, full interactive tree visualization, branch comparison tools, breadcrumb navigation, and statistics like “87% of readers chose this branch.” Writers gain a collaborative editor with story context, character continuity, plagiarism safety, style suggestions, and draft history. Social features include comments, likes, discussion threads per chapter and branch, community upvotes, “Community Favorite” badges, writing challenges, collaboration requests, genre-specific communities, and real-time writing sprints. Each user has a unified creator–reader identity with achievements like First Branch, Canon Contributor, Story Gardener, and portfolios showcasing original stories, popular contributions, reading lists, and collaboration histories. Community health is maintained through automated content screening, user reporting, curator councils, and professional moderation. Authors retain absolute protections, including final merge authority, the ability to revert merges within 30 days, content removal rights, licensing control, and per-story collaboration boundaries. Subscription tiers range from a free plan with basic features to creator and professional tiers offering analytics, templates, multiple collaborations, custom domains, and advanced tools. Global reach is supported by AI-powered translation, multilingual interfaces, cultural adaptation, accessibility features like screen-reader support and dyslexia-friendly fonts, and regional content discovery. Success is measured through metrics such as active storytellers, branch activity, merge acceptance rates, content quality, author retention, community health, and revenue per user. Through this comprehensive vision and branching architecture, Kostry becomes a paradigm-shifting platform where stories don’t just progress—they branch into infinite universes, empowering every reader to contribute, every author to grow their worlds, and every imagination to find a home.
-
-The visual design of Kostry’s mobile app is engineered for addictive engagement and effortless navigation, drawing users into a vibrant ecosystem of stories. The core interface employs a "Deep Ink" dark theme—a rich, nearly black background (#0A0A0F) that evokes the feeling of a fresh page, dramatically making the content pop and reducing eye strain for long reading sessions. This is accented by a dynamic "Ember Glow" colour palette, where a warm, energetic amber (#FF6B35) is used for primary actions, branch indicators, and likes, creating a satisfying visual heat-map of community activity. Soothing electric blues (#4FC3F7) and limes (#C0CA55) are reserved for collaborative actions and author-specific tools, providing clear intuitive cues. The layout is full-immersion, with a chapter reader view that uses a crisp, serif font for the narrative body, while the UI elements are in a clean, geometric sans-serif. As you read, a subtle, persistent "Pathway Bar" at the bottom of the screen not only shows your progress but also glows with the amber colour to indicate branching points, tempting you to tap and explore alternative narratives. Swiping right on a chapter seamlessly transitions you into a new branch with a beautiful morphing animation, while swiping left reveals the "Expansion Drawer"—a TikTok-style vertically scrolling feed of community expansions, complete with like counts and "Merge Pending" badges, making the discovery of new content as frictionless and compelling as scrolling through an Instagram Reel. Key interactive elements, like the branch button, use a gentle "Pulse" animation when new expansions are available, creating an irresistible call-to-action. This combination of a deeply immersive reading environment and a snappy, socially-driven discovery interface ensures that the thrill of "what happens next?" is forever intertwined with the joy of "what could I make happen?"
+5.1 Story
 
-
+Fields:
 
+1. `title`, `slug`, `description`, `genre`, `tags`, `coverImage`
+2. `author` (User reference)
+3. `status` (draft, published, archived)
+4. `collaborationSettings` (allowContributions, requireApproval, allowedContributors)
+5. `stats` (totalChapters, totalBranches, totalReads, totalLikes)
 
-ok so take example - i am a author and i weote chapter 1 -- now anyone can contribute and write chapter 2 - so some 2 contributer write it and {let name them A and B} so A's contribution get accepter so and the author also wroted a chapter 2 -- so now there will be branching 2.1 (author chapter ) and 2.2 (contributoe chapter) but this both will bw present in main storyline --- now what happened with B - so author reject his story and now he can publish it independently and can continue its branching --- and soo on -- so now further contrubutor can contribute to 2.1 or 2.2. - writing the third chapter and if the main author accept there chaptet it will get merged in as contributor A did -- did u get this idea ?
+Indexes:
 
+1. `slug` unique
+2. `author + status`
+3. `genre`
+4. `status + createdAt`
+5. Text index on title + description
+6. Compound indexes for trending and filtered feeds
 
-📘 KOSTRY — OFFICIAL STORY BRANCHING RULEBOOK (Single Unified List)
-1. Every story begins with Chapter 1 written by the main author.
-2. Chapters can only extend forward in simple order: Chapter X → Chapter X+1, with no skipping.
-3. Anyone can submit a chapter extension for the next chapter number (e.g., extending 1 → 2, 2 → 3, etc.).
-4. All submitted chapters start in pending status until the main author decides.
-5. The main author can either accept or reject each submitted chapter.
-6. If a chapter is accepted, it becomes part of the main storyline as a canonical branch.
-7. Canonical branches follow numeric decimal naming: 2.1, 2.2, 2.3, 3.1, 3.2, etc.
-8. Multiple accepted chapters for the same parent chapter create parallel canonical timelines.
-9. Canonical branches always stay attached to the main official story of the author.
-10. If a chapter is rejected, it becomes a fan-fiction branch instead of being deleted.
-11. Fan-fiction branches follow alphabetic naming: 2.A, 2.B, 2.C, 3.A, 3.B, etc.
-12. A rejected chapter becomes the root of a new independent fan-fiction universe owned by the contributor.
-13. Fan-fiction universes grow independently and the main author has no control over them.
-14. Any contributor may continue their own fan-fiction universe infinitely: 2.A → 3.A → 4.A → ….
-15. Anyone can SUBMIT a chapter to any fan-fiction universe, but the author of that fan-fiction universe must approve or reject it (exactly the same process as the main author for canonical branches).
-16. While a chapter is pending, the contributor may self-publish immediately as fan-fiction if the main author takes too long.
-17. Self-published fan-fiction also uses alphabetic naming (e.g., pending 2 becomes 2.A).
-18. Every fan-fiction branch remains linked to the original main story, so readers know what chapter it diverged from.
-19. Readers can freely switch between canonical branches and fan-fiction branches at any point in the story tree.
-20. In the future, the main author may request to adopt a popular fan-fiction chapter into the canonical line.
-21. A fan-fiction chapter can only become canon if the fan-fiction author gives permission.
-22. If approved, the fan-fiction chapter gets converted from alphabetic to the next available canonical number.
-23. Example: 2.A becomes 2.4 if three canonical branches (2.1, 2.2, 2.3) already exist.
-24. Contributors may submit new chapters to any canonical branch (e.g., extend 2.1, 2.2, etc.).
-25. Contributors may also submit chapters to any fan-fiction branch (e.g., extend 2.A, 2.B, etc.).
-26. The main author reviews contributions only for canonical branches.
-27. The main author cannot review or modify fan-fiction branches. These branches are controlled by their own creators.
-28. Each branch (canonical or fan-fiction) forms a linear extension of its parent and can have many alternate children.
-29. There is no merging of chapter content like Git; only acceptance, rejection, branching, and adoption.
-30. The entire story forms a multi-branch tree structure with canonical numeric branches and fan-fiction alphabetic branches.
-31. Implicit Canonical Promotion: If the main author extends a fan-fiction branch (e.g., writes Chapter 3 based on 2.A), the entire lineage (2.A) is automatically adopted as Canonical.
-32. Infinite Branching: Fan-fiction branches are unlimited (A-Z, then AA-ZZ, then AAA...) allowing infinite variations from any chapter.
+5.2 Chapter
 
-——
+Fields:
 
-1. Once a chapter receives even one branch, it becomes permanently locked and cannot be edited or deleted.
-2. If an author wants to discontinue a chapter or story, they may only archive it, not delete it.
-3. Archived chapters remain visible and read-only but cannot accept new canonical submissions.
-4. Minor typos or grammar issues in locked chapters can only be fixed through an Errata overlay that preserves the original text.
-5. Major corrections must be made by creating a new canonical revision branch from the previous chapter.
-Branch Ownership & Governance
-1. Each branch has a “Branch Owner” (the person who wrote its root chapter) who exclusively controls approvals for that branch.
-2. Branch Owners have the same authority over their branch as original authors have over the main story.
-3. Rejecting a submission in a branch automatically creates a new fan-fiction universe under that branch, owned by the contributor.
-4. Branch Owners may request to adopt a fan-fiction branch into canon, but only with the original contributor’s permission.
-Branch Identity & Adoption Rules
-1. When a fan-fiction chapter is adopted, only that chapter becomes canon; its previous fan-fiction children remain separate universes.
-2. Adopted fan-fiction chapters are renumbered to the next canonical number (e.g., 2.A → 2.4).
-3. Adopted chapters retain their original creator attribution even after becoming canon.
-4. Automatic Adoption: If the Story Author extends a fan-fiction branch, it is automatically adopted into canon without a formal request process.
-Pending State & Self-Publishing
-1. Contributors may publish expansions even while a merge request is pending, marked “Inspired by Chapter X.”
-2. Self-published inspired chapters become alphabetic fan-fiction branches unless later adopted.
-System Behavior & Navigation
-1. Every chapter node permanently displays all its canonical and fan-fiction child branches.
-2. Readers can jump between any branch at any point using branch indicators and breadcrumbs.
-3. All branches preserve a visible link to the parent chapter they diverged from.
-Moderation & Safety
-1. Illegal or harmful content is quarantined by replacing the text with a moderation notice while preserving the node structure.
-2. Reported chapters may be temporarily hidden from public reading but are never deleted if they have branches.
-Author Rights & Protections
-1. Authors have a 30-day window to revert any accepted merge into the canonical line, restoring the previous canonical state without deleting the contributor’s branch.
+1. `story`, `author`, `branchOwner`, `parentChapter`
+2. `title`, `titleNormalized`, `slug`, `content`
+3. `chapterNumber`, `baseChapterNumber`, `branchId`
+4. `branchType` (canonical, fanfiction, pending, rejected)
+5. `isLocked`, `canonicalBranchCounter`, `fanfictionBranchCounter`
+6. `rejectionMetadata` (rejectedAt, rejectedBy, reason)
+7. `stats` (likes, reads, comments, continuations)
 
+Indexes:
 
----------------------
-KOSTRY — OFFICIAL STORY BRANCHING RULEBOOK
-(Complete & Lossless Version — Restored)
+1. Unique: `(story, branchId)`
+2. Unique: `(story, slug)`
+3. Unique: `(story, parentChapter, titleNormalized)`
+4. `(story, baseChapterNumber)`
+5. `(story, chapterNumber)`
+6. `(story, parentChapter)`
+7. `(parentChapter)`
+8. `(author)`
+9. `(branchType)`
+10. `(story, branchType, createdAt)`
+11. `(story, baseChapterNumber, branchType)`
 
-This document is authoritative. No behavior outside this document is allowed by the system.
+Important consistency rules:
 
-🔁 16. Canonical Versioning (VERY IMPORTANT — RESTORED)
+1. The unique indexes enforce no duplicate branch IDs or slugs per story.
+2. `titleNormalized` prevents duplicate titles under a parent chapter.
+3. Branch counters on parents must be updated atomically to prevent duplicate
+   canonical or fan-fiction numbering.
 
-Canonical branches are not “alternatives”; they are official parallel timelines.
+5.3 User
 
-Canonical branches are versioned numerically:
+Fields:
 
-Example: 2.1, 2.2, 2.3
+1. `clerkUserId`, `username`, `email`, `displayName`
+2. `password` (deprecated if Clerk owns auth)
+3. `role`, `bio`, `avatar`, `location`, `website`
+4. `achievements`, `passwordChangedAt`
 
-These represent coexisting official continuations, not replacements.
+Indexes:
 
-Readers may choose any canonical version as their main reading path.
+1. Unique: `clerkUserId`
+2. Unique: `username`
+3. Unique: `email`
 
-The system may display popularity stats:
+5.4 MergeRequest
 
-Example: “87% of readers followed 2.1”
+Fields:
 
-Canonical branches are never collapsed into one.
+1. `story`, `chapter`, `targetParent`, `submitter`
+2. `status` (pending, accepted, rejected, self-published)
+3. `reviewNotes`, `qualityScore`, `communityVotes`
 
-Kostry explicitly supports multiple official endings.
+Indexes:
 
-🧬 17. No Content Merging Rule (RESTORED & CLARIFIED)
+1. `(story, status)`
+2. `(submitter, status)`
+3. `(targetParent)`
+4. `(status, createdAt)`
 
-Kostry does NOT support content merging like Git.
+5.5 Comment
 
-Chapters are atomic and indivisible.
+Fields:
 
-Outcomes are limited to:
+1. `targetType` (story, chapter, comment)
+2. `targetId`, `author`, `content`, `parentComment`, `likes`
 
-Accept → Canonical branch
+Indexes:
 
-Reject → Fan-fiction universe
+1. `(targetType, targetId, createdAt)`
+2. `(author)`
+3. `(parentComment)`
+4. `(targetId, parentComment)`
+5. `(targetId, createdAt)`
 
-Adopt → Canonical conversion
+5.6 Like
 
-There is no partial merge, no paragraph-level merge, no hybrid chapters.
+Fields:
 
-This preserves:
+1. `user`, `targetType` (chapter, story), `target`
+2. Legacy `chapter` field for backward compatibility
 
-Creative integrity
+Indexes:
 
-Attribution clarity
+1. Unique `(user, targetType, target)`
+2. `(target, targetType)`
+3. Legacy `(user, chapter)` and `(chapter)`
+4. `(target, createdAt)`
+5. `(user, targetType, createdAt)`
 
-Narrative consistency
+5.7 Bookmark
 
-⏳ 18. Pending Review Visibility (RESTORED)
+Fields:
 
-Pending chapters are visible to:
+1. `user`, `targetType` (Chapter, Story), `target`
 
-The contributor
+Indexes:
 
-The branch owner
+1. Unique `(user, targetType, target)`
+2. `(user, targetType)`
+3. `(target, targetType)`
+4. `(target, createdAt)`
+5. `(user, createdAt)`
 
-Pending chapters may appear to readers only if self-published.
+5.8 Follow
 
-Pending canonical submissions are marked:
+Fields:
 
-“Merge Pending”
+1. `follower`, `following`
 
-Pending status does not block the contributor from continuing their branch.
+Indexes:
 
-🧭 19. Branch Lineage & Attribution (RESTORED)
+1. Unique `(follower, following)`
+2. `(following)`
+3. `(follower)`
+4. `(follower, createdAt)`
+5. `(following, createdAt)`
 
-Every chapter permanently displays:
+5.9 Notification
 
-Parent chapter
+Fields:
 
-Branch origin
+1. `user`, `type`, `title`, `message`, `read`
+2. `metadata` with optional entity references
 
-Branch owner
+Indexes:
 
-Attribution cannot be removed, even after adoption.
+1. `(user, read, createdAt)`
+2. `(createdAt)`
+3. `(user, type, createdAt)`
 
-Canonical adoption does not erase fan-fiction origin history.
+5.10 RateLimit
 
-Readers can always trace:
+Fields:
 
-Canon → Fan-fiction → Canon (if adopted)
+1. `key`, `count`, `resetAt`, `expiresAt`
 
-🧠 20. Reader Choice Is First-Class (RESTORED)
+Indexes:
 
-Kostry treats reader choice as data.
+1. Unique `key`
+2. TTL index on `expiresAt`
 
-Branch selection, continuation rate, and abandonment rate are tracked.
+5.11 ReadDedupe
 
-These metrics may influence:
+Fields:
 
-Discovery ranking
+1. `key`, `expiresAt`
 
-Community highlights
+Indexes:
 
-Author dashboards
+1. Unique `key`
+2. TTL index on `expiresAt`
 
-Metrics never auto-promote canon — only authors decide canon.
+--------------------------------------------------------------------------------
+6. AUTHENTICATION AND AUTHORIZATION
+--------------------------------------------------------------------------------
+Authentication is handled by Clerk.
 
-🎨 21. UX RULES (RESTORED — YOU LOST THESE)
-Reader Interface
+Server-side:
 
-Default reading view is chapter-by-chapter.
+1. `lib/middleware/auth.ts` wraps Clerk’s `auth()` to verify session.
+2. The primary user record is stored in MongoDB, keyed by `clerkUserId`.
+3. `GET /api/auth/me` synchronizes missing users from Clerk, creates user
+   document if necessary, and returns a slimmed profile.
 
-Branch indicators appear inline at decision points.
+Client-side:
 
-Branch points visually “glow” to invite exploration.
+1. `AuthContext` uses Clerk hooks and `/api/auth/me` to hydrate current user.
+2. Login, signup, and password reset are handled via Clerk SDK calls.
 
-Expansion Drawer:
+Authorization model:
 
-Vertical scroll
+1. Only the story author can update or archive a story.
+2. Only the branch owner can accept or reject merge requests.
+3. Non-authors are constrained by `collaborationSettings`.
+4. Pending chapters are visible only to the submitter and story author.
 
-Shows community branches
+--------------------------------------------------------------------------------
+7. API SURFACE AND BEHAVIOR
+--------------------------------------------------------------------------------
+All routes are App Router API handlers in `app/api`.
 
-Displays likes, merge status, popularity
+7.1 Auth
 
-Branch switching is instant and reversible.
+1. `GET /api/auth/me` returns or creates the authenticated user profile
+2. `PUT /api/auth/me` updates user profile fields
+3. `POST /api/auth/login` deprecated (Clerk only)
+4. `POST /api/auth/signup` deprecated (Clerk only)
+5. `POST /api/auth/logout` no-op message
+6. `GET /api/auth/csrf` returns null token
 
-Tree Visualization
+7.2 Stories
 
-Every story has a full interactive tree view.
+1. `GET /api/stories` list stories with filters, pagination, engagement flags
+2. `POST /api/stories` create story + Chapter 1
+3. `GET /api/stories/:id` get story by id or slug
+4. `PUT /api/stories/:id` update story (author only)
+5. `DELETE /api/stories/:id` archive if branches exist, else delete
+6. `GET /api/stories/trending` top 4 trending stories
+7. `GET /api/stories/:id/chapters` list story chapters by view mode
+8. `GET /api/stories/:id/universe` return chapters for universe explorer
 
-Canonical and fan-fiction branches are visually distinct.
+7.3 Chapters
 
-Readers can compare branches side-by-side.
+1. `POST /api/chapters` create chapter (canonical, pending, or fan-fiction)
+2. `GET /api/chapters/:id` get chapter + child branches
+3. `POST /api/chapters/:id/promote` promote fan-fiction to canonical (author)
+4. `GET /api/chapters/recent` recent chapters feed, supports following filter
+5. `GET /api/chapters/validate-title` uniqueness check under parent
 
-✍️ 22. Writer Tooling (RESTORED)
+7.4 Merge Requests
 
-Writers use a context-aware collaborative editor.
+1. `GET /api/merge-requests` list merge requests (incoming or outgoing)
+2. `POST /api/merge-requests/:id/accept` accept and canonicalize pending chapter
+3. `POST /api/merge-requests/:id/reject` reject and publish as fan-fiction
 
-Tools include:
+7.5 Engagement
 
-Character continuity checks
+1. `POST /api/likes` toggle like for story or chapter
+2. `DELETE /api/likes` remove like
+3. `GET /api/likes/check` single-like status (not for feeds)
+4. `POST /api/bookmarks` toggle bookmark
+5. `DELETE /api/bookmarks` remove bookmark
+6. `GET /api/bookmarks` list bookmarks with pagination
+7. `GET /api/bookmarks/check` single bookmark status
 
-Timeline consistency hints
+7.6 Comments
 
-Style guidance (non-enforcing)
+1. `GET /api/comments` fetch comments for a story, chapter, or comment
+2. `POST /api/comments` create comment (rate limited)
 
-Plagiarism safety
+7.7 Reads
 
-Draft history is preserved.
+1. `POST /api/reads` increment read counters with deduplication
 
-Submissions always show:
+7.8 Users and Social
 
-Parent chapter snapshot
+1. `GET /api/users/search` search by username or display name
+2. `GET /api/users/suggested` suggested users (cached)
+3. `GET /api/users/username-check` username availability and suggestions
+4. `GET /api/users/:username` profile and stats
+5. `POST /api/users/:username/follow` follow or unfollow
+6. `GET /api/users/:username/followers` list followers
+7. `GET /api/users/:username/following` list following
+8. `GET /api/users/:username/contributions` all contributions
+9. `GET /api/users/:username/published-works` published contributions
 
-Canonical context
+7.9 Notifications
 
-Branch lineage
+1. `GET /api/notifications` list notifications with cursor
+2. `DELETE /api/notifications` clear notifications
 
-🧑‍🤝‍🧑 23. Social Layer (RESTORED)
+7.10 Health
 
-Comments exist per:
+1. `GET /api/health` returns DB connectivity status
 
-Chapter
+--------------------------------------------------------------------------------
+8. CORE ALGORITHMS AND DOMAIN RULES
+--------------------------------------------------------------------------------
+8.1 Branch Numbering
 
-Branch
+Rules in `lib/utils/branching.ts`:
 
-Timeline
+1. Canonical children increment `canonicalBranchCounter` on parent.
+2. First canonical child continues the timeline (no decimal suffix).
+3. Subsequent canonical children use `.1`, `.2`, etc.
+4. Fan-fiction children increment `fanfictionBranchCounter` and use letters
+   (A, B, C, ... AA, AB, etc.).
+5. Suffix preservation keeps the branch lineage consistent across timelines.
 
-Likes, upvotes, and discussion threads are branch-specific.
+8.2 Canonical Promotion
 
-Badges include:
+1. When a story author extends a fan-fiction branch, the lineage is promoted to
+   canonical, but authorship is preserved.
+2. Only the direct ancestor path is promoted; siblings remain unchanged.
+3. Notifications are sent on best-effort basis without blocking promotion.
 
-First Branch
+8.3 Merge Request Lifecycle
 
-Canon Contributor
+1. Pending chapters are created with temporary IDs and slugs.
+2. Accepting a merge request assigns canonical numbering and updates slug.
+3. Rejecting a merge request publishes as fan-fiction and creates metadata.
 
-Story Gardener
+8.4 Read Deduplication
 
-Community Favorite
+1. Reads are deduped per IP per target in a 60 second TTL window.
+2. Deduplication is stored in MongoDB or in-memory based on environment.
+3. Story reads are also incremented when chapters are read, with story-level
+   dedupe applied.
 
-Writing challenges and real-time writing sprints are supported.
+--------------------------------------------------------------------------------
+9. FRONTEND ARCHITECTURE
+--------------------------------------------------------------------------------
+The frontend is organized around feature-oriented components, with server
+components for data fetching and client components for interactivity.
 
-Users have one unified identity:
+Key patterns:
 
-Reader + Writer + Collaborator
+1. Server components fetch data via internal API routes.
+2. Client components use `useAuth`, `useEngagement`, `useReadTracking`.
+3. Mobile-first layout with `MainLayout` and `MobileBottomNav`.
+4. Visual theming is controlled by CSS variables in `app/globals.css`.
 
-🌍 24. Global & Accessibility (RESTORED)
+Notable UI surfaces:
 
-AI-powered translation is supported.
+1. Home feed with For You and Following tabs
+2. Explore with filters and people search
+3. Story detail page with grouped chapter list
+4. Chapter reader with navigation and discussion
+5. Merge request dashboard for reviewers
+6. Profile page with stories, contributions, and published works
 
-Stories may exist in multiple languages.
+--------------------------------------------------------------------------------
+10. STATE MANAGEMENT
+--------------------------------------------------------------------------------
+State is intentionally minimal and client-side.
 
-Accessibility includes:
+1. `AuthContext` stores user and auth state.
+2. `FollowContext` stores follow relationships and optimistic updates.
+3. `useEngagement` provides optimistic likes/bookmarks and share behavior.
+4. `useReadTracking` records read events with session dedupe.
 
-Screen-reader support
+There is no global store like Redux or Zustand. Most data is derived from API
+responses and cached lightly in memory.
 
-Dyslexia-friendly fonts
+--------------------------------------------------------------------------------
+11. PERFORMANCE OPTIMIZATIONS
+--------------------------------------------------------------------------------
+Server-side:
 
-Adjustable spacing and contrast
+1. Mongoose `lean()` and `select()` for reduced payloads.
+2. Query batching for engagement flags.
+3. Indexes on all high-frequency query paths.
+4. In-memory LRU caching for trending and suggested users.
+5. Cursor-based pagination for feed-like endpoints.
 
-Cultural adaptation is applied per region.
+Client-side:
 
-💰 25. Monetization & Tiers (RESTORED)
+1. Dynamic imports for non-critical components.
+2. React memoization for heavy list components.
+3. IntersectionObserver for infinite scroll.
+4. Content visibility optimizations in `app/globals.css`.
 
-Free Tier:
-
-Read
-
-Branch
-
-Submit
-
-Creator Tier:
-
-Analytics
-
-Multiple collaborations
-
-Templates
-
-Professional Tier:
-
-Advanced insights
-
-Custom domains
-
-Priority moderation
-
-Fan-fiction creators retain rights to monetize independently (where allowed).
-
-📊 26. Success Metrics (RESTORED)
-
-Kostry measures success via:
-
-Active storytellers
-
-Branch creation rate
-
-Canonical acceptance rate
-
-Reader retention per branch
-
-Author retention
-
-Community health signals
-
-Revenue per active creator
-
-🧱 27. HARD GUARANTEES (NEW — IMPLIED BUT NOW EXPLICIT)
-
-No chapter with children can ever be deleted.
-
-No accepted work can be silently altered.
-
-No author can steal a fan-fiction branch.
-
-No contributor loses attribution.
-
-No algorithm decides canon.
-
-🧠 FINAL SUMMARY (UNCHANGED CORE IDEA)
-
-Your system is:
-
-Git for stories
-
-Wikipedia without edit wars
-
-Fan-fiction without disrespect
-
-Canon without tyranny
-
-You didn’t just design a feature —
-you designed a governance system for imagination.
-
-
-
--------
-
-KOSTRY — STORY BRANCHING RULEBOOK
-Beginner-Friendly Official Documentation
-
-Short idea:
-Kostry lets stories grow like a tree.
-One chapter → many possible next chapters.
-Some are official, some are fan-made, and nothing is ever deleted.
-
-1. What Is Kostry? (In Plain English)
-
-Kostry is a social storytelling app where:
-
-One author starts a story
-
-Many people can continue it
-
-The author decides which continuations become official
-
-Rejected ideas still live on as fan-fiction universes
-
-Stories don’t move in a straight line.
-They branch.
-
-2. Basic Terms (Read This Once)
-Term	Meaning
-Chapter	One piece of the story
-Branch	A possible continuation of a chapter
-Canonical	Official, approved by the author
-Fan-fiction	Independent, not official
-Branch Owner	Person who controls a branch
-Pending	Waiting for approval
-Adoption	Fan-fiction becoming official
-3. How a Story Starts
-
-Every story begins with Chapter 1.
-
-Chapter 1 is written by the main author.
-
-Chapter 1 becomes the root of the story tree.
-
-Nothing else exists before Chapter 1.
-
-4. How Chapter Numbers Work (Very Important)
-
-Chapters always move forward only.
-
-You can never skip numbers.
-
-Examples:
-
-Chapter 1 → Chapter 2
-
-Chapter 2 → Chapter 3
-
-Chapter 2.1 → Chapter 3
-
-❌ Not allowed:
-
-Chapter 1 → Chapter 3
-
-Chapter 2 → Chapter 4
-
-5. Anyone Can Write the Next Chapter
-
-After a chapter is published:
-
-Anyone can write the next chapter
-
-Example: After Chapter 1, anyone can submit Chapter 2
-
-These submissions are called contributions.
-
-6. What Happens When You Submit a Chapter?
-
-Every submission starts as Pending.
-
-That means:
-
-It is waiting for approval
-
-It is not official yet
-
-The Branch Owner decides
-
-7. Who Is the Branch Owner?
-
-The person who wrote a chapter owns that chapter’s branch
-
-They control what happens next
-
-Examples:
-
-Main author owns Chapter 1
-
-Contributor A owns Chapter 2.2
-
-Fan-fiction creator owns 2.A
-
-Branch Owners can:
-
-Accept submissions
-
-Reject submissions
-
-8. If a Chapter Is Accepted (Canonical Path)
-
-When the Branch Owner accepts a submission:
-
-The chapter becomes canonical (official).
-
-It gets a decimal number:
-
-2.1, 2.2, 2.3 …
-
-Multiple accepted chapters can exist at the same time.
-
-This means:
-
-There can be multiple official versions of the story.
-
-Example:
-
-2.1 (written by main author)
-
-2.2 (written by Contributor A)
-
-Both are official.
-
-9. Canonical Branches Are Parallel Timelines
-
-Canonical branches do not replace each other
-
-They exist side by side
-
-Readers can choose any one
-
-Kostry fully supports:
-
-Multiple official storylines
-
-Multiple official endings
-
-10. If a Chapter Is Rejected (Fan-Fiction Path)
-
-If the Branch Owner rejects a submission:
-
-The chapter is not deleted
-
-It becomes fan-fiction
-
-It gets a letter name:
-
-2.A, 2.B, 2.C …
-
-Important:
-
-The contributor now owns this universe
-
-The main author has no control over it
-
-11. Fan-Fiction Universes Can Grow Forever
-
-Fan-fiction branches:
-
-Can continue infinitely
-
-Follow normal chapter order
-
-Example:
-
-2.A → 3.A → 4.A → …
-
-Anyone can submit to a fan-fiction branch, but:
-
-The fan-fiction owner decides acceptance
-
-12. While Waiting, You Can Still Publish
-
-If your chapter is pending:
-
-You don’t have to wait
-
-You can self-publish immediately
-
-These chapters are labeled:
-
-“Inspired by Chapter X”
-
-They automatically become fan-fiction unless later accepted.
-
-13. Locked Chapters (Nothing Can Be Changed)
-
-Once any chapter gets a branch:
-
-It becomes locked forever
-
-It cannot be edited
-
-It cannot be deleted
-
-Why?
-
-To protect history
-
-To prevent abuse
-
-To keep trust
-
-14. Fixing Mistakes in Locked Chapters
-
-Small typos → Errata overlay
-
-Big changes → create a new branch
-
-Original text is always preserved.
-
-15. Adoption: Fan-Fiction Becoming Official
-
-Sometimes:
-
-A fan-fiction chapter becomes very popular
-
-Then:
-
-Main author may request adoption
-
-Fan-fiction author must agree
-
-Chapter becomes canonical
-
-Rules:
-
-Only that chapter is adopted
-
-Its children stay fan-fiction
-
-Attribution is never removed
-
-Example:
-
-2.A → becomes 2.4
-
-16. No Content Mixing (Very Important)
-
-Kostry never mixes text.
-
-There is:
-
-No paragraph merging
-
-No partial acceptance
-
-No hybrid chapters
-
-Only outcomes:
-
-Accept → Canon
-
-Reject → Fan-fiction
-
-Adopt → Canon
-
-17. Reading & Navigation
-
-Readers can:
-
-Switch branches anytime
-
-Jump back and forth
-
-See where each branch came from
-
-Every chapter shows:
-
-All official branches
-
-All fan-fiction branches
-
-18. Reader Choices Matter
-
-The system tracks:
-
-Which branch readers choose
-
-How many continue reading
-
-Which branches are popular
-
-But:
-
-Data never decides canon
-
-Only humans do
-
-19. Moderation & Safety
-
-Illegal content is hidden
-
-Chapter nodes remain
-
-Tree structure is preserved
-
-Branched content is never erased
-
-20. Author Rights
-
-Authors can:
-
-Control canon
-
-Set collaboration limits
-
-Revert accepted chapters within 30 days
-
-Archive stories (not delete)
-
-21. What Kostry Guarantees
-
-No work is lost
-
-No history is rewritten
-
-No contributor is erased
-
-No algorithm controls stories
-
-🧠 Final Mental Model (Remember This)
-
-Kostry works like a story tree.
-Trunks are chapters.
-Branches are choices.
-Canon is approval.
-Fan-fiction is freedom.
-
-If you understand that, you understand everything.
-
----
-
-## 🚀 IMPLEMENTATION STATUS
-
-### ✅ Completed Features
-
-#### Backend (MongoDB + Next.js API Routes)
-- **Database Models**: User, Story, Chapter, MergeRequest, Comment, Like, Follow
-- **Authentication System**: Clerk-based auth with server middleware
-- **Story Management**: Full CRUD with robust validation and SEO-friendly slug generation
-- **Advanced Branching Engine**:
-    - Support for infinite canonical (`2.1`) and fan-fiction (`2.A`) nesting
-    - **Suffix Preservation**: Algorithm correctly handles complex timelines (`2.A` → `3.A`)
-    - **Dynamic Ownership**: Automatic transfer of branch control for fan-fiction universes
-- **Merge Request System**: 
-    - Full workflow for submitting, accepting (Canonical), and rejecting (Fan-fiction)
-    - strict permission checks based on Branch Ownership rules
-- **Social Features**: Likes, comments, and User Following system
-- **API Stability**: Async params handling for Next.js 15 compatibility
-
-#### Frontend (Next.js 14 + React)
-- **Authentication UI**: Login/Signup modals with form validation
-- **Navigation**: Responsive navbar with mobile menu
-- **Home Page**: Hero section, features showcase, trending stories
-- **Explore Page**: Story discovery with filters and genre selection
-- **Story Creation**: Two-step Wizard UI for atomic story and initial chapter creation
-- **Story Detail Page**: Asymmetric layout with story info, stats, and chapter listing
-- **Chapter Reader**: Immersive reading experience with branching options and slug support
-- **Social UI**: Follow/Unfollow buttons, User list modals, and Notifications page
-- **Story Components**: Reusable StoryCard and StoryList components with slug support
-
-#### Design System
-- **Color Palette**: Deep Ink dark theme (#0A0A0F) with Ember Glow accents
-- **Premium UI**: Ultra-minimal dark aesthetic applied across all major pages
-- **Components**: Custom themed components (Pill buttons, custom Select, etc.)
-- **Animations**: Smooth micro-animations and physics-based transitions
-
-### 🐛 Known Issues
-
-#### ~~Story Tree Visualization Bug~~ ✅ RESOLVED
-- **Issue**: Story Tree page shows "No chapters found in this tree" for all stories
-- **Cause**: The tree page component uses `params.id` but the route is defined as `[slug]`
-- **File**: `app/stories/[slug]/tree/page.tsx` (Line 27)
-- **Fix**: Changed `const storyId = params.id as string;` to `const storySlug = params.slug as string;`
-- **Status**: ✅ **FIXED** - Tree visualization now works correctly
-
-**Current Status**: All features are now 100% functional! 🎉
-
----
-
-## 📦 SETUP INSTRUCTIONS
-
-### Prerequisites
-- Node.js 18+ and npm
-- MongoDB Atlas account (or local MongoDB instance)
-- Git
-
-### 1. Clone & Install
-```bash
-git clone <repository-url>
-cd kostry
-npm install
-```
-
-### 2. Environment Setup
-Create a `.env` file in the root directory:
-
-```env
-# MongoDB Connection
-MONGODB_URI=mongodb+srv://username:password@cluster.mongodb.net/kostry?retryWrites=true&w=majority
-
-# Clerk (Auth)
-CLERK_SECRET_KEY=your-clerk-secret-key
-NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=your-clerk-publishable-key
-
-# Next.js
-NEXT_PUBLIC_APP_URL=http://localhost:3000
-```
-
-**Important**: Replace the MongoDB URI with your actual connection string from MongoDB Atlas.
-
-### 3. Run Development Server
-```bash
-npm run dev
-```
-
-The app will be available at `http://localhost:3000`
-
-### 4. Test Accounts (Development)
-
-For testing purposes, you can use these pre-configured accounts:
-
-```
-Account 1:
-Email: gaganb.csea19@sbjit.edu.in
-Password: 12345678
-
-Account 2:
-Email: gagan@gmail.com
-Password: 12345678
-```
-
-**Note**: These accounts have existing stories and data for testing the full application experience.
-
-### 5. Build for Production
-```bash
-npm run build
-npm start
-```
-
----
-
-## 🗂️ PROJECT STRUCTURE
-
-```
-kostry/
-├── app/                          # Next.js 14 App Router
-│   ├── api/                      # API Routes
-│   │   ├── auth/                 # Authentication endpoints
-│   │   │   ├── login/route.ts
-│   │   │   ├── signup/route.ts
-│   │   │   └── me/route.ts
-│   │   ├── stories/              # Story management
-│   │   │   ├── route.ts
-│   │   │   └── [id]/
-│   │   ├── chapters/             # Chapter operations
-│   │   ├── merge-requests/       # Merge request handling
-│   │   ├── comments/             # Comment system
-│   │   └── likes/                # Like functionality
-│   ├── page.tsx                  # Home page
-│   ├── explore/page.tsx          # Story discovery
-│   ├── create/page.tsx           # Story creation
-│   ├── stories/[id]/             # Story detail pages
-│   └── layout.tsx                # Root layout with AuthProvider
-├── components/
-│   ├── auth/                     # Authentication components
-│   │   ├── LoginModal.tsx
-│   │   └── SignupModal.tsx
-│   ├── layout/
-│   │   └── Navbar.tsx            # Main navigation
-│   ├── stories/                  # Story components
-│   │   ├── StoryCard.tsx
-│   │   ├── StoryList.tsx
-│   │   └── ChapterReader.tsx
-│   └── ui/                       # Shadcn UI components
-├── lib/
-│   ├── models/                   # Mongoose schemas
-│   │   ├── User.ts
-│   │   ├── Story.ts
-│   │   ├── Chapter.ts
-│   │   ├── MergeRequest.ts
-│   │   ├── Comment.ts
-│   │   └── Like.ts
-│   ├── contexts/
-│   │   └── AuthContext.tsx       # Authentication state
-│   ├── middleware/
-│   │   └── auth.ts               # Clerk auth middleware/helpers
-│   ├── mongodb.ts                # Database connection
-│   └── auth.ts                   # Auth utilities
-└── public/                       # Static assets
-```
-
----
-
-## 🔑 KEY FEATURES IMPLEMENTED
-
-### 1. **Branching System**
-- Canonical branches (2.1, 2.2, 2.3) for accepted contributions
-- Fan-fiction branches (2.A, 2.B, 2.C) for rejected/independent stories
-- Branch ownership and governance
-- Tree structure preservation
-
-### 2. **Authentication & Authorization**
-- Clerk-based authentication
-- Password hashing with bcrypt
-- Protected API routes
-- User session management
-
-### 3. **Story Management**
-- Create stories with metadata (title, description, genre, tags)
-- Chapter-by-chapter structure
-- Author attribution and ownership
-- Story statistics (chapters, branches, reads, likes)
-
-### 4. **Merge Request System**
-- Submit chapters for canonical inclusion
-- Author review and approval workflow
-- Automatic conversion to fan-fiction on rejection
-- Pending state visibility
-
-### 5. **Social Features**
-- Like stories and chapters
-- Comment system (ready for implementation)
-- User profiles
-- Achievement tracking (schema ready)
-
----
-
-## 🎨 DESIGN PHILOSOPHY
-
-### Visual Identity
-- **Deep Ink Background**: #0A0A0F for immersive reading
-- **Ember Glow Accent**: #FF6B35 for primary actions and highlights
-- **Electric Blue**: #4FC3F7 for collaborative features
-- **Lime Green**: #C0CA55 for branching indicators
-
-### User Experience
-- **Instant Navigation**: Client-side routing with smooth transitions
-- **Branch Discovery**: Visual indicators for branching points
-- **Mobile-First**: Optimized for all screen sizes
-- **Accessibility**: Semantic HTML and ARIA labels
-
----
-
-## 🚧 NEXT STEPS (Future Enhancements)
-
-### High Priority
-- [ ] Story tree visualization component
-- [ ] Chapter contribution form (branching from existing chapters)
-- [ ] User profile pages
-- [ ] Comment threads implementation
-- [ ] Merge request review dashboard for authors
-
-### Medium Priority
-- [ ] Search functionality
-- [ ] Advanced filtering and sorting
-- [ ] Reading progress tracking
-- [ ] Bookmark system
-- [ ] Notification system
-
-### Low Priority
-- [ ] AI-powered writing suggestions
-- [ ] Multi-language support
-- [ ] Custom themes
-- [ ] Export stories (PDF, EPUB)
-- [ ] Analytics dashboard
-
----
-
-## 🛠️ TECH STACK
-
-- **Frontend**: Next.js 14, React 18, TypeScript
-- **Styling**: Tailwind CSS, Shadcn UI
-- **Backend**: Next.js API Routes
-- **Database**: MongoDB with Mongoose ODM
-- **Authentication**: Clerk
-- **Deployment**: Vercel (recommended)
-
----
-
-## 📝 API ENDPOINTS
-
-### Authentication
-- `POST /api/auth/signup` - Create new user account
-- `POST /api/auth/login` - User login
-- `GET /api/auth/me` - Get current user (requires auth)
-
-### Stories
-- `GET /api/stories` - List stories (with filters)
-- `POST /api/stories` - Create new story (requires auth)
-- `GET /api/stories/:id` - Get story details
-- `GET /api/stories/:id/chapters` - Get story chapters
-- `GET /api/stories/:id/tree` - Get story branch tree
-
-### Chapters
-- `POST /api/chapters` - Create new chapter (requires auth)
-- `GET /api/chapters/:id` - Get chapter details
-- `GET /api/chapters/:id/branches` - Get chapter branches
-
-### Merge Requests
-- `POST /api/merge-requests` - Submit merge request (requires auth)
-- `GET /api/merge-requests` - List merge requests
-- `POST /api/merge-requests/:id/accept` - Accept merge request (requires auth)
-- `POST /api/merge-requests/:id/reject` - Reject merge request (requires auth)
-
-### Social
-- `POST /api/likes` - Like/unlike content (requires auth)
-- `POST /api/comments` - Create comment (requires auth)
-
----
-
-## 🤝 CONTRIBUTING
-
-This is a complete implementation of the Kostry platform. The branching system follows the official rulebook documented above. All contributions should maintain:
-
-1. **Immutability**: Chapters with branches cannot be deleted
-2. **Attribution**: Creator credit is permanent
-3. **Governance**: Branch owners control their branches
-4. **Transparency**: All branching history is visible
-
----
-
-## 📄 LICENSE
-
-All rights reserved © 2026 Kostry
-
----
-
-**Built with ❤️ for storytellers everywhere**
-
------------------------------------------------------------------------
-
-# Kostry: The Infinite Story Universe
-
-> **"Git for Stories" — A Collaborative, Branching Narrative Platform.**
-
-Kostry is a social storytelling engine that transforms linear narratives into infinite, evolving universes. It allows readers to become co-authors by "branching" off from any chapter to explore alternative plotlines ("What If?" scenarios).
-
-Unlike traditional writing platforms where stories are static and owned by one person, Kostry introduces a **collaborative governance model**: Original authors maintain the "Canon" (official timeline), but every rejected idea or volunteer contribution survives as a parallel "Fan Fiction" universe that can grow independently.
-
----
-
-## 📚 The Mental Model
-
-To understand Kostry, think of a story not as a **Line**, but as a **Tree**.
-
-1.  **The Trunk (Canon)**: The official story as approved by the original creator.
-2.  **The Branches (Fan Fiction)**: Alternate timelines created by the community. They diverge from the trunk but can grow just as long.
-3.  **Merge Requests**: The mechanism to propose a branch be merged back into the Trunk.
-
-This architecture ensures **Creative Freedom** (anyone can write anything) and **Authorial Integrity** (the original author controls the official story).
-
----
-
-## 🔑 Core Concepts
-
-### 1. The Story Structure
-Every story begins with **Chapter 1**. From there, it can evolve in two ways:
-*   **Sequential**: Ch 1 → Ch 2 → Ch 3.
-*   **Lateral (Branching)**: Ch 1 → Ch 2 (Official) *AND* Ch 2 (Alternative).
-
-### 2. Versioning Logic (The "Decimal" System)
-We use a specific numbering system to distinguish between Canon and Fan Fiction immediately:
-
-*   **Canonical Chapters (Official)**: Uses **Numeric Decimals**.
-    *   Examples: `2.1`, `2.2` (Parallel official timelines), `10.5`.
-*   **Fan-Fiction Chapters (Community)**: Uses **Alphabetic Suffixes**.
-    *   Examples: `2.A`, `2.B`, `2.F`.
-    *   **Infinite Nesting**: If you branch off a fan-fiction node `2.A`, you get `3.A` (sequential) or `2.A.1` (sub-branch). *Note: The system creates unique IDs for every node.*
-
-### 3. Branch Ownership & "Mini-Monarchies"
-The user who **creates** a chapter becomes the **Branch Owner**.
-*   **The Original Author** owns Chapter 1 and controls approval for Chapter 2.
-*   **A Contributor** who writes Chapter 2.A (Fan Fiction) **OWNS 2.A**. They now control approvals for any contributions to *their* branch (Chapter 3.A).
-*   *Effect*: You own the universe you create, even if it started in someone else's playground.
-
----
-
-## 👥 User Roles & Governance
-
-| Role | Description |
-| :--- | :--- |
-| **Reader** | Can read any branch, like, comment, and bookmark. |
-| **Contributor** | Can submit "Merge Requests" (propose new chapters) to any existing branch. |
-| **Branch Owner** | The "Mod" of a specific branch. Accepts/Rejects incoming content for their timeline. |
-| **Original Author** | The Creator of Chapter 1. The ultimate authority on "Canon". |
-
-### Permissions Matrix
-
-| Action | Reader | Contributor | Branch Owner | Original Author |
-| :--- | :---: | :---: | :---: | :---: |
-| **Read Story** | ✅ | ✅ | ✅ | ✅ |
-| **Comment/Like** | ✅ | ✅ | ✅ | ✅ |
-| **Submit Draft** | ❌ | ✅ | ✅ | ✅ |
-| **Approve for Specific Branch** | ❌ | ❌ | ✅ | ✅ (For Canon) |
-| **Reject Submission** | ❌ | ❌ | ✅ | ✅ |
-| **Edit Locked Chapter** | ❌ | ❌ | ❌ | ❌ (Immutable) |
-
-### The "Merge" Lifecycle
-1.  **Draft**: A user writes a new chapter extending Chapter X.
-2.  **Pending**: Submitted to the Branch Owner.
-3.  **Outcome**:
-    *   **Accepted**: Becomes **Canonical** (e.g., Chapter 2.1).
-    *   **Rejected**: Automatically converted to **Fan Fiction** (e.g., Chapter 2.A). *Crucially: Nothing is ever deleted.*
-    *   **Self-Published**: User skips the queue and publishes directly as Fan Fiction.
-
----
-
-## 🧭 Navigation & Page Flows
-
-The application follows a clear hierarchy designed for exploration:
-
-1.  **Discovery (Explore)**:
-    *   `Home` / `Explore`: Users find stories via Trending, Genre, or Search.
-    *   *Exit*: User clicks a Story Card.
-
-2.  **Context (Story Detail)**:
-    *   `/stories/[slug]`: The "Jacket Coverage". Shows synopsis, author, and the **Chapter List**.
-    *   *Action*: User selects "Start Reading" or picks a specific chapter.
-
-3.  **Immersion (The Reader)**:
-    *   `/stories/[slug]/chapters/[chapterId]`: The core experience.
-    *   **Vertical Flow**: Read content -> See "Next Options" at the bottom.
-    *   **Next Options**:
-        *   **Canonical Button**: Large, outlined button (e.g., "Read 2.1").
-        *   **Fan Fiction List**: Drawer/List of alternate choices (e.g., "2.A", "2.B").
-    *   *Action*: Clicking an option navigates to the next chapter ID.
-
-4.  **Macro View (Tree Visualization)**:
-    *   `/stories/[slug]/tree`: interactive graph of the entire story universe.
-    *   *Utility*: Find deep branches or dead ends visually.
-
----
-
-## 🏗 Technology Stack
-
-**Frontend**:
-*   **Framework**: Next.js 14+ (App Router).
-*   **Language**: TypeScript.
-*   **Styling**: TailwindCSS (Custom "Deep Ink" & "Ember Glow" theme).
-*   **Icons**: Lucide React.
-*   **Animations**: Tailwind Animate / CSS Keyframes.
-
-**Backend**:
-*   **Runtime**: Node.js (via Next.js API Routes).
-*   **Database**: MongoDB (Mongoose ORM).
-*   **Auth**: Clerk (managed in `lib/middleware/auth.ts`).
-
-**Key Libraries**:
-*   `mongoose`: Data modeling.
-*   `framer-motion` (implied/suggested): For complex tree visualizations.
-*   `bcryptjs` & `jsonwebtoken`: Security.
-
----
-
-## 💾 Data Architecture
-
-### Core Models (`lib/models`)
-
-1.  **Story**:
-    *   The container for the universe.
-    *   Stores `title`, `slug`, `author`, `stats`.
-    *   Does *not* store content. Content lives in Chapters.
-
-2.  **Chapter**:
-    *   The Atomic Node.
-    *   `content`: The text body.
-    *   `branchId`: The logic identifier (e.g., "2.A").
-    *   `branchType`: `'canonical' | 'fanfiction' | 'pending'`.
-    *   `parentChapter`: Self-referential link forming the Tree.
-    *   `isLocked`: Paradox protection (prevent editing once branched).
-
-3.  **MergeRequest**:
-    *   The transaction record.
-    *   Links `submitter` to `targetParent` chapter.
-    *   Stores `status` ("pending", "accepted", "rejected") and `reviewNotes`.
-
----
-
-## 🚀 Getting Started
-
-### Prerequisites
-*   Node.js 18+
-*   MongoDB Instance (URI required)
-
-### Installation
-
-1.  **Clone**:
-    ```bash
-    git clone https://github.com/your-repo/kostry.git
-    cd kostry
-    ```
-
-2.  **Install**:
-    ```bash
-    npm install
-    # or
-    pnpm install
-    ```
-
-3.  **Configure**:
-    Create a `.env` file:
-    ```env
-    MONGODB_URI=mongodb+srv://...
-    CLERK_SECRET_KEY=your-clerk-secret-key
-    NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=your-clerk-publishable-key
-    NEXT_PUBLIC_APP_URL=http://localhost:3000
-    ```
-
-4.  **Run**:
-    ```bash
-    npm run dev
-    ```
-    Open `http://localhost:3000`.
-
----
-
-## 🔮 Critical Product Evaluation & Roadmap
-
-*An honest critique of the current system with concrete improvement opportunities.*
-
-### 1. UX Improvement Opportunities
-*   **Discovery of Deep Branches**:
-    *   *Issue*: Currently, it's easy to read the Canon, but finding a specific, deep Fan-Fiction branch (e.g., depth 10) relies on clicking through "Next Options" repeatedly.
-    *   *Fix*: Implement a **"Universe Map" (Minimap)** on the reader UI that shows the user's current location relative to the whole tree.
-*   **"What changed?" Clarity**:
-    *   *Issue*: When looking at a branch point (e.g., Ch 2.1 vs 2.A), users have to read both to know the difference.
-    *   *Fix*: Add a **"Divergence Summary"** metadata field. When writing a branch, the author must write a tweet-sized summary: "In this version, the hero takes the left path."
-*   **Onboarding Complexity**:
-    *   *Issue*: Terms like "Canonical", "Branch Owner", and "Merge Request" are developer-centric.
-    *   *Fix*: Rebrand for writers. "Merge Request" → "Submission". "Canonical" → "Official Story". "Branch" → "path".
-
-### 2. Missing "Sticky" Features
-*   **Notifications**:
-    *   *Gap*: A user needs to know *immediately* when their branch gets a submission.
-    *   *Fix*: Real-time (WebSockets or Polling) notification bell for "New Submission to [Story Name]".
-*   **Reading History**:
-    *   *Gap*: With infinite branches, "Where was I?" is a hard problem.
-    *   *Fix*: A robust "Resume Reading" smart-link on the home page that remembers exactly which branch leaf the user was on.
-
-### 3. Technical Debt / Risks
-*   **Tree Traversal Performance**:
-    *   *Risk*: Fetching chapters via recursive parent lookups in Mongoose can handle 100s of nodes, but will slow down at 10,000s.
-    *   *Fix*: Implement a `path` string field (Materialized Path pattern) in the `Chapter` model (e.g., `",id1,id2,id3,"`) to allow O(1) ancestor lookups.
-*   **Auth Middleware**:
-*   *Risk*: Auth configuration drift between environments can break sign-in.
-*   *Fix*: Keep Clerk keys and domain settings aligned across dev/staging/prod.
-
----
-
-**© 2026 Kostry Team.** *Stories without ends.*
-
-
-© 2026 Your Gagan Baghel. All rights reserved.
-
-This source code and idea are proprietary.
-No permission is granted to use, copy, modify, or distribute
-this code or any part of it without explicit written consent.
-
----
-
-## 📍 Application Pages & Routes
-
-All accessible pages in the Kostry application with their complete URLs and file system paths.
-
-### **Core Pages**
-1. **[Home/Feed](http://localhost:3000/)** → `app/page.tsx`
-2. **[Explore](http://localhost:3000/explore)** → `app/explore/page.tsx`
-3. **[Create Story](http://localhost:3000/create)** → `app/create/page.tsx`
-4. **[Bookmarks](http://localhost:3000/bookmarks)** → `app/bookmarks/page.tsx`
-5. **[Notifications](http://localhost:3000/notifications)** → `app/notifications/page.tsx`
-
-### **User Profile & Settings**
-6. **[User Profile](http://localhost:3000/profile/[username])** → `app/profile/[username]/page.tsx`
-   - Example: `http://localhost:3000/profile/GAGAN%20BAGHEL`
-7. **[Profile Settings](http://localhost:3000/settings/profile)** → `app/settings/profile/page.tsx`
-
-### **Dashboard**
-8. **[Merge Requests](http://localhost:3000/dashboard/merge-requests)** → `app/dashboard/merge-requests/page.tsx`
-
-### **Story Pages** *(Dynamic Routes)*
-9. **[Story Detail](http://localhost:3000/stories/[slug])** → `app/stories/[slug]/page.tsx`
-   - Example: `http://localhost:3000/stories/john-wick-what-remains`
-10. **[Chapter Reader](http://localhost:3000/stories/[slug]/chapters/[chapterSlug])** → `app/stories/[slug]/chapters/[chapterSlug]/page.tsx`
-    - Example: `http://localhost:3000/stories/john-wick-what-remains/chapters/john-wick-what-remains-i-dont-write-to-be-remembered`
-11. **[Contribute to Story](http://localhost:3000/stories/[slug]/contribute)** → `app/stories/[slug]/contribute/page.tsx`
-    - Example: `http://localhost:3000/stories/john-wick-what-remains/contribute`
-12. **[Story Universe](http://localhost:3000/stories/[slug]/universe)** → `app/stories/[slug]/universe/page.tsx`
-    - Example: `http://localhost:3000/stories/john-wick-what-remains/universe`
-
-### **Static/Legal Pages**
-13. **[Privacy Policy](http://localhost:3000/privacy)** → `app/privacy/page.tsx`
-14. **[Terms of Service](http://localhost:3000/terms)** → `app/terms/page.tsx`
-
-### **Authentication Pages** *(Redirect to home when authenticated)*
-15. **[Login](http://localhost:3000/login)** → `app/login/page.tsx`
-16. **[Signup](http://localhost:3000/signup)** → `app/signup/page.tsx`
-
-**Total: 16 accessible routes**
-
-
-
-----------------------------------------------------
+Build and runtime:
+
+1. Webpack splitChunks configuration in `next.config.mjs`.
+2. Experimental Next.js optimizations enabled.
+
+--------------------------------------------------------------------------------
+12. SECURITY POSTURE AND RISKS
+--------------------------------------------------------------------------------
+Current security posture is acceptable for a prototype but has notable gaps.
+
+Key risks:
+
+1. CSRF protections are stubbed out in `lib/utils/csrf.ts`. Server-side
+   `csrfGuard` is a no-op. If Clerk cookies are used across subdomains, CSRF is
+   still a risk. This is acceptable only if Clerk’s session cookie policies are
+   strict and SameSite settings are validated.
+2. API routes trust Clerk authentication but do not always enforce fine-grained
+   authorization (for example, some public routes may be too permissive).
+3. `typescript.ignoreBuildErrors` in `next.config.mjs` can allow regressions
+   to ship in production.
+4. `proxy.ts` contains Clerk middleware but is not named `middleware.ts`, which
+   means it is not executed by Next.js. If Clerk middleware is required in
+   production, this is a deployment risk.
+
+--------------------------------------------------------------------------------
+13. TECHNICAL DEBT AND KNOWN GAPS
+--------------------------------------------------------------------------------
+This section is explicit and opinionated. Addressing these will significantly
+increase correctness and scalability.
+
+1. `lib/theme/spacing.ts` imports `./tokens`, but `tokens.ts` does not exist.
+   This is a build-time failure waiting to happen if the import is evaluated.
+2. `Chapter` schema interface does not include `stats.comments` but the schema
+   defines it. Types and schema are out of sync.
+3. `ChapterSchema.statics.getNextFanfictionBranchId` references `independent`
+   branchType which is not in the enum. Several places in the code sanitize or
+   reference this legacy value.
+4. `Bookmark` uses capitalized target types `Story` and `Chapter`, while `Like`
+   uses lowercase. This leads to mixed logic in engagement utilities and manual
+   normalization logic in API routes.
+5. Some API handlers use `cache: 'no-store'` and `force-dynamic` in pages. This
+   is safe but removes the benefits of static rendering for mostly public pages.
+6. No server-side rate limiting for likes/bookmarks. Only reads and comments are
+   rate-limited.
+7. No validation is enforced for story updates beyond basic field presence.
+8. The notification system is best-effort and can silently fail without retries.
+
+--------------------------------------------------------------------------------
+14. FILE-BY-FILE BREAKDOWN
+--------------------------------------------------------------------------------
+This section lists every file and its responsibility.
+
+Top-level
+
+1. `README.md` This document
+2. `package.json` Scripts and dependencies
+3. `package-lock.json` Dependency lockfile
+4. `next.config.mjs` Next.js configuration and optimizations
+5. `tsconfig.json` TypeScript compiler config
+6. `eslint.config.mjs` ESLint config
+7. `postcss.config.mjs` PostCSS configuration
+8. `next-env.d.ts` Next.js TypeScript types
+9. `proxy.ts` Clerk middleware configuration (not auto-loaded by Next)
+10. `codebase.txt` Repository notes
+11. `playwright.config.ts` Playwright test config
+12. `playwright.chromium.config.ts` Alternative Playwright config
+
+App Router
+
+1. `app/layout.tsx` Root layout, providers, global metadata
+2. `app/globals.css` Tailwind theme and global styles
+3. `app/page.tsx` Home page wrapper
+4. `app/explore/page.tsx` Explore page with search and filters
+5. `app/create/page.tsx` Story creation wizard
+6. `app/bookmarks/page.tsx` Bookmarks list
+7. `app/notifications/page.tsx` Notifications list
+8. `app/login/page.tsx` Clerk login form
+9. `app/signup/page.tsx` Clerk signup flow
+10. `app/forgot-password/page.tsx` Clerk password reset flow
+11. `app/profile/[username]/page.tsx` User profile page
+12. `app/settings/profile/page.tsx` Profile settings page
+13. `app/dashboard/merge-requests/page.tsx` Merge request dashboard
+14. `app/stories/[slug]/page.tsx` Story detail page
+15. `app/stories/[slug]/chapters/[chapterSlug]/page.tsx` Chapter reader
+16. `app/stories/[slug]/contribute/page.tsx` Chapter contribution form
+17. `app/stories/[slug]/universe/page.tsx` Universe tree explorer
+18. `app/privacy/page.tsx` Privacy policy
+19. `app/terms/page.tsx` Terms of service
+20. `app/cookies/page.tsx` Cookie policy
+21. `app/sso-callback/page.tsx` Clerk OAuth callback
+22. `app/robots.ts` Robots.txt
+23. `app/sitemap.ts` Dynamic sitemap
+
+API Routes
+
+1. `app/api/auth/me/route.ts` User sync and profile update
+2. `app/api/auth/login/route.ts` Deprecated
+3. `app/api/auth/signup/route.ts` Deprecated
+4. `app/api/auth/logout/route.ts` Clerk logout message
+5. `app/api/auth/csrf/route.ts` CSRF token endpoint
+6. `app/api/stories/route.ts` Stories list and create
+7. `app/api/stories/[id]/route.ts` Story read/update/delete
+8. `app/api/stories/trending/route.ts` Trending stories
+9. `app/api/stories/[id]/chapters/route.ts` Story chapter list
+10. `app/api/stories/[id]/universe/route.ts` Story universe data
+11. `app/api/chapters/route.ts` Chapter creation
+12. `app/api/chapters/[id]/route.ts` Chapter read
+13. `app/api/chapters/[id]/promote/route.ts` Promote fan-fiction
+14. `app/api/chapters/recent/route.ts` Recent chapters feed
+15. `app/api/chapters/validate-title/route.ts` Title uniqueness check
+16. `app/api/merge-requests/route.ts` Merge request list
+17. `app/api/merge-requests/[id]/accept/route.ts` Accept merge
+18. `app/api/merge-requests/[id]/reject/route.ts` Reject merge
+19. `app/api/comments/route.ts` Comments read/create
+20. `app/api/likes/route.ts` Like toggle
+21. `app/api/likes/check/route.ts` Like status
+22. `app/api/bookmarks/route.ts` Bookmark toggle and list
+23. `app/api/bookmarks/check/route.ts` Bookmark status
+24. `app/api/reads/route.ts` Read tracking
+25. `app/api/users/search/route.ts` User search
+26. `app/api/users/suggested/route.ts` Suggested users
+27. `app/api/users/username-check/route.ts` Username availability
+28. `app/api/users/[username]/route.ts` Profile data
+29. `app/api/users/[username]/follow/route.ts` Follow toggle
+30. `app/api/users/[username]/followers/route.ts` Followers list
+31. `app/api/users/[username]/following/route.ts` Following list
+32. `app/api/users/[username]/contributions/route.ts` Contributions list
+33. `app/api/users/[username]/published-works/route.ts` Published works list
+34. `app/api/notifications/route.ts` Notifications list and clear
+35. `app/api/health/route.ts` DB health check
+
+Components
+
+1. `components/layout/MainLayout.tsx` Core layout with sidebars
+2. `components/layout/SidebarLeft.tsx` Main navigation
+3. `components/layout/SidebarRight.tsx` Trending and suggestions
+4. `components/layout/MobileBottomNav.tsx` Mobile nav
+5. `components/layout/MobileMenu.tsx` Mobile menu and provider
+6. `components/layout/DbHealthBanner.tsx` DB outage banner
+7. `components/home/HomeContent.tsx` Home feed content
+8. `components/home/HomeTabs.tsx` For You/Following tabs
+9. `components/stories/StoryList.tsx` Story list with infinite scroll
+10. `components/stories/StoryCard.tsx` Story card rendering
+11. `components/stories/StoryActionsClient.tsx` Story engagement
+12. `components/stories/ChapterContent.tsx` Chapter reader markup
+13. `components/stories/ChapterContentClient.tsx` Chapter engagement
+14. `components/stories/ChapterSidebar.tsx` Desktop navigation panel
+15. `components/stories/ChapterSidebarClient.tsx` Sidebar wiring
+16. `components/stories/ChapterActions.tsx` Like/comment/share buttons
+17. `components/stories/ActionButton.tsx` Action button control
+18. `components/stories/NavigationBottomSheet.tsx` Mobile navigation
+19. `components/stories/NavigationFAB.tsx` Mobile nav trigger
+20. `components/comments/CommentThread.tsx` Comments list and tree
+21. `components/comments/CommentForm.tsx` Comment form
+22. `components/comments/ThreadedComment.tsx` Threaded comment node
+23. `components/explore/WhoToFollow.tsx` Suggestions widget
+24. `components/profile/ContributionCard.tsx` Contribution list card
+25. `components/profile/UserListModal.tsx` Followers/following modal
+26. `components/providers/AppProviders.tsx` Provider composition
+27. `components/providers/QueryProvider.tsx` React Query provider
+28. `components/PerformanceOptimizations.tsx` Resource hints
+29. `components/ErrorBoundary.tsx` Error boundary
+30. `components/skeletons/*` Loading skeletons
+31. `components/ui/*` Radix UI wrappers and primitives
+
+Hooks
+
+1. `hooks/useEngagement.ts` Like/bookmark/share
+2. `hooks/useReadTracking.ts` Read tracking
+3. `hooks/useChapter.ts` Chapter loader
+4. `hooks/use-debounce.ts` Debounced value hook
+
+Lib
+
+1. `lib/mongodb.ts` Database connection
+2. `lib/models/*` Mongoose schemas
+3. `lib/services/EngagementService.ts` Stats and engagement
+4. `lib/utils/branching.ts` Branch numbering and promotion
+5. `lib/utils/slugify.ts` Slug utility
+6. `lib/utils/normalize-title.ts` Title normalization
+7. `lib/utils/unicode.ts` Unicode normalization
+8. `lib/utils/csrf.ts` CSRF helpers (stub)
+9. `lib/middleware/auth.ts` Clerk auth helper
+10. `lib/cache.ts` LRU caches
+11. `lib/rate-limit.ts` Rate limiting
+12. `lib/read-dedupe.ts` Read dedupe
+13. `lib/api/validation.ts` Input validation helpers
+14. `lib/api/handle-api-error.ts` API error normalization
+15. `lib/contexts/AuthContext.tsx` Auth state
+16. `lib/contexts/FollowContext.tsx` Follow state
+17. `lib/site.ts` Site URL helpers
+18. `lib/types/*` Shared client types
+19. `lib/theme/branding.ts` Branding tokens
+20. `lib/theme/spacing.ts` Spacing tokens
+
+Scripts
+
+1. `scripts/backfill-title-normalized.js` Backfill normalized titles
+2. `scripts/check-chapter-uniqueness.js` Validate uniqueness constraints
+3. `scripts/reconcile-stats.js` Recompute story stats
+
+Tests
+
+1. `tests/README.md` Test instructions
+2. `tests/global.setup.ts` Clerk test setup
+3. `tests/mobile.spec.ts` Mobile UI and API smoke tests
+
+Public Assets
+
+1. `public/icon.svg` Primary icon
+2. `public/icon-dark-32x32.png` Dark icon
+3. `public/icon-light-32x32.png` Light icon
+4. `public/apple-icon.png` Apple icon
+5. `public/placeholder-*` Placeholders
+
+--------------------------------------------------------------------------------
+15. SEQUENCE DIAGRAMS (ASCII)
+--------------------------------------------------------------------------------
+15.1 Create Story
+
+User -> UI: Fill story form + Chapter 1
+UI -> API POST /api/stories: title, description, chapter data
+API -> DB: Create Story
+API -> DB: Create Chapter 1
+API -> UI: Story response
+UI -> Router: Navigate to /stories/:slug
+
+15.2 Submit Merge Request
+
+User -> UI: Write chapter and submit for merge
+UI -> API POST /api/chapters: submitForMerge=true
+API -> DB: Create pending Chapter
+API -> DB: Create MergeRequest
+API -> UI: Merge request response
+
+15.3 Accept Merge Request
+
+Author -> UI: Accept
+UI -> API POST /api/merge-requests/:id/accept
+API -> DB: Transaction
+DB -> API: Increment canonical branch counter
+DB -> API: Update chapter to canonical, set slug
+DB -> API: Update story stats and parent chapter
+API -> UI: Success
+
+15.4 Reject Merge Request
+
+Author -> UI: Reject
+UI -> API POST /api/merge-requests/:id/reject
+API -> DB: Transaction
+DB -> API: Increment fan-fiction branch counter
+DB -> API: Update chapter to rejected + metadata
+DB -> API: Update story stats and parent chapter
+API -> UI: Success
+
+15.5 Read Tracking
+
+Reader -> UI: Open chapter
+UI -> API POST /api/reads
+API -> DB: Check dedupe, increment chapter stats
+API -> DB: Increment story stats if dedupe allows
+API -> UI: Acknowledge
+
+--------------------------------------------------------------------------------
+16. ONBOARDING GUIDE
+--------------------------------------------------------------------------------
+16.1 Prerequisites
+
+1. Node.js 18+
+2. MongoDB (Atlas or local)
+3. Clerk account with app credentials
+
+16.2 Environment Variables
+
+1. `MONGODB_URI` required
+2. `CLERK_SECRET_KEY` required
+3. `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` required
+4. `NEXT_PUBLIC_SITE_URL` optional, used for sitemap and metadata
+
+16.3 Install and Run
+
+1. `npm install`
+2. `npm run dev`
+3. Open `http://localhost:3000`
+
+16.4 Test
+
+1. `npm run test:e2e` runs Playwright mobile tests
+
+16.5 Data Integrity Scripts
+
+1. `npm run backfill:title-normalized`
+2. `npm run check:chapter-uniqueness`
+3. `npm run reconcile:stats`
+
+16.6 Operational Notes
+
+1. The app uses in-memory caches for trending and suggested users. These are
+   per-process and should be replaced with Redis for multi-instance deployments.
+2. Ensure Clerk domains and redirect URLs match your environment to avoid login
+   issues.
+3. The use of `typescript.ignoreBuildErrors` should be removed for production
+   quality.
+
+--------------------------------------------------------------------------------
+END OF DOCUMENT
+--------------------------------------------------------------------------------
