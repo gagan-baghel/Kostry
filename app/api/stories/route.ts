@@ -11,6 +11,7 @@ import { EngagementService } from '@/lib/services/EngagementService';
 import { csrfGuard } from '@/lib/csrf';
 import { handleApiError } from '@/lib/api/handle-api-error';
 import { normalizeUnicode } from '@/lib/utils/unicode';
+import { validateStringArray, validateStringField } from '@/lib/api/validation';
 
 export async function GET(request: NextRequest) {
     try {
@@ -251,46 +252,64 @@ export async function POST(request: NextRequest) {
         const normalizedChapterContent = typeof chapterContent === 'string' ? normalizeUnicode(chapterContent) : chapterContent;
 
         // Validation
-        if (!normalizedTitle || !normalizedDescription || !normalizedChapterTitle || !normalizedChapterContent) {
-            return NextResponse.json(
-                { error: 'Title, description, chapter title, and content are required' },
-                { status: 400 }
-            );
+        const titleCheck = validateStringField(normalizedTitle, { field: 'Title', max: 200 });
+        if (!titleCheck.ok) {
+            return NextResponse.json({ error: titleCheck.error }, { status: 400 });
         }
-        if (normalizedTitle.length > 200) {
-            return NextResponse.json(
-                { error: 'Title is too long (max 200 characters).' },
-                { status: 400 }
-            );
+        const descriptionCheck = validateStringField(normalizedDescription, { field: 'Description', max: 2000 });
+        if (!descriptionCheck.ok) {
+            return NextResponse.json({ error: descriptionCheck.error }, { status: 400 });
         }
-        if (normalizedChapterTitle.length > 200) {
-            return NextResponse.json(
-                { error: 'Chapter title is too long (max 200 characters).' },
-                { status: 400 }
-            );
+        const chapterTitleCheck = validateStringField(normalizedChapterTitle, { field: 'Chapter title', max: 200 });
+        if (!chapterTitleCheck.ok) {
+            return NextResponse.json({ error: chapterTitleCheck.error }, { status: 400 });
+        }
+        const chapterContentCheck = validateStringField(normalizedChapterContent, { field: 'Chapter content', max: 20000 });
+        if (!chapterContentCheck.ok) {
+            return NextResponse.json({ error: chapterContentCheck.error }, { status: 400 });
+        }
+        const safeTitle = titleCheck.value;
+        const safeDescription = descriptionCheck.value;
+        const safeChapterTitle = chapterTitleCheck.value;
+        const safeChapterContent = chapterContentCheck.value;
+
+        if (genre !== undefined) {
+            const genreCheck = validateStringField(genre, { field: 'Genre', max: 50 });
+            if (!genreCheck.ok) {
+                return NextResponse.json({ error: genreCheck.error }, { status: 400 });
+            }
+        }
+
+        let sanitizedTags: string[] | undefined;
+        if (tags !== undefined) {
+            const tagsCheck = validateStringArray(tags, { field: 'Tags', maxItems: 20, itemMaxLen: 30 });
+            if (!tagsCheck.ok) {
+                return NextResponse.json({ error: tagsCheck.error }, { status: 400 });
+            }
+            sanitizedTags = tagsCheck.value;
         }
 
         // Create story
         // Generate base slug
         const { slugify } = await import('@/lib/utils/slugify');
-        let slug = slugify(normalizedTitle);
+        let slug = slugify(safeTitle);
 
         // Ensure uniqueness
         let counter = 1;
         while (await Story.findOne({ slug })) {
-            slug = `${slugify(normalizedTitle)}-${counter}`;
+            slug = `${slugify(safeTitle)}-${counter}`;
             counter++;
         }
 
         const story = await Story.create({
-            title: normalizedTitle,
+            title: safeTitle,
             slug,
-            description: normalizedDescription,
+            description: safeDescription,
             author: user._id,
             genre: genre || 'General',
             coverImage,
             status: 'published', // Set to published immediately as it has content
-            tags: Array.isArray(tags) ? tags : [],
+            tags: sanitizedTags ?? (Array.isArray(tags) ? tags : []),
             stats: {
                 totalChapters: 1,
                 totalBranches: 1,
@@ -304,14 +323,14 @@ export async function POST(request: NextRequest) {
             const Chapter = (await import('@/lib/models/Chapter')).default;
 
             const { slugify } = await import('@/lib/utils/slugify');
-            const chapterSlug = `${story.slug}-${slugify(normalizedChapterTitle)}`;
+            const chapterSlug = `${story.slug}-${slugify(safeChapterTitle)}`;
 
             await Chapter.create({
                 story: story._id,
                 author: user._id,
-                title: normalizedChapterTitle,
+                title: safeChapterTitle,
                 slug: chapterSlug,
-                content: normalizedChapterContent,
+                content: safeChapterContent,
                 chapterNumber: '1',
                 baseChapterNumber: 1,
                 branchId: '1',

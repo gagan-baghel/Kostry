@@ -1,9 +1,11 @@
 import mongoose, { Schema, Document, Model } from 'mongoose';
+import { normalizeTitle } from '@/lib/utils/normalize-title';
 
 export interface IChapter extends Document {
     story: mongoose.Types.ObjectId;
     author: mongoose.Types.ObjectId;
     title: string;
+    titleNormalized: string;
     slug: string;
     content: string;
     chapterNumber: string; // Full branch path: "1", "2.1", "3.A", etc.
@@ -47,6 +49,14 @@ const ChapterSchema = new Schema<IChapter>(
             required: true,
             trim: true,
             maxlength: 200,
+        },
+        titleNormalized: {
+            type: String,
+            required: true,
+            trim: true,
+            default: function () {
+                return normalizeTitle(this.title);
+            },
         },
         slug: {
             type: String,
@@ -141,6 +151,14 @@ const ChapterSchema = new Schema<IChapter>(
 
 // Indexes for efficient querying
 ChapterSchema.index({ story: 1, branchId: 1 }, { unique: true }); // UNIQUE: Prevents duplicate branchIds
+ChapterSchema.index({ story: 1, slug: 1 }, { unique: true }); // UNIQUE: Prevents duplicate slugs within a story
+ChapterSchema.index(
+    { story: 1, parentChapter: 1, titleNormalized: 1 },
+    {
+        unique: true,
+        partialFilterExpression: { titleNormalized: { $type: 'string' } },
+    }
+); // UNIQUE: Prevents duplicate titles under same parent
 ChapterSchema.index({ story: 1, baseChapterNumber: 1 });
 ChapterSchema.index({ story: 1, chapterNumber: 1 });
 ChapterSchema.index({ story: 1, parentChapter: 1 });
@@ -151,6 +169,30 @@ ChapterSchema.index({ branchType: 1 });
 // New compound indexes for performance
 ChapterSchema.index({ story: 1, branchType: 1, createdAt: -1 }); // For filtered chapter lists
 ChapterSchema.index({ story: 1, baseChapterNumber: 1, branchType: 1 }); // For canonical chapter navigation and consistency validation
+
+// Keep normalized title in sync
+ChapterSchema.pre('save', function (next) {
+    if (this.isModified('title') || !this.titleNormalized) {
+        this.titleNormalized = normalizeTitle(this.title);
+    }
+    next();
+});
+
+ChapterSchema.pre('findOneAndUpdate', function (next) {
+    const update = this.getUpdate() as any;
+    if (!update) return next();
+
+    const directTitle = update.title;
+    const setTitle = update.$set?.title;
+    const newTitle = typeof setTitle === 'string' ? setTitle : typeof directTitle === 'string' ? directTitle : null;
+
+    if (newTitle) {
+        if (!update.$set) update.$set = {};
+        update.$set.titleNormalized = normalizeTitle(newTitle);
+    }
+
+    next();
+});
 
 // Virtual for getting children
 ChapterSchema.virtual('children', {

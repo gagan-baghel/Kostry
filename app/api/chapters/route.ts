@@ -14,10 +14,8 @@ import { getNextCanonicalBranch, getNextFanfictionBranch, promoteLineageToCanoni
 import { csrfGuard } from '@/lib/csrf';
 import { handleApiError } from '@/lib/api/handle-api-error';
 import { normalizeUnicode } from '@/lib/utils/unicode';
-
-function escapeRegExp(value: string) {
-    return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
+import { normalizeTitle } from '@/lib/utils/normalize-title';
+import { isValidObjectId, validateStringField } from '@/lib/api/validation';
 
 async function ensureUniqueTitleUnderParent(params: {
     storyId: string;
@@ -25,12 +23,12 @@ async function ensureUniqueTitleUnderParent(params: {
     title: string;
     session?: mongoose.ClientSession;
 }) {
-    const normalizedTitle = params.title.trim();
+    const safeTitle = normalizeTitle(params.title);
     const existing = await Chapter.findOne(
         {
             story: params.storyId,
             parentChapter: params.parentChapterId ? params.parentChapterId : null,
-            title: { $regex: `^${escapeRegExp(normalizedTitle)}$`, $options: 'i' },
+            titleNormalized: safeTitle,
         },
         undefined,
         params.session ? { session: params.session } : undefined
@@ -39,6 +37,26 @@ async function ensureUniqueTitleUnderParent(params: {
     if (existing) {
         throw new Error('A chapter with this title already exists under the same parent');
     }
+}
+
+async function buildUniqueSlug(params: {
+    storyId: string;
+    baseSlug: string;
+    session?: mongoose.ClientSession;
+}) {
+    let slug = params.baseSlug;
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+        const exists = await Chapter.findOne(
+            { story: params.storyId, slug },
+            undefined,
+            params.session ? { session: params.session } : undefined
+        ).lean();
+        if (!exists) {
+            return slug;
+        }
+        slug = `${params.baseSlug}-${attempt + 1}`;
+    }
+    return `${params.baseSlug}-${Date.now()}`;
 }
 
 export async function POST(request: NextRequest) {
@@ -62,11 +80,28 @@ export async function POST(request: NextRequest) {
         const normalizedContent = typeof content === 'string' ? normalizeUnicode(content) : content;
 
         // Validation
-        if (!storyId || !normalizedTitle || !normalizedContent) {
-            return NextResponse.json(
-                { error: 'Story ID, title, and content are required' },
-                { status: 400 }
-            );
+        if (!storyId || !isValidObjectId(storyId)) {
+            return NextResponse.json({ error: 'Story ID is invalid' }, { status: 400 });
+        }
+        if (parentChapterId && !isValidObjectId(parentChapterId)) {
+            return NextResponse.json({ error: 'Parent chapter ID is invalid' }, { status: 400 });
+        }
+
+        const titleCheck = validateStringField(normalizedTitle, { field: 'Title', max: 200 });
+        if (!titleCheck.ok) {
+            return NextResponse.json({ error: titleCheck.error }, { status: 400 });
+        }
+        const contentCheck = validateStringField(normalizedContent, { field: 'Content', max: 20000 });
+        if (!contentCheck.ok) {
+            return NextResponse.json({ error: contentCheck.error }, { status: 400 });
+        }
+        const safeTitle = titleCheck.value;
+        const safeContent = contentCheck.value;
+        if (submitForMerge !== undefined && typeof submitForMerge !== 'boolean') {
+            return NextResponse.json({ error: 'submitForMerge must be a boolean' }, { status: 400 });
+        }
+        if (branchType !== undefined && branchType !== 'canonical' && branchType !== 'fanfiction') {
+            return NextResponse.json({ error: 'branchType must be canonical or fanfiction' }, { status: 400 });
         }
 
         // Get story
@@ -92,7 +127,7 @@ export async function POST(request: NextRequest) {
                 await ensureUniqueTitleUnderParent({
                     storyId,
                     parentChapterId: null,
-                    title: normalizedTitle,
+                    title: safeTitle,
                 });
             } catch (error: any) {
                 return NextResponse.json(
@@ -127,14 +162,18 @@ export async function POST(request: NextRequest) {
 
             // Create Chapter 1
             const { slugify } = await import('@/lib/utils/slugify');
-            const chapterSlug = `${story.slug ? story.slug : 'story'}-${slugify(normalizedTitle)}`;
+            const baseSlug = `${story.slug ? story.slug : 'story'}-${slugify(safeTitle)}`;
+            const chapterSlug = await buildUniqueSlug({
+                storyId,
+                baseSlug,
+            });
 
             const chapter = await Chapter.create({
                 story: storyId,
                 author: user._id,
-                title: normalizedTitle,
+                title: safeTitle,
                 slug: chapterSlug,
-                content: normalizedContent,
+                content: safeContent,
                 chapterNumber: '1', // String format
                 baseChapterNumber: 1, // Sequential number
                 branchId: '1',
@@ -145,7 +184,7 @@ export async function POST(request: NextRequest) {
 
             // Update story stats atomically to prevent race conditions
             await Story.findByIdAndUpdate(storyId, {
-                $inc: { 'stats.totalChapters': 1 },
+                $inc: { 'stats.totalChapters': 1, 'stats.totalBranches': 1 },
                 $set: { status: 'published' }
             });
 
@@ -221,13 +260,7 @@ export async function POST(request: NextRequest) {
         // If user is the story author, add chapter directly to canonical branch
         if (isStoryAuthor) {
             const { slugify } = await import('@/lib/utils/slugify');
-            let chapterSlug = `${story.slug || 'story'}-${slugify(normalizedTitle)}`;
-
-            // Basic collision avoidance
-            const existingSlug = await Chapter.findOne({ slug: chapterSlug });
-            if (existingSlug) {
-                chapterSlug = `${chapterSlug}-${Date.now()}`;
-            }
+            const baseSlug = `${story.slug || 'story'}-${slugify(safeTitle)}`;
 
             // Transaction retry loop for transient failures
             const MAX_RETRIES = 3;
@@ -256,7 +289,7 @@ export async function POST(request: NextRequest) {
                     await ensureUniqueTitleUnderParent({
                         storyId,
                         parentChapterId,
-                        title: normalizedTitle,
+                        title: safeTitle,
                         session,
                     });
 
@@ -268,13 +301,19 @@ export async function POST(request: NextRequest) {
                     // STEP 3: Get next canonical branch ID (atomic counter increment on parent)
                     const branchInfo = await getNextCanonicalBranch(parentChapterId, storyId, session);
 
+                    const chapterSlug = await buildUniqueSlug({
+                        storyId,
+                        baseSlug,
+                        session,
+                    });
+
                     // STEP 4: Create canonical chapter
                     const [createdChapter] = await Chapter.create([{
                         story: storyId,
                         author: user._id,
-                        title: normalizedTitle,
+                        title: safeTitle,
                         slug: chapterSlug,
-                        content: normalizedContent,
+                        content: safeContent,
                         chapterNumber: branchInfo.chapterNumber,
                         baseChapterNumber: branchInfo.baseChapterNumber,
                         branchId: branchInfo.branchId,
@@ -298,7 +337,7 @@ export async function POST(request: NextRequest) {
                     // STEP 6: Update story stats
                     await Story.findByIdAndUpdate(
                         storyId,
-                        { $inc: { 'stats.totalChapters': 1 } },
+                        { $inc: { 'stats.totalChapters': 1, 'stats.totalBranches': 1 } },
                         { session }
                     );
 
@@ -368,7 +407,7 @@ export async function POST(request: NextRequest) {
                 await ensureUniqueTitleUnderParent({
                     storyId,
                     parentChapterId,
-                    title: normalizedTitle,
+                    title: safeTitle,
                 });
             } catch (error: any) {
                 return NextResponse.json(
@@ -378,12 +417,18 @@ export async function POST(request: NextRequest) {
             }
 
             // Create chapter as pending with temporary values
+            const pendingBaseSlug = `${slugify(safeTitle)}-pending`;
+            const pendingSlug = await buildUniqueSlug({
+                storyId,
+                baseSlug: pendingBaseSlug,
+            });
+
             const chapter = await Chapter.create({
                 story: storyId,
                 author: user._id,
-                title: normalizedTitle,
-                slug: slugify(normalizedTitle) + '-pending-' + Date.now(), // Temporary slug
-                content: normalizedContent,
+                title: safeTitle,
+                slug: pendingSlug, // Temporary slug, unique within story
+                content: safeContent,
                 chapterNumber: `${baseChapterNumber}-pending`, // Temporary number
                 baseChapterNumber,
                 branchId: `${parentChapter.branchId}-pending-${Date.now()}`, // Temporary ID
@@ -417,13 +462,7 @@ export async function POST(request: NextRequest) {
 
         // Self-publish as fan-fiction immediately
         const { slugify } = await import('@/lib/utils/slugify');
-        let chapterSlug = `${story.slug || 'story'}-${slugify(normalizedTitle)}`;
-
-        // Basic collision avoidance
-        const existingSlug = await Chapter.findOne({ slug: chapterSlug });
-        if (existingSlug) {
-            chapterSlug = `${chapterSlug}-${Date.now()}`;
-        }
+        const baseSlug = `${story.slug || 'story'}-${slugify(safeTitle)}`;
 
         // Transaction retry loop for transient failures
         const MAX_RETRIES = 3;
@@ -454,20 +493,26 @@ export async function POST(request: NextRequest) {
                 await ensureUniqueTitleUnderParent({
                     storyId,
                     parentChapterId,
-                    title: normalizedTitle,
+                    title: safeTitle,
                     session,
                 });
 
                 // STEP 2: Get next fan-fiction branch ID (atomic counter increment on parent)
                 const branchInfo = await getNextFanfictionBranch(parentChapterId, storyId, session);
 
+                const chapterSlug = await buildUniqueSlug({
+                    storyId,
+                    baseSlug,
+                    session,
+                });
+
                 // STEP 3: Create fan-fiction chapter
                 const [createdChapter] = await Chapter.create([{
                     story: storyId,
                     author: user._id,
-                    title: normalizedTitle,
+                    title: safeTitle,
                     slug: chapterSlug,
-                    content: normalizedContent,
+                    content: safeContent,
                     chapterNumber: branchInfo.chapterNumber,
                     baseChapterNumber: branchInfo.baseChapterNumber,
                     branchId: branchInfo.branchId,

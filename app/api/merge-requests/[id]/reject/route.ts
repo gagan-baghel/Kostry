@@ -7,6 +7,27 @@ import Chapter from '@/lib/models/Chapter';
 import { getAuthUser } from '@/lib/middleware/auth';
 import { csrfGuard } from '@/lib/csrf';
 import { handleApiError } from '@/lib/api/handle-api-error';
+import { validateStringField } from '@/lib/api/validation';
+
+async function buildUniqueSlug(params: {
+    storyId: string;
+    baseSlug: string;
+    session: mongoose.ClientSession;
+}) {
+    let slug = params.baseSlug;
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+        const exists = await Chapter.findOne(
+            { story: params.storyId, slug },
+            undefined,
+            { session: params.session }
+        ).lean();
+        if (!exists) {
+            return slug;
+        }
+        slug = `${params.baseSlug}-${attempt + 1}`;
+    }
+    return `${params.baseSlug}-${Date.now()}`;
+}
 
 export async function POST(
     request: NextRequest,
@@ -34,6 +55,14 @@ export async function POST(
             reviewNotes = body.reviewNotes;
         } catch {
             // Body is optional
+        }
+
+        if (reviewNotes) {
+            const reviewCheck = validateStringField(reviewNotes, { field: 'Review notes', max: 1000, allowEmpty: true });
+            if (!reviewCheck.ok) {
+                return NextResponse.json({ error: reviewCheck.error }, { status: 400 });
+            }
+            reviewNotes = reviewCheck.value;
         }
 
         const mergeRequest = await MergeRequest.findById(id);
@@ -104,7 +133,12 @@ export async function POST(
                 // Update slug to be permanent
                 const { slugify } = await import('@/lib/utils/slugify');
                 const story = await (await import('@/lib/models/Story')).default.findById(chapter.story).session(session);
-                const newSlug = `${story?.slug || 'story'}-${slugify(chapter.title)}`;
+                const baseSlug = `${story?.slug || 'story'}-${slugify(chapter.title)}`;
+                const newSlug = await buildUniqueSlug({
+                    storyId: chapter.story.toString(),
+                    baseSlug,
+                    session,
+                });
 
                 // Update chapter to rejected with metadata
                 pendingChapter.chapterNumber = branchInfo.chapterNumber;

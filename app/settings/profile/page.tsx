@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useAuth } from '@/lib/contexts/AuthContext';
-import { User, MapPin, Link as LinkIcon, ArrowLeft } from 'lucide-react';
+import { User, MapPin, Link as LinkIcon, ArrowLeft, Pencil, Shield } from 'lucide-react';
 import Link from 'next/link';
 
 import { MainLayout } from '@/components/layout/MainLayout';
@@ -190,30 +190,32 @@ export default function ProfileSettingsPage() {
                         <h1 className="text-lg font-bold text-foreground leading-tight">Profile Settings</h1>
                         <p className="text-xs text-muted-foreground">Manage your public info</p>
                     </div>
-                    <div className="ml-auto">
-                        <Button
-                            variant="outline"
-                            className="rounded-full"
-                            onClick={() => {
-                                setIsEditing(true);
-                                setSuccess('');
-                                setError('');
-                            }}
-                            disabled={isEditing}
-                        >
-                            Edit Profile
-                        </Button>
-                    </div>
+                    <div className="ml-auto" />
                 </header>
 
                 <div className="p-3 sm:p-4 space-y-3 sm:space-y-6">
                     {/* Profile Information Section */}
                     <div className="space-y-6">
-                        <div className="flex items-center gap-3">
-                            <div className="p-2 rounded-full bg-primary/10 border border-primary/20">
-                                <User className="h-4 w-4 text-primary" />
+                        <div className="flex items-center justify-between gap-3">
+                            <div className="flex items-center gap-3">
+                                <div className="p-2 rounded-full bg-primary/10 border border-primary/20">
+                                    <User className="h-4 w-4 text-primary" />
+                                </div>
+                                <h2 className="text-xl font-bold text-foreground">Profile</h2>
                             </div>
-                            <h2 className="text-xl font-bold text-foreground">Profile</h2>
+                            <Button
+                                type="button"
+                                onClick={() => {
+                                    setIsEditing(true);
+                                    setSuccess('');
+                                    setError('');
+                                }}
+                                disabled={isEditing}
+                                aria-label="Edit profile"
+                                className="h-9 w-9 rounded-full bg-orange-500 text-white hover:bg-orange-500/90 disabled:opacity-60"
+                            >
+                                <Pencil className="h-4 w-4" />
+                            </Button>
                         </div>
 
                         <form onSubmit={handleSubmit} className="space-y-3 sm:space-y-6 bg-card/30 border border-border p-4 sm:p-6 rounded-2xl">
@@ -388,7 +390,7 @@ export default function ProfileSettingsPage() {
                     <div className="space-y-3 sm:space-y-6 pb-10">
                         <div className="flex items-center gap-3">
                             <div className="p-2 rounded-full bg-primary/10 border border-primary/20">
-                                <div className="h-4 w-4 text-primary" />
+                                <Shield className="h-4 w-4 text-primary" />
                             </div>
                             <h2 className="text-xl font-bold text-foreground">Security</h2>
                         </div>

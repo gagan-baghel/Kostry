@@ -76,7 +76,7 @@ async function reconcile() {
       totalChapters: 0,
       fanOrRejected: 0,
     };
-    const totalBranches = stats.totalChapters > 0 ? 1 + stats.fanOrRejected : 0;
+    const totalBranches = stats.totalChapters;
     const totalLikes = storyLikeMap.get(storyId) || 0;
 
     storyOps.push({

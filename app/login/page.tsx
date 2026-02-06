@@ -51,7 +51,7 @@ export default function LoginPage() {
         setGoogleLoading(true);
         await signIn.authenticateWithRedirect({
             strategy: 'oauth_google',
-            redirectUrl: '/login',
+            redirectUrl: '/sso-callback',
             redirectUrlComplete: '/',
         });
     };
