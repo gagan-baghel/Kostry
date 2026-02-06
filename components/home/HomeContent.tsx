@@ -7,6 +7,7 @@ import { useAuth } from '@/lib/contexts/AuthContext';
 import { Sparkles, X, Feather } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 
 const HomeTabs = dynamic(() => import('./HomeTabs').then(m => ({ default: m.HomeTabs })), {
     ssr: false
@@ -23,6 +24,7 @@ const StoryList = dynamic(() => import('@/components/stories/StoryList').then(m 
 
 export function HomeContent() {
     const { user } = useAuth();
+    const router = useRouter();
     const [activeTab, setActiveTab] = useState<'foryou' | 'following'>('foryou');
     const [heroVisible, setHeroVisible] = useState(true);
 
@@ -75,7 +77,19 @@ export function HomeContent() {
             {/* Composer */}
             {user && (
                 <div className="p-3 sm:p-4 border-b border-border">
-                    <div className="rounded-2xl border border-border bg-card/30 p-3 sm:p-4">
+                    <div
+                        className="rounded-2xl border border-border bg-card/30 p-3 sm:p-4 cursor-pointer transition-colors hover:bg-card/50"
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => router.push('/create')}
+                        onKeyDown={(event) => {
+                            if (event.key === 'Enter' || event.key === ' ') {
+                                event.preventDefault();
+                                router.push('/create');
+                            }
+                        }}
+                        aria-label="Create a new story branch"
+                    >
                         <div className="flex gap-3">
                             <div className="shrink-0">
                                 <div className="h-10 w-10 rounded-full border border-primary/20 bg-primary/10 flex items-center justify-center text-sm font-black text-primary">

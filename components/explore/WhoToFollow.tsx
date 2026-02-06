@@ -32,6 +32,8 @@ export function WhoToFollow() {
         return null;
     }
 
+    const filterSuggested = (list: SuggestedUser[]) => list.filter((u) => !u.isFollowing);
+
     const fetchSuggestedUsers = useCallback(async (opts?: { force?: boolean; signal?: AbortSignal }) => {
         try {
             setLoading(true);
@@ -39,7 +41,8 @@ export function WhoToFollow() {
 
             const force = opts?.force === true;
             if (!force && suggestedCache && Date.now() - suggestedCache.ts < SUGGESTED_CACHE_TTL_MS) {
-                setUsers(suggestedCache.data);
+                const filtered = filterSuggested(suggestedCache.data);
+                setUsers(filtered);
                 suggestedCache.data.forEach((u) => {
                     setFollowStatus(u._id, u.isFollowing || false);
                 });
@@ -58,7 +61,8 @@ export function WhoToFollow() {
 
             const data = await response.json();
             const list = data.users || [];
-            setUsers(list);
+            const filtered = filterSuggested(list);
+            setUsers(filtered);
             suggestedCache = { ts: Date.now(), data: list };
 
             // Initialize follow states in global context
@@ -77,7 +81,7 @@ export function WhoToFollow() {
     useEffect(() => {
         const controller = new AbortController();
         if (suggestedCache && Date.now() - suggestedCache.ts < SUGGESTED_CACHE_TTL_MS) {
-            setUsers(suggestedCache.data);
+            setUsers(filterSuggested(suggestedCache.data));
             setLoading(false);
         }
         fetchSuggestedUsers({ signal: controller.signal });

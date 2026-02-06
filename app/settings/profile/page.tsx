@@ -30,6 +30,15 @@ export default function ProfileSettingsPage() {
         website: '',
     });
 
+    const [initialFormData, setInitialFormData] = useState({
+        displayName: '',
+        bio: '',
+        location: '',
+        website: '',
+    });
+
+    const [isEditing, setIsEditing] = useState(false);
+
     const [passwordData, setPasswordData] = useState({
         currentPassword: '',
         newPassword: '',
@@ -42,14 +51,22 @@ export default function ProfileSettingsPage() {
 
     useEffect(() => {
         if (user) {
-            setFormData({
+            const nextData = {
                 displayName: user.displayName || '',
                 bio: user.bio || '',
                 location: user.location || '',
                 website: user.website || '',
-            });
+            };
+            setFormData(nextData);
+            setInitialFormData(nextData);
         }
     }, [user]);
+
+    const isDirty =
+        formData.displayName !== initialFormData.displayName ||
+        formData.bio !== initialFormData.bio ||
+        formData.location !== initialFormData.location ||
+        formData.website !== initialFormData.website;
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
         const { name, value } = e.target;
@@ -131,6 +148,8 @@ export default function ProfileSettingsPage() {
             }
 
             setSuccess('Changes saved');
+            setInitialFormData(formData);
+            setIsEditing(false);
 
             setTimeout(() => {
                 router.refresh();
@@ -175,6 +194,20 @@ export default function ProfileSettingsPage() {
                         <h1 className="text-lg font-bold text-foreground leading-tight">Profile Settings</h1>
                         <p className="text-xs text-muted-foreground">Manage your public info</p>
                     </div>
+                    <div className="ml-auto">
+                        <Button
+                            variant="outline"
+                            className="rounded-full"
+                            onClick={() => {
+                                setIsEditing(true);
+                                setSuccess('');
+                                setError('');
+                            }}
+                            disabled={isEditing}
+                        >
+                            Edit Profile
+                        </Button>
+                    </div>
                 </header>
 
                 <div className="p-3 sm:p-4 space-y-3 sm:space-y-6">
@@ -188,67 +221,100 @@ export default function ProfileSettingsPage() {
                         </div>
 
                         <form onSubmit={handleSubmit} className="space-y-3 sm:space-y-6 bg-card/30 border border-border p-4 sm:p-6 rounded-2xl">
-                            <div className="space-y-2">
-                                <Label htmlFor="displayName" className="text-sm font-semibold">Display Name</Label>
-                                <Input
-                                    id="displayName"
-                                    name="displayName"
-                                    placeholder="Display name"
-                                    value={formData.displayName}
-                                    onChange={handleChange}
-                                    required
-                                    className="bg-background/50 border-border focus:border-primary/50 transition-colors"
-                                />
-                            </div>
+                            {isEditing ? (
+                                <>
+                                    <div className="space-y-2">
+                                        <Label htmlFor="displayName" className="text-sm font-semibold">Display Name</Label>
+                                        <Input
+                                            id="displayName"
+                                            name="displayName"
+                                            placeholder="Display name"
+                                            value={formData.displayName}
+                                            onChange={handleChange}
+                                            required
+                                            className="bg-background/50 border-border focus:border-primary/50 transition-colors"
+                                        />
+                                    </div>
 
-                            <div className="space-y-2">
-                                <Label htmlFor="bio" className="text-sm font-semibold">Bio</Label>
-                                <Textarea
-                                    id="bio"
-                                    name="bio"
-                                    placeholder="Tell us about yourself..."
-                                    value={formData.bio}
-                                    onChange={handleChange}
-                                    rows={4}
-                                    maxLength={500}
-                                    className="bg-background/50 border-border focus:border-primary/50 transition-colors resize-none mb-1"
-                                />
-                                <div className="text-right text-[10px] text-muted-foreground">
-                                    {formData.bio.length}/500
-                                </div>
-                            </div>
+                                    <div className="space-y-2">
+                                        <Label htmlFor="bio" className="text-sm font-semibold">Bio</Label>
+                                        <Textarea
+                                            id="bio"
+                                            name="bio"
+                                            placeholder="Tell us about yourself..."
+                                            value={formData.bio}
+                                            onChange={handleChange}
+                                            rows={4}
+                                            maxLength={500}
+                                            className="bg-background/50 border-border focus:border-primary/50 transition-colors resize-none mb-1"
+                                        />
+                                        <div className="text-right text-[10px] text-muted-foreground">
+                                            {formData.bio.length}/500
+                                        </div>
+                                    </div>
 
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-6">
-                                <div className="space-y-2">
-                                    <Label htmlFor="location" className="text-sm font-semibold flex items-center gap-1.5">
-                                        <MapPin className="h-3 w-3" />
-                                        Location
-                                    </Label>
-                                    <Input
-                                        id="location"
-                                        name="location"
-                                        placeholder="City, Country"
-                                        value={formData.location}
-                                        onChange={handleChange}
-                                        className="bg-background/50 border-border focus:border-primary/50 transition-colors"
-                                    />
-                                </div>
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-6">
+                                        <div className="space-y-2">
+                                            <Label htmlFor="location" className="text-sm font-semibold flex items-center gap-1.5">
+                                                <MapPin className="h-3 w-3" />
+                                                Location
+                                            </Label>
+                                            <Input
+                                                id="location"
+                                                name="location"
+                                                placeholder="City, Country"
+                                                value={formData.location}
+                                                onChange={handleChange}
+                                                className="bg-background/50 border-border focus:border-primary/50 transition-colors"
+                                            />
+                                        </div>
 
-                                <div className="space-y-2">
-                                    <Label htmlFor="website" className="text-sm font-semibold flex items-center gap-1.5">
-                                        <LinkIcon className="h-3 w-3" />
-                                        Website
-                                    </Label>
-                                    <Input
-                                        id="website"
-                                        name="website"
-                                        placeholder="https://example.com"
-                                        value={formData.website}
-                                        onChange={handleChange}
-                                        className="bg-background/50 border-border focus:border-primary/50 transition-colors"
-                                    />
+                                        <div className="space-y-2">
+                                            <Label htmlFor="website" className="text-sm font-semibold flex items-center gap-1.5">
+                                                <LinkIcon className="h-3 w-3" />
+                                                Website
+                                            </Label>
+                                            <Input
+                                                id="website"
+                                                name="website"
+                                                placeholder="https://example.com"
+                                                value={formData.website}
+                                                onChange={handleChange}
+                                                className="bg-background/50 border-border focus:border-primary/50 transition-colors"
+                                            />
+                                        </div>
+                                    </div>
+                                </>
+                            ) : (
+                                <div className="space-y-4">
+                                    <div>
+                                        <div className="text-xs text-muted-foreground mb-1">Display Name</div>
+                                        <div className="text-sm font-semibold text-foreground">
+                                            {formData.displayName || 'Not set'}
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <div className="text-xs text-muted-foreground mb-1">Bio</div>
+                                        <div className="text-sm text-foreground whitespace-pre-wrap">
+                                            {formData.bio || 'Not set'}
+                                        </div>
+                                    </div>
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-6">
+                                        <div>
+                                            <div className="text-xs text-muted-foreground mb-1">Location</div>
+                                            <div className="text-sm text-foreground">
+                                                {formData.location || 'Not set'}
+                                            </div>
+                                        </div>
+                                        <div>
+                                            <div className="text-xs text-muted-foreground mb-1">Website</div>
+                                            <div className="text-sm text-foreground break-all">
+                                                {formData.website || 'Not set'}
+                                            </div>
+                                        </div>
+                                    </div>
                                 </div>
-                            </div>
+                            )}
 
                             {error && (
                                 <div className="bg-destructive/10 border border-destructive/20 rounded-lg p-3 text-destructive text-sm font-medium">
@@ -262,13 +328,30 @@ export default function ProfileSettingsPage() {
                                 </div>
                             )}
 
-                            <Button
-                                type="submit"
-                                disabled={loading}
-                                className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-full h-11"
-                            >
-                                {loading ? 'Saving...' : 'Save Changes'}
-                            </Button>
+                            {isEditing && (
+                                <div className="flex flex-col sm:flex-row gap-2">
+                                    <Button
+                                        type="submit"
+                                        disabled={loading || !isDirty}
+                                        className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-full h-11"
+                                    >
+                                        {loading ? 'Saving...' : 'Save Changes'}
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        className="w-full rounded-full h-11"
+                                        onClick={() => {
+                                            setFormData(initialFormData);
+                                            setIsEditing(false);
+                                            setError('');
+                                            setSuccess('');
+                                        }}
+                                    >
+                                        Cancel
+                                    </Button>
+                                </div>
+                            )}
                         </form>
                     </div>
 
