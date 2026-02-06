@@ -694,7 +694,7 @@ If you understand that, you understand everything.
 
 #### Backend (MongoDB + Next.js API Routes)
 - **Database Models**: User, Story, Chapter, MergeRequest, Comment, Like, Follow
-- **Authentication System**: JWT-based auth with bcrypt hashing and comprehensive middleware
+- **Authentication System**: Clerk-based auth with server middleware
 - **Story Management**: Full CRUD with robust validation and SEO-friendly slug generation
 - **Advanced Branching Engine**:
     - Support for infinite canonical (`2.1`) and fan-fiction (`2.A`) nesting
@@ -757,8 +757,9 @@ Create a `.env` file in the root directory:
 # MongoDB Connection
 MONGODB_URI=mongodb+srv://username:password@cluster.mongodb.net/kostry?retryWrites=true&w=majority
 
-# JWT Secret (generate a random string)
-JWT_SECRET=your-super-secret-jwt-key-change-this-in-production
+# Clerk (Auth)
+CLERK_SECRET_KEY=your-clerk-secret-key
+NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=your-clerk-publishable-key
 
 # Next.js
 NEXT_PUBLIC_APP_URL=http://localhost:3000
@@ -841,7 +842,7 @@ kostry/
 │   ├── contexts/
 │   │   └── AuthContext.tsx       # Authentication state
 │   ├── middleware/
-│   │   └── auth.ts               # JWT verification
+│   │   └── auth.ts               # Clerk auth middleware/helpers
 │   ├── mongodb.ts                # Database connection
 │   └── auth.ts                   # Auth utilities
 └── public/                       # Static assets
@@ -858,7 +859,7 @@ kostry/
 - Tree structure preservation
 
 ### 2. **Authentication & Authorization**
-- Secure JWT-based authentication
+- Clerk-based authentication
 - Password hashing with bcrypt
 - Protected API routes
 - User session management
@@ -930,7 +931,7 @@ kostry/
 - **Styling**: Tailwind CSS, Shadcn UI
 - **Backend**: Next.js API Routes
 - **Database**: MongoDB with Mongoose ODM
-- **Authentication**: JWT, bcrypt
+- **Authentication**: Clerk
 - **Deployment**: Vercel (recommended)
 
 ---
@@ -1101,7 +1102,7 @@ The application follows a clear hierarchy designed for exploration:
 **Backend**:
 *   **Runtime**: Node.js (via Next.js API Routes).
 *   **Database**: MongoDB (Mongoose ORM).
-*   **Auth**: Custom JWT implementation (managed in `lib/auth.ts`).
+*   **Auth**: Clerk (managed in `lib/middleware/auth.ts`).
 
 **Key Libraries**:
 *   `mongoose`: Data modeling.
@@ -1159,7 +1160,8 @@ The application follows a clear hierarchy designed for exploration:
     Create a `.env` file:
     ```env
     MONGODB_URI=mongodb+srv://...
-    JWT_SECRET=complex-secret-here
+    CLERK_SECRET_KEY=your-clerk-secret-key
+    NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=your-clerk-publishable-key
     NEXT_PUBLIC_APP_URL=http://localhost:3000
     ```
 
@@ -1199,8 +1201,8 @@ The application follows a clear hierarchy designed for exploration:
     *   *Risk*: Fetching chapters via recursive parent lookups in Mongoose can handle 100s of nodes, but will slow down at 10,000s.
     *   *Fix*: Implement a `path` string field (Materialized Path pattern) in the `Chapter` model (e.g., `",id1,id2,id3,"`) to allow O(1) ancestor lookups.
 *   **Auth Middleware**:
-    *   *Risk*: Custom JWT auth is flexible but risky to maintain.
-    *   *Fix*: Consider migrating to `NextAuth.js` (Auth.js) standard wrappers for better security maintenance.
+*   *Risk*: Auth configuration drift between environments can break sign-in.
+*   *Fix*: Keep Clerk keys and domain settings aligned across dev/staging/prod.
 
 ---
 

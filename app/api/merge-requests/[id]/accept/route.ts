@@ -8,6 +8,26 @@ import { getAuthUser } from '@/lib/middleware/auth';
 import { csrfGuard } from '@/lib/csrf';
 import { handleApiError } from '@/lib/api/handle-api-error';
 
+async function buildUniqueSlug(params: {
+    storyId: string;
+    baseSlug: string;
+    session: mongoose.ClientSession;
+}) {
+    let slug = params.baseSlug;
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+        const exists = await Chapter.findOne(
+            { story: params.storyId, slug },
+            undefined,
+            { session: params.session }
+        ).lean();
+        if (!exists) {
+            return slug;
+        }
+        slug = `${params.baseSlug}-${attempt + 1}`;
+    }
+    return `${params.baseSlug}-${Date.now()}`;
+}
+
 export async function POST(
     request: NextRequest,
     context: { params: Promise<{ id: string }> }
@@ -113,7 +133,12 @@ export async function POST(
                 // STEP 4: Update slug to be permanent
                 const { slugify } = await import('@/lib/utils/slugify');
                 const story = await (await import('@/lib/models/Story')).default.findById(chapter.story).session(session);
-                const newSlug = `${story?.slug || 'story'}-${slugify(chapter.title)}`;
+                const baseSlug = `${story?.slug || 'story'}-${slugify(chapter.title)}`;
+                const newSlug = await buildUniqueSlug({
+                    storyId: chapter.story.toString(),
+                    baseSlug,
+                    session,
+                });
 
                 // STEP 5: Update chapter to canonical (using ONLY atomic counter result)
                 await Chapter.findByIdAndUpdate(
@@ -156,7 +181,7 @@ export async function POST(
                 // STEP 8: Update story stats
                 await (await import('@/lib/models/Story')).default.findByIdAndUpdate(
                     chapter.story,
-                    { $inc: { 'stats.totalChapters': 1 } },
+                    { $inc: { 'stats.totalChapters': 1, 'stats.totalBranches': 1 } },
                     { session }
                 );
 

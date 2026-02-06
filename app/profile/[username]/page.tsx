@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { useParams } from 'next/navigation';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { MobileMenuButton } from '@/components/layout/MobileMenu';
@@ -118,6 +118,7 @@ export default function ProfilePage() {
     const [contributions, setContributions] = useState<Contribution[]>([]);
     const [publishedWorks, setPublishedWorks] = useState<Contribution[]>([]);
     const [loading, setLoading] = useState(true);
+    const [storiesLoading, setStoriesLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [activeTab, setActiveTab] = useState('stories');
 
@@ -139,20 +140,21 @@ export default function ProfilePage() {
         const fetchBaseData = async () => {
             try {
                 setLoading(true);
+                setStoriesLoading(true);
                 setError(null);
 
-                const [profileRes, storiesRes] = await Promise.allSettled([
-                    fetch(`/api/users/${username}`, { credentials: 'include' }),
-                    fetch(`/api/stories?author=${username}`)
-                ]);
+                const profilePromise = fetch(`/api/users/${username}`, { credentials: 'include' });
+                const storiesPromise = fetch(`/api/stories?author=${username}`);
+
+                const profileRes = await profilePromise;
 
                 if (cancelled || requestId !== requestIdRef.current) return;
 
-                if (profileRes.status !== 'fulfilled' || !profileRes.value.ok) {
+                if (!profileRes.ok) {
                     throw new Error('Failed to load profile');
                 }
 
-                const profileData = await profileRes.value.json();
+                const profileData = await profileRes.json();
                 setProfile(profileData.user);
 
                 if (profileData.user?._id) {
@@ -162,11 +164,25 @@ export default function ProfilePage() {
                     );
                 }
 
-                if (storiesRes.status === 'fulfilled' && storiesRes.value.ok) {
-                    const data = await storiesRes.value.json();
-                    setStories(data.stories || []);
-                } else {
-                    setStories([]);
+                setLoading(false);
+
+                try {
+                    const storiesRes = await storiesPromise;
+                    if (cancelled || requestId !== requestIdRef.current) return;
+                    if (storiesRes.ok) {
+                        const data = await storiesRes.json();
+                        setStories(data.stories || []);
+                    } else {
+                        setStories([]);
+                    }
+                } catch {
+                    if (!cancelled && requestId === requestIdRef.current) {
+                        setStories([]);
+                    }
+                } finally {
+                    if (!cancelled && requestId === requestIdRef.current) {
+                        setStoriesLoading(false);
+                    }
                 }
             } catch (err: any) {
                 if (cancelled) return;
@@ -190,6 +206,7 @@ export default function ProfilePage() {
             } finally {
                 if (!cancelled && requestId === requestIdRef.current) {
                     setLoading(false);
+                    setStoriesLoading(false);
                 }
             }
         };
@@ -298,6 +315,27 @@ export default function ProfilePage() {
             setModalLoading(false);
         }
     };
+
+    const storyCards = useMemo(() => {
+        if (stories.length === 0) return null;
+        return stories.map((story) => (
+            <StoryCard key={story._id} story={story} variant="profile" />
+        ));
+    }, [stories]);
+
+    const contributionCards = useMemo(() => {
+        if (contributions.length === 0) return null;
+        return contributions.map((contribution) => (
+            <ContributionCard key={contribution._id} contribution={contribution} />
+        ));
+    }, [contributions]);
+
+    const publishedCards = useMemo(() => {
+        if (publishedWorks.length === 0) return null;
+        return publishedWorks.map((work) => (
+            <ContributionCard key={work._id} contribution={work} />
+        ));
+    }, [publishedWorks]);
 
     if (loading) {
         return (
@@ -440,21 +478,19 @@ export default function ProfilePage() {
                     </TabsList>
 
                     <TabsContent value="stories" className="m-0 border-none">
-                        {stories.length > 0 ? (
-                            stories.map((story) => (
-                                <StoryCard key={story._id} story={story} variant="profile" />
-                            ))
+                        {storiesLoading ? (
+                            <div className="py-12 text-center text-muted-foreground">Loading stories...</div>
+                        ) : storyCards ? (
+                            storyCards
                         ) : (
                             <div className="py-12 text-center text-muted-foreground">No stories written yet</div>
                         )}
                     </TabsContent>
 
                     <TabsContent value="contributions" className="m-0 border-none">
-                        {contributions.length > 0 ? (
+                        {contributionCards ? (
                             <div className="divide-y divide-border">
-                                {contributions.map((contribution) => (
-                                    <ContributionCard key={contribution._id} contribution={contribution} />
-                                ))}
+                                {contributionCards}
                             </div>
                         ) : (
                             <div className="py-12 text-center text-muted-foreground">No contributions yet</div>
@@ -462,11 +498,9 @@ export default function ProfilePage() {
                     </TabsContent>
 
                     <TabsContent value="published" className="m-0 border-none">
-                        {publishedWorks.length > 0 ? (
+                        {publishedCards ? (
                             <div className="divide-y divide-border">
-                                {publishedWorks.map((work) => (
-                                    <ContributionCard key={work._id} contribution={work} />
-                                ))}
+                                {publishedCards}
                             </div>
                         ) : (
                             <div className="py-12 text-center text-muted-foreground">No published works yet</div>

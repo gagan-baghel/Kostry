@@ -12,6 +12,7 @@ import { checkRateLimit } from '@/lib/rate-limit';
 import { csrfGuard } from '@/lib/csrf';
 import { handleApiError } from '@/lib/api/handle-api-error';
 import { normalizeUnicode } from '@/lib/utils/unicode';
+import { isValidObjectId, validateStringField } from '@/lib/api/validation';
 
 // Get comments for a target
 export async function GET(request: NextRequest) {
@@ -119,18 +120,25 @@ export async function POST(request: NextRequest) {
         const { targetType, targetId, content, parentComment } = body;
         const normalizedContent = typeof content === 'string' ? normalizeUnicode(content) : content;
 
-        if (!targetType || !targetId || !normalizedContent) {
+        if (!targetType || !targetId) {
             return NextResponse.json(
-                { error: 'targetType, targetId, and content are required' },
+                { error: 'targetType and targetId are required' },
                 { status: 400 }
             );
         }
+        if (!['story', 'chapter', 'comment'].includes(targetType)) {
+            return NextResponse.json({ error: 'targetType is invalid' }, { status: 400 });
+        }
+        if (!isValidObjectId(targetId)) {
+            return NextResponse.json({ error: 'targetId is invalid' }, { status: 400 });
+        }
+        if (parentComment && !isValidObjectId(parentComment)) {
+            return NextResponse.json({ error: 'parentComment is invalid' }, { status: 400 });
+        }
 
-        if (normalizedContent.length > 2000) {
-            return NextResponse.json(
-                { error: 'Comment too long (max 2000 characters)' },
-                { status: 400 }
-            );
+        const contentCheck = validateStringField(normalizedContent, { field: 'Content', max: 2000 });
+        if (!contentCheck.ok) {
+            return NextResponse.json({ error: contentCheck.error }, { status: 400 });
         }
 
         const comment = await Comment.create({

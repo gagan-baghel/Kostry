@@ -211,7 +211,7 @@ export default function SignupPage() {
         }
         await signUp.authenticateWithRedirect({
             strategy: 'oauth_google',
-            redirectUrl: '/signup',
+            redirectUrl: '/sso-callback',
             redirectUrlComplete: '/',
         });
     };
