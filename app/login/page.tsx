@@ -6,17 +6,20 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAuth } from '@/lib/contexts/AuthContext';
+import { useSignIn } from '@clerk/nextjs';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Flame } from 'lucide-react';
+import { Flame, Loader2 } from 'lucide-react';
 
 export default function LoginPage() {
     const { login, user } = useAuth();
     const router = useRouter();
+    const { signIn, isLoaded } = useSignIn();
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
+    const [googleLoading, setGoogleLoading] = useState(false);
 
     useEffect(() => {
         if (user) {
@@ -37,6 +40,20 @@ export default function LoginPage() {
         } finally {
             setLoading(false);
         }
+    };
+
+    const handleGoogle = async () => {
+        setError('');
+        if (!isLoaded || !signIn) {
+            setError('Authentication is not ready yet.');
+            return;
+        }
+        setGoogleLoading(true);
+        await signIn.authenticateWithRedirect({
+            strategy: 'oauth_google',
+            redirectUrl: '/login',
+            redirectUrlComplete: '/',
+        });
     };
 
     return (
@@ -103,11 +120,31 @@ export default function LoginPage() {
                             </div>
                         </div>
 
+                        <Button
+                            type="button"
+                            variant="outline"
+                            className="w-full h-11 rounded-xl font-bold border-border bg-background text-foreground hover:bg-card hover:text-foreground"
+                            onClick={handleGoogle}
+                            disabled={googleLoading}
+                        >
+                            {googleLoading ? (
+                                <span className="inline-flex items-center gap-2">
+                                    <Loader2 className="h-4 w-4 animate-spin" />
+                                    Redirecting...
+                                </span>
+                            ) : (
+                                'Continue with Google'
+                            )}
+                        </Button>
+
                         {/* Forgot Password Link */}
                         <div className="text-center">
                             <Link href="/forgot-password" className="text-sm text-foreground hover:text-primary font-medium transition-colors">
                                 Forgot password?
                             </Link>
+                            <p className="text-xs text-muted-foreground mt-2">
+                                Signed up with Google? Use Forgot password to set a password before email login.
+                            </p>
                         </div>
                     </form>
 

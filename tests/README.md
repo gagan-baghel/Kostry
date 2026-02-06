@@ -11,5 +11,5 @@ These tests run against the local dev server at `http://localhost:3000`.
 - `npx playwright test`
 
 ## Notes
-- Tests use API login and set auth cookies (`kostry_token`, `kostry_csrf`) to avoid UI login.
-- Test users are configured inside `tests/mobile.spec.ts`.
+- Tests use Clerk test helpers to sign in and rely on the browser session cookies.
+- Provide test user credentials via `TEST_USER_GAGAN_EMAIL`, `TEST_USER_GAGAN_PASSWORD`, `TEST_USER_STAN_EMAIL`, `TEST_USER_STAN_PASSWORD` if needed.

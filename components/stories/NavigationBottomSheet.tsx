@@ -36,6 +36,7 @@ export function NavigationBottomSheet({
     const fanBranches = branches.filter((b: any) => b.branchType === 'fanfiction');
 
     const totalBranches = canonicalBranches.length + fanBranches.length;
+    const isPendingChapter = chapter?.branchType === 'pending' || chapter?.branchType === 'rejected';
 
     const [isExpanded, setIsExpanded] = useState(totalBranches <= 2);
     const [promoting, setPromoting] = useState(false);
@@ -192,7 +193,7 @@ export function NavigationBottomSheet({
                     )}
 
                     {/* Next Options */}
-                    {totalBranches > 0 && (
+                    {!isPendingChapter && totalBranches > 0 && (
                         <div className="space-y-3">
 
                             {/* Header */}
@@ -319,7 +320,7 @@ export function NavigationBottomSheet({
                     )}
 
                     {/* No continuation message */}
-                    {totalBranches === 0 && (
+                    {!isPendingChapter && totalBranches === 0 && (
                         <div className="text-center py-6 px-4 bg-white/[0.02] rounded-xl border border-white/5">
                             <div className="text-sm text-white/40 mb-2">
                                 No continuation yet
@@ -331,27 +332,29 @@ export function NavigationBottomSheet({
                     )}
 
                     {/* Write Next Chapter CTA */}
-                    <div className="pt-2 pb-2">
-                        {user ? (
-                            <Button
-                                className="w-full bg-amber-500 hover:bg-amber-600 text-black font-bold h-11 text-sm tracking-wide uppercase active:scale-[0.98] transition-transform"
-                                onClick={() =>
-                                    (window.location.href = `/stories/${storySlug}/contribute?from=${chapter._id}`)
-                                }
-                            >
-                                <GitBranch className="h-4 w-4 mr-2" />
-                                Write Next Chapter
-                            </Button>
-                        ) : (
-                            <Button
-                                variant="outline"
-                                className="w-full border-white/10 text-white/60 hover:text-white hover:bg-white/5 h-11 text-sm"
-                                onClick={() => (window.location.href = '/login')}
-                            >
-                                Login to Contribute
-                            </Button>
-                        )}
-                    </div>
+                    {!isPendingChapter && (
+                        <div className="pt-2 pb-2">
+                            {user ? (
+                                <Button
+                                    className="w-full bg-amber-500 hover:bg-amber-600 text-black font-bold h-11 text-sm tracking-wide uppercase active:scale-[0.98] transition-transform"
+                                    onClick={() =>
+                                        (window.location.href = `/stories/${storySlug}/contribute?from=${chapter._id}`)
+                                    }
+                                >
+                                    <GitBranch className="h-4 w-4 mr-2" />
+                                    Write Next Chapter
+                                </Button>
+                            ) : (
+                                <Button
+                                    variant="outline"
+                                    className="w-full border-white/10 text-white/60 hover:text-white hover:bg-white/5 h-11 text-sm"
+                                    onClick={() => (window.location.href = '/login')}
+                                >
+                                    Login to Contribute
+                                </Button>
+                            )}
+                        </div>
+                    )}
                 </div>
             </div>
         </>
