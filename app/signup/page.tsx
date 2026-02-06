@@ -13,6 +13,8 @@ import { Flame } from 'lucide-react';
 export default function SignupPage() {
     const { signup, user } = useAuth();
     const router = useRouter();
+    const totalSteps = 3;
+    const [step, setStep] = useState(0);
     const [username, setUsername] = useState('');
     const [email, setEmail] = useState('');
     const [displayName, setDisplayName] = useState('');
@@ -40,9 +42,50 @@ export default function SignupPage() {
         return '';
     }, [password, confirmPassword]);
 
+    const getStepError = (currentStep: number) => {
+        if (currentStep === 0) {
+            if (!username.trim()) return 'Username is required';
+            if (username.trim().length < 3) return 'Username must be at least 3 characters';
+            if (!displayName.trim()) return 'Display name is required';
+        }
+        if (currentStep === 1) {
+            if (age && (parseInt(age) < 13 || parseInt(age) > 120)) {
+                return 'Age must be between 13 and 120';
+            }
+            if (!email.trim()) return 'Email is required';
+        }
+        if (currentStep === 2) {
+            if (!password.trim()) return 'Password is required';
+            if (passwordError) return passwordError;
+            if (!confirmPassword.trim()) return 'Please confirm your password';
+            if (confirmPasswordError) return confirmPasswordError;
+        }
+        return '';
+    };
+
+    const handleNext = () => {
+        const stepError = getStepError(step);
+        if (stepError) {
+            setError(stepError);
+            return;
+        }
+        setError('');
+        setStep((prev) => Math.min(prev + 1, totalSteps - 1));
+    };
+
+    const handleBack = () => {
+        setError('');
+        setStep((prev) => Math.max(prev - 1, 0));
+    };
+
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setError('');
+
+        if (step < totalSteps - 1) {
+            handleNext();
+            return;
+        }
 
         if (passwordError || confirmPasswordError) {
             setError(passwordError || confirmPasswordError);
@@ -79,98 +122,119 @@ export default function SignupPage() {
                     </div>
 
                     <form onSubmit={handleSubmit} className="space-y-3 sm:space-y-4 bg-card/30 p-4 sm:p-6 rounded-2xl border border-border backdrop-blur-sm">
-                        <div className="space-y-2.5 sm:space-y-3">
-                            <div className="space-y-1.5">
-                                <Label htmlFor="username" className="text-sm font-bold text-foreground">Username</Label>
-                                <Input
-                                    id="username"
-                                    type="text"
-                                    placeholder="storyteller123"
-                                    value={username}
-                                    onChange={(e) => setUsername(e.target.value)}
-                                    required
-                                    minLength={3}
-                                    maxLength={30}
-                                    className="bg-background border-border h-10 rounded-xl px-4"
-                                />
-                            </div>
-                            <div className="space-y-1.5">
-                                <Label htmlFor="displayName" className="text-sm font-bold text-foreground">Display Name</Label>
-                                <Input
-                                    id="displayName"
-                                    type="text"
-                                    placeholder="Your Name"
-                                    value={displayName}
-                                    onChange={(e) => setDisplayName(e.target.value)}
-                                    required
-                                    className="bg-background border-border h-10 rounded-xl px-4"
-                                />
-                            </div>
-                            <div className="space-y-1.5">
-                                <Label htmlFor="age" className="text-sm font-bold text-foreground">Age <span className="text-muted-foreground font-normal">(optional)</span></Label>
-                                <Input
-                                    id="age"
-                                    type="number"
-                                    placeholder="18"
-                                    value={age}
-                                    onChange={(e) => setAge(e.target.value)}
-                                    min={13}
-                                    max={120}
-                                    className="bg-background border-border h-10 rounded-xl px-4"
-                                />
-                            </div>
-                            <div className="space-y-1.5">
-                                <Label htmlFor="email" className="text-sm font-bold text-foreground">Email Address</Label>
-                                <Input
-                                    id="email"
-                                    type="email"
-                                    placeholder="name@example.com"
-                                    value={email}
-                                    onChange={(e) => setEmail(e.target.value)}
-                                    required
-                                    className="bg-background border-border h-10 rounded-xl px-4"
-                                />
-                            </div>
-                            <div className="space-y-1.5">
-                                <Label htmlFor="password" className="text-sm font-bold text-foreground">Password</Label>
-                                <Input
-                                    id="password"
-                                    type="password"
-                                    placeholder="••••••••"
-                                    value={password}
-                                    onChange={(e) => setPassword(e.target.value)}
-                                    required
-                                    minLength={8}
-                                    className="bg-background border-border h-10 rounded-xl px-4"
-                                />
-                                <div className="min-h-[18px] text-xs" aria-live="polite">
-                                    {passwordError ? (
-                                        <span className="text-destructive font-medium">{passwordError}</span>
-                                    ) : (
-                                        <span className="text-muted-foreground">At least 8 characters</span>
-                                    )}
-                                </div>
-                            </div>
-                            <div className="space-y-1.5">
-                                <Label htmlFor="confirmPassword" className="text-sm font-bold text-foreground">Confirm Password</Label>
-                                <Input
-                                    id="confirmPassword"
-                                    type="password"
-                                    placeholder="••••••••"
-                                    value={confirmPassword}
-                                    onChange={(e) => setConfirmPassword(e.target.value)}
-                                    required
-                                    className="bg-background border-border h-10 rounded-xl px-4"
-                                />
-                                <div className="min-h-[18px] text-xs" aria-live="polite">
-                                    {confirmPasswordError ? (
-                                        <span className="text-destructive font-medium">{confirmPasswordError}</span>
-                                    ) : (
-                                        <span className="text-muted-foreground">Re-enter your password</span>
-                                    )}
-                                </div>
-                            </div>
+                        <div className="flex items-center justify-between text-xs text-muted-foreground">
+                            <span>Step {step + 1} of {totalSteps}</span>
+                            <span>
+                                {step === 0 && 'Account basics'}
+                                {step === 1 && 'Contact details'}
+                                {step === 2 && 'Secure your account'}
+                            </span>
                         </div>
+
+                        {step === 0 && (
+                            <div className="space-y-2.5">
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="username" className="text-sm font-bold text-foreground">Username</Label>
+                                    <Input
+                                        id="username"
+                                        type="text"
+                                        placeholder="storyteller123"
+                                        value={username}
+                                        onChange={(e) => setUsername(e.target.value)}
+                                        required
+                                        minLength={3}
+                                        maxLength={30}
+                                        className="bg-background border-border h-10 rounded-xl px-4"
+                                    />
+                                </div>
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="displayName" className="text-sm font-bold text-foreground">Display Name</Label>
+                                    <Input
+                                        id="displayName"
+                                        type="text"
+                                        placeholder="Your Name"
+                                        value={displayName}
+                                        onChange={(e) => setDisplayName(e.target.value)}
+                                        required
+                                        className="bg-background border-border h-10 rounded-xl px-4"
+                                    />
+                                </div>
+                            </div>
+                        )}
+
+                        {step === 1 && (
+                            <div className="space-y-2.5">
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="age" className="text-sm font-bold text-foreground">Age <span className="text-muted-foreground font-normal">(optional)</span></Label>
+                                    <Input
+                                        id="age"
+                                        type="number"
+                                        placeholder="18"
+                                        value={age}
+                                        onChange={(e) => setAge(e.target.value)}
+                                        min={13}
+                                        max={120}
+                                        className="bg-background border-border h-10 rounded-xl px-4"
+                                    />
+                                </div>
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="email" className="text-sm font-bold text-foreground">Email Address</Label>
+                                    <Input
+                                        id="email"
+                                        type="email"
+                                        placeholder="name@example.com"
+                                        value={email}
+                                        onChange={(e) => setEmail(e.target.value)}
+                                        required
+                                        className="bg-background border-border h-10 rounded-xl px-4"
+                                    />
+                                </div>
+                            </div>
+                        )}
+
+                        {step === 2 && (
+                            <div className="space-y-2.5">
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="password" className="text-sm font-bold text-foreground">Password</Label>
+                                    <Input
+                                        id="password"
+                                        type="password"
+                                        placeholder="••••••••"
+                                        value={password}
+                                        onChange={(e) => setPassword(e.target.value)}
+                                        required
+                                        minLength={8}
+                                        className="bg-background border-border h-10 rounded-xl px-4"
+                                    />
+                                    <div className="min-h-[18px] text-xs" aria-live="polite">
+                                        {passwordError ? (
+                                            <span className="text-destructive font-medium">{passwordError}</span>
+                                        ) : (
+                                            <span className="text-muted-foreground">At least 8 characters</span>
+                                        )}
+                                    </div>
+                                </div>
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="confirmPassword" className="text-sm font-bold text-foreground">Confirm Password</Label>
+                                    <Input
+                                        id="confirmPassword"
+                                        type="password"
+                                        placeholder="••••••••"
+                                        value={confirmPassword}
+                                        onChange={(e) => setConfirmPassword(e.target.value)}
+                                        required
+                                        className="bg-background border-border h-10 rounded-xl px-4"
+                                    />
+                                    <div className="min-h-[18px] text-xs" aria-live="polite">
+                                        {confirmPasswordError ? (
+                                            <span className="text-destructive font-medium">{confirmPasswordError}</span>
+                                        ) : (
+                                            <span className="text-muted-foreground">Re-enter your password</span>
+                                        )}
+                                    </div>
+                                </div>
+                            </div>
+                        )}
 
                         {error && (
                             <div className="text-sm text-destructive bg-destructive/10 p-3 rounded-xl border border-destructive/20 font-medium">
@@ -178,13 +242,26 @@ export default function SignupPage() {
                             </div>
                         )}
 
-                        <Button
-                            type="submit"
-                            className="w-full h-11 bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-xl text-base shadow-lg shadow-primary/20 mt-3"
-                            disabled={loading}
-                        >
-                            {loading ? 'Creating account...' : 'Sign Up'}
-                        </Button>
+                        <div className="flex items-center gap-2 mt-3">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                className="h-11 rounded-xl px-4"
+                                onClick={handleBack}
+                                disabled={step === 0}
+                            >
+                                Back
+                            </Button>
+                            <Button
+                                type="submit"
+                                className="flex-1 h-11 bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-xl text-base shadow-lg shadow-primary/20"
+                                disabled={loading}
+                            >
+                                {step === totalSteps - 1
+                                    ? (loading ? 'Creating account...' : 'Sign Up')
+                                    : 'Next'}
+                            </Button>
+                        </div>
 
                         {/* OR Divider */}
                         <div className="relative py-2">
