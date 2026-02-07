@@ -102,9 +102,17 @@ export async function GET(
         };
 
         // Social stats
+        const [followersDocs, followingDocs] = await Promise.all([
+            Follow.find({ following: user._id }).select('follower').lean(),
+            Follow.find({ follower: user._id }).select('following').lean()
+        ]);
+
+        const followerIds = followersDocs.map((doc: any) => doc.follower);
+        const followingIds = followingDocs.map((doc: any) => doc.following);
+
         const [followersCount, followingCount] = await Promise.all([
-            Follow.countDocuments({ following: user._id }),
-            Follow.countDocuments({ follower: user._id })
+            User.countDocuments({ _id: { $in: followerIds } }),
+            User.countDocuments({ _id: { $in: followingIds } })
         ]);
 
         const socialStats = {

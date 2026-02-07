@@ -11,6 +11,7 @@ import { headers } from 'next/headers';
 import { cache } from 'react';
 
 export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
 
 interface Chapter {
     _id: string;
@@ -31,17 +32,14 @@ function serialize<T>(value: T): T {
 const getStoryData = cache(async (slug: string, baseUrl: string, cookie: string | null) => {
     try {
         const requestHeaders = cookie ? { cookie } : undefined;
-        const cacheConfig = cookie
-            ? { cache: 'no-store' as const }
-            : { next: { revalidate: 60 } as const };
         const [storyRes, chaptersRes] = await Promise.all([
             fetch(`${baseUrl}/api/stories/${slug}`, {
+                cache: 'no-store',
                 headers: requestHeaders,
-                ...cacheConfig,
             }),
             fetch(`${baseUrl}/api/stories/${slug}/chapters`, {
+                cache: 'no-store',
                 headers: requestHeaders,
-                ...cacheConfig,
             }),
         ]);
 

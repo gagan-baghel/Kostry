@@ -7,11 +7,9 @@ import { TrendingUniverseSkeleton } from '@/components/skeletons/TrendingUnivers
 import { TrendingUp, MessageSquare } from 'lucide-react';
 import Link from 'next/link';
 import { useAuth } from '@/lib/contexts/AuthContext';
-import { useMediaQuery } from '@/hooks/useMediaQuery';
 
 // PERFORMANCE: Wrap in React.memo to prevent re-renders when props haven't changed
 export const SidebarRight = React.memo(function SidebarRight() {
-    const isDesktop = useMediaQuery('(min-width: 1024px)');
     const { user } = useAuth();
     const [trendingUniverses, setTrendingUniverses] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
@@ -39,19 +37,12 @@ export const SidebarRight = React.memo(function SidebarRight() {
     }, []);
 
     useEffect(() => {
-        if (!isDesktop) {
-            return;
-        }
         const controller = new AbortController();
         fetchTrending({ signal: controller.signal });
         return () => {
             controller.abort();
         };
-    }, [fetchTrending, isDesktop]);
-
-    if (!isDesktop) {
-        return null;
-    }
+    }, [fetchTrending]);
 
     return (
         <aside className="w-full flex flex-col h-screen sticky top-0 py-4 px-4 space-y-6 overflow-y-auto scrollbar-hide hidden lg:flex border-l border-border">
