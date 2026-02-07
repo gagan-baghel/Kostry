@@ -9,10 +9,7 @@ import Story from '@/lib/models/Story';
 import Chapter from '@/lib/models/Chapter';
 import { EngagementService } from '@/lib/services/EngagementService';
 import { checkRateLimit } from '@/lib/rate-limit';
-import { shouldTrackRead } from '@/lib/read-dedupe';
 import { handleApiError } from '@/lib/api/handle-api-error';
-
-const READ_DEDUPE_TTL_MS = 60_000;
 
 export async function POST(request: NextRequest) {
     try {
@@ -58,17 +55,6 @@ export async function POST(request: NextRequest) {
             );
         }
 
-        const forwardedFor = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
-        const ip = forwardedFor || request.headers.get('x-real-ip') || request.ip || 'unknown';
-        const dedupeKey = `${ip}:${targetType}:${targetId}`;
-
-        if (!await shouldTrackRead(dedupeKey, READ_DEDUPE_TTL_MS)) {
-            return NextResponse.json({
-                success: true,
-                deduped: true,
-            });
-        }
-
         // Atomically increment the appropriate counter
         if (targetType === 'story') {
             await EngagementService.incrementStoryReads(targetId, 1);
@@ -97,11 +83,8 @@ export async function POST(request: NextRequest) {
                 );
             }
 
-            // Also increment the parent story's read count (deduped per story)
-            const storyDedupeKey = `${ip}:story:${chapter.story.toString()}`;
-            if (await shouldTrackRead(storyDedupeKey, READ_DEDUPE_TTL_MS)) {
-                await EngagementService.incrementStoryReads(chapter.story.toString(), 1);
-            }
+            // Also increment the parent story's read count
+            await EngagementService.incrementStoryReads(chapter.story.toString(), 1);
 
             return NextResponse.json({
                 success: true,

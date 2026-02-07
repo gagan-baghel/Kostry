@@ -93,7 +93,12 @@ export async function GET(req: NextRequest) {
             displayName: user.displayName,
             avatar: user.avatar,
             isFollowing: followingSet.has(user._id.toString())
-        }));
+        })).filter(user => {
+            if (!currentUserId) return true;
+            if (user._id === currentUserId) return false;
+            if (user.isFollowing) return false;
+            return true;
+        });
 
         const response = {
             success: true,

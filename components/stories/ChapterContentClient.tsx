@@ -19,8 +19,13 @@ export function ChapterContentClient({
 }: ChapterContentClientProps) {
     const { user } = useAuth();
     const [fontSize] = useState('text-lg');
+    const [readCount, setReadCount] = useState(chapter?.stats?.reads ?? 0);
 
-    useReadTracking('chapter', chapter?._id || null, !!chapter);
+    useReadTracking('chapter', chapter?._id || null, !!chapter, (reads) => {
+        if (typeof reads === 'number') {
+            setReadCount(reads);
+        }
+    });
 
     const {
         liked,
@@ -42,7 +47,7 @@ export function ChapterContentClient({
             chapter={chapter}
             fontSize={fontSize}
             storySlug={storySlug}
-            readCount={chapter.stats?.reads || 0}
+            readCount={readCount}
             branches={branches}
             user={user}
             stats={{

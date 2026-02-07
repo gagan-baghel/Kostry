@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 
 /**
  * Hook to track read events atomically with session-based deduplication
@@ -10,35 +10,23 @@ import { useEffect, useRef } from 'react';
 export function useReadTracking(
     targetType: 'story' | 'chapter' | null,
     targetId: string | null,
-    enabled: boolean = true
+    enabled: boolean = true,
+    onTracked?: (reads?: number) => void
 ) {
-    const hasTracked = useRef(false);
-    const lastTrackedId = useRef<string | null>(null);
-
     useEffect(() => {
         if (!enabled || !targetType || !targetId) {
             return;
         }
 
-        // Check if already tracked in this session
-        const trackingKey = `read_${targetType}_${targetId}`;
-        const alreadyTracked = sessionStorage.getItem(trackingKey) === 'true';
+        const sessionKey = `read:${targetType}:${targetId}`;
 
-        // Reset hasTracked only if we're tracking a different target
-        if (lastTrackedId.current !== targetId) {
-            hasTracked.current = alreadyTracked; // Initialize from sessionStorage
-            lastTrackedId.current = targetId;
+        if (typeof window !== 'undefined') {
+            const alreadyTracked = window.sessionStorage.getItem(sessionKey);
+            if (alreadyTracked) {
+                return;
+            }
+            window.sessionStorage.setItem(sessionKey, '1');
         }
-
-        // If already tracked (either in this component lifecycle or from sessionStorage), skip
-        if (hasTracked.current || alreadyTracked) {
-            hasTracked.current = true;
-            return;
-        }
-
-        // Mark as tracked immediately to prevent duplicate calls
-        hasTracked.current = true;
-        sessionStorage.setItem(trackingKey, 'true');
 
         // Track the read asynchronously (fire and forget)
         const trackRead = async () => {
@@ -56,15 +44,25 @@ export function useReadTracking(
                 });
 
                 if (!response.ok) {
-                    // If tracking failed, remove the session marker so it can be retried
-                    sessionStorage.removeItem(trackingKey);
-                    hasTracked.current = false;
+                    if (typeof window !== 'undefined') {
+                        window.sessionStorage.removeItem(sessionKey);
+                    }
+                    return;
+                }
+
+                if (onTracked) {
+                    const data = await response.json().catch(() => null);
+                    if (data && typeof data.reads === 'number') {
+                        onTracked(data.reads);
+                    } else {
+                        onTracked(undefined);
+                    }
                 }
             } catch {
                 // Silently fail - don't block UI
-                // Remove session marker to allow retry
-                sessionStorage.removeItem(trackingKey);
-                hasTracked.current = false;
+                if (typeof window !== 'undefined') {
+                    window.sessionStorage.removeItem(sessionKey);
+                }
             }
         };
 
@@ -72,5 +70,5 @@ export function useReadTracking(
         const timeoutId = setTimeout(trackRead, 100);
 
         return () => clearTimeout(timeoutId);
-    }, [targetType, targetId, enabled]);
+    }, [targetType, targetId, enabled, onTracked]);
 }
