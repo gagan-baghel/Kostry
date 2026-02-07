@@ -66,8 +66,9 @@ export async function GET(request: NextRequest) {
 
         const comments = await Comment.find(query)
             .populate('author', 'username displayName avatar')
-            .sort({ createdAt: -1 })
-            .limit(limit);
+            .sort({ createdAt: -1, _id: -1 })
+            .limit(limit)
+            .lean();
 
         const nextCursor = comments.length > 0
             ? Buffer.from(JSON.stringify({

@@ -4,8 +4,6 @@ import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { StoryCard } from './StoryCard';
 import { StoryCardSkeleton } from '@/components/skeletons/StoryCardSkeleton';
 
-import { useAuth } from '@/lib/contexts/AuthContext';
-
 import { Story } from '@/lib/types';
 
 interface StoryListProps {
@@ -17,7 +15,6 @@ interface StoryListProps {
 }
 
 export function StoryList({ filter = 'trending', genre, authorId, search, variant = 'feed' }: StoryListProps) {
-    const { user } = useAuth();
     const [stories, setStories] = useState<Story[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
@@ -25,9 +22,16 @@ export function StoryList({ filter = 'trending', genre, authorId, search, varian
     const [hasMore, setHasMore] = useState(true);
     const [loadingMore, setLoadingMore] = useState(false);
     const sentinelRef = useRef<HTMLDivElement | null>(null);
+    const abortRef = useRef<AbortController | null>(null);
+    const requestSeqRef = useRef(0);
 
     // PERFORMANCE: Memoize fetchStories to prevent recreation on every render
     const fetchStories = useCallback(async (opts?: { cursor?: string | null; append?: boolean }) => {
+        const requestSeq = ++requestSeqRef.current;
+        abortRef.current?.abort();
+        const controller = new AbortController();
+        abortRef.current = controller;
+
         try {
             const isAppend = opts?.append === true;
             if (isAppend) {
@@ -48,7 +52,8 @@ export function StoryList({ filter = 'trending', genre, authorId, search, varian
             params.append('limit', '10');
 
             const response = await fetch(`/api/stories?${params.toString()}`, {
-                credentials: 'include'
+                credentials: 'include',
+                signal: controller.signal,
             });
 
             if (!response.ok) {
@@ -56,28 +61,41 @@ export function StoryList({ filter = 'trending', genre, authorId, search, varian
             }
 
             const data = await response.json();
-            setStories(prev => isAppend ? [...prev, ...(data.stories || [])] : (data.stories || []));
+            const incoming = data.stories || [];
+            setStories(prev => {
+                const merged = isAppend ? [...prev, ...incoming] : incoming;
+                const seen = new Set<string>();
+                return merged.filter((story: Story) => {
+                    const id = story?._id?.toString?.() || story?._id;
+                    if (!id || seen.has(id)) return false;
+                    seen.add(id);
+                    return true;
+                });
+            });
             const next = data.pagination?.nextCursor || null;
             setCursor(next);
             setHasMore(Boolean(next));
         } catch (err: any) {
+            if (err?.name === 'AbortError') return;
             setError(err.message);
         } finally {
-            setLoading(false);
-            setLoadingMore(false);
+            if (requestSeq === requestSeqRef.current) {
+                setLoading(false);
+                setLoadingMore(false);
+            }
         }
-    }, [filter, genre, authorId, search, user]);
+    }, [filter, genre, authorId, search]);
 
     useEffect(() => {
         fetchStories({ append: false });
     }, [fetchStories]);
 
     useEffect(() => {
-        if (!sentinelRef.current || loading || loadingMore || !hasMore) return;
+        if (!sentinelRef.current || loading || loadingMore || !hasMore || !cursor) return;
         const el = sentinelRef.current;
         const observer = new IntersectionObserver(
             (entries) => {
-                if (entries[0]?.isIntersecting && hasMore && !loadingMore) {
+                if (entries[0]?.isIntersecting && hasMore && !loadingMore && cursor) {
                     fetchStories({ cursor, append: true });
                 }
             },
@@ -86,6 +104,12 @@ export function StoryList({ filter = 'trending', genre, authorId, search, varian
         observer.observe(el);
         return () => observer.disconnect();
     }, [cursor, fetchStories, hasMore, loading, loadingMore]);
+
+    useEffect(() => {
+        return () => {
+            abortRef.current?.abort();
+        };
+    }, []);
 
     const titleCounts = useMemo(() => {
         return stories.reduce<Record<string, number>>((acc, s) => {
@@ -121,7 +145,7 @@ export function StoryList({ filter = 'trending', genre, authorId, search, varian
 
     return (
         <div className="space-y-3 relative">
-            {stories.map((story, index) => {
+            {stories.map((story) => {
                 const isDuplicate = titleCounts[story.title.trim().toLowerCase()] > 1;
                 const dateLabel = new Date(story.createdAt).toLocaleDateString('en-US', {
                     month: 'short',
@@ -133,7 +157,7 @@ export function StoryList({ filter = 'trending', genre, authorId, search, varian
                         ? `Chaptered on ${dateLabel}`
                         : `by @${story.author?.username || 'unknown'}`)
                     : undefined;
-                const key = `${story._id}-${story.type || 'story'}-${story.slug || ''}-${index}`;
+                const key = `${story._id}-${story.type || 'story'}-${story.slug || ''}`;
                 return (
                     <StoryCard key={key} story={story} variant={variant} subtitle={subtitle} />
                 );

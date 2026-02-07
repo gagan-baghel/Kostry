@@ -8,8 +8,20 @@ import connectDB from '@/lib/mongodb';
 import Story from '@/lib/models/Story';
 import Chapter from '@/lib/models/Chapter';
 import { EngagementService } from '@/lib/services/EngagementService';
-import { checkRateLimit } from '@/lib/rate-limit';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { handleApiError } from '@/lib/api/handle-api-error';
+
+const READ_DEDUPE_WINDOW_MS = 10_000;
+
+type ReadDedupeStore = Map<string, number>;
+
+function getReadDedupeStore(): ReadDedupeStore {
+    const globalAny = globalThis as typeof globalThis & { __readDedupeStore?: ReadDedupeStore };
+    if (!globalAny.__readDedupeStore) {
+        globalAny.__readDedupeStore = new Map();
+    }
+    return globalAny.__readDedupeStore;
+}
 
 export async function POST(request: NextRequest) {
     try {
@@ -55,6 +67,46 @@ export async function POST(request: NextRequest) {
             );
         }
 
+        const dedupeKey = `${getClientIp(request)}:${targetType}:${targetId}`;
+        const store = getReadDedupeStore();
+        const now = Date.now();
+        const lastSeen = store.get(dedupeKey);
+        if (lastSeen && now - lastSeen < READ_DEDUPE_WINDOW_MS) {
+            if (targetType === 'story') {
+                const story = await Story.findById(targetId).select('stats.totalReads');
+                if (!story) {
+                    return NextResponse.json(
+                        { error: 'Story not found' },
+                        { status: 404 }
+                    );
+                }
+
+                return NextResponse.json({
+                    success: true,
+                    reads: story.stats.totalReads,
+                }, {
+                    headers: { 'Cache-Control': 'no-store' }
+                });
+            }
+
+            const chapter = await Chapter.findById(targetId).select('stats.reads');
+            if (!chapter) {
+                return NextResponse.json(
+                    { error: 'Chapter not found' },
+                    { status: 404 }
+                );
+            }
+
+            return NextResponse.json({
+                success: true,
+                reads: chapter.stats.reads,
+            }, {
+                headers: { 'Cache-Control': 'no-store' }
+            });
+        }
+
+        store.set(dedupeKey, now);
+
         // Atomically increment the appropriate counter
         if (targetType === 'story') {
             await EngagementService.incrementStoryReads(targetId, 1);
@@ -70,6 +122,8 @@ export async function POST(request: NextRequest) {
             return NextResponse.json({
                 success: true,
                 reads: story.stats.totalReads,
+            }, {
+                headers: { 'Cache-Control': 'no-store' }
             });
         } else {
             // targetType === 'chapter'
@@ -89,6 +143,8 @@ export async function POST(request: NextRequest) {
             return NextResponse.json({
                 success: true,
                 reads: chapter.stats.reads,
+            }, {
+                headers: { 'Cache-Control': 'no-store' }
             });
         }
     } catch (error: any) {

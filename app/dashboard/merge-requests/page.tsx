@@ -325,7 +325,7 @@ export default function MergeRequestDashboard() {
                                                                 onClick={() => handleAction(request._id, 'reject')}
                                                                 disabled={processingId === request._id}
                                                                 variant="outline"
-                                                                className="flex-1 border-destructive/20 text-destructive hover:bg-destructive/10 hover:border-destructive/30 font-black rounded-lg h-10 text-sm"
+                                                                className="flex-1 border-destructive/20 text-destructive hover:text-destructive hover:bg-destructive/10 hover:border-destructive/30 font-black rounded-lg h-10 text-sm"
                                                             >
                                                                 Reject
                                                             </Button>

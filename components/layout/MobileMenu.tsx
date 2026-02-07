@@ -2,7 +2,7 @@
 //ham bug menu in mobile 
 import { createContext, useContext, useState, ReactNode, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import { useAuth } from '@/lib/contexts/AuthContext';
 import {
     Menu,
@@ -21,6 +21,7 @@ import {
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useIsMobile } from '@/hooks/use-is-mobile';
 
 // Create context for menu state
 interface MobileMenuContextType {
@@ -80,8 +81,8 @@ export function MobileMenu() {
     const { isOpen, closeMenu } = useMobileMenu();
     const [searchQuery, setSearchQuery] = useState('');
     const pathname = usePathname();
-    const router = useRouter();
     const { user, logout, loading } = useAuth();
+    const isMobile = useIsMobile();
 
     // Close menu when route changes
     useEffect(() => {
@@ -133,7 +134,7 @@ export function MobileMenu() {
 
     // Prevent flash of unauthenticated content while loading
     // For mobile menu, we just hide it during loading since it's typically opened on-demand
-    if (!isOpen || loading) return null;
+    if (!isMobile || !isOpen || loading) return null;
 
     return (
         <div
