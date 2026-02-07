@@ -7,6 +7,7 @@ import Chapter from '@/lib/models/Chapter';
 import { getAuthUser } from '@/lib/middleware/auth';
 import { handleApiError } from '@/lib/api/handle-api-error';
 import { validateStringField } from '@/lib/api/validation';
+import { checkRateLimit } from '@/lib/rate-limit';
 
 async function buildUniqueSlug(params: {
     storyId: string;
@@ -33,6 +34,19 @@ export async function POST(
     context: { params: Promise<{ id: string }> }
 ) {
     try {
+        const rate = await checkRateLimit(request, {
+            key: 'merge-requests:reject',
+            limit: 30,
+            windowMs: 60_000,
+        });
+        if (!rate.allowed) {
+            const retryAfter = Math.max(1, Math.ceil((rate.resetAt - Date.now()) / 1000));
+            return NextResponse.json(
+                { error: 'Too many merge actions. Please slow down.' },
+                { status: 429, headers: { 'Retry-After': String(retryAfter) } }
+            );
+        }
+
         await connectDB();
         const { id } = await context.params;
 

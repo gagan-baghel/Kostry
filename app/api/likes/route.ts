@@ -9,9 +9,23 @@ import Like from '@/lib/models/Like';
 import { getAuthUser } from '@/lib/middleware/auth';
 import { EngagementService } from '@/lib/services/EngagementService';
 import { handleApiError } from '@/lib/api/handle-api-error';
+import { checkRateLimit } from '@/lib/rate-limit';
 
 export async function POST(request: NextRequest) {
     try {
+        const rate = await checkRateLimit(request, {
+            key: 'likes:toggle',
+            limit: 60,
+            windowMs: 60_000,
+        });
+        if (!rate.allowed) {
+            const retryAfter = Math.max(1, Math.ceil((rate.resetAt - Date.now()) / 1000));
+            return NextResponse.json(
+                { error: 'Too many like requests. Please slow down.' },
+                { status: 429, headers: { 'Retry-After': String(retryAfter) } }
+            );
+        }
+
         await connectDB();
 
         const user = await getAuthUser(request);
@@ -32,10 +46,10 @@ export async function POST(request: NextRequest) {
             );
         }
 
-        const targetType = chapterId ? 'chapter' : 'story';
+        const targetType = chapterId ? 'Chapter' : 'Story';
         const targetId = chapterId || storyId;
 
-        if (targetType === 'chapter') {
+        if (targetType === 'Chapter') {
             const chapter = await EngagementService.ensureChapterExists(targetId);
             if (!chapter) {
                 return NextResponse.json(
@@ -58,6 +72,7 @@ export async function POST(request: NextRequest) {
             user: user._id,
             $or: [
                 { targetType, target: targetId },
+                { targetType: targetType.toLowerCase(), target: targetId },
                 ...(chapterId ? [{ chapter: chapterId }] : [])
             ]
         });
@@ -67,7 +82,7 @@ export async function POST(request: NextRequest) {
             await Like.findByIdAndDelete(existingLike._id);
 
             // Update stats (prevent negative counts)
-            if (targetType === 'chapter') {
+            if (targetType === 'Chapter') {
                 await EngagementService.incrementChapterLikes(targetId, -1);
             } else {
                 await EngagementService.incrementStoryLikes(targetId, -1);
@@ -101,7 +116,7 @@ export async function POST(request: NextRequest) {
         }
 
         // Update stats
-        if (targetType === 'chapter') {
+        if (targetType === 'Chapter') {
             await EngagementService.incrementChapterLikes(targetId, 1);
         } else {
             await EngagementService.incrementStoryLikes(targetId, 1);
@@ -119,6 +134,19 @@ export async function POST(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
     try {
+        const rate = await checkRateLimit(request, {
+            key: 'likes:toggle',
+            limit: 60,
+            windowMs: 60_000,
+        });
+        if (!rate.allowed) {
+            const retryAfter = Math.max(1, Math.ceil((rate.resetAt - Date.now()) / 1000));
+            return NextResponse.json(
+                { error: 'Too many like requests. Please slow down.' },
+                { status: 429, headers: { 'Retry-After': String(retryAfter) } }
+            );
+        }
+
         await connectDB();
 
         const user = await getAuthUser(request);
@@ -140,10 +168,10 @@ export async function DELETE(request: NextRequest) {
             );
         }
 
-        const targetType = chapterId ? 'chapter' : 'story';
+        const targetType = chapterId ? 'Chapter' : 'Story';
         const targetId = chapterId || storyId;
 
-        if (targetType === 'chapter') {
+        if (targetType === 'Chapter') {
             const chapter = await EngagementService.ensureChapterExists(targetId);
             if (!chapter) {
                 return NextResponse.json(
@@ -166,6 +194,7 @@ export async function DELETE(request: NextRequest) {
             user: user._id,
             $or: [
                 { targetType, target: targetId },
+                { targetType: targetType.toLowerCase(), target: targetId },
                 ...(chapterId ? [{ chapter: chapterId }] : [])
             ]
         });
@@ -178,7 +207,7 @@ export async function DELETE(request: NextRequest) {
         }
 
         // Update stats (prevent negative counts)
-        if (targetType === 'chapter') {
+        if (targetType === 'Chapter') {
             await EngagementService.incrementChapterLikes(targetId, -1);
         } else {
             await EngagementService.incrementStoryLikes(targetId, -1);

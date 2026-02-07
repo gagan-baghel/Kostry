@@ -9,6 +9,7 @@ import Story from '@/lib/models/Story';
 import Chapter from '@/lib/models/Chapter';
 import { getAuthUser } from '@/lib/middleware/auth';
 import { handleApiError } from '@/lib/api/handle-api-error';
+import { checkRateLimit } from '@/lib/rate-limit';
 
 export async function GET(
     request: NextRequest,
@@ -94,6 +95,19 @@ export async function PUT(
     context: { params: Promise<{ id: string }> }
 ) {
     try {
+        const rate = await checkRateLimit(request, {
+            key: 'stories:update',
+            limit: 20,
+            windowMs: 60_000,
+        });
+        if (!rate.allowed) {
+            const retryAfter = Math.max(1, Math.ceil((rate.resetAt - Date.now()) / 1000));
+            return NextResponse.json(
+                { error: 'Too many story updates. Please slow down.' },
+                { status: 429, headers: { 'Retry-After': String(retryAfter) } }
+            );
+        }
+
         await connectDB();
 
         const params = await context.params;
@@ -150,6 +164,19 @@ export async function DELETE(
     context: { params: Promise<{ id: string }> }
 ) {
     try {
+        const rate = await checkRateLimit(request, {
+            key: 'stories:delete',
+            limit: 10,
+            windowMs: 60_000,
+        });
+        if (!rate.allowed) {
+            const retryAfter = Math.max(1, Math.ceil((rate.resetAt - Date.now()) / 1000));
+            return NextResponse.json(
+                { error: 'Too many delete requests. Please slow down.' },
+                { status: 429, headers: { 'Retry-After': String(retryAfter) } }
+            );
+        }
+
         await connectDB();
 
         const params = await context.params;

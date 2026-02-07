@@ -49,13 +49,6 @@ export async function GET(
             .sort({ baseChapterNumber: 1, chapterNumber: 1, createdAt: 1 })
             .lean();
 
-        // Sanitize legacy 'independent' branch types to 'fanfiction'
-        allChapters.forEach((ch: any) => {
-            if (ch.branchType === 'independent') {
-                ch.branchType = 'fanfiction';
-            }
-        });
-
         // Exclude rejected for everyone; only story author can see pending
         const visibleChapters = allChapters.filter(ch =>
             ch.branchType !== 'rejected' && (isStoryAuthor || ch.branchType !== 'pending')

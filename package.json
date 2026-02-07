@@ -5,10 +5,7 @@
   "scripts": {
     "build": "next build",
     "dev": "next dev",
-    "backfill:title-normalized": "node scripts/backfill-title-normalized.js",
-    "check:chapter-uniqueness": "node scripts/check-chapter-uniqueness.js",
     "lint": "eslint .",
-    "reconcile:stats": "node scripts/reconcile-stats.js",
     "start": "next start",
     "test:e2e": "playwright test"
   },

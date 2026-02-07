@@ -9,9 +9,23 @@ import Bookmark from '@/lib/models/Bookmark';
 import { getAuthUser } from '@/lib/middleware/auth';
 import { EngagementService } from '@/lib/services/EngagementService';
 import { handleApiError } from '@/lib/api/handle-api-error';
+import { checkRateLimit } from '@/lib/rate-limit';
 
 export async function POST(request: NextRequest) {
     try {
+        const rate = await checkRateLimit(request, {
+            key: 'bookmarks:toggle',
+            limit: 60,
+            windowMs: 60_000,
+        });
+        if (!rate.allowed) {
+            const retryAfter = Math.max(1, Math.ceil((rate.resetAt - Date.now()) / 1000));
+            return NextResponse.json(
+                { error: 'Too many bookmark requests. Please slow down.' },
+                { status: 429, headers: { 'Retry-After': String(retryAfter) } }
+            );
+        }
+
         await connectDB();
 
         const user = await getAuthUser(request);
@@ -90,6 +104,19 @@ export async function POST(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
     try {
+        const rate = await checkRateLimit(request, {
+            key: 'bookmarks:toggle',
+            limit: 60,
+            windowMs: 60_000,
+        });
+        if (!rate.allowed) {
+            const retryAfter = Math.max(1, Math.ceil((rate.resetAt - Date.now()) / 1000));
+            return NextResponse.json(
+                { error: 'Too many bookmark requests. Please slow down.' },
+                { status: 429, headers: { 'Retry-After': String(retryAfter) } }
+            );
+        }
+
         await connectDB();
 
         const user = await getAuthUser(request);
@@ -239,16 +266,20 @@ export async function GET(request: NextRequest) {
         const userLikes = await Like.find({
             user: user._id,
             $or: [
-                { targetType: 'story', target: { $in: storyIds } },
-                { targetType: 'chapter', target: { $in: chapterIds } },
+                { targetType: { $in: ['Story', 'story'] }, target: { $in: storyIds } },
+                { targetType: { $in: ['Chapter', 'chapter'] }, target: { $in: chapterIds } },
             ]
         }).select('target targetType').lean();
 
         const likedStories = new Set(
-            userLikes.filter((l: any) => l.targetType === 'story').map((l: any) => l.target.toString())
+            userLikes
+                .filter((l: any) => typeof l.targetType === 'string' && l.targetType.toLowerCase() === 'story')
+                .map((l: any) => l.target.toString())
         );
         const likedChapters = new Set(
-            userLikes.filter((l: any) => l.targetType === 'chapter').map((l: any) => l.target.toString())
+            userLikes
+                .filter((l: any) => typeof l.targetType === 'string' && l.targetType.toLowerCase() === 'chapter')
+                .map((l: any) => l.target.toString())
         );
 
         // 5. Attach targets to bookmarks and normalize data

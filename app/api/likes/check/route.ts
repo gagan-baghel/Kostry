@@ -37,13 +37,13 @@ export async function GET(request: NextRequest) {
         }
 
 
-        const targetType = chapterId ? 'chapter' : 'story';
+        const targetType = chapterId ? 'Chapter' : 'Story';
         const targetId = chapterId || storyId;
 
         // Optimized query - use simple equality checks
         const like = await Like.findOne({
             user: user._id,
-            targetType,
+            targetType: { $in: [targetType, targetType.toLowerCase()] },
             target: targetId
         }).lean();
 
