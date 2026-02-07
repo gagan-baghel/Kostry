@@ -12,7 +12,7 @@ export function ProfileHeaderSkeleton() {
             </header>
 
             {/* Profile Header */}
-            <div className="px-3 sm:px-4 pt-3 sm:pt-4 pb-3 space-y-4">
+            <div className="px-3 sm:px-4 pt-3 sm:pt-4 pb-3 space-y-4 min-h-[220px]">
                 <div className="flex items-start justify-between gap-3">
                     <div className="flex items-start gap-3 min-w-0">
                         <Skeleton className="h-11 w-11 sm:h-16 sm:w-16 rounded-full bg-muted" />
@@ -52,7 +52,7 @@ export function ProfileHeaderSkeleton() {
             {/* Cards Skeleton */}
             <div className="space-y-0">
                 {[1, 2].map((i) => (
-                    <div key={i} className="flex gap-2.5 sm:gap-3 px-4 sm:px-5 py-3.5 sm:py-4 border-b border-border/60">
+                    <div key={i} className="flex gap-2.5 sm:gap-3 px-4 sm:px-5 py-3 sm:py-3.5 border-b border-border/60 min-h-[110px] sm:min-h-[120px]">
                         <Skeleton className="h-8 w-8 sm:h-9 sm:w-9 rounded-full bg-muted" />
                         <div className="flex-1 space-y-2">
                             <div className="flex items-center gap-2">

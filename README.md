@@ -1,6 +1,6 @@
 KOSTRY ENGINEERING DOCUMENTATION
 ================================
-Version: 2026-02-06
+Version: 2026-02-07
 Owner: Kostry Engineering
 Scope: Complete repository reverse-engineering and operational guide
 
@@ -27,32 +27,27 @@ TABLE OF CONTENTS
 --------------------------------------------------------------------------------
 1. PRODUCT OVERVIEW
 --------------------------------------------------------------------------------
-Kostry is a collaborative storytelling platform that treats each chapter as a node
-in a branching graph. The primary product promise is that every reader can become
-an author, while original story owners maintain canonical authority over their
-stories. The system supports two main outcomes for contributions:
+Kostry is a collaborative storytelling platform where each chapter is a node in a
+branching graph. Readers can become authors and extend stories along canonical
+or fan-fiction paths. Story owners retain canonical authority over their stories.
 
-1. Canonical chapters approved by the branch owner
-2. Fan-fiction chapters published immediately or after rejection
+Primary user journeys:
 
-The core user journeys include:
+1. Discover stories and chapters via home and explore surfaces.
+2. Read chapters with branch navigation and lineage context.
+3. Contribute new chapters either as merge requests or fan-fiction.
+4. Review and accept or reject merge requests as a branch owner.
+5. Follow other writers and receive notifications.
 
-1. Discover stories and chapters via feed and explore surfaces
-2. Read chapters in a dedicated reader view with branch navigation
-3. Contribute new chapters either as merge requests or fan-fiction
-4. Review and accept or reject merge requests
-5. Follow other writers and receive notifications
-
-The implemented product features match this scope. There is no full tree graph
-visualization with graph rendering; instead, the universe is navigated using a
-step-by-step tree explorer UI.
+The product is implemented as a single Next.js app (UI + API) with MongoDB
+persistence and Clerk authentication.
 
 --------------------------------------------------------------------------------
 2. ARCHITECTURE SUMMARY
 --------------------------------------------------------------------------------
 Frameworks and runtime:
 
-1. Next.js App Router (server components and API routes)
+1. Next.js App Router
 2. React 19
 3. TypeScript
 4. MongoDB with Mongoose
@@ -61,88 +56,83 @@ Frameworks and runtime:
 
 Architecture style:
 
-1. Monolithic Next.js app combining UI and API routes
-2. Server-side API routes in `app/api` using Mongoose models in `lib/models`
-3. Client-side state via React Context + local component state
-4. Minimal shared service layer in `lib/services` for engagement updates
-5. Lightweight caching in memory (per process)
+1. Monolithic Next.js app combining UI and API routes.
+2. API routes in `app/api` directly access Mongoose models.
+3. Client state uses React Context + local state; no global store.
+4. Small service layer for engagement updates.
+5. In-memory LRU caching for trending and suggested users.
 
 Key design decisions and tradeoffs:
 
-1. API routes are directly coupled to Mongoose models. This yields speed of
-   implementation but reduces separation of concerns and testability.
-2. Branch numbering is handled centrally in `lib/utils/branching.ts` with atomic
-   counters on parent chapters. This avoids races but requires transaction usage
-   and strong index constraints.
-3. Reads and rate limits are stored either in MongoDB or in-process memory based
-   on environment flags. This simplifies setup, but limits scalability when the
-   app scales horizontally.
+1. API routes are tightly coupled to Mongoose models. This speeds development
+   but reduces separation of concerns and testability.
+2. Branch numbering is centrally managed in `lib/utils/branching.ts` using
+   atomic counters on parent chapters. This prevents races but requires
+   MongoDB transactions and careful indexing.
+3. Read tracking is immediate and simple (no server-side dedupe). Client-side
+   dedupe is only per session tab, which favors accurate counting but increases
+   write load.
 
 What breaks if removed:
 
-1. Removing `lib/mongodb.ts` breaks all API routes and any server component that
-   relies on database access (sitemap, metadata generation, etc.).
-2. Removing `lib/utils/branching.ts` breaks chapter creation and merge workflows
-   because canonical and fan-fiction numbering depends on it.
-3. Removing `AuthProvider` in `components/providers/AppProviders.tsx` breaks
-   authentication state for all client-side pages.
+1. Removing `lib/mongodb.ts` breaks all API routes and any server component
+   that needs database access.
+2. Removing `lib/utils/branching.ts` breaks chapter creation and merge workflows.
+3. Removing `components/providers/AppProviders.tsx` breaks client auth state
+   and follow context throughout the app.
 4. Removing `lib/services/EngagementService.ts` breaks likes, bookmarks, and
-   read counters and causes the UI to show stale or incorrect engagement data.
+   read counters.
 
 --------------------------------------------------------------------------------
 3. RUNTIME DATA FLOW
 --------------------------------------------------------------------------------
-This section describes how requests move through the system.
-
 3.1 Story Feed (Home/Explore)
 
 1. Client requests `GET /api/stories` with filters.
-2. API resolves author filters, builds query, executes optimized `find` with
-   `lean()` and `select()` and populates author.
+2. API resolves author filters, builds query, executes `find` with `lean()` and
+   `select()` and populates author.
 3. If authenticated, engagement flags (likes, bookmarks) are batch-loaded via
    `EngagementService.getEngagementFlags`.
-4. Client renders `StoryCard` list with engagement states and load-more
-   pagination using a cursor.
+4. Client renders `StoryCard` list with engagement states and cursor pagination.
 
 3.2 Story Detail
 
-1. Server component `app/stories/[slug]/page.tsx` fetches story and chapters via
-   internal API calls.
-2. Story and chapter list are grouped client-side to show branch sets per
-   base chapter number.
+1. Server component `app/stories/[slug]/page.tsx` fetches story + chapters.
+2. Chapters are grouped by base chapter number to show branches.
 3. Story actions (like, bookmark, share) are handled by `StoryActionsClient`.
 
 3.3 Chapter Reader
 
-1. Server component `app/stories/[slug]/chapters/[chapterSlug]/page.tsx` calls
-   `GET /api/chapters/:id`.
-2. Chapter response includes chapter, parent, story, and child branches.
-3. Client-side `ChapterContentClient` binds engagement actions and read tracking.
-4. The navigation side panel and mobile bottom sheet show canonical and fan
-   branches, with promotion controls for story authors.
+1. Server component `app/stories/[slug]/chapters/[chapterSlug]/page.tsx`
+   fetches via `GET /api/chapters/:id`.
+2. Response includes chapter, parent, story, and child branches.
+3. Client `ChapterContentClient` binds engagement actions and read tracking.
+4. Navigation sidebar and mobile sheet show canonical + fan branches.
 
 3.4 Contribute Chapter
 
 1. Client form posts to `POST /api/chapters`.
-2. For story author, it creates canonical chapter directly.
-3. For non-author:
-   a. Submit merge request (pending) if `submitForMerge` is true
-   b. Otherwise create fan-fiction branch immediately
-4. Branch counters and chapter numbering are assigned inside MongoDB
-   transactions to prevent races.
+2. Story author creates canonical chapter directly.
+3. Non-author:
+   a. Submit merge request (`submitForMerge` true) -> pending.
+   b. Otherwise create fan-fiction immediately.
+4. Branch counters and numbering are assigned inside transactions.
 
 --------------------------------------------------------------------------------
 4. DIRECTORY STRUCTURE
 --------------------------------------------------------------------------------
 Top-level structure:
 
-1. `app`           Next.js App Router pages and API routes
+1. `app`           App Router pages and API routes
 2. `components`    Reusable UI components and feature modules
-3. `hooks`         Client hooks for engagement, reads, debouncing, chapters
-4. `lib`           Models, services, utils, contexts, theme tokens
+3. `hooks`         Client hooks
+4. `lib`           Models, services, utils, contexts
 5. `public`        Static assets
-6. `scripts`       Maintenance scripts for data integrity
-7. `tests`         Playwright tests
+
+Removed from repo:
+
+1. `tests`         Removed
+2. `scripts`       Removed
 
 --------------------------------------------------------------------------------
 5. DATABASE MODELS AND INDEXES
@@ -165,7 +155,7 @@ Indexes:
 2. `author + status`
 3. `genre`
 4. `status + createdAt`
-5. Text index on title + description
+5. Text index on `title + description`
 6. Compound indexes for trending and filtered feeds
 
 5.2 Chapter
@@ -194,21 +184,13 @@ Indexes:
 10. `(story, branchType, createdAt)`
 11. `(story, baseChapterNumber, branchType)`
 
-Important consistency rules:
-
-1. The unique indexes enforce no duplicate branch IDs or slugs per story.
-2. `titleNormalized` prevents duplicate titles under a parent chapter.
-3. Branch counters on parents must be updated atomically to prevent duplicate
-   canonical or fan-fiction numbering.
-
 5.3 User
 
 Fields:
 
 1. `clerkUserId`, `username`, `email`, `displayName`
-2. `password` (deprecated if Clerk owns auth)
-3. `role`, `bio`, `avatar`, `location`, `website`
-4. `achievements`, `passwordChangedAt`
+2. `role`, `bio`, `avatar`, `location`, `website`
+3. `achievements`, `passwordChangedAt`
 
 Indexes:
 
@@ -313,17 +295,6 @@ Indexes:
 1. Unique `key`
 2. TTL index on `expiresAt`
 
-5.11 ReadDedupe
-
-Fields:
-
-1. `key`, `expiresAt`
-
-Indexes:
-
-1. Unique `key`
-2. TTL index on `expiresAt`
-
 --------------------------------------------------------------------------------
 6. AUTHENTICATION AND AUTHORIZATION
 --------------------------------------------------------------------------------
@@ -331,22 +302,21 @@ Authentication is handled by Clerk.
 
 Server-side:
 
-1. `lib/middleware/auth.ts` wraps Clerk’s `auth()` to verify session.
-2. The primary user record is stored in MongoDB, keyed by `clerkUserId`.
-3. `GET /api/auth/me` synchronizes missing users from Clerk, creates user
-   document if necessary, and returns a slimmed profile.
+1. `proxy.ts` contains Clerk middleware (Next.js proxy convention).
+2. `lib/middleware/auth.ts` wraps Clerk’s `auth()` to verify session.
+3. `GET /api/auth/me` syncs missing users from Clerk and returns profile.
 
 Client-side:
 
-1. `AuthContext` uses Clerk hooks and `/api/auth/me` to hydrate current user.
-2. Login, signup, and password reset are handled via Clerk SDK calls.
+1. `AuthContext` uses Clerk hooks and `/api/auth/me` to hydrate user.
+2. Login, signup, and password reset are Clerk-hosted flows.
 
 Authorization model:
 
 1. Only the story author can update or archive a story.
 2. Only the branch owner can accept or reject merge requests.
 3. Non-authors are constrained by `collaborationSettings`.
-4. Pending chapters are visible only to the submitter and story author.
+4. Pending chapters are visible only to submitter and story author.
 
 --------------------------------------------------------------------------------
 7. API SURFACE AND BEHAVIOR
@@ -357,10 +327,6 @@ All routes are App Router API handlers in `app/api`.
 
 1. `GET /api/auth/me` returns or creates the authenticated user profile
 2. `PUT /api/auth/me` updates user profile fields
-3. `POST /api/auth/login` deprecated (Clerk only)
-4. `POST /api/auth/signup` deprecated (Clerk only)
-5. `POST /api/auth/logout` no-op message
-6. `GET /api/auth/csrf` returns null token
 
 7.2 Stories
 
@@ -369,7 +335,7 @@ All routes are App Router API handlers in `app/api`.
 3. `GET /api/stories/:id` get story by id or slug
 4. `PUT /api/stories/:id` update story (author only)
 5. `DELETE /api/stories/:id` archive if branches exist, else delete
-6. `GET /api/stories/trending` top 4 trending stories
+6. `GET /api/stories/trending` top trending stories
 7. `GET /api/stories/:id/chapters` list story chapters by view mode
 8. `GET /api/stories/:id/universe` return chapters for universe explorer
 
@@ -391,7 +357,7 @@ All routes are App Router API handlers in `app/api`.
 
 1. `POST /api/likes` toggle like for story or chapter
 2. `DELETE /api/likes` remove like
-3. `GET /api/likes/check` single-like status (not for feeds)
+3. `GET /api/likes/check` single-like status
 4. `POST /api/bookmarks` toggle bookmark
 5. `DELETE /api/bookmarks` remove bookmark
 6. `GET /api/bookmarks` list bookmarks with pagination
@@ -399,12 +365,12 @@ All routes are App Router API handlers in `app/api`.
 
 7.6 Comments
 
-1. `GET /api/comments` fetch comments for a story, chapter, or comment
-2. `POST /api/comments` create comment (rate limited)
+1. `GET /api/comments` fetch comments for story, chapter, or comment
+2. `POST /api/comments` create comment (rate-limited)
 
 7.7 Reads
 
-1. `POST /api/reads` increment read counters with deduplication
+1. `POST /api/reads` increment read counters (no server-side dedupe)
 
 7.8 Users and Social
 
@@ -423,10 +389,6 @@ All routes are App Router API handlers in `app/api`.
 1. `GET /api/notifications` list notifications with cursor
 2. `DELETE /api/notifications` clear notifications
 
-7.10 Health
-
-1. `GET /api/health` returns DB connectivity status
-
 --------------------------------------------------------------------------------
 8. CORE ALGORITHMS AND DOMAIN RULES
 --------------------------------------------------------------------------------
@@ -435,50 +397,50 @@ All routes are App Router API handlers in `app/api`.
 Rules in `lib/utils/branching.ts`:
 
 1. Canonical children increment `canonicalBranchCounter` on parent.
-2. First canonical child continues the timeline (no decimal suffix).
+2. First canonical child continues timeline (no decimal suffix).
 3. Subsequent canonical children use `.1`, `.2`, etc.
 4. Fan-fiction children increment `fanfictionBranchCounter` and use letters
    (A, B, C, ... AA, AB, etc.).
-5. Suffix preservation keeps the branch lineage consistent across timelines.
+5. Suffix preservation keeps branch lineage consistent across timelines.
 
 8.2 Canonical Promotion
 
-1. When a story author extends a fan-fiction branch, the lineage is promoted to
-   canonical, but authorship is preserved.
+1. When story author extends a fan-fiction branch, the lineage is promoted to
+   canonical while preserving original authorship.
 2. Only the direct ancestor path is promoted; siblings remain unchanged.
-3. Notifications are sent on best-effort basis without blocking promotion.
+3. Notifications are best-effort and non-blocking.
 
 8.3 Merge Request Lifecycle
 
 1. Pending chapters are created with temporary IDs and slugs.
 2. Accepting a merge request assigns canonical numbering and updates slug.
-3. Rejecting a merge request publishes as fan-fiction and creates metadata.
+3. Rejecting a merge request publishes as fan-fiction and records metadata.
+4. Accept/reject now creates notifications for the submitter.
 
-8.4 Read Deduplication
+8.4 Read Tracking
 
-1. Reads are deduped per IP per target in a 60 second TTL window.
-2. Deduplication is stored in MongoDB or in-memory based on environment.
-3. Story reads are also incremented when chapters are read, with story-level
-   dedupe applied.
+1. Client dedupe is per session tab (`sessionStorage`).
+2. Server increments reads on every request and also increments story reads
+   on chapter reads. No server-side dedupe exists.
 
 --------------------------------------------------------------------------------
 9. FRONTEND ARCHITECTURE
 --------------------------------------------------------------------------------
-The frontend is organized around feature-oriented components, with server
-components for data fetching and client components for interactivity.
+The frontend is organized around feature components with server components for
+fetching and client components for interactivity.
 
 Key patterns:
 
 1. Server components fetch data via internal API routes.
 2. Client components use `useAuth`, `useEngagement`, `useReadTracking`.
 3. Mobile-first layout with `MainLayout` and `MobileBottomNav`.
-4. Visual theming is controlled by CSS variables in `app/globals.css`.
+4. Visual theming via CSS variables in `app/globals.css`.
 
 Notable UI surfaces:
 
 1. Home feed with For You and Following tabs
 2. Explore with filters and people search
-3. Story detail page with grouped chapter list
+3. Story detail with grouped chapter list
 4. Chapter reader with navigation and discussion
 5. Merge request dashboard for reviewers
 6. Profile page with stories, contributions, and published works
@@ -489,12 +451,11 @@ Notable UI surfaces:
 State is intentionally minimal and client-side.
 
 1. `AuthContext` stores user and auth state.
-2. `FollowContext` stores follow relationships and optimistic updates.
+2. `FollowContext` stores follow relationships with optimistic updates.
 3. `useEngagement` provides optimistic likes/bookmarks and share behavior.
-4. `useReadTracking` records read events with session dedupe.
+4. `useReadTracking` records read events with per-tab session dedupe.
 
-There is no global store like Redux or Zustand. Most data is derived from API
-responses and cached lightly in memory.
+No Redux/Zustand; most data derives from API responses.
 
 --------------------------------------------------------------------------------
 11. PERFORMANCE OPTIMIZATIONS
@@ -503,18 +464,17 @@ Server-side:
 
 1. Mongoose `lean()` and `select()` for reduced payloads.
 2. Query batching for engagement flags.
-3. Indexes on all high-frequency query paths.
+3. Indexes on high-frequency query paths.
 4. In-memory LRU caching for trending and suggested users.
-5. Cursor-based pagination for feed-like endpoints.
+5. Cursor pagination for feed-like endpoints.
 
 Client-side:
 
-1. Dynamic imports for non-critical components.
-2. React memoization for heavy list components.
-3. IntersectionObserver for infinite scroll.
-4. Content visibility optimizations in `app/globals.css`.
+1. React memoization for heavy list components.
+2. IntersectionObserver for infinite scroll.
+3. Content visibility optimizations in `app/globals.css`.
 
-Build and runtime:
+Build/runtime:
 
 1. Webpack splitChunks configuration in `next.config.mjs`.
 2. Experimental Next.js optimizations enabled.
@@ -522,50 +482,38 @@ Build and runtime:
 --------------------------------------------------------------------------------
 12. SECURITY POSTURE AND RISKS
 --------------------------------------------------------------------------------
-Current security posture is acceptable for a prototype but has notable gaps.
+Current posture is acceptable for a prototype but has gaps.
 
 Key risks:
 
-1. CSRF protections are stubbed out in `lib/utils/csrf.ts`. Server-side
-   `csrfGuard` is a no-op. If Clerk cookies are used across subdomains, CSRF is
-   still a risk. This is acceptable only if Clerk’s session cookie policies are
-   strict and SameSite settings are validated.
-2. API routes trust Clerk authentication but do not always enforce fine-grained
-   authorization (for example, some public routes may be too permissive).
-3. `typescript.ignoreBuildErrors` in `next.config.mjs` can allow regressions
-   to ship in production.
-4. `proxy.ts` contains Clerk middleware but is not named `middleware.ts`, which
-   means it is not executed by Next.js. If Clerk middleware is required in
-   production, this is a deployment risk.
+1. No CSRF guard exists in the codebase. If session cookies are not
+   SameSite-strict or cross-site is allowed, CSRF remains a risk.
+2. Some API routes depend on Clerk auth but do not implement fine-grained
+   authorization beyond owner checks.
+3. `typescript.ignoreBuildErrors` in `next.config.mjs` can ship regressions.
+4. Middleware is in `proxy.ts` (Next proxy convention). Ensure deployment
+   respects this convention and that it is executed in production.
 
 --------------------------------------------------------------------------------
 13. TECHNICAL DEBT AND KNOWN GAPS
 --------------------------------------------------------------------------------
-This section is explicit and opinionated. Addressing these will significantly
-increase correctness and scalability.
+Explicit list of gaps that impact correctness and scalability.
 
-1. `lib/theme/spacing.ts` imports `./tokens`, but `tokens.ts` does not exist.
-   This is a build-time failure waiting to happen if the import is evaluated.
-2. `Chapter` schema interface does not include `stats.comments` but the schema
-   defines it. Types and schema are out of sync.
-3. `ChapterSchema.statics.getNextFanfictionBranchId` references `independent`
-   branchType which is not in the enum. Several places in the code sanitize or
-   reference this legacy value.
-4. `Bookmark` uses capitalized target types `Story` and `Chapter`, while `Like`
-   uses lowercase. This leads to mixed logic in engagement utilities and manual
-   normalization logic in API routes.
-5. Some API handlers use `cache: 'no-store'` and `force-dynamic` in pages. This
-   is safe but removes the benefits of static rendering for mostly public pages.
-6. No server-side rate limiting for likes/bookmarks. Only reads and comments are
-   rate-limited.
-7. No validation is enforced for story updates beyond basic field presence.
-8. The notification system is best-effort and can silently fail without retries.
+1. `lib/theme/spacing.ts` references missing token imports; it is unused but
+   still a potential footgun if imported later.
+2. `Chapter` schema interface does not include `stats.comments` while schema
+   defines it.
+3. `ChapterSchema.statics.getNextFanfictionBranchId` references legacy
+   `independent` branchType (not in enum).
+4. `Bookmark` uses capitalized target types `Story` and `Chapter` while `Like`
+   uses lowercase; normalization exists but is error-prone.
+5. Many pages are forced dynamic; public pages lose static rendering benefits.
+6. Likes/bookmarks lack explicit rate limiting.
+7. Notification system is best-effort and can silently fail without retry.
 
 --------------------------------------------------------------------------------
 14. FILE-BY-FILE BREAKDOWN
 --------------------------------------------------------------------------------
-This section lists every file and its responsibility.
-
 Top-level
 
 1. `README.md` This document
@@ -576,14 +524,11 @@ Top-level
 6. `eslint.config.mjs` ESLint config
 7. `postcss.config.mjs` PostCSS configuration
 8. `next-env.d.ts` Next.js TypeScript types
-9. `proxy.ts` Clerk middleware configuration (not auto-loaded by Next)
-10. `codebase.txt` Repository notes
-11. `playwright.config.ts` Playwright test config
-12. `playwright.chromium.config.ts` Alternative Playwright config
+9. `proxy.ts` Clerk middleware configuration
 
 App Router
 
-1. `app/layout.tsx` Root layout, providers, global metadata
+1. `app/layout.tsx` Root layout, providers, metadata
 2. `app/globals.css` Tailwind theme and global styles
 3. `app/page.tsx` Home page wrapper
 4. `app/explore/page.tsx` Explore page with search and filters
@@ -610,40 +555,35 @@ App Router
 API Routes
 
 1. `app/api/auth/me/route.ts` User sync and profile update
-2. `app/api/auth/login/route.ts` Deprecated
-3. `app/api/auth/signup/route.ts` Deprecated
-4. `app/api/auth/logout/route.ts` Clerk logout message
-5. `app/api/auth/csrf/route.ts` CSRF token endpoint
-6. `app/api/stories/route.ts` Stories list and create
-7. `app/api/stories/[id]/route.ts` Story read/update/delete
-8. `app/api/stories/trending/route.ts` Trending stories
-9. `app/api/stories/[id]/chapters/route.ts` Story chapter list
-10. `app/api/stories/[id]/universe/route.ts` Story universe data
-11. `app/api/chapters/route.ts` Chapter creation
-12. `app/api/chapters/[id]/route.ts` Chapter read
-13. `app/api/chapters/[id]/promote/route.ts` Promote fan-fiction
-14. `app/api/chapters/recent/route.ts` Recent chapters feed
-15. `app/api/chapters/validate-title/route.ts` Title uniqueness check
-16. `app/api/merge-requests/route.ts` Merge request list
-17. `app/api/merge-requests/[id]/accept/route.ts` Accept merge
-18. `app/api/merge-requests/[id]/reject/route.ts` Reject merge
-19. `app/api/comments/route.ts` Comments read/create
-20. `app/api/likes/route.ts` Like toggle
-21. `app/api/likes/check/route.ts` Like status
-22. `app/api/bookmarks/route.ts` Bookmark toggle and list
-23. `app/api/bookmarks/check/route.ts` Bookmark status
-24. `app/api/reads/route.ts` Read tracking
-25. `app/api/users/search/route.ts` User search
-26. `app/api/users/suggested/route.ts` Suggested users
-27. `app/api/users/username-check/route.ts` Username availability
-28. `app/api/users/[username]/route.ts` Profile data
-29. `app/api/users/[username]/follow/route.ts` Follow toggle
-30. `app/api/users/[username]/followers/route.ts` Followers list
-31. `app/api/users/[username]/following/route.ts` Following list
-32. `app/api/users/[username]/contributions/route.ts` Contributions list
-33. `app/api/users/[username]/published-works/route.ts` Published works list
-34. `app/api/notifications/route.ts` Notifications list and clear
-35. `app/api/health/route.ts` DB health check
+2. `app/api/stories/route.ts` Stories list and create
+3. `app/api/stories/[id]/route.ts` Story read/update/delete
+4. `app/api/stories/trending/route.ts` Trending stories
+5. `app/api/stories/[id]/chapters/route.ts` Story chapter list
+6. `app/api/stories/[id]/universe/route.ts` Story universe data
+7. `app/api/chapters/route.ts` Chapter creation
+8. `app/api/chapters/[id]/route.ts` Chapter read
+9. `app/api/chapters/[id]/promote/route.ts` Promote fan-fiction
+10. `app/api/chapters/recent/route.ts` Recent chapters feed
+11. `app/api/chapters/validate-title/route.ts` Title uniqueness check
+12. `app/api/merge-requests/route.ts` Merge request list
+13. `app/api/merge-requests/[id]/accept/route.ts` Accept merge
+14. `app/api/merge-requests/[id]/reject/route.ts` Reject merge
+15. `app/api/comments/route.ts` Comments read/create
+16. `app/api/likes/route.ts` Like toggle
+17. `app/api/likes/check/route.ts` Like status
+18. `app/api/bookmarks/route.ts` Bookmark toggle and list
+19. `app/api/bookmarks/check/route.ts` Bookmark status
+20. `app/api/reads/route.ts` Read tracking
+21. `app/api/users/search/route.ts` User search
+22. `app/api/users/suggested/route.ts` Suggested users
+23. `app/api/users/username-check/route.ts` Username availability
+24. `app/api/users/[username]/route.ts` Profile data
+25. `app/api/users/[username]/follow/route.ts` Follow toggle
+26. `app/api/users/[username]/followers/route.ts` Followers list
+27. `app/api/users/[username]/following/route.ts` Following list
+28. `app/api/users/[username]/contributions/route.ts` Contributions list
+29. `app/api/users/[username]/published-works/route.ts` Published works list
+30. `app/api/notifications/route.ts` Notifications list and clear
 
 Components
 
@@ -651,33 +591,30 @@ Components
 2. `components/layout/SidebarLeft.tsx` Main navigation
 3. `components/layout/SidebarRight.tsx` Trending and suggestions
 4. `components/layout/MobileBottomNav.tsx` Mobile nav
-5. `components/layout/MobileMenu.tsx` Mobile menu and provider
-6. `components/layout/DbHealthBanner.tsx` DB outage banner
-7. `components/home/HomeContent.tsx` Home feed content
-8. `components/home/HomeTabs.tsx` For You/Following tabs
-9. `components/stories/StoryList.tsx` Story list with infinite scroll
-10. `components/stories/StoryCard.tsx` Story card rendering
-11. `components/stories/StoryActionsClient.tsx` Story engagement
-12. `components/stories/ChapterContent.tsx` Chapter reader markup
-13. `components/stories/ChapterContentClient.tsx` Chapter engagement
-14. `components/stories/ChapterSidebar.tsx` Desktop navigation panel
-15. `components/stories/ChapterSidebarClient.tsx` Sidebar wiring
-16. `components/stories/ChapterActions.tsx` Like/comment/share buttons
-17. `components/stories/ActionButton.tsx` Action button control
-18. `components/stories/NavigationBottomSheet.tsx` Mobile navigation
-19. `components/stories/NavigationFAB.tsx` Mobile nav trigger
-20. `components/comments/CommentThread.tsx` Comments list and tree
-21. `components/comments/CommentForm.tsx` Comment form
-22. `components/comments/ThreadedComment.tsx` Threaded comment node
-23. `components/explore/WhoToFollow.tsx` Suggestions widget
-24. `components/profile/ContributionCard.tsx` Contribution list card
-25. `components/profile/UserListModal.tsx` Followers/following modal
-26. `components/providers/AppProviders.tsx` Provider composition
-27. `components/providers/QueryProvider.tsx` React Query provider
-28. `components/PerformanceOptimizations.tsx` Resource hints
-29. `components/ErrorBoundary.tsx` Error boundary
-30. `components/skeletons/*` Loading skeletons
-31. `components/ui/*` Radix UI wrappers and primitives
+5. `components/layout/MobileMenu.tsx` Mobile menu
+6. `components/home/HomeContent.tsx` Home feed content
+7. `components/home/HomeTabs.tsx` For You/Following tabs
+8. `components/stories/StoryList.tsx` Story list with infinite scroll
+9. `components/stories/StoryCard.tsx` Story card rendering
+10. `components/stories/StoryActionsClient.tsx` Story engagement
+11. `components/stories/ChapterContent.tsx` Chapter reader markup
+12. `components/stories/ChapterContentClient.tsx` Chapter engagement
+13. `components/stories/ChapterSidebar.tsx` Desktop navigation panel
+14. `components/stories/ChapterSidebarClient.tsx` Sidebar wiring
+15. `components/stories/ChapterActions.tsx` Like/comment/share buttons
+16. `components/stories/ActionButton.tsx` Action button control
+17. `components/stories/NavigationBottomSheet.tsx` Mobile navigation
+18. `components/stories/NavigationFAB.tsx` Mobile nav trigger
+19. `components/comments/CommentThread.tsx` Comments list and tree
+20. `components/comments/CommentForm.tsx` Comment form
+21. `components/comments/ThreadedComment.tsx` Threaded comment node
+22. `components/explore/WhoToFollow.tsx` Suggestions widget
+23. `components/profile/ContributionCard.tsx` Contribution list card
+24. `components/profile/UserListModal.tsx` Followers/following modal
+25. `components/providers/AppProviders.tsx` Provider composition
+26. `components/ErrorBoundary.tsx` Error boundary
+27. `components/skeletons/*` Loading skeletons
+28. `components/ui/*` Radix UI wrappers and primitives
 
 Hooks
 
@@ -695,31 +632,17 @@ Lib
 5. `lib/utils/slugify.ts` Slug utility
 6. `lib/utils/normalize-title.ts` Title normalization
 7. `lib/utils/unicode.ts` Unicode normalization
-8. `lib/utils/csrf.ts` CSRF helpers (stub)
-9. `lib/middleware/auth.ts` Clerk auth helper
-10. `lib/cache.ts` LRU caches
-11. `lib/rate-limit.ts` Rate limiting
-12. `lib/read-dedupe.ts` Read dedupe
-13. `lib/api/validation.ts` Input validation helpers
-14. `lib/api/handle-api-error.ts` API error normalization
-15. `lib/contexts/AuthContext.tsx` Auth state
-16. `lib/contexts/FollowContext.tsx` Follow state
-17. `lib/site.ts` Site URL helpers
-18. `lib/types/*` Shared client types
-19. `lib/theme/branding.ts` Branding tokens
-20. `lib/theme/spacing.ts` Spacing tokens
-
-Scripts
-
-1. `scripts/backfill-title-normalized.js` Backfill normalized titles
-2. `scripts/check-chapter-uniqueness.js` Validate uniqueness constraints
-3. `scripts/reconcile-stats.js` Recompute story stats
-
-Tests
-
-1. `tests/README.md` Test instructions
-2. `tests/global.setup.ts` Clerk test setup
-3. `tests/mobile.spec.ts` Mobile UI and API smoke tests
+8. `lib/middleware/auth.ts` Clerk auth helper
+9. `lib/cache.ts` LRU caches
+10. `lib/rate-limit.ts` Rate limiting
+11. `lib/api/validation.ts` Input validation helpers
+12. `lib/api/handle-api-error.ts` API error normalization
+13. `lib/contexts/AuthContext.tsx` Auth state
+14. `lib/contexts/FollowContext.tsx` Follow state
+15. `lib/site.ts` Site URL helpers
+16. `lib/types/*` Shared client types
+17. `lib/theme/branding.ts` Branding tokens
+18. `lib/theme/spacing.ts` Spacing tokens
 
 Public Assets
 
@@ -727,7 +650,6 @@ Public Assets
 2. `public/icon-dark-32x32.png` Dark icon
 3. `public/icon-light-32x32.png` Light icon
 4. `public/apple-icon.png` Apple icon
-5. `public/placeholder-*` Placeholders
 
 --------------------------------------------------------------------------------
 15. SEQUENCE DIAGRAMS (ASCII)
@@ -757,6 +679,7 @@ API -> DB: Transaction
 DB -> API: Increment canonical branch counter
 DB -> API: Update chapter to canonical, set slug
 DB -> API: Update story stats and parent chapter
+API -> DB: Create notification for submitter (non-blocking)
 API -> UI: Success
 
 15.4 Reject Merge Request
@@ -767,14 +690,15 @@ API -> DB: Transaction
 DB -> API: Increment fan-fiction branch counter
 DB -> API: Update chapter to rejected + metadata
 DB -> API: Update story stats and parent chapter
+API -> DB: Create notification for submitter (non-blocking)
 API -> UI: Success
 
 15.5 Read Tracking
 
 Reader -> UI: Open chapter
 UI -> API POST /api/reads
-API -> DB: Check dedupe, increment chapter stats
-API -> DB: Increment story stats if dedupe allows
+API -> DB: Increment chapter stats
+API -> DB: Increment story stats
 API -> UI: Acknowledge
 
 --------------------------------------------------------------------------------
@@ -791,7 +715,7 @@ API -> UI: Acknowledge
 1. `MONGODB_URI` required
 2. `CLERK_SECRET_KEY` required
 3. `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` required
-4. `NEXT_PUBLIC_SITE_URL` optional, used for sitemap and metadata
+4. `NEXT_PUBLIC_SITE_URL` optional (sitemap and metadata)
 
 16.3 Install and Run
 
@@ -799,32 +723,13 @@ API -> UI: Acknowledge
 2. `npm run dev`
 3. Open `http://localhost:3000`
 
-16.4 Test
+16.4 Operational Notes
 
-1. `npm run test:e2e` runs Playwright mobile tests
-
-16.5 Data Integrity Scripts
-
-1. `npm run backfill:title-normalized`
-2. `npm run check:chapter-uniqueness`
-3. `npm run reconcile:stats`
-
-16.6 Operational Notes
-
-1. The app uses in-memory caches for trending and suggested users. These are
-   per-process and should be replaced with Redis for multi-instance deployments.
-2. Ensure Clerk domains and redirect URLs match your environment to avoid login
-   issues.
-3. The use of `typescript.ignoreBuildErrors` should be removed for production
-   quality.
+1. In-memory caches for trending and suggested users are per-process and should
+   be replaced with Redis for multi-instance deployments.
+2. Ensure Clerk domains and redirect URLs match your environment.
+3. Remove `typescript.ignoreBuildErrors` for production quality.
 
 --------------------------------------------------------------------------------
 END OF DOCUMENT
 --------------------------------------------------------------------------------
-
-
-
-
-
-TODO- 
-Resume reading that’s perfect.

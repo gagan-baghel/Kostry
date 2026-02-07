@@ -6,6 +6,7 @@ import User from '@/lib/models/User';
 import Follow from '@/lib/models/Follow';
 import Notification from '@/lib/models/Notification';
 import { suggestedUsersCache, CacheKeys } from '@/lib/cache';
+import SuggestedUserSet from '@/lib/models/SuggestedUserSet';
 import { handleApiError } from '@/lib/api/handle-api-error';
 
 export async function POST(
@@ -123,6 +124,7 @@ export async function POST(
     if (currentUser?._id) {
         const cacheKey = CacheKeys.suggestedUsers(currentUser._id.toString());
         suggestedUsersCache.delete(cacheKey);
+        await SuggestedUserSet.deleteOne({ user: currentUser._id });
     }
 
     return response || NextResponse.json(

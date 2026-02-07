@@ -8,7 +8,7 @@ export function TrendingUniverseSkeleton({ count = 3 }: TrendingUniverseSkeleton
     return (
         <>
             {Array.from({ length: count }).map((_, index) => (
-                <div key={index} className="space-y-2">
+                <div key={index} className="space-y-2 py-2">
                     {/* Category Label */}
                     <Skeleton className="h-3 w-32 bg-muted" />
 
@@ -19,7 +19,7 @@ export function TrendingUniverseSkeleton({ count = 3 }: TrendingUniverseSkeleton
                     </div>
 
                     {/* Stats Line */}
-                    <Skeleton className="h-3 w-24 bg-muted" />
+                    <Skeleton className="h-3 w-28 bg-muted" />
                 </div>
             ))}
         </>
