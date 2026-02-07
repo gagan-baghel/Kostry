@@ -365,7 +365,7 @@ export default function ProfilePage() {
             <div className="flex flex-col min-h-screen pb-20 sm:pb-0">
                 {/* Sticky Header with Menu/Back Button */}
                 <header className="sticky top-0 z-[70] bg-background/80 backdrop-blur-md border-b border-border flex items-center justify-between px-3 sm:px-4 py-2 gap-2">
-                    {/* Back Button - only on desktop */}
+                    {/* Back Button - desktop */}
                     <Button
                         variant="ghost"
                         size="icon"
@@ -380,10 +380,22 @@ export default function ProfilePage() {
                         <p className="text-[10px] sm:text-xs text-muted-foreground">{stories.length} stories</p>
                     </div>
 
-                    {/* Mobile Menu - only on mobile, top-right */}
-                    <div className="sm:hidden">
-                        <MobileMenuButton />
-                    </div>
+                    {/* Mobile Menu - only for own profile */}
+                    {isOwnProfile ? (
+                        <div className="sm:hidden">
+                            <MobileMenuButton />
+                        </div>
+                    ) : (
+                        <Button
+                            variant="ghost"
+                            size="icon"
+                            className="sm:hidden rounded-full h-8 w-8"
+                            onClick={() => router.back()}
+                            aria-label="Go back"
+                        >
+                            <ArrowLeft className="h-4 w-4" />
+                        </Button>
+                    )}
                 </header>
 
                 {/* Profile Header */}
