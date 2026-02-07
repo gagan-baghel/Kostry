@@ -84,7 +84,6 @@ export async function GET(
             }
             : {
                 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',
-                'Vary': 'Cookie',
             };
 
         return NextResponse.json({

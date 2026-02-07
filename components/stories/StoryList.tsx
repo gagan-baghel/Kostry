@@ -14,35 +14,20 @@ interface StoryListProps {
     authorId?: string;
     search?: string;
     variant?: 'feed' | 'profile' | 'bookmarks';
-    initialStories?: Story[];
-    initialCursor?: string | null;
-    initialHasMore?: boolean;
 }
 
-export function StoryList({
-    filter = 'trending',
-    genre,
-    authorId,
-    search,
-    variant = 'feed',
-    initialStories,
-    initialCursor,
-    initialHasMore,
-}: StoryListProps) {
+export function StoryList({ filter = 'trending', genre, authorId, search, variant = 'feed' }: StoryListProps) {
     const { user } = useAuth();
-    const [stories, setStories] = useState<Story[]>(() => initialStories || []);
-    const [loading, setLoading] = useState(!initialStories);
+    const [stories, setStories] = useState<Story[]>([]);
+    const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
-    const [cursor, setCursor] = useState<string | null>(initialCursor || null);
-    const [hasMore, setHasMore] = useState(
-        typeof initialHasMore === 'boolean' ? initialHasMore : true
-    );
+    const [cursor, setCursor] = useState<string | null>(null);
+    const [hasMore, setHasMore] = useState(true);
     const [loadingMore, setLoadingMore] = useState(false);
     const sentinelRef = useRef<HTMLDivElement | null>(null);
-    const didUseInitial = useRef(false);
 
     // PERFORMANCE: Memoize fetchStories to prevent recreation on every render
-    const fetchStories = useCallback(async (opts?: { cursor?: string | null; append?: boolean; signal?: AbortSignal }) => {
+    const fetchStories = useCallback(async (opts?: { cursor?: string | null; append?: boolean }) => {
         try {
             const isAppend = opts?.append === true;
             if (isAppend) {
@@ -63,8 +48,7 @@ export function StoryList({
             params.append('limit', '10');
 
             const response = await fetch(`/api/stories?${params.toString()}`, {
-                credentials: 'include',
-                signal: opts?.signal,
+                credentials: 'include'
             });
 
             if (!response.ok) {
@@ -77,9 +61,6 @@ export function StoryList({
             setCursor(next);
             setHasMore(Boolean(next));
         } catch (err: any) {
-            if (err?.name === 'AbortError') {
-                return;
-            }
             setError(err.message);
         } finally {
             setLoading(false);
@@ -88,15 +69,8 @@ export function StoryList({
     }, [filter, genre, authorId, search, user]);
 
     useEffect(() => {
-        if (!didUseInitial.current && initialStories) {
-            didUseInitial.current = true;
-            setLoading(false);
-            return;
-        }
-        const controller = new AbortController();
-        fetchStories({ append: false, signal: controller.signal });
-        return () => controller.abort();
-    }, [fetchStories, initialStories]);
+        fetchStories({ append: false });
+    }, [fetchStories]);
 
     useEffect(() => {
         if (!sentinelRef.current || loading || loadingMore || !hasMore) return;

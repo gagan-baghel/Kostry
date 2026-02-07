@@ -17,11 +17,14 @@ export async function GET(request: NextRequest) {
         await connectDB();
 
         const { searchParams } = new URL(request.url);
+        const page = parseInt(searchParams.get('page') || '1');
         const limit = parseInt(searchParams.get('limit') || '20');
         const cursor = searchParams.get('cursor');
         const genre = searchParams.get('genre');
         const author = searchParams.get('author');
         const search = searchParams.get('search');
+
+        const skip = (page - 1) * limit;
 
         // Build query
         const query: any = { status: 'published' };
@@ -49,7 +52,14 @@ export async function GET(request: NextRequest) {
         }
 
         if (search) {
-            query.$text = { $search: search };
+            // Safe search with regex
+            const escapedSearch = search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const searchRegex = new RegExp(escapedSearch, 'i');
+
+            query.$or = [
+                { title: { $regex: searchRegex } },
+                { description: { $regex: searchRegex } }
+            ];
         }
 
         // Check authentication for following feed and engagement status
@@ -72,11 +82,9 @@ export async function GET(request: NextRequest) {
             }
         }
 
-        // Sorting options (ensure deterministic ordering with _id as tiebreaker)
+        // Sorting options
         let sortOrder: Record<string, 1 | -1> = { createdAt: -1 };
-        if (search) {
-            sortOrder = { createdAt: -1 };
-        } else if (sort === 'popular') {
+        if (sort === 'popular') {
             sortOrder = { 'stats.totalLikes': -1, createdAt: -1 };
         } else if (sort === 'new') {
             sortOrder = { createdAt: -1 };
@@ -84,9 +92,6 @@ export async function GET(request: NextRequest) {
             sortOrder = { 'stats.totalLikes': -1, 'stats.totalReads': -1, createdAt: -1 };
         } else if (sort === 'following') {
             sortOrder = { createdAt: -1 };
-        }
-        if (!('_id' in sortOrder)) {
-            sortOrder._id = -1;
         }
 
         const sortFields = Object.entries(sortOrder).map(([field, dir]) => ({ field, dir }));
@@ -137,14 +142,18 @@ export async function GET(request: NextRequest) {
 
         const cursorFilter = buildCursorFilter();
 
-        // PERFORMANCE: Cursor-only pagination, no countDocuments in hot path
-        const stories = await Story.find(query)
-            .select('title slug description stats createdAt author')
-            .populate('author', 'username displayName avatar')
-            .sort(sortOrder)
-            .find(cursorFilter ? cursorFilter : {})
-            .limit(limit)
-            .lean();
+        // PERFORMANCE: Run queries in parallel with field selection
+        const [stories, total] = await Promise.all([
+            Story.find(query)
+                .select('title slug description genre tags stats createdAt author')
+                .populate('author', 'username displayName avatar')
+                .sort(sortOrder)
+                .skip(cursorData ? 0 : skip)
+                .find(cursorFilter ? cursorFilter : {})
+                .limit(limit)
+                .lean(),
+            Story.countDocuments(query)
+        ]);
 
         // PERFORMANCE: Batch check engagement status if user is logged in
         // This is the SINGLE SOURCE OF TRUTH for feed engagement data.
@@ -201,9 +210,11 @@ export async function GET(request: NextRequest) {
         return NextResponse.json({
             stories,
             pagination: {
+                page,
                 limit,
+                total,
+                totalPages: Math.ceil(total / limit),
                 nextCursor,
-                hasMore: Boolean(nextCursor),
             },
         }, {
             headers,

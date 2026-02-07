@@ -10,21 +10,6 @@ import Chapter from '@/lib/models/Chapter';
 import { EngagementService } from '@/lib/services/EngagementService';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { handleApiError } from '@/lib/api/handle-api-error';
-import { getAuthUser } from '@/lib/middleware/auth';
-import { getClientIp } from '@/lib/rate-limit';
-
-const READ_DEDUPE_TTL_MS = 15 * 60_000;
-const readDedupeStore = new Map<string, number>();
-
-function shouldTrackRead(key: string, ttlMs: number) {
-    const now = Date.now();
-    const existing = readDedupeStore.get(key);
-    if (existing && now < existing) {
-        return false;
-    }
-    readDedupeStore.set(key, now + ttlMs);
-    return true;
-}
 
 export async function POST(request: NextRequest) {
     try {
@@ -68,12 +53,6 @@ export async function POST(request: NextRequest) {
                 { error: 'Invalid targetId format' },
                 { status: 400 }
             );
-        }
-
-        const user = await getAuthUser(request);
-        const dedupeKey = `${user?._id?.toString() || getClientIp(request)}:${targetType}:${targetId}`;
-        if (!shouldTrackRead(dedupeKey, READ_DEDUPE_TTL_MS)) {
-            return NextResponse.json({ success: true, deduped: true });
         }
 
         // Atomically increment the appropriate counter
