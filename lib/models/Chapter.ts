@@ -171,16 +171,15 @@ ChapterSchema.index({ story: 1, branchType: 1, createdAt: -1 }); // For filtered
 ChapterSchema.index({ story: 1, baseChapterNumber: 1, branchType: 1 }); // For canonical chapter navigation and consistency validation
 
 // Keep normalized title in sync
-ChapterSchema.pre('save', function (next) {
+ChapterSchema.pre('save', function () {
     if (this.isModified('title') || !this.titleNormalized) {
         this.titleNormalized = normalizeTitle(this.title);
     }
-    next();
 });
 
-ChapterSchema.pre('findOneAndUpdate', function (next) {
+ChapterSchema.pre('findOneAndUpdate', function () {
     const update = this.getUpdate() as any;
-    if (!update) return next();
+    if (!update) return;
 
     const directTitle = update.title;
     const setTitle = update.$set?.title;
@@ -191,7 +190,7 @@ ChapterSchema.pre('findOneAndUpdate', function (next) {
         update.$set.titleNormalized = normalizeTitle(newTitle);
     }
 
-    next();
+    return;
 });
 
 // Virtual for getting children

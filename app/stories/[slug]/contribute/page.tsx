@@ -54,6 +54,8 @@ export default function ContributePage() {
                 ? 'fanfiction-only'  // Extending fan-fiction = fan-fiction only
                 : 'choice';  // Non-author extending canonical = choice
 
+    const isAuthorCanonical = isStoryAuthor && submissionType === 'merge';
+
 
     useEffect(() => {
         const init = async () => {
@@ -524,13 +526,27 @@ export default function ContributePage() {
                                 disabled={submitting || formData.content.length < 100}
                                 className="h-12 px-10 bg-primary text-primary-foreground hover:bg-primary/90 font-black rounded-full gap-2 shadow-lg shadow-primary/10"
                             >
-                                {submitting ? 'Processing...' : submissionType === 'merge' ? 'Submit for Review' : 'Publish Immediately'}
-                                {!submitting && (submissionType === 'merge' ? <Send className="h-4 w-4" /> : <GitBranch className="h-4 w-4" />)}
+                                {submitting
+                                    ? 'Processing...'
+                                    : isAuthorCanonical
+                                        ? 'Publish Canonical'
+                                        : submissionType === 'merge'
+                                            ? 'Submit for Review'
+                                            : 'Publish Immediately'}
+                                {!submitting && (
+                                    isAuthorCanonical
+                                        ? <FileText className="h-4 w-4" />
+                                        : submissionType === 'merge'
+                                            ? <Send className="h-4 w-4" />
+                                            : <GitBranch className="h-4 w-4" />
+                                )}
                             </Button>
                             <p className="text-xs text-muted-foreground text-right">
-                                {submissionType === 'merge'
-                                    ? "Your chapter will be sent to the author for approval."
-                                    : "Your chapter will be published instantly as a fan-fiction branch."}
+                                {isAuthorCanonical
+                                    ? "Your chapter will be published directly as official canon."
+                                    : submissionType === 'merge'
+                                        ? "Your chapter will be sent to the author for approval."
+                                        : "Your chapter will be published instantly as a fan-fiction branch."}
                             </p>
                         </div>
                     </form>

@@ -18,7 +18,7 @@ interface SuggestedUser {
 }
 
 const SUGGESTED_CACHE_TTL_MS = 120000;
-let suggestedCache: { ts: number; data: SuggestedUser[] } | null = null;
+let suggestedCache: { userId: string; ts: number; data: SuggestedUser[] } | null = null;
 
 export function WhoToFollow() {
     const { user } = useAuth();
@@ -32,7 +32,11 @@ export function WhoToFollow() {
         return null;
     }
 
-    const filterSuggested = (list: SuggestedUser[]) => list.filter((u) => !u.isFollowing);
+    const filterSuggested = (list: SuggestedUser[]) => list.filter((u) => {
+        if (!user?._id) return !u.isFollowing;
+        if (u._id === user._id) return false;
+        return !u.isFollowing;
+    });
 
     const fetchSuggestedUsers = useCallback(async (opts?: { force?: boolean; signal?: AbortSignal }) => {
         try {
@@ -40,7 +44,7 @@ export function WhoToFollow() {
             setError(null);
 
             const force = opts?.force === true;
-            if (!force && suggestedCache && Date.now() - suggestedCache.ts < SUGGESTED_CACHE_TTL_MS) {
+            if (!force && user?._id && suggestedCache && suggestedCache.userId === user._id && Date.now() - suggestedCache.ts < SUGGESTED_CACHE_TTL_MS) {
                 const filtered = filterSuggested(suggestedCache.data);
                 setUsers(filtered);
                 suggestedCache.data.forEach((u) => {
@@ -63,7 +67,9 @@ export function WhoToFollow() {
             const list = data.users || [];
             const filtered = filterSuggested(list);
             setUsers(filtered);
-            suggestedCache = { ts: Date.now(), data: list };
+            if (user?._id) {
+                suggestedCache = { userId: user._id, ts: Date.now(), data: list };
+            }
 
             // Initialize follow states in global context
             list.forEach((u: SuggestedUser) => {
@@ -80,7 +86,7 @@ export function WhoToFollow() {
 
     useEffect(() => {
         const controller = new AbortController();
-        if (suggestedCache && Date.now() - suggestedCache.ts < SUGGESTED_CACHE_TTL_MS) {
+        if (user?._id && suggestedCache && suggestedCache.userId === user._id && Date.now() - suggestedCache.ts < SUGGESTED_CACHE_TTL_MS) {
             setUsers(filterSuggested(suggestedCache.data));
             setLoading(false);
         }

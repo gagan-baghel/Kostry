@@ -209,6 +209,31 @@ export async function POST(
 
         revalidatePath('/dashboard/merge-requests');
 
+        // Non-blocking notification to submitter
+        try {
+            if (mergeRequest.submitter.toString() !== user._id.toString()) {
+                const Notification = (await import('@/lib/models/Notification')).default;
+                const Story = (await import('@/lib/models/Story')).default;
+                const story = await Story.findById(mergeRequest.story).select('title slug').lean();
+
+                await Notification.create({
+                    user: mergeRequest.submitter,
+                    type: 'merge_request_rejected',
+                    title: '❌ Your Merge Request Was Rejected',
+                    message: `Your chapter "${updatedChapter.title}" was not accepted into "${story?.title || 'a story'}". It remains as its own branch.`,
+                    read: false,
+                    metadata: {
+                        storyId: mergeRequest.story,
+                        chapterId: updatedChapter._id,
+                        mergeRequestId: mergeRequest._id,
+                        fromUserId: user._id,
+                    },
+                });
+            }
+        } catch (error) {
+            console.error('Failed to create merge rejection notification (non-blocking):', error);
+        }
+
         const populatedChapter = await Chapter.findById(chapter._id)
             .populate('author', 'username displayName avatar')
             .lean();

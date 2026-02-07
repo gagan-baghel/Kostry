@@ -5,6 +5,7 @@ import connectDB from '@/lib/mongodb';
 import User from '@/lib/models/User';
 import Follow from '@/lib/models/Follow';
 import Notification from '@/lib/models/Notification';
+import { suggestedUsersCache, CacheKeys } from '@/lib/cache';
 import { handleApiError } from '@/lib/api/handle-api-error';
 
 export async function POST(
@@ -117,6 +118,11 @@ export async function POST(
         return handleApiError(error as any, 'Failed to update follow status');
     } finally {
         session.endSession();
+    }
+
+    if (currentUser?._id) {
+        const cacheKey = CacheKeys.suggestedUsers(currentUser._id.toString());
+        suggestedUsersCache.delete(cacheKey);
     }
 
     return response || NextResponse.json(

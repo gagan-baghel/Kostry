@@ -115,13 +115,9 @@ export default function MergeRequestDashboard() {
                 throw new Error('Action failed');
             }
 
-            // Optional: Update with server response if it returns updated data
-            const data = await response.json();
-            if (data.mergeRequest) {
-                setRequests(prev => prev.map(r =>
-                    r._id === requestId ? data.mergeRequest : r
-                ));
-            }
+            // Refresh list to avoid stale or partial mergeRequest payloads
+            await response.json().catch(() => null);
+            await fetchMergeRequests();
         } catch (error) {
             console.error(`Failed to ${action} merge request:`, error);
             setRequests(rollbackState);
