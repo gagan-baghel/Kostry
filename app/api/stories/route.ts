@@ -4,6 +4,7 @@
 // Used by: Frontend story feed and story creation pages.
 
 import { NextRequest, NextResponse } from 'next/server';
+import { Types } from 'mongoose';
 import connectDB from '@/lib/mongodb';
 import Story from '@/lib/models/Story';
 import { getAuthUser } from '@/lib/middleware/auth';
@@ -82,19 +83,27 @@ export async function GET(request: NextRequest) {
             }
         }
 
-        // Sorting options
-        let sortOrder: Record<string, 1 | -1> = { createdAt: -1 };
+        const withIdTiebreaker = (order: Record<string, 1 | -1>) => {
+            if (Object.prototype.hasOwnProperty.call(order, '_id')) {
+                return order;
+            }
+            return { ...order, _id: -1 };
+        };
+
+        // Sorting options (deterministic with _id tiebreaker)
+        let sortOrder: Record<string, 1 | -1> = withIdTiebreaker({ createdAt: -1 });
         if (sort === 'popular') {
-            sortOrder = { 'stats.totalLikes': -1, createdAt: -1 };
+            sortOrder = withIdTiebreaker({ 'stats.totalLikes': -1, createdAt: -1 });
         } else if (sort === 'new') {
-            sortOrder = { createdAt: -1 };
+            sortOrder = withIdTiebreaker({ createdAt: -1 });
         } else if (sort === 'trending') {
-            sortOrder = { 'stats.totalLikes': -1, 'stats.totalReads': -1, createdAt: -1 };
+            sortOrder = withIdTiebreaker({ 'stats.totalLikes': -1, 'stats.totalReads': -1, createdAt: -1 });
         } else if (sort === 'following') {
-            sortOrder = { createdAt: -1 };
+            sortOrder = withIdTiebreaker({ createdAt: -1 });
         }
 
         const sortFields = Object.entries(sortOrder).map(([field, dir]) => ({ field, dir }));
+        const hasIdSort = sortFields.some(({ field }) => field === '_id');
 
         const parseCursor = (raw: string | null) => {
             if (!raw) return null;
@@ -111,6 +120,9 @@ export async function GET(request: NextRequest) {
         const normalizeCursorValue = (field: string, value: any) => {
             if (field === 'createdAt' && typeof value === 'string') {
                 return new Date(value);
+            }
+            if (field === '_id' && typeof value === 'string' && Types.ObjectId.isValid(value)) {
+                return new Types.ObjectId(value);
             }
             return value;
         };
@@ -131,12 +143,14 @@ export async function GET(request: NextRequest) {
                 });
                 prefix = { ...prefix, [field]: cursorValue };
             }
-            const lastDir = sortFields[sortFields.length - 1]?.dir ?? -1;
-            const idCmp = lastDir === -1 ? '$lt' : '$gt';
-            or.push({
-                ...prefix,
-                _id: { [idCmp]: cursorData._id }
-            });
+            if (!hasIdSort) {
+                const lastDir = sortFields[sortFields.length - 1]?.dir ?? -1;
+                const idCmp = lastDir === -1 ? '$lt' : '$gt';
+                or.push({
+                    ...prefix,
+                    _id: { [idCmp]: cursorData._id }
+                });
+            }
             return { $or: or };
         };
 
@@ -195,12 +209,16 @@ export async function GET(request: NextRequest) {
             return path.split('.').reduce((acc, key) => (acc ? acc[key] : undefined), obj);
         };
 
-        const nextCursor = stories.length > 0
+        const nextCursor = stories.length === limit
             ? Buffer.from(JSON.stringify({
                 values: sortFields.reduce((acc: Record<string, any>, { field }) => {
                     const last = stories[stories.length - 1] as any;
                     const value = getValueByPath(last, field);
-                    acc[field] = value instanceof Date ? value.toISOString() : value;
+                    if (field === '_id' && value) {
+                        acc[field] = value.toString();
+                    } else {
+                        acc[field] = value instanceof Date ? value.toISOString() : value;
+                    }
                     return acc;
                 }, {}),
                 _id: (stories[stories.length - 1] as any)._id.toString()

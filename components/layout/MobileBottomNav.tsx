@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/lib/contexts/AuthContext';
@@ -13,24 +13,26 @@ import {
     LogIn
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useIsMobile } from '@/hooks/use-is-mobile';
 
 export function MobileBottomNav() {
     const pathname = usePathname();
     const { user } = useAuth();
     const [isVisible, setIsVisible] = useState(true);
+    const isMobile = useIsMobile();
     const lastScrollY = useRef(0);
     const ticking = useRef(false);
 
-    const navItems = [
+    const navItems = useMemo(() => ([
         { label: 'Home', icon: Home, href: '/', requiresAuth: false },
         { label: 'Explore', icon: Search, href: '/explore', requiresAuth: false },
         { label: 'Create', icon: PlusCircle, href: '/create', requiresAuth: true, isCenter: true },
         { label: 'Notifications', icon: Bell, href: '/notifications', requiresAuth: true },
         { label: 'Profile', icon: User, href: user ? `/profile/${user.username}` : '/login', requiresAuth: true },
-    ];
+    ]), [user]);
 
     // Filter nav items based on authentication
-    const visibleNavItems = navItems.filter(item => {
+    const visibleNavItems = useMemo(() => navItems.filter(item => {
         if (item.requiresAuth && !user) {
             // For non-authenticated users, show Login instead of Profile
             if (item.label === 'Profile') {
@@ -39,9 +41,11 @@ export function MobileBottomNav() {
             return false;
         }
         return true;
-    });
+    }), [navItems, user]);
 
     useEffect(() => {
+        if (!isMobile) return;
+
         const handleScroll = () => {
             if (!ticking.current) {
                 window.requestAnimationFrame(() => {
@@ -77,7 +81,11 @@ export function MobileBottomNav() {
         return () => {
             window.removeEventListener('scroll', handleScroll);
         };
-    }, []);
+    }, [isMobile]);
+
+    if (!isMobile) {
+        return null;
+    }
 
     return (
         <nav

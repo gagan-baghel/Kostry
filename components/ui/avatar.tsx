@@ -23,12 +23,16 @@ function Avatar({
 
 function AvatarImage({
   className,
+  loading,
+  decoding,
   ...props
 }: React.ComponentProps<typeof AvatarPrimitive.Image>) {
   return (
     <AvatarPrimitive.Image
       data-slot="avatar-image"
       className={cn('aspect-square size-full', className)}
+      loading={loading ?? 'lazy'}
+      decoding={decoding ?? 'async'}
       {...props}
     />
   )
