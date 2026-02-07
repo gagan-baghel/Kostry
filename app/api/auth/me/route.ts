@@ -9,6 +9,7 @@ import { getAuthUser } from '@/lib/middleware/auth';
 import User from '@/lib/models/User';
 import connectDB from '@/lib/mongodb';
 import { handleApiError } from '@/lib/api/handle-api-error';
+import { checkRateLimit } from '@/lib/rate-limit';
 
 function pickUsername(input: unknown): string | null {
     if (typeof input !== 'string') return null;
@@ -106,6 +107,19 @@ export async function GET(request: NextRequest) {
 
 export async function PUT(request: NextRequest) {
     try {
+        const rate = await checkRateLimit(request, {
+            key: 'profile:update',
+            limit: 20,
+            windowMs: 60_000,
+        });
+        if (!rate.allowed) {
+            const retryAfter = Math.max(1, Math.ceil((rate.resetAt - Date.now()) / 1000));
+            return NextResponse.json(
+                { error: 'Too many profile updates. Please slow down.' },
+                { status: 429, headers: { 'Retry-After': String(retryAfter) } }
+            );
+        }
+
         const user = await getAuthUser(request);
 
         if (!user) {

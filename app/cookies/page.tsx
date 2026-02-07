@@ -1,25 +1,23 @@
-'use client';
-
 import { MainLayout } from '@/components/layout/MainLayout';
 import { Cookie, ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { useRouter } from 'next/navigation';
+import Link from 'next/link';
+
+export const metadata = {
+    title: 'Cookie Policy | Kostry',
+    description: 'Learn how Kostry uses cookies and similar technologies.',
+};
 
 export default function CookiePolicyPage() {
-    const router = useRouter();
-
     return (
         <MainLayout>
             <div className="flex flex-col min-h-screen pb-20 sm:pb-0">
                 {/* Sticky Header */}
                 <header className="sticky top-0 z-[70] bg-background/80 backdrop-blur-md border-b border-border flex items-center px-3 sm:px-4 py-2 gap-4">
-                    <Button
-                        variant="ghost"
-                        size="icon"
-                        className="rounded-full h-8 w-8 sm:h-9 sm:w-9"
-                        onClick={() => router.back()}
-                    >
-                        <ArrowLeft className="h-4 w-4 sm:h-5 sm:w-5" />
+                    <Button asChild variant="ghost" size="icon" className="rounded-full h-8 w-8 sm:h-9 sm:w-9">
+                        <Link href="/" aria-label="Back to home">
+                            <ArrowLeft className="h-4 w-4 sm:h-5 sm:w-5" />
+                        </Link>
                     </Button>
                     <div className="flex-1">
                         <h1 className="text-base sm:text-lg font-bold text-foreground leading-tight">Cookie Policy</h1>

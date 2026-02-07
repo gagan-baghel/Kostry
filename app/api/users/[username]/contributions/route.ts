@@ -25,14 +25,24 @@ export async function GET(
             );
         }
 
+        const currentUser = await (await import('@/lib/middleware/auth')).getAuthUser(request);
+        const canViewPrivate =
+            currentUser && currentUser._id?.toString() === user._id.toString();
+
         // Find all chapters written by this user (excluding their own stories)
         const userStories = await Story.find({ author: user._id }).select('_id');
         const userStoryIds = userStories.map(s => s._id);
 
-        const contributions = await Chapter.find({
+        const contributionsQuery: any = {
             author: user._id,
             story: { $nin: userStoryIds }, // Exclude chapters from their own stories
-        })
+        };
+
+        if (!canViewPrivate) {
+            contributionsQuery.branchType = { $in: ['canonical', 'fanfiction'] };
+        }
+
+        const contributions = await Chapter.find(contributionsQuery)
             .populate('story', 'title description genre tags stats slug')
             .populate('author', 'username displayName')
             .populate('parentChapter', 'chapterNumber title slug')
@@ -48,7 +58,7 @@ export async function GET(
                 chapterNumber: chapter.chapterNumber,
                 title: chapter.title,
                 slug: chapter.slug,
-                branchType: (chapter.branchType as string) === 'independent' ? 'fanfiction' : chapter.branchType,
+                branchType: chapter.branchType,
                 parentChapter: chapter.parentChapter,
                 rejectionMetadata: chapter.rejectionMetadata,
                 createdAt: chapter.createdAt,

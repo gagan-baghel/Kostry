@@ -7,11 +7,25 @@ import Follow from '@/lib/models/Follow';
 import Notification from '@/lib/models/Notification';
 import { suggestedUsersCache, CacheKeys } from '@/lib/cache';
 import { handleApiError } from '@/lib/api/handle-api-error';
+import { checkRateLimit } from '@/lib/rate-limit';
 
 export async function POST(
     request: NextRequest,
     context: { params: Promise<{ username: string }> }
 ) {
+    const rate = await checkRateLimit(request, {
+        key: 'follow:toggle',
+        limit: 60,
+        windowMs: 60_000,
+    });
+    if (!rate.allowed) {
+        const retryAfter = Math.max(1, Math.ceil((rate.resetAt - Date.now()) / 1000));
+        return NextResponse.json(
+            { error: 'Too many follow requests. Please slow down.' },
+            { status: 429, headers: { 'Retry-After': String(retryAfter) } }
+        );
+    }
+
     await connectDB();
     const currentUser = await getAuthUser(request);
 

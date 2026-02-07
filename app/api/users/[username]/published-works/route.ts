@@ -7,7 +7,7 @@ import User from '@/lib/models/User';
 /**
  * GET /api/users/[username]/published-works
  *
- * Returns only published works (independent fanfiction and accepted canonical chapters)
+ * Returns only published works (fanfiction and accepted canonical chapters)
  * for a given user. Excludes pending, rejected chapters and chapters from user's own stories.
  *
  * This endpoint is used when viewing another user's profile to show only their
@@ -33,7 +33,7 @@ export async function GET(
             );
         }
 
-        // PERFORMANCE: Parallelize independent queries
+        // PERFORMANCE: Parallelize queries
         const [userStories, publishedWorks] = await Promise.all([
             // Find all stories authored by this user to exclude them
             Story.find({ author: user._id })

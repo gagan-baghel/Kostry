@@ -30,6 +30,31 @@ export async function GET(request: NextRequest) {
 
 
         const query: any = {};
+        const userId = user._id.toString();
+
+        // Authorization guard for scoped queries
+        if (storyId) {
+            const story = await Story.findById(storyId).select('author').lean();
+            if (!story) {
+                return NextResponse.json(
+                    { error: 'Story not found' },
+                    { status: 404 }
+                );
+            }
+            const isStoryAuthor = story.author?.toString() === userId;
+            const isSelfSubmitter = submitter && submitter === userId;
+            if (!isStoryAuthor && !isSelfSubmitter) {
+                return NextResponse.json(
+                    { error: 'Not authorized to view merge requests for this story' },
+                    { status: 403 }
+                );
+            }
+        } else if (submitter && submitter !== userId) {
+            return NextResponse.json(
+                { error: 'Not authorized to view other users\' merge requests' },
+                { status: 403 }
+            );
+        }
 
         // Apply filters if provided
         if (status) {
@@ -96,7 +121,6 @@ export async function GET(request: NextRequest) {
             if (mr.status !== 'pending') return true;
             const submitterId = mr.submitter?._id?.toString();
             const storyAuthorId = mr.story?.author?._id?.toString();
-            const userId = user._id.toString();
             return submitterId === userId || storyAuthorId === userId;
         });
 

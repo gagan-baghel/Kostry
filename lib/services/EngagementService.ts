@@ -77,10 +77,10 @@ export class EngagementService {
 
         if (targetType === 'story') {
             const [userLikes, userBookmarks] = await Promise.all([
-                Like.find({ user: userId, targetType: 'story', target: { $in: targetIds } })
+                Like.find({ user: userId, targetType: { $in: ['Story', 'story'] }, target: { $in: targetIds } })
                     .select('target')
                     .lean(),
-                Bookmark.find({ user: userId, targetType: 'Story', target: { $in: targetIds } })
+                Bookmark.find({ user: userId, targetType: { $in: ['Story', 'story'] }, target: { $in: targetIds } })
                     .select('target')
                     .lean(),
             ]);
@@ -92,10 +92,10 @@ export class EngagementService {
         }
 
         const [userLikes, userBookmarks] = await Promise.all([
-            Like.find({ user: userId, targetType: 'chapter', target: { $in: targetIds } })
+            Like.find({ user: userId, targetType: { $in: ['Chapter', 'chapter'] }, target: { $in: targetIds } })
                 .select('target')
                 .lean(),
-            Bookmark.find({ user: userId, targetType: 'Chapter', target: { $in: targetIds } })
+            Bookmark.find({ user: userId, targetType: { $in: ['Chapter', 'chapter'] }, target: { $in: targetIds } })
                 .select('target')
                 .lean(),
         ]);

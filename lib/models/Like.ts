@@ -2,7 +2,7 @@ import mongoose, { Schema, Document, Model } from 'mongoose';
 
 export interface ILike extends Document {
     user: mongoose.Types.ObjectId;
-    targetType: 'chapter' | 'story';
+    targetType: 'Chapter' | 'Story';
     target: mongoose.Types.ObjectId;
     // Deprecated: keeping for backward compatibility
     chapter?: mongoose.Types.ObjectId;
@@ -18,7 +18,7 @@ const LikeSchema = new Schema<ILike>(
         },
         targetType: {
             type: String,
-            enum: ['chapter', 'story'],
+            enum: ['Chapter', 'Story'],
             required: true,
         },
         target: {

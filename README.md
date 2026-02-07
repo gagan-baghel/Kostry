@@ -548,7 +548,6 @@ increase correctness and scalability.
    This is a build-time failure waiting to happen if the import is evaluated.
 2. `Chapter` schema interface does not include `stats.comments` but the schema
    defines it. Types and schema are out of sync.
-3. `ChapterSchema.statics.getNextFanfictionBranchId` references `independent`
    branchType which is not in the enum. Several places in the code sanitize or
    reference this legacy value.
 4. `Bookmark` uses capitalized target types `Story` and `Chapter`, while `Like`

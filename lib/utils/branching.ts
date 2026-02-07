@@ -238,8 +238,8 @@ export async function promoteLineageToCanonical(
             break;
         }
 
-        // If it's fanfiction, independent, or pending, promote it
-        if (['fanfiction', 'independent', 'pending'].includes(chapter.branchType)) {
+        // If it's fanfiction or pending, promote it
+        if (['fanfiction', 'pending'].includes(chapter.branchType)) {
             // CRITICAL: The `author` field is NEVER changed - authorship credit is preserved
             // Only branchType and branchOwner are modified
             chapter.branchType = 'canonical';

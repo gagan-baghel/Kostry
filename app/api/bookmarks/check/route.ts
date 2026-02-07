@@ -60,7 +60,7 @@ export async function GET(request: NextRequest) {
 
         const bookmark = await Bookmark.findOne({
             user: user._id,
-            targetType,
+            targetType: { $in: [targetType, targetType.toLowerCase()] },
             target: resolvedTargetId,
         }).lean();
 

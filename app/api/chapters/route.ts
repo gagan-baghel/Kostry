@@ -15,6 +15,7 @@ import { handleApiError } from '@/lib/api/handle-api-error';
 import { normalizeUnicode } from '@/lib/utils/unicode';
 import { normalizeTitle } from '@/lib/utils/normalize-title';
 import { isValidObjectId, validateStringField } from '@/lib/api/validation';
+import { checkRateLimit } from '@/lib/rate-limit';
 
 async function ensureUniqueTitleUnderParent(params: {
     storyId: string;
@@ -60,6 +61,19 @@ async function buildUniqueSlug(params: {
 
 export async function POST(request: NextRequest) {
     try {
+        const rate = await checkRateLimit(request, {
+            key: 'chapters:create',
+            limit: 20,
+            windowMs: 60_000,
+        });
+        if (!rate.allowed) {
+            const retryAfter = Math.max(1, Math.ceil((rate.resetAt - Date.now()) / 1000));
+            return NextResponse.json(
+                { error: 'Too many chapter submissions. Please slow down.' },
+                { status: 429, headers: { 'Retry-After': String(retryAfter) } }
+            );
+        }
+
         await connectDB();
 
         const user = await getAuthUser(request);
@@ -244,7 +258,7 @@ export async function POST(request: NextRequest) {
         }
 
         // VALIDATION: Prevent merge requests from fan-fiction branches
-        // Fan-fiction branches are independent timelines and cannot submit to canon
+        // Fan-fiction branches are separate timelines and cannot submit to canon
         // unless the story author extends that exact path
         if (submitForMerge && parentChapter.branchType === 'fanfiction' && !isStoryAuthor) {
             return NextResponse.json(

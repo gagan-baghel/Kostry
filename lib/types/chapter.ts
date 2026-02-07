@@ -12,8 +12,8 @@ export type BranchType = 'canonical' | 'fanfiction' | 'pending' | 'rejected';
 export interface ChapterStats {
     likes: number;
     reads: number;
-    comments?: number;
-    continuations?: number;
+    comments: number;
+    continuations: number;
 }
 
 /** Parent chapter reference */

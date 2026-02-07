@@ -25,6 +25,7 @@ export interface IChapter extends Document {
     stats: {
 
         likes: number;
+        comments: number;
         reads: number;
         continuations: number;
     };
