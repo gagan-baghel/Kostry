@@ -198,7 +198,7 @@ export default function StoryUniversePage() {
                                 <button
                                     onClick={() => setActiveFilter('canonical')}
                                     className={cn(
-                                        "px-3 py-1.5 rounded-full font-bold transition-colors whitespace-nowrap",
+                                        "px-2 sm:px-3 py-1 sm:py-1.5 rounded-full font-bold transition-colors whitespace-nowrap text-[10px] sm:text-sm",
                                         activeFilter === 'canonical'
                                             ? "bg-primary text-primary-foreground"
                                             : "bg-card border border-border text-muted-foreground hover:text-foreground"
@@ -211,7 +211,7 @@ export default function StoryUniversePage() {
                                 <button
                                     onClick={() => setActiveFilter('fanfiction')}
                                     className={cn(
-                                        "px-3 py-1.5 rounded-full font-bold transition-colors whitespace-nowrap",
+                                        "px-2 sm:px-3 py-1 sm:py-1.5 rounded-full font-bold transition-colors whitespace-nowrap text-[10px] sm:text-sm",
                                         activeFilter === 'fanfiction'
                                             ? "bg-purple-500 text-white"
                                             : "bg-card border border-border text-muted-foreground hover:text-foreground"
@@ -224,7 +224,7 @@ export default function StoryUniversePage() {
                                 <button
                                     onClick={() => setActiveFilter('rejected')}
                                     className={cn(
-                                        "px-3 py-1.5 rounded-full font-bold transition-colors whitespace-nowrap",
+                                        "px-2 sm:px-3 py-1 sm:py-1.5 rounded-full font-bold transition-colors whitespace-nowrap text-[10px] sm:text-sm",
                                         activeFilter === 'rejected'
                                             ? "bg-red-500 text-white"
                                             : "bg-card border border-border text-muted-foreground hover:text-foreground"
@@ -237,7 +237,7 @@ export default function StoryUniversePage() {
                                 <button
                                     onClick={() => setActiveFilter('pending')}
                                     className={cn(
-                                        "px-3 py-1.5 rounded-full font-bold transition-colors whitespace-nowrap",
+                                        "px-2 sm:px-3 py-1 sm:py-1.5 rounded-full font-bold transition-colors whitespace-nowrap text-[10px] sm:text-sm",
                                         activeFilter === 'pending'
                                             ? "bg-amber-500 text-white"
                                             : "bg-card border border-border text-muted-foreground hover:text-foreground"
@@ -251,18 +251,18 @@ export default function StoryUniversePage() {
                 )}
 
                 {/* Step-by-Step Branch Navigator */}
-                <div className="flex-1 overflow-auto p-3 sm:p-6 md:p-8">
-                    <div className="rounded-2xl border border-border bg-card/30 p-4 sm:p-6">
+                <div className="flex-1 overflow-auto p-2 sm:p-6 md:p-8">
+                    <div className="rounded-2xl border border-border bg-card/30 p-3 sm:p-6">
                         <div className="relative">
-                            <div className="absolute left-3 sm:left-6 top-4 bottom-4 w-0.5 bg-border" />
-                            <div className="flex items-start gap-4 sm:gap-6">
+                            <div className="absolute left-3 sm:left-6 top-3 sm:top-4 bottom-3 sm:bottom-4 w-0.5 bg-border" />
+                            <div className="flex items-start gap-3 sm:gap-6">
                                 <div className="relative">
-                                    <div className="h-12 w-12 sm:h-14 sm:w-14 rounded-full border-2 border-primary bg-background text-primary font-black flex items-center justify-center text-sm sm:text-base">
+                                    <div className="h-10 w-10 sm:h-14 sm:w-14 rounded-full border-2 border-primary bg-background text-primary font-black flex items-center justify-center text-[11px] sm:text-base">
                                         {currentNodeId ? chapterById.get(currentNodeId)?.chapterNumber || 'R' : 'R'}
                                     </div>
                                 </div>
                                 <div className="flex-1">
-                                    <div className="flex items-center justify-between mb-3">
+                                    <div className="flex items-center justify-between mb-2 sm:mb-3">
                                         <div>
                                             <h2 className="text-base sm:text-lg font-black text-foreground">
                                                 {currentNodeId
@@ -275,7 +275,7 @@ export default function StoryUniversePage() {
                                                     : 'Start of Story'}
                                             </p>
                                         </div>
-                                        <div className="flex items-center gap-3">
+                                        <div className="flex items-center gap-2 sm:gap-3">
                                             {rootChapter && (
                                                 <Link
                                                     href={`/stories/${storySlug}/chapters/${rootChapter.slug || rootChapter._id}`}
@@ -295,7 +295,7 @@ export default function StoryUniversePage() {
                                         </div>
                                     </div>
 
-                                    <div className="space-y-3 transition-all duration-300">
+                                    <div className="space-y-2 sm:space-y-3 transition-all duration-300">
                                         {(childrenByParent.get(currentNodeId) || []).map((chapter) => {
                                             const config = BRANCH_TYPE_CONFIG[chapter.branchType];
                                             const isFocused = focusChapterId === chapter._id;
@@ -304,7 +304,7 @@ export default function StoryUniversePage() {
                                                     key={chapter._id}
                                                     onClick={() => setCurrentNodeId(chapter._id)}
                                                     className={cn(
-                                                        "w-full text-left rounded-xl border p-3 sm:p-4 transition-all duration-300 hover:shadow-md hover:-translate-y-0.5",
+                                                        "w-full text-left rounded-xl border p-2.5 sm:p-4 transition-all duration-300 hover:shadow-md hover:-translate-y-0.5",
                                                         config.bgColor,
                                                         config.borderColor,
                                                         isFocused && "ring-2 ring-primary"
@@ -353,7 +353,7 @@ export default function StoryUniversePage() {
                                         })}
 
                                         {(childrenByParent.get(currentNodeId) || []).length === 0 && (
-                                            <div className="text-center py-16">
+                                            <div className="text-center py-10 sm:py-16">
                                                 <GitBranch className="h-12 w-12 text-muted-foreground/20 mx-auto mb-4" />
                                                 <p className="text-muted-foreground">
                                                     No branches from this chapter.
@@ -367,7 +367,7 @@ export default function StoryUniversePage() {
                     </div>
 
                     {filteredChapters.length === 0 && (
-                        <div className="text-center py-20">
+                        <div className="text-center py-12 sm:py-20">
                             <GitBranch className="h-12 w-12 text-muted-foreground/20 mx-auto mb-4" />
                             <p className="text-muted-foreground">
                                 {activeFilter === 'all'
