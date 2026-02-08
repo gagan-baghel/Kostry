@@ -209,7 +209,7 @@ export default async function StoryPage({
                             {story.title}
                         </h1>
 
-                        <p className="text-xs sm:text-[17px] text-foreground/80 leading-relaxed font-serif line-clamp-3 sm:line-clamp-none">
+                        <p className="text-xs sm:text-[17px] text-foreground/80 leading-relaxed font-sans font-light line-clamp-3 sm:line-clamp-none">
                             {story.description}
                         </p>
 
