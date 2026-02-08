@@ -59,3 +59,7 @@ export function validateStringArray(
 
     return { ok: true, value: cleaned };
 }
+
+export function escapeRegExp(value: string): string {
+    return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}

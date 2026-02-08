@@ -15,6 +15,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import Like from '@/lib/models/Like';
 import { getAuthUser } from '@/lib/middleware/auth';
+import { isValidObjectId } from '@/lib/api/validation';
 
 export async function GET(request: NextRequest) {
     try {
@@ -40,11 +41,26 @@ export async function GET(request: NextRequest) {
         const targetType = chapterId ? 'Chapter' : 'Story';
         const targetId = chapterId || storyId;
 
+        if (targetType === 'Chapter' && !isValidObjectId(targetId)) {
+            return NextResponse.json({ liked: false });
+        }
+
+        let resolvedTargetId: any = targetId;
+        if (targetType === 'Story' && !isValidObjectId(targetId)) {
+            const Story = (await import('@/lib/models/Story')).default;
+            const story = await Story.findOne({ slug: targetId }).select('_id');
+            if (story) {
+                resolvedTargetId = story._id;
+            } else {
+                return NextResponse.json({ liked: false });
+            }
+        }
+
         // Optimized query - use simple equality checks
         const like = await Like.findOne({
             user: user._id,
             targetType: { $in: [targetType, targetType.toLowerCase()] },
-            target: targetId
+            target: resolvedTargetId
         }).lean();
 
         return NextResponse.json({ liked: !!like }, {

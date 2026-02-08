@@ -132,14 +132,16 @@ export function ChapterContent({
                 {/* Reading Content */}
                 <article className={`
                     prose prose-invert max-w-none 
-                    ${fontSize} leading-relaxed
+                    ${fontSize} leading-normal
                     prose-headings:font-serif prose-headings:font-normal prose-headings:text-white/90
-                    prose-p:text-white/80 prose-p:font-light
+                    prose-p:text-white/80 prose-p:font-light prose-p:my-4 sm:prose-p:my-5
                     prose-strong:text-white/90 prose-strong:font-medium
                     prose-blockquote:border-l-amber-500/50 prose-blockquote:bg-white/[0.02] prose-blockquote:py-2 prose-blockquote:pl-6
                 `}>
                     {chapter.content.split('\n').map((paragraph: string, idx: number) => (
-                        paragraph.trim() ? <p key={idx}>{paragraph}</p> : <br key={idx} />
+                        paragraph.trim()
+                            ? <p key={idx}>{paragraph}</p>
+                            : <span key={idx} className="block h-3" />
                     ))}
                 </article>
 

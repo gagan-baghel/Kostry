@@ -202,8 +202,15 @@ export async function GET(request: NextRequest) {
 
         const query: any = { user: user._id };
         if (typeParam) {
-            // Case-insensitive regex for query if specific type requested
-            query.targetType = new RegExp(`^${typeParam}$`, 'i');
+            const normalizedType = typeParam.trim().toLowerCase();
+            if (!['story', 'chapter'].includes(normalizedType)) {
+                return NextResponse.json(
+                    { error: 'type must be "story" or "chapter"' },
+                    { status: 400 }
+                );
+            }
+            // Case-insensitive exact match for query if specific type requested
+            query.targetType = new RegExp(`^${normalizedType}$`, 'i');
         }
 
         const parseCursor = (raw: string | null) => {

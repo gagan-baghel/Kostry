@@ -190,7 +190,7 @@ export function WhoToFollow() {
                             onClick={() => handleFollow(suggestedUser._id, suggestedUser.username)}
                             className={
                                 isFollowing(suggestedUser._id)
-                                    ? 'text-foreground border-border hover:bg-card/80'
+                                    ? 'text-foreground border-border hover:bg-card/80 hover:text-foreground'
                                     : 'bg-primary text-primary-foreground hover:bg-primary/90'
                             }
                         >

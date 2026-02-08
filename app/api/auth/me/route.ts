@@ -9,6 +9,7 @@ import { getAuthUser } from '@/lib/middleware/auth';
 import User from '@/lib/models/User';
 import connectDB from '@/lib/mongodb';
 import { handleApiError } from '@/lib/api/handle-api-error';
+import { escapeRegExp } from '@/lib/api/validation';
 import { checkRateLimit } from '@/lib/rate-limit';
 
 function pickUsername(input: unknown): string | null {
@@ -172,7 +173,7 @@ export async function PUT(request: NextRequest) {
         if (username && username !== userDoc.username) {
             const existing = await User.findOne({
                 _id: { $ne: userDoc._id },
-                username: { $regex: new RegExp(`^${username}$`, 'i') }
+                username: { $regex: new RegExp(`^${escapeRegExp(username)}$`, 'i') }
             }).select('_id').lean();
             if (existing) {
                 return NextResponse.json(
