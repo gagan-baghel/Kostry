@@ -10,6 +10,7 @@ import Story from '@/lib/models/Story';
 import Chapter from '@/lib/models/Chapter';
 import { getAuthUser } from '@/lib/middleware/auth';
 import Follow from '@/lib/models/Follow';
+import { escapeRegExp } from '@/lib/api/validation';
 
 // PERFORMANCE: Removed force-dynamic to enable caching optimizations
 
@@ -32,7 +33,7 @@ export async function GET(
         // 2. Try case-insensitive regex
         if (!user) {
             user = await User.findOne({
-                username: { $regex: new RegExp(`^${username}$`, 'i') }
+                username: { $regex: new RegExp(`^${escapeRegExp(username)}$`, 'i') }
             }).lean();
         }
 

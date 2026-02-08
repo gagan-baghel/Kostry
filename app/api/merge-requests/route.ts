@@ -9,6 +9,7 @@ import MergeRequest from '@/lib/models/MergeRequest';
 import Story from '@/lib/models/Story';
 import Chapter from '@/lib/models/Chapter';
 import { getAuthUser } from '@/lib/middleware/auth';
+import { isValidObjectId } from '@/lib/api/validation';
 
 export async function GET(request: NextRequest) {
     try {
@@ -28,6 +29,12 @@ export async function GET(request: NextRequest) {
         const includeCounts = searchParams.get('includeCounts') === '1';
         const submitter = searchParams.get('submitter');
 
+        if (storyId && !isValidObjectId(storyId)) {
+            return NextResponse.json({ error: 'storyId is invalid' }, { status: 400 });
+        }
+        if (submitter && !isValidObjectId(submitter)) {
+            return NextResponse.json({ error: 'submitter is invalid' }, { status: 400 });
+        }
 
         const query: any = {};
         const userId = user._id.toString();

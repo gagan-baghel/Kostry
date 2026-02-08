@@ -93,9 +93,38 @@ export async function checkRateLimit(request: NextRequest, config: RateLimitConf
         };
     }
 
-    const existing = await RateLimit.findOne({ key }).lean();
+    let existing = await RateLimit.findOne({ key }).lean();
     if (!existing) {
-        await RateLimit.create({ key, count: 1, resetAt, expiresAt });
+        try {
+            await RateLimit.create({ key, count: 1, resetAt, expiresAt });
+            return { allowed: true, remaining: config.limit - 1, resetAt: resetAt.getTime() };
+        } catch (error: any) {
+            if (error?.code !== 11000) {
+                throw error;
+            }
+            // Another request created the record; increment if still within window/limit.
+            const raced = await RateLimit.findOneAndUpdate(
+                { key, resetAt: { $gt: now }, count: { $lt: config.limit } },
+                { $inc: { count: 1 } },
+                { new: true }
+            );
+            if (raced) {
+                return {
+                    allowed: true,
+                    remaining: Math.max(0, config.limit - raced.count),
+                    resetAt: raced.resetAt.getTime(),
+                };
+            }
+            existing = await RateLimit.findOne({ key }).lean();
+        }
+    }
+
+    if (!existing) {
+        try {
+            await RateLimit.create({ key, count: 1, resetAt, expiresAt });
+        } catch {
+            // Best effort: avoid failing the request if another race occurs.
+        }
         return { allowed: true, remaining: config.limit - 1, resetAt: resetAt.getTime() };
     }
 

@@ -15,6 +15,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import Bookmark from '@/lib/models/Bookmark';
 import { getAuthUser } from '@/lib/middleware/auth';
+import { isValidObjectId } from '@/lib/api/validation';
 
 export async function GET(request: NextRequest) {
     try {
@@ -39,9 +40,6 @@ export async function GET(request: NextRequest) {
         const targetType = chapterId ? 'Chapter' : 'Story';
         const targetId = chapterId || storyId;
 
-        const mongoose = await import('mongoose');
-        const { isValidObjectId } = mongoose;
-
         let resolvedTargetId: any = targetId;
 
         // Resolve slug to ID if needed
@@ -55,6 +53,9 @@ export async function GET(request: NextRequest) {
                 // Story not found by slug, so valid bookmark unlikely
                 return NextResponse.json({ bookmarked: false });
             }
+        }
+        if (targetType === 'Chapter' && !isValidObjectId(targetId)) {
+            return NextResponse.json({ bookmarked: false });
         }
 
 

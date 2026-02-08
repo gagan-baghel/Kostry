@@ -2,10 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import Chapter from '@/lib/models/Chapter';
 import { getAuthUser } from '@/lib/middleware/auth';
-
-function escapeRegExp(value: string) {
-    return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
+import { escapeRegExp, isValidObjectId } from '@/lib/api/validation';
 
 export async function GET(request: NextRequest) {
     try {
@@ -29,6 +26,12 @@ export async function GET(request: NextRequest) {
                 { error: 'Story ID and title are required' },
                 { status: 400 }
             );
+        }
+        if (!isValidObjectId(storyId)) {
+            return NextResponse.json({ error: 'Story ID is invalid' }, { status: 400 });
+        }
+        if (parentChapterId && !isValidObjectId(parentChapterId)) {
+            return NextResponse.json({ error: 'Parent chapter ID is invalid' }, { status: 400 });
         }
 
         const existing = await Chapter.findOne({

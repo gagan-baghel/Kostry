@@ -33,6 +33,16 @@ export async function GET(request: NextRequest) {
             );
         }
 
+        if (!['story', 'chapter', 'comment'].includes(targetType)) {
+            return NextResponse.json({ error: 'targetType is invalid' }, { status: 400 });
+        }
+        if (!isValidObjectId(targetId)) {
+            return NextResponse.json({ error: 'targetId is invalid' }, { status: 400 });
+        }
+        if (parentComment && !isValidObjectId(parentComment)) {
+            return NextResponse.json({ error: 'parentComment is invalid' }, { status: 400 });
+        }
+
         const query: any = {
             targetType,
             targetId,
