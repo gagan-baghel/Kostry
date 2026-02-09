@@ -46,6 +46,7 @@ export async function GET(request: NextRequest) {
         }
 
         const notifications = await Notification.find(query)
+            .select('type title message read createdAt metadata')
             .populate('metadata.promotedBy', 'username displayName avatar')
             .populate('metadata.fromUserId', 'username displayName avatar')
             .sort({ createdAt: -1, _id: -1 })

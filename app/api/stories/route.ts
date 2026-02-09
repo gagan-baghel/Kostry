@@ -54,14 +54,19 @@ export async function GET(request: NextRequest) {
         }
 
         if (search) {
-            // Safe search with regex
-            const escapedSearch = search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-            const searchRegex = new RegExp(escapedSearch, 'i');
-
-            query.$or = [
-                { title: { $regex: searchRegex } },
-                { description: { $regex: searchRegex } }
-            ];
+            const normalizedSearch = search.trim();
+            if (normalizedSearch.length >= 2) {
+                // Prefer text index for performance
+                query.$text = { $search: normalizedSearch };
+            } else {
+                // Fallback to regex for very short queries
+                const escapedSearch = normalizedSearch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                const searchRegex = new RegExp(escapedSearch, 'i');
+                query.$or = [
+                    { title: { $regex: searchRegex } },
+                    { description: { $regex: searchRegex } }
+                ];
+            }
         }
 
         // Check authentication for following feed and engagement status
