@@ -101,7 +101,7 @@ export function MobileMenu() {
             title: 'Your account',
             items: [
                 {
-                    label: 'Accounts Centre',
+                    label: 'Account Settings',
                     icon: User,
                     href: '/settings/profile',
                     description: 'Password, security, personal details',
@@ -114,13 +114,13 @@ export function MobileMenu() {
             items: [
                 { label: 'Saved', icon: Bookmark, href: '/bookmarks', requiresAuth: true },
                 { label: 'Notifications', icon: Bell, href: '/notifications', requiresAuth: true },
-                { label: 'Dashboard', icon: GitBranch, href: '/dashboard/merge-requests', description: 'Merge requests', requiresAuth: true },
+                { label: 'Dashboard', icon: GitBranch, href: '/dashboard/merge-requests', description: 'Pitches', requiresAuth: true },
             ]
         },
         {
             title: 'Who can see your content',
             items: [
-                { label: 'Account privacy', icon: Lock, href: '/settings/profile', description: 'Public', requiresAuth: true },
+                { label: 'Account privacy', icon: Lock, href: '/settings/profile', description: 'Manage privacy', requiresAuth: true },
             ]
         },
         {
@@ -131,6 +131,35 @@ export function MobileMenu() {
             ]
         }
     ], []);
+
+    const filteredSections = useMemo(() => {
+        const query = searchQuery.trim().toLowerCase();
+
+        const visibleSections = menuSections
+            .map((section) => ({
+                ...section,
+                items: section.items.filter((item) => !item.requiresAuth || user),
+            }))
+            .filter((section) => section.items.length > 0);
+
+        if (!query) return visibleSections;
+
+        return visibleSections
+            .map((section) => {
+                const title = section.title.toLowerCase();
+                const items = section.items.filter((item) => {
+                    const label = item.label.toLowerCase();
+                    const description = item.description?.toLowerCase() || '';
+                    return (
+                        title.includes(query) ||
+                        label.includes(query) ||
+                        description.includes(query)
+                    );
+                });
+                return { ...section, items };
+            })
+            .filter((section) => section.items.length > 0);
+    }, [menuSections, searchQuery, user]);
 
     // Prevent flash of unauthenticated content while loading
     // For mobile menu, we just hide it during loading since it's typically opened on-demand
@@ -173,58 +202,61 @@ export function MobileMenu() {
 
             {/* Menu Content */}
             <div className="px-4 py-4 space-y-6 pb-24">
-                {menuSections.map((section) => (
+                {filteredSections.length === 0 && (
+                    <div className="text-center text-sm text-muted-foreground py-8">
+                        No results found
+                    </div>
+                )}
+                {filteredSections.map((section) => (
                     <div key={section.title}>
                         <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3 px-0">
                             {section.title}
                         </h3>
                         <div className="space-y-0">
-                            {section.items
-                                .filter(item => !item.requiresAuth || user)
-                                .map((item, itemIndex) => {
-                                    const isActive = pathname === item.href;
-                                    const isLast = itemIndex === section.items.filter(i => !i.requiresAuth || user).length - 1;
+                            {section.items.map((item, itemIndex) => {
+                                const isActive = pathname === item.href;
+                                const isLast = itemIndex === section.items.length - 1;
 
-                                    return (
-                                        <Link
-                                            key={item.label}
-                                            href={item.href}
-                                            onClick={() => {
-                                                // Only close manually if we are already on the page
-                                                if (isActive) closeMenu();
-                                            }}
-                                            className={cn(
-                                                "flex items-center justify-between py-3 transition-colors",
-                                                !isLast && "border-b border-border/50",
-                                                isActive && "text-primary"
-                                            )}
-                                        >
-                                            <div className="flex items-center gap-3 flex-1">
-                                                <div className="flex items-center justify-center w-8 h-8">
-                                                    <item.icon className="h-5 w-5" />
-                                                </div>
-                                                <div className="flex-1">
-                                                    <div className="text-sm font-medium text-foreground">
-                                                        {item.label}
-                                                    </div>
-                                                    {item.description && (
-                                                        <div className="text-xs text-muted-foreground mt-0.5">
-                                                            {item.description}
-                                                        </div>
-                                                    )}
-                                                </div>
+                                return (
+                                    <Link
+                                        key={item.label}
+                                        href={item.href}
+                                        onClick={() => {
+                                            // Only close manually if we are already on the page
+                                            if (isActive) closeMenu();
+                                        }}
+                                        className={cn(
+                                            "flex items-center justify-between py-3 transition-colors",
+                                            !isLast && "border-b border-border/50",
+                                            isActive && "text-primary"
+                                        )}
+                                    >
+                                        <div className="flex items-center gap-3 flex-1">
+                                            <div className="flex items-center justify-center w-8 h-8">
+                                                <item.icon className="h-5 w-5" />
                                             </div>
-                                            <ChevronRight className="h-5 w-5 text-muted-foreground" />
-                                        </Link>
-                                    );
-                                })}
+                                            <div className="flex-1">
+                                                <div className="text-sm font-medium text-foreground">
+                                                    {item.label}
+                                                </div>
+                                                {item.description && (
+                                                    <div className="text-xs text-muted-foreground mt-0.5">
+                                                        {item.description}
+                                                    </div>
+                                                )}
+                                            </div>
+                                        </div>
+                                        <ChevronRight className="h-5 w-5 text-muted-foreground" />
+                                    </Link>
+                                );
+                            })}
                         </div>
                     </div>
                 ))}
 
                 {/* Logout Button */}
                 {user && (
-                    <div className="pt-4">
+                    <div className="pt-4 mt-2 border-t border-border/50">
                         <button
                             onClick={handleLogout}
                             className="flex items-center gap-3 py-3 transition-colors text-destructive w-full"
