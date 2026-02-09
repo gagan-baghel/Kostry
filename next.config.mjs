@@ -19,12 +19,7 @@ const nextConfig = {
       "worker-src 'self' blob:",
       "upgrade-insecure-requests",
     ];
-    const csp = [
-      ...baseCsp,
-      ...(process.env.NODE_ENV === 'production'
-        ? ["require-trusted-types-for 'script'", "trusted-types default"]
-        : []),
-    ].join('; ');
+    const csp = baseCsp.join('; ');
 
     return [
       {
