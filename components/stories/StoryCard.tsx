@@ -56,10 +56,19 @@ const StoryCardComponent = ({ story, variant = 'feed', subtitle }: StoryCardProp
     return (
         <div
             className={cn(
-                "group cursor-pointer px-4 sm:px-5 py-3 sm:py-3.5 border-b border-border/60 hover:bg-card/40 transition-colors",
+                "group cursor-pointer px-4 sm:px-5 py-3 sm:py-3.5 border-b border-border/60 hover:bg-card/40 transition-colors cv-auto min-h-[160px] sm:min-h-[180px]",
                 story.type === 'chapter' && "bg-purple-500/[0.02]"
             )}
             onClick={handleCardClick}
+            role="link"
+            tabIndex={0}
+            aria-label={`Open story ${story.title}`}
+            onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    handleCardClick();
+                }
+            }}
         >
             <div className="flex gap-2.5 sm:gap-3">
                 {/* Avatar */}
@@ -144,7 +153,7 @@ const StoryCardComponent = ({ story, variant = 'feed', subtitle }: StoryCardProp
                             {showBookmark && (
                                 <button
                                     className={cn(
-                                        "p-1 rounded-full transition-colors",
+                                        "p-2 rounded-full transition-colors min-h-[44px] min-w-[44px] flex items-center justify-center",
                                         bookmarked
                                             ? "text-amber-500 bg-amber-500/10"
                                             : "hover:bg-primary/10 hover:text-amber-500"

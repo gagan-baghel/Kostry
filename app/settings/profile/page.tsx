@@ -28,6 +28,7 @@ export default function ProfileSettingsPage() {
         bio: '',
         location: '',
         website: '',
+        age: '',
     });
 
     const [initialFormData, setInitialFormData] = useState({
@@ -36,6 +37,7 @@ export default function ProfileSettingsPage() {
         bio: '',
         location: '',
         website: '',
+        age: '',
     });
 
     const [isEditing, setIsEditing] = useState(false);
@@ -49,6 +51,7 @@ export default function ProfileSettingsPage() {
                 bio: user.bio || '',
                 location: user.location || '',
                 website: user.website || '',
+                age: typeof user.age === 'number' ? String(user.age) : '',
             };
             setFormData(nextData);
             setInitialFormData(nextData);
@@ -60,7 +63,8 @@ export default function ProfileSettingsPage() {
         formData.displayName !== initialFormData.displayName ||
         formData.bio !== initialFormData.bio ||
         formData.location !== initialFormData.location ||
-        formData.website !== initialFormData.website;
+        formData.website !== initialFormData.website ||
+        formData.age !== initialFormData.age;
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
         const { name, value } = e.target;
@@ -133,7 +137,10 @@ export default function ProfileSettingsPage() {
                     'Content-Type': 'application/json',
                 },
                 credentials: 'include',
-                body: JSON.stringify(formData),
+                body: JSON.stringify({
+                    ...formData,
+                    age: formData.age === '' ? null : Number(formData.age),
+                }),
             });
 
             const data = await response.json();
@@ -183,6 +190,7 @@ export default function ProfileSettingsPage() {
                         size="icon"
                         className="rounded-full h-9 w-9"
                         onClick={() => router.back()}
+                        aria-label="Go back"
                     >
                         <ArrowLeft className="h-5 w-5" />
                     </Button>
@@ -278,7 +286,7 @@ export default function ProfileSettingsPage() {
                                         </div>
                                     </div>
 
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-6">
+                                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-6">
                                         <div className="space-y-2">
                                             <Label htmlFor="location" className="text-sm font-semibold flex items-center gap-1.5">
                                                 <MapPin className="h-3 w-3" />
@@ -289,6 +297,21 @@ export default function ProfileSettingsPage() {
                                                 name="location"
                                                 placeholder="City, Country"
                                                 value={formData.location}
+                                                onChange={handleChange}
+                                                className="bg-background/50 border-border focus:border-primary/50 transition-colors"
+                                            />
+                                        </div>
+
+                                        <div className="space-y-2">
+                                            <Label htmlFor="age" className="text-sm font-semibold">Age <span className="text-muted-foreground font-normal">(optional)</span></Label>
+                                            <Input
+                                                id="age"
+                                                name="age"
+                                                type="number"
+                                                min={13}
+                                                max={120}
+                                                placeholder="Age"
+                                                value={formData.age}
                                                 onChange={handleChange}
                                                 className="bg-background/50 border-border focus:border-primary/50 transition-colors"
                                             />
@@ -330,11 +353,17 @@ export default function ProfileSettingsPage() {
                                             {formData.bio || 'Not set'}
                                         </div>
                                     </div>
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-6">
+                                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-6">
                                         <div>
                                             <div className="text-xs text-muted-foreground mb-1">Location</div>
                                             <div className="text-sm text-foreground">
                                                 {formData.location || 'Not set'}
+                                            </div>
+                                        </div>
+                                        <div>
+                                            <div className="text-xs text-muted-foreground mb-1">Age</div>
+                                            <div className="text-sm text-foreground">
+                                                {formData.age || 'Not set'}
                                             </div>
                                         </div>
                                         <div>

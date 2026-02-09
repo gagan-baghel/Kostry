@@ -166,6 +166,7 @@ export default function MergeRequestDashboard() {
                         size="icon"
                         className="rounded-full h-9 w-9"
                         onClick={() => router.back()}
+                        aria-label="Go back"
                     >
                         <ArrowLeft className="h-5 w-5" />
                     </Button>

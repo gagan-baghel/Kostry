@@ -178,6 +178,7 @@ export function MobileMenu() {
                         size="icon"
                         className="rounded-full h-9 w-9"
                         onClick={closeMenu}
+                        aria-label="Close menu"
                     >
                         <X className="h-6 w-6" />
                     </Button>

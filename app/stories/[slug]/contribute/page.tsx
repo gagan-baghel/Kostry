@@ -388,6 +388,7 @@ export default function ContributePage() {
                         size="icon"
                         className="rounded-full h-9 w-9"
                         onClick={() => router.push(`/stories/${storySlug}`)}
+                        aria-label="Back to story"
                     >
                         <ArrowLeft className="h-5 w-5" />
                     </Button>

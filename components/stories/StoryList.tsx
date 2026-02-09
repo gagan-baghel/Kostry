@@ -11,19 +11,33 @@ interface StoryListProps {
     genre?: string;
     authorId?: string;
     search?: string;
+    limit?: number;
+    initialStories?: Story[];
+    initialCursor?: string | null;
     variant?: 'feed' | 'profile' | 'bookmarks';
 }
 
-export function StoryList({ filter = 'trending', genre, authorId, search, variant = 'feed' }: StoryListProps) {
-    const [stories, setStories] = useState<Story[]>([]);
-    const [loading, setLoading] = useState(true);
+export function StoryList({
+    filter = 'trending',
+    genre,
+    authorId,
+    search,
+    limit = 10,
+    initialStories,
+    initialCursor,
+    variant = 'feed'
+}: StoryListProps) {
+    const hasInitial = Array.isArray(initialStories) && initialStories.length > 0;
+    const [stories, setStories] = useState<Story[]>(initialStories || []);
+    const [loading, setLoading] = useState(!hasInitial);
     const [error, setError] = useState('');
-    const [cursor, setCursor] = useState<string | null>(null);
-    const [hasMore, setHasMore] = useState(true);
+    const [cursor, setCursor] = useState<string | null>(initialCursor || null);
+    const [hasMore, setHasMore] = useState(initialCursor ? true : false);
     const [loadingMore, setLoadingMore] = useState(false);
     const sentinelRef = useRef<HTMLDivElement | null>(null);
     const abortRef = useRef<AbortController | null>(null);
     const requestSeqRef = useRef(0);
+    const skippedInitialFetchRef = useRef(false);
 
     // PERFORMANCE: Memoize fetchStories to prevent recreation on every render
     const fetchStories = useCallback(async (opts?: { cursor?: string | null; append?: boolean }) => {
@@ -49,7 +63,7 @@ export function StoryList({ filter = 'trending', genre, authorId, search, varian
             if (authorId) params.append('author', authorId);
             if (search) params.append('search', search);
             if (opts?.cursor) params.append('cursor', opts.cursor);
-            params.append('limit', '10');
+            params.append('limit', String(limit));
 
             const response = await fetch(`/api/stories?${params.toString()}`, {
                 credentials: 'include',
@@ -84,11 +98,15 @@ export function StoryList({ filter = 'trending', genre, authorId, search, varian
                 setLoadingMore(false);
             }
         }
-    }, [filter, genre, authorId, search]);
+    }, [filter, genre, authorId, search, limit]);
 
     useEffect(() => {
+        if (hasInitial && !skippedInitialFetchRef.current) {
+            skippedInitialFetchRef.current = true;
+            return;
+        }
         fetchStories({ append: false });
-    }, [fetchStories]);
+    }, [fetchStories, hasInitial]);
 
     useEffect(() => {
         if (!sentinelRef.current || loading || loadingMore || !hasMore || !cursor) return;

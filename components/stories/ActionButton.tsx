@@ -7,12 +7,14 @@ interface ActionButtonProps {
     label?: string;
     active?: boolean;
     onClick?: () => void;
+    ariaLabel?: string;
 }
 
-export function ActionButton({ icon: Icon, label, active, onClick }: ActionButtonProps) {
+export function ActionButton({ icon: Icon, label, active, onClick, ariaLabel }: ActionButtonProps) {
     return (
         <button
             onClick={onClick}
+            aria-label={ariaLabel || (label ? `${label}` : 'Action')}
             className={`
                 h-10 w-10 flex items-center justify-center rounded-full transition-all duration-300 group relative
                 ${active ? 'text-primary bg-primary/10' : 'text-muted-foreground hover:text-foreground hover:bg-card'}

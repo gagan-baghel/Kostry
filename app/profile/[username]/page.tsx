@@ -14,6 +14,7 @@ import { ProfileHeaderSkeleton } from '@/components/skeletons/ProfileHeaderSkele
 import { cn } from '@/lib/utils';
 import {
     Calendar,
+    User as UserIcon,
     MapPin,
     Link as LinkIcon,
     ArrowLeft
@@ -31,6 +32,7 @@ interface UserProfile {
     displayName: string;
     email: string;
     role: string;
+    age?: number;
     bio?: string;
     avatar?: string;
     location?: string;
@@ -372,6 +374,7 @@ export default function ProfilePage() {
                         size="icon"
                         className="hidden sm:flex rounded-full h-8 w-8 sm:h-9 sm:w-9"
                         onClick={() => router.back()}
+                        aria-label="Go back"
                     >
                         <ArrowLeft className="h-4 w-4 sm:h-5 sm:w-5" />
                     </Button>
@@ -449,6 +452,12 @@ export default function ProfilePage() {
                                 <div className="flex items-center gap-1">
                                     <MapPin className="h-4 w-4" />
                                     <span>{profile.location}</span>
+                                </div>
+                            )}
+                            {typeof profile.age === 'number' && (
+                                <div className="flex items-center gap-1">
+                                    <UserIcon className="h-4 w-4" />
+                                    <span>Age {profile.age}</span>
                                 </div>
                             )}
                             {profile.website && (

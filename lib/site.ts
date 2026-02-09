@@ -8,6 +8,9 @@ export function getSiteUrl(): string {
         const normalized = vercelUrl.startsWith('http') ? vercelUrl : `https://${vercelUrl}`;
         return normalized.replace(/\/+$/, '');
     }
+    if (process.env.NODE_ENV === 'production') {
+        return 'https://www.kostry.in';
+    }
     return 'http://localhost:3000';
 }
 
