@@ -51,11 +51,31 @@ const getStoryData = cache(async (slug: string, baseUrl: string, cookie: string 
             return null;
         }
 
-        const chaptersData = chaptersRes.ok ? await chaptersRes.json() : { chapters: [] };
+        let chaptersData = { chapters: [] as Chapter[] };
+        let chaptersError = false;
+        if (chaptersRes.ok) {
+            chaptersData = await chaptersRes.json();
+        } else {
+            // Retry once to avoid transient empty states
+            try {
+                const retryRes = await fetch(`${baseUrl}/api/stories/${slug}/chapters`, {
+                    cache: 'no-store',
+                    headers: requestHeaders,
+                });
+                if (retryRes.ok) {
+                    chaptersData = await retryRes.json();
+                } else {
+                    chaptersError = true;
+                }
+            } catch {
+                chaptersError = true;
+            }
+        }
 
         return {
             story: serialize(storyData.story),
             chapters: serialize(chaptersData.chapters || []),
+            chaptersError,
         };
     } catch (error) {
         console.error('getStoryData failed:', error);
@@ -150,7 +170,7 @@ export default async function StoryPage({
         notFound();
     }
 
-    const { story, chapters } = data;
+    const { story, chapters, chaptersError } = data;
     const groupedChapters = groupChapters(chapters);
     const canonicalPath = `/stories/${story.slug || story._id}`;
     const canonicalUrl = withSiteUrl(canonicalPath);
@@ -269,6 +289,13 @@ export default async function StoryPage({
                         </div>
 
                         <div className="space-y-4 sm:space-y-6">
+                            {chaptersError && (
+                                <div className="rounded-2xl border border-dashed border-border bg-card/20 p-4 sm:p-6 text-center">
+                                    <p className="text-sm text-muted-foreground">
+                                        We couldn’t load chapters right now. Please refresh to try again.
+                                    </p>
+                                </div>
+                            )}
                             {Object.entries(groupedChapters).map(([mainChapterNum, groupChapters]) => {
                                 const hasSubChapters = groupChapters.length > 1 || groupChapters[0].chapterNumber.includes('.');
 
