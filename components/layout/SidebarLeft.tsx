@@ -79,7 +79,7 @@ export const SidebarLeft = React.memo(function SidebarLeft() {
     return (
         <aside className="w-full flex flex-col h-screen sticky top-0 py-4 px-2 lg:px-4 border-r border-border overflow-y-auto scrollbar-hide">
             {/* Logo */}
-            <Link href="/" className="mb-6 px-4">
+            <Link href="/" className="mb-6 px-4" aria-label="Kostry home">
                 <div className="flex items-center gap-2 group">
                     <Flame className="h-8 w-8 logo-icon group-hover:scale-110 transition-transform" />
                     <span className="text-2xl font-black logo-text hidden xl:block tracking-tighter">KOSTRY</span>
@@ -91,7 +91,7 @@ export const SidebarLeft = React.memo(function SidebarLeft() {
                 {visibleNavItems.map((item) => {
                     const isActive = pathname === item.href;
                     return (
-                        <Link key={item.label} href={item.href}>
+                        <Link key={item.label} href={item.href} aria-label={item.label}>
                             <div className={cn(
                                 "flex items-center gap-4 px-4 py-3 rounded-full transition-colors group",
                                 isActive ? "bg-accent/10 border-accent/20" : "hover:bg-card/80"
@@ -115,7 +115,7 @@ export const SidebarLeft = React.memo(function SidebarLeft() {
                 {user && (
                     <div className="mt-6 px-2">
                         <Button asChild className="w-full xl:rounded-full rounded-full xl:py-6 h-12 bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-lg shadow-lg shadow-primary/20 group overflow-hidden">
-                            <Link href="/create">
+                            <Link href="/create" aria-label="Create story">
                                 <PlusCircle className="h-6 w-6 xl:hidden" />
                                 <span className="hidden xl:block">Create</span>
                             </Link>

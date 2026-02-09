@@ -132,6 +132,7 @@ export default function CreateStoryPage() {
                         size="icon"
                         className="rounded-full h-9 w-9"
                         onClick={() => step === 1 ? router.back() : handleBack()}
+                        aria-label={step === 1 ? 'Go back' : 'Go to previous step'}
                     >
                         <ArrowLeft className="h-5 w-5" />
                     </Button>

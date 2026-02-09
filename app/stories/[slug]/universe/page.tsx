@@ -165,6 +165,7 @@ export default function StoryUniversePage() {
                         size="icon"
                         className="rounded-full h-8 w-8 sm:h-9 sm:w-9"
                         onClick={() => router.back()}
+                        aria-label="Go back"
                     >
                         <ArrowLeft className="h-4 w-4 sm:h-5 sm:w-5" />
                     </Button>

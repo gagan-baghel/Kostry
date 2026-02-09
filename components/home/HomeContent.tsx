@@ -8,13 +8,11 @@ import { Sparkles, X, Feather } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { Story } from '@/lib/types';
 
-const HomeTabs = dynamic(() => import('./HomeTabs').then(m => ({ default: m.HomeTabs })), {
-    ssr: false
-});
+const HomeTabs = dynamic(() => import('./HomeTabs').then(m => ({ default: m.HomeTabs })));
 
 const StoryList = dynamic(() => import('@/components/stories/StoryList').then(m => ({ default: m.StoryList })), {
-    ssr: false,
     loading: () => (
         <div className="space-y-0">
             <StoryCardSkeleton count={3} />
@@ -22,7 +20,12 @@ const StoryList = dynamic(() => import('@/components/stories/StoryList').then(m 
     )
 });
 
-export function HomeContent() {
+interface HomeContentProps {
+    initialStories?: Story[];
+    initialCursor?: string | null;
+}
+
+export function HomeContent({ initialStories, initialCursor }: HomeContentProps) {
     const { user } = useAuth();
     const router = useRouter();
     const [activeTab, setActiveTab] = useState<'foryou' | 'following'>('foryou');
@@ -125,7 +128,13 @@ export function HomeContent() {
                     </h2>
                 </div>
                 {/* Key change forces re-render when switching tabs */}
-                <StoryList key={activeTab} filter={currentFilter} />
+                <StoryList
+                    key={activeTab}
+                    filter={currentFilter}
+                    limit={6}
+                    initialStories={activeTab === 'foryou' ? initialStories : undefined}
+                    initialCursor={activeTab === 'foryou' ? initialCursor : null}
+                />
             </div>
         </>
     );

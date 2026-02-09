@@ -53,15 +53,24 @@ export async function GET(request: NextRequest) {
             query.author = resolvedAuthorId;
         }
 
+        let fallbackRegexQuery: Record<string, any> | null = null;
+        let usedTextSearch = false;
         if (search) {
             const normalizedSearch = search.trim();
+            const escapedSearch = normalizedSearch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const searchRegex = new RegExp(escapedSearch, 'i');
             if (normalizedSearch.length >= 2) {
                 // Prefer text index for performance
+                usedTextSearch = true;
                 query.$text = { $search: normalizedSearch };
+                fallbackRegexQuery = { ...query };
+                delete (fallbackRegexQuery as any).$text;
+                fallbackRegexQuery.$or = [
+                    { title: { $regex: searchRegex } },
+                    { description: { $regex: searchRegex } }
+                ];
             } else {
                 // Fallback to regex for very short queries
-                const escapedSearch = normalizedSearch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-                const searchRegex = new RegExp(escapedSearch, 'i');
                 query.$or = [
                     { title: { $regex: searchRegex } },
                     { description: { $regex: searchRegex } }
@@ -163,7 +172,7 @@ export async function GET(request: NextRequest) {
         const cursorFilter = buildCursorFilter();
 
         // PERFORMANCE: Run queries in parallel with field selection
-        const [stories, total] = await Promise.all([
+        let [stories, total] = await Promise.all([
             Story.find(query)
                 .select('title slug description genre tags stats createdAt author')
                 .populate('author', 'username displayName avatar')
@@ -174,6 +183,20 @@ export async function GET(request: NextRequest) {
                 .lean(),
             Story.countDocuments(query)
         ]);
+
+        if (usedTextSearch && stories.length === 0 && fallbackRegexQuery) {
+            [stories, total] = await Promise.all([
+                Story.find(fallbackRegexQuery)
+                    .select('title slug description genre tags stats createdAt author')
+                    .populate('author', 'username displayName avatar')
+                    .sort(sortOrder)
+                    .skip(cursorData ? 0 : skip)
+                    .find(cursorFilter ? cursorFilter : {})
+                    .limit(limit)
+                    .lean(),
+                Story.countDocuments(fallbackRegexQuery)
+            ]);
+        }
 
         // PERFORMANCE: Batch check engagement status if user is logged in
         // This is the SINGLE SOURCE OF TRUTH for feed engagement data.

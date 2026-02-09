@@ -152,6 +152,7 @@ export default function NotificationsPage() {
                             size="icon"
                             className="hidden sm:flex rounded-full h-8 w-8 sm:h-9 sm:w-9 xl:hidden"
                             onClick={() => router.back()}
+                            aria-label="Go back"
                         >
                             <ArrowLeft className="h-4 w-4 sm:h-5 sm:w-5" />
                         </Button>
@@ -166,6 +167,7 @@ export default function NotificationsPage() {
                                 size="icon"
                                 className="rounded-full text-muted-foreground hover:text-destructive hover:bg-destructive/10 h-9 w-9 sm:h-10 sm:w-10"
                                 onClick={clearNotifications}
+                                aria-label="Clear all notifications"
                                 title="Clear all"
                             >
                                 <Trash2 className="h-4 w-4 sm:h-5 sm:w-5" />

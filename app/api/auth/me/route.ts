@@ -88,6 +88,7 @@ export async function GET(request: NextRequest) {
                 email: user.email,
                 displayName: user.displayName,
                 role: user.role,
+                age: user.age,
                 avatar: user.avatar,
                 bio: user.bio,
                 location: user.location,
@@ -131,7 +132,7 @@ export async function PUT(request: NextRequest) {
         }
 
         const body = await request.json();
-        const { displayName, bio, location, website, username } = body;
+        const { displayName, bio, location, website, username, age } = body;
 
         // Validation
         if (displayName && displayName.length > 50) {
@@ -154,6 +155,28 @@ export async function PUT(request: NextRequest) {
             );
         }
 
+        let normalizedAge: number | undefined;
+        if (age !== undefined) {
+            if (age === null || age === '') {
+                normalizedAge = undefined;
+            } else {
+                const parsed = typeof age === 'number' ? age : Number(age);
+                if (!Number.isFinite(parsed)) {
+                    return NextResponse.json(
+                        { error: 'Age must be a number' },
+                        { status: 400 }
+                    );
+                }
+                if (parsed < 13 || parsed > 120) {
+                    return NextResponse.json(
+                        { error: 'Age must be between 13 and 120' },
+                        { status: 400 }
+                    );
+                }
+                normalizedAge = parsed;
+            }
+        }
+
         // Re-fetch user to get a Mongoose document (getAuthUser returns a lean object or cached object)
         await connectDB();
         const userDoc = await User.findById(user._id);
@@ -170,6 +193,7 @@ export async function PUT(request: NextRequest) {
         if (bio !== undefined) userDoc.bio = bio;
         if (location !== undefined) userDoc.location = location;
         if (website !== undefined) userDoc.website = website;
+        if (age !== undefined) userDoc.age = normalizedAge;
         if (username && username !== userDoc.username) {
             const existing = await User.findOne({
                 _id: { $ne: userDoc._id },
@@ -194,6 +218,7 @@ export async function PUT(request: NextRequest) {
                 email: userDoc.email,
                 displayName: userDoc.displayName,
                 role: userDoc.role,
+                age: userDoc.age,
                 avatar: userDoc.avatar,
                 bio: userDoc.bio,
                 location: userDoc.location,

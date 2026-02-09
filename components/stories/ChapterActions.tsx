@@ -34,11 +34,13 @@ export function ChapterActions({ variant = 'desktop', stats, actions }: ChapterA
                         label={stats.likes.toString()}
                         active={stats.liked}
                         onClick={actions.handleLike}
+                        ariaLabel={stats.liked ? `Unlike (${stats.likes})` : `Like (${stats.likes})`}
                     />
                     <ActionButton
                         icon={MessageCircle}
                         label={stats.comments.toString()}
                         onClick={() => document.getElementById('comments')?.scrollIntoView({ behavior: 'smooth' })}
+                        ariaLabel={`View comments (${stats.comments})`}
                     />
                 </div>
                 <div className="flex gap-2">
@@ -46,8 +48,9 @@ export function ChapterActions({ variant = 'desktop', stats, actions }: ChapterA
                         icon={Bookmark}
                         active={stats.bookmarked}
                         onClick={actions.handleBookmark}
+                        ariaLabel={stats.bookmarked ? 'Remove bookmark' : 'Bookmark'}
                     />
-                    <ActionButton icon={Share2} onClick={actions.handleShare} />
+                    <ActionButton icon={Share2} onClick={actions.handleShare} ariaLabel="Share" />
                 </div>
             </div>
         );
@@ -64,19 +67,22 @@ export function ChapterActions({ variant = 'desktop', stats, actions }: ChapterA
                         label={stats.likes.toString()}
                         active={stats.liked}
                         onClick={actions.handleLike}
+                        ariaLabel={stats.liked ? `Unlike (${stats.likes})` : `Like (${stats.likes})`}
                     />
                     <ActionButton
                         icon={MessageCircle}
                         label={stats.comments.toString()}
                         onClick={() => document.getElementById('comments')?.scrollIntoView({ behavior: 'smooth' })}
+                        ariaLabel={`View comments (${stats.comments})`}
                     />
                     <ActionButton
                         icon={Bookmark}
                         active={stats.bookmarked}
                         onClick={actions.handleBookmark}
+                        ariaLabel={stats.bookmarked ? 'Remove bookmark' : 'Bookmark'}
                     />
                 </div>
-                <ActionButton icon={Share2} onClick={actions.handleShare} />
+                <ActionButton icon={Share2} onClick={actions.handleShare} ariaLabel="Share" />
             </div>
         </div>
     );

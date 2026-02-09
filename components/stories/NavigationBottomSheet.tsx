@@ -116,6 +116,7 @@ export function NavigationBottomSheet({
                         <button
                             onClick={onClose}
                             className="h-8 w-8 flex items-center justify-center rounded-full hover:bg-white/10 transition-colors"
+                            aria-label="Close navigation"
                         >
                             <X className="h-5 w-5 text-white/60" />
                         </button>

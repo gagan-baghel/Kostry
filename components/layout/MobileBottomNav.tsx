@@ -107,6 +107,7 @@ export function MobileBottomNav() {
                         <Link
                             key={item.label}
                             href={item.href}
+                            aria-label={label}
                             className={cn(
                                 "flex flex-col items-center justify-center flex-1 h-full transition-colors relative group touch-target",
                                 item.isCenter && "flex-initial"

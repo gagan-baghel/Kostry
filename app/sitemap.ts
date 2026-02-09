@@ -1,8 +1,24 @@
 import type { MetadataRoute } from 'next';
+import { headers } from 'next/headers';
 import connectDB from '@/lib/mongodb';
 import Chapter from '@/lib/models/Chapter';
 import Story from '@/lib/models/Story';
-import { withSiteUrl } from '@/lib/site';
+import { getSiteUrl } from '@/lib/site';
+
+const getBaseUrl = async () => {
+    const headerList = await headers();
+    const host = headerList.get('host');
+    const proto = headerList.get('x-forwarded-proto') || 'https';
+    return host ? `${proto}://${host}` : getSiteUrl();
+};
+
+const withBaseUrl = async (path: string) => {
+    const base = (await getBaseUrl()).replace(/\/+$/, '');
+    if (!path.startsWith('/')) {
+        return `${base}/${path}`;
+    }
+    return `${base}${path}`;
+};
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     await connectDB();
@@ -25,7 +41,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     for (const story of stories) {
         const path = `/stories/${story.slug || story._id}`;
         entries.push({
-            url: withSiteUrl(path),
+            url: await withBaseUrl(path),
             lastModified: story.updatedAt || story.createdAt || new Date(),
         });
     }
@@ -39,7 +55,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
         const path = `/stories/${story.slug || story._id}/chapters/${chapterSlug}`;
         entries.push({
-            url: withSiteUrl(path),
+            url: await withBaseUrl(path),
             lastModified: chapter.updatedAt || chapter.createdAt || new Date(),
         });
     }

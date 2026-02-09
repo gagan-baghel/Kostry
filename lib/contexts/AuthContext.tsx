@@ -10,6 +10,7 @@ interface User {
     email: string;
     displayName: string;
     role: string;
+    age?: number;
     avatar?: string;
     bio?: string;
     location?: string;
