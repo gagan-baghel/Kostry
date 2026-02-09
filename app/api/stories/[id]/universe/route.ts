@@ -41,18 +41,22 @@ export async function GET(
 
         const isStoryAuthor = currentUser && story.author.toString() === currentUser._id.toString();
 
-        // Fetch all chapters for the story
-        const allChapters = await Chapter.find({ story: storyId })
-            .select('chapterNumber baseChapterNumber title slug branchType author parentChapter rejectionMetadata createdAt')
+        // Fetch chapters with server-side filtering to avoid loading hidden data
+        const chapterQuery: any = { story: storyId };
+        if (isStoryAuthor) {
+            // Author can see pending, but never rejected
+            chapterQuery.branchType = { $in: ['canonical', 'fanfiction', 'pending'] };
+        } else {
+            chapterQuery.branchType = { $in: ['canonical', 'fanfiction'] };
+        }
+
+        const allChapters = await Chapter.find(chapterQuery)
+            .select('chapterNumber baseChapterNumber title slug branchType author parentChapter createdAt')
             .populate('author', 'username displayName')
-            .populate('rejectionMetadata.rejectedBy', 'username displayName')
             .sort({ baseChapterNumber: 1, chapterNumber: 1, createdAt: 1 })
             .lean();
 
-        // Exclude rejected for everyone; only story author can see pending
-        const visibleChapters = allChapters.filter(ch =>
-            ch.branchType !== 'rejected' && (isStoryAuthor || ch.branchType !== 'pending')
-        );
+        const visibleChapters = allChapters;
 
         // Group chapters by branch type for statistics
         const groupedByType = {
