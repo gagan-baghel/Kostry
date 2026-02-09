@@ -184,51 +184,55 @@ export default function NotificationsPage() {
                     ) : notifications.length > 0 ? (
                         <div className="divide-y divide-border">
                             {notifications.map((notification) => {
+                                const storyRef = notification.metadata?.storySlug || notification.metadata?.storyId;
+                                const chapterRef = notification.metadata?.chapterSlug || notification.metadata?.chapterId;
                                 const href = notification.type === 'new_follower' && notification.from?.username
                                     ? `/profile/${notification.from.username}`
-                                    : notification.metadata?.storyId
-                                        ? `/stories/${notification.metadata.storyId}`
-                                        : undefined;
+                                    : chapterRef && storyRef
+                                        ? `/stories/${storyRef}/chapters/${chapterRef}`
+                                        : storyRef
+                                            ? `/stories/${storyRef}`
+                                            : undefined;
 
                                 const content = (
                                     <div className="flex gap-4">
                                         <div className="mt-1">
-                                            <div className="h-8 w-8 rounded-full bg-primary flex items-center justify-center text-primary-foreground">
-                                                {notification.type === 'new_follower' && <User className="h-4 w-4 fill-current" />}
-                                                {notification.type !== 'new_follower' && <Bell className="h-4 w-4" />}
-                                            </div>
-                                        </div>
-                                        <div className="flex-1 space-y-1">
-                                            <div className="flex items-center gap-2">
+                                            {notification.from ? (
                                                 <Avatar className="h-8 w-8 border border-border">
                                                     <AvatarImage src={notification.from?.avatar} />
                                                     <AvatarFallback className="bg-primary/10 text-primary font-bold">
                                                         {notification.from?.displayName?.charAt(0).toUpperCase() || 'N'}
                                                     </AvatarFallback>
                                                 </Avatar>
-                                                <div className="flex flex-wrap items-baseline gap-x-1">
-                                                    {notification.type === 'new_follower' && notification.from ? (
-                                                        <>
-                                                            <span className="font-bold text-foreground">
-                                                                {notification.from.displayName}
-                                                            </span>
-                                                            <span className="text-muted-foreground">
-                                                                followed you
-                                                            </span>
-                                                        </>
-                                                    ) : (
-                                                        <>
-                                                            <span className="font-bold text-foreground">
-                                                                {notification.title || 'Notification'}
-                                                            </span>
-                                                            {notification.message && (
-                                                                <span className="text-muted-foreground">
-                                                                    {notification.message}
-                                                                </span>
-                                                            )}
-                                                        </>
-                                                    )}
+                                            ) : (
+                                                <div className="h-8 w-8 rounded-full bg-primary flex items-center justify-center text-primary-foreground">
+                                                    <Bell className="h-4 w-4" />
                                                 </div>
+                                            )}
+                                        </div>
+                                        <div className="flex-1 space-y-1">
+                                            <div className="flex flex-wrap items-baseline gap-x-1">
+                                                {notification.type === 'new_follower' && notification.from ? (
+                                                    <>
+                                                        <span className="font-bold text-foreground">
+                                                            {notification.from.displayName}
+                                                        </span>
+                                                        <span className="text-muted-foreground">
+                                                            followed you
+                                                        </span>
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <span className="font-bold text-foreground">
+                                                            {notification.title || 'Notification'}
+                                                        </span>
+                                                        {notification.message && (
+                                                            <span className="text-muted-foreground">
+                                                                {notification.message}
+                                                            </span>
+                                                        )}
+                                                    </>
+                                                )}
                                             </div>
                                             <p className="text-xs text-muted-foreground">
                                                 {formatDistanceToNow(new Date(notification.createdAt), { addSuffix: true })}

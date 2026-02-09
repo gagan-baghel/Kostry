@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { MobileMenuButton } from '@/components/layout/MobileMenu';
 import { Button } from '@/components/ui/button';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { StoryCard } from '@/components/stories/StoryCard';
 import { ContributionCard } from '@/components/profile/ContributionCard';
@@ -402,9 +403,12 @@ export default function ProfilePage() {
                 <div className="px-3 sm:px-4 pt-2.5 sm:pt-4 pb-2 sm:pb-3">
                     <div className="flex items-start justify-between gap-2">
                         <div className="flex items-start gap-3 min-w-0">
-                            <div className="h-11 w-11 sm:h-16 sm:w-16 rounded-full bg-primary/10 border border-border flex items-center justify-center text-base sm:text-2xl font-black text-primary shrink-0">
-                                {(profile.displayName || profile.username || '?').charAt(0).toUpperCase()}
-                            </div>
+                            <Avatar className="h-11 w-11 sm:h-16 sm:w-16 border border-border shrink-0">
+                                <AvatarImage src={profile.avatar} />
+                                <AvatarFallback className="bg-primary/10 text-primary font-black text-base sm:text-2xl">
+                                    {(profile.displayName || profile.username || '?').charAt(0).toUpperCase()}
+                                </AvatarFallback>
+                            </Avatar>
                             <div className="min-w-0">
                                 <h2 className="text-base sm:text-xl font-black text-foreground truncate">{profile.displayName || profile.username}</h2>
                                 <p className="text-xs sm:text-[15px] text-muted-foreground">@{profile.username}</p>

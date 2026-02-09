@@ -29,6 +29,20 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+const fallbackAuthContext: AuthContextType = {
+    user: null,
+    token: null,
+    loading: true,
+    login: async () => {
+        throw new Error('AuthProvider is not initialized');
+    },
+    signup: async () => {
+        throw new Error('AuthProvider is not initialized');
+    },
+    logout: () => {},
+    isAuthenticated: false,
+};
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
     const [user, setUser] = useState<User | null>(null);
     const [loading, setLoading] = useState(true);
@@ -153,7 +167,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 export function useAuth() {
     const context = useContext(AuthContext);
     if (context === undefined) {
-        throw new Error('useAuth must be used within an AuthProvider');
+        if (process.env.NODE_ENV !== 'production') {
+            console.error('useAuth was called without an AuthProvider. Falling back to unauthenticated state.');
+        }
+        return fallbackAuthContext;
     }
     return context;
 }

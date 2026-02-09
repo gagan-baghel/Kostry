@@ -52,6 +52,34 @@ export async function GET(request: NextRequest) {
             .limit(limit)
             .lean();
 
+        const storyIds = notifications
+            .map((n: any) => n.metadata?.storyId)
+            .filter(Boolean)
+            .map((id: any) => id.toString());
+        const chapterIds = notifications
+            .map((n: any) => n.metadata?.chapterId)
+            .filter(Boolean)
+            .map((id: any) => id.toString());
+
+        let storySlugById = new Map<string, string>();
+        let chapterSlugById = new Map<string, string>();
+
+        if (storyIds.length > 0) {
+            const Story = (await import('@/lib/models/Story')).default;
+            const stories = await Story.find({ _id: { $in: storyIds } })
+                .select('_id slug')
+                .lean();
+            storySlugById = new Map(stories.map((s: any) => [s._id.toString(), s.slug]));
+        }
+
+        if (chapterIds.length > 0) {
+            const Chapter = (await import('@/lib/models/Chapter')).default;
+            const chapters = await Chapter.find({ _id: { $in: chapterIds } })
+                .select('_id slug')
+                .lean();
+            chapterSlugById = new Map(chapters.map((c: any) => [c._id.toString(), c.slug]));
+        }
+
         const fromUserIds = notifications
             .map((n: any) => n.metadata?.fromUserId?._id || n.metadata?.promotedBy?._id)
             .filter(Boolean)
@@ -69,6 +97,10 @@ export async function GET(request: NextRequest) {
 
         const mappedNotifications = notifications.map((n: any) => {
             const fromUser = n.metadata?.fromUserId || n.metadata?.promotedBy || null;
+            const storyId = n.metadata?.storyId?.toString();
+            const chapterId = n.metadata?.chapterId?.toString();
+            const storySlug = storyId ? storySlugById.get(storyId) : undefined;
+            const chapterSlug = chapterId ? chapterSlugById.get(chapterId) : undefined;
             return {
                 _id: n._id.toString(),
                 type: n.type,
@@ -82,7 +114,11 @@ export async function GET(request: NextRequest) {
                 createdAt: n.createdAt,
                 title: n.title,
                 message: n.message,
-                metadata: n.metadata,
+                metadata: {
+                    ...n.metadata,
+                    storySlug,
+                    chapterSlug,
+                },
             };
         });
 

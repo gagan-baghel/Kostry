@@ -1,8 +1,9 @@
 import type { Metadata, Viewport } from 'next'
 import { Geist, Geist_Mono } from 'next/font/google'
 import { AppProviders } from '@/components/providers/AppProviders'
+import { ClerkClientElements } from '@/components/providers/ClerkClientElements'
 import { appMetadata, themeMetadata } from '@/lib/theme/branding'
-import { ClerkProvider, SignInButton, SignUpButton, SignedIn, SignedOut, UserButton } from '@clerk/nextjs'
+import { ClerkProvider } from '@clerk/nextjs'
 import './globals.css'
 
 const geistSans = Geist({
@@ -41,15 +42,7 @@ export default function RootLayout({
         <ClerkProvider>
             <html lang="en" className="dark" style={{ colorScheme: 'dark' }} suppressHydrationWarning>
                 <body className={`${geistSans.variable} ${geistMono.variable} font-sans antialiased bg-background text-foreground`} suppressHydrationWarning>
-                    <div className="hidden">
-                        <SignedOut>
-                            <SignInButton />
-                            <SignUpButton />
-                        </SignedOut>
-                        <SignedIn>
-                            <UserButton />
-                        </SignedIn>
-                    </div>
+                    <ClerkClientElements />
                     <AppProviders>
                         {children}
                     </AppProviders>
