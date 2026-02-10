@@ -74,7 +74,7 @@ const nextConfig = {
       '@radix-ui/react-toast',
     ],
     // PERFORMANCE: Additional optimizations for CSS and build performance
-    optimizeCss: true,
+    optimizeCss: false,
     webpackBuildWorker: true,
     // PERFORMANCE: Aggressive optimizations for Speed Index
     optimizeServerReact: true,
