@@ -123,7 +123,7 @@ export async function getNextFanfictionBranch(
 /**
  * Convert number to Excel-style column name (0 -> A, 25 -> Z, 26 -> AA)
  */
-function toBase26(n: number): string {
+export function toBase26(n: number): string {
     let result = '';
     while (n >= 0) {
         result = String.fromCharCode(65 + (n % 26)) + result;

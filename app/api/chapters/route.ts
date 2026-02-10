@@ -16,6 +16,7 @@ import { normalizeUnicode } from '@/lib/utils/unicode';
 import { normalizeTitle } from '@/lib/utils/normalize-title';
 import { isValidObjectId, validateStringField } from '@/lib/api/validation';
 import { checkRateLimit } from '@/lib/rate-limit';
+import { hasArchivedAncestor } from '@/lib/utils/archive';
 
 async function ensureUniqueTitleUnderParent(params: {
     storyId: string;
@@ -216,6 +217,12 @@ export async function POST(request: NextRequest) {
                 { status: 404 }
             );
         }
+        if (await hasArchivedAncestor(parentChapter._id)) {
+            return NextResponse.json(
+                { error: 'Cannot create a chapter under an archived path' },
+                { status: 400 }
+            );
+        }
 
         const baseChapterNumber = (parentChapter.baseChapterNumber || (parseInt(parentChapter.chapterNumber) || 0)) + 1;
 
@@ -288,6 +295,9 @@ export async function POST(request: NextRequest) {
                     const baseChapterNumber = parentChapter
                         ? (parentChapter.baseChapterNumber || (parseInt(parentChapter.chapterNumber) || 0)) + 1
                         : 1;
+                    if (parentChapter?.isArchived || (parentChapter && await hasArchivedAncestor(parentChapter._id, session))) {
+                        throw new Error('Parent chapter is archived');
+                    }
 
                     const { validateBranchConsistency } = await import('@/lib/utils/branching');
                     const isValid = await validateBranchConsistency(storyId, baseChapterNumber, 'canonical');
@@ -490,6 +500,9 @@ export async function POST(request: NextRequest) {
                 if (!parentChapter) {
                     throw new Error('Parent chapter not found');
                 }
+                if (parentChapter.isArchived || await hasArchivedAncestor(parentChapter._id, session)) {
+                    throw new Error('Parent chapter is archived');
+                }
 
                 const baseChapterNumber = (parentChapter.baseChapterNumber || (parseInt(parentChapter.chapterNumber) || 0)) + 1;
 
@@ -592,6 +605,9 @@ export async function POST(request: NextRequest) {
         );
     } catch (error: any) {
         console.error('Create chapter error:', error);
+        if (error instanceof Error && error.message.includes('Parent chapter is archived')) {
+            return NextResponse.json({ error: error.message }, { status: 409 });
+        }
         return handleApiError(error, 'Failed to create chapter');
     }
 }

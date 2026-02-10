@@ -40,13 +40,13 @@ export async function GET(
 
         if (!canViewPrivate) {
             contributionsQuery.branchType = { $in: ['canonical', 'fanfiction'] };
+            contributionsQuery.isArchived = { $ne: true };
         }
 
         const contributions = await Chapter.find(contributionsQuery)
             .populate('story', 'title description genre tags stats slug')
             .populate('author', 'username displayName')
             .populate('parentChapter', 'chapterNumber title slug')
-            .populate('rejectionMetadata.rejectedBy', 'username displayName')
             .sort({ createdAt: -1 })
             .limit(50);
 
@@ -60,7 +60,7 @@ export async function GET(
                 slug: chapter.slug,
                 branchType: chapter.branchType,
                 parentChapter: chapter.parentChapter,
-                rejectionMetadata: chapter.rejectionMetadata,
+                isArchived: chapter.isArchived,
                 createdAt: chapter.createdAt,
                 story: storyData ? {
                     _id: storyData._id,

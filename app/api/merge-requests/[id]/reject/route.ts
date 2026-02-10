@@ -150,17 +150,12 @@ export async function POST(
                     session,
                 });
 
-                // Update chapter to rejected with metadata
+                // Update chapter to fan-fiction
                 pendingChapter.chapterNumber = branchInfo.chapterNumber;
                 pendingChapter.baseChapterNumber = branchInfo.baseChapterNumber;
                 pendingChapter.branchId = branchInfo.branchId;
-                pendingChapter.branchType = 'rejected';
-                pendingChapter.rejectionMetadata = {
-                    rejectedAt: new Date(),
-                    rejectedBy: user._id,
-                    reason: reviewNotes || 'Merge request rejected by story author',
-                };
-                pendingChapter.branchOwner = pendingChapter.author; // Contributor owns their rejected branch
+                pendingChapter.branchType = 'fanfiction';
+                pendingChapter.branchOwner = pendingChapter.author; // Contributor owns their fan-fiction branch
                 pendingChapter.slug = newSlug;
 
                 await pendingChapter.save({ session });
@@ -234,7 +229,7 @@ export async function POST(
                     user: mergeRequest.submitter,
                     type: 'merge_request_rejected',
                     title: '❌ Your Merge Request Was Rejected',
-                    message: `Your chapter "${updatedChapter.title}" was not accepted into "${story?.title || 'a story'}". It remains as its own branch.`,
+                    message: `Your chapter "${updatedChapter.title}" was not accepted into "${story?.title || 'a story'}" and is now published as fan-fiction.`,
                     read: false,
                     metadata: {
                         storyId: mergeRequest.story,

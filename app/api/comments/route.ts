@@ -42,6 +42,12 @@ export async function GET(request: NextRequest) {
         if (parentComment && !isValidObjectId(parentComment)) {
             return NextResponse.json({ error: 'parentComment is invalid' }, { status: 400 });
         }
+        if (targetType === 'chapter') {
+            const chapter = await EngagementService.ensureChapterExists(targetId);
+            if (!chapter) {
+                return NextResponse.json({ error: 'Chapter not found' }, { status: 404 });
+            }
+        }
 
         const query: any = {
             targetType,
@@ -141,6 +147,12 @@ export async function POST(request: NextRequest) {
         }
         if (parentComment && !isValidObjectId(parentComment)) {
             return NextResponse.json({ error: 'parentComment is invalid' }, { status: 400 });
+        }
+        if (targetType === 'chapter') {
+            const chapter = await EngagementService.ensureChapterExists(targetId);
+            if (!chapter) {
+                return NextResponse.json({ error: 'Chapter not found' }, { status: 404 });
+            }
         }
 
         const contentCheck = validateStringField(normalizedContent, { field: 'Content', max: 2000 });

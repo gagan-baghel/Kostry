@@ -27,7 +27,9 @@ export class EngagementService {
     }
 
     static async ensureChapterExists(chapterId: string) {
-        return Chapter.findById(chapterId).select('_id story').lean();
+        const chapter = await Chapter.findById(chapterId).select('_id story isArchived').lean();
+        if (!chapter || (chapter as any).isArchived) return null;
+        return chapter;
     }
 
     static async incrementStoryLikes(storyId: string, delta: number) {

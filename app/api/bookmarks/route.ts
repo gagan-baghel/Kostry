@@ -271,7 +271,7 @@ export async function GET(request: NextRequest) {
                 .lean(),
             Chapter.find({ _id: { $in: chapterIds } })
                 .populate('author', 'username displayName avatar')
-                .populate('story', 'title slug')
+                .populate('story', 'title slug author')
                 .lean(),
         ]);
 
@@ -327,6 +327,9 @@ export async function GET(request: NextRequest) {
                 }
             } else if (type === 'chapter') {
                 const c: any = chapterMap.get(targetIdStr);
+                if (c?.isArchived) {
+                    return null;
+                }
                 // Ensure chapter has a slug AND its story is populated and has a slug
                 if (c && c.slug && c.story && typeof c.story === 'object' && c.story.slug) {
                     target = {

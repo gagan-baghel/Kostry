@@ -12,16 +12,15 @@ export interface IChapter extends Document {
     baseChapterNumber: number; // Sequential number: 1, 2, 3, etc.
     branchId: string;
     parentChapter: mongoose.Types.ObjectId | null;
-    branchType: 'canonical' | 'fanfiction' | 'pending' | 'rejected';
+    branchType: 'canonical' | 'fanfiction' | 'pending';
     branchOwner: mongoose.Types.ObjectId;
+    isArchived: boolean;
+    archivedExplicit: boolean;
+    archivedAt?: Date | null;
+    archivedBy?: mongoose.Types.ObjectId | null;
     isLocked: boolean;
     canonicalBranchCounter: number; // Atomic counter for canonical children
     fanfictionBranchCounter: number; // Atomic counter for fan-fiction children
-    rejectionMetadata?: {
-        rejectedAt: Date;
-        rejectedBy: mongoose.Types.ObjectId;
-        reason?: string;
-    };
     stats: {
 
         likes: number;
@@ -87,13 +86,30 @@ const ChapterSchema = new Schema<IChapter>(
         },
         branchType: {
             type: String,
-            enum: ['canonical', 'fanfiction', 'pending', 'rejected'],
+            enum: ['canonical', 'fanfiction', 'pending'],
             required: true,
         },
         branchOwner: {
             type: Schema.Types.ObjectId,
             ref: 'User',
             required: true,
+        },
+        isArchived: {
+            type: Boolean,
+            default: false,
+        },
+        archivedExplicit: {
+            type: Boolean,
+            default: false,
+        },
+        archivedAt: {
+            type: Date,
+            default: null,
+        },
+        archivedBy: {
+            type: Schema.Types.ObjectId,
+            ref: 'User',
+            default: null,
         },
         isLocked: {
             type: Boolean,
@@ -108,19 +124,6 @@ const ChapterSchema = new Schema<IChapter>(
             type: Number,
             default: 0,
             min: 0,
-        },
-        rejectionMetadata: {
-            rejectedAt: {
-                type: Date,
-            },
-            rejectedBy: {
-                type: Schema.Types.ObjectId,
-                ref: 'User',
-            },
-            reason: {
-                type: String,
-                maxlength: 500,
-            },
         },
         stats: {
             likes: {

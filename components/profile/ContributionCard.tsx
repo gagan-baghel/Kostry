@@ -7,19 +7,12 @@ interface Contribution {
     chapterNumber: string;
     title: string;
     slug?: string;
-    branchType: 'canonical' | 'fanfiction' | 'pending' | 'rejected';
+    branchType: 'canonical' | 'fanfiction' | 'pending';
+    isArchived?: boolean;
     parentChapter?: {
         chapterNumber: string;
         title: string;
         slug?: string;
-    };
-    rejectionMetadata?: {
-        rejectedAt: string;
-        rejectedBy: {
-            username: string;
-            displayName: string;
-        };
-        reason?: string;
     };
     createdAt: string;
     story: {
@@ -52,14 +45,6 @@ const BRANCH_TYPE_CONFIG = {
         color: 'text-purple-500',
         bgColor: 'bg-purple-500/10',
         borderColor: 'border-purple-500/20',
-    },
-
-    rejected: {
-        label: 'Rejected',
-        icon: '✗',
-        color: 'text-red-500',
-        bgColor: 'bg-red-500/10',
-        borderColor: 'border-red-500/20',
     },
     pending: {
         label: 'Pending Review',
@@ -104,6 +89,11 @@ export function ContributionCard({ contribution }: { contribution: Contribution 
                             <span>{config.icon}</span>
                             <span>{config.label}</span>
                         </span>
+                        {contribution.isArchived && (
+                            <span className="px-2 py-1 rounded-full text-xs font-bold border inline-flex items-center gap-1 bg-muted/40 text-muted-foreground border-border">
+                                Archived
+                            </span>
+                        )}
                         <span className="text-xs text-muted-foreground">
                             Chapter {contribution.chapterNumber}
                         </span>
@@ -119,13 +109,6 @@ export function ContributionCard({ contribution }: { contribution: Contribution 
                     <div className="text-xs sm:text-sm text-foreground/80">
                         <span className="font-medium">"{contribution.title}"</span>
                     </div>
-
-                    {/* Rejection Info */}
-                    {contribution.branchType === 'rejected' && contribution.rejectionMetadata && (
-                        <div className="text-xs text-red-400/80 italic bg-red-500/5 border border-red-500/10 rounded-lg p-2">
-                            <span className="font-bold">Rejected:</span> {contribution.rejectionMetadata.reason || 'No reason provided'}
-                        </div>
-                    )}
 
                     {/* Metadata */}
                     <div className="flex items-center gap-3 text-[11px] sm:text-xs text-muted-foreground">

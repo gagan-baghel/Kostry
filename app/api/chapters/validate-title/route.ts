@@ -33,6 +33,15 @@ export async function GET(request: NextRequest) {
         if (parentChapterId && !isValidObjectId(parentChapterId)) {
             return NextResponse.json({ error: 'Parent chapter ID is invalid' }, { status: 400 });
         }
+        if (parentChapterId) {
+            const parent = await Chapter.findById(parentChapterId).select('isArchived').lean();
+            if (parent?.isArchived) {
+                return NextResponse.json(
+                    { error: 'Parent chapter is archived' },
+                    { status: 409 }
+                );
+            }
+        }
 
         const existing = await Chapter.findOne({
             story: storyId,

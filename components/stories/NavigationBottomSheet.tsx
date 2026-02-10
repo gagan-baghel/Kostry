@@ -4,6 +4,14 @@ import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import {
     GitBranch,
     ArrowLeft,
     ChevronDown,
@@ -35,7 +43,8 @@ export function NavigationBottomSheet({
     const fanBranches = branches.filter((b: any) => b.branchType === 'fanfiction');
 
     const totalBranches = canonicalBranches.length + fanBranches.length;
-    const isPendingChapter = chapter?.branchType === 'pending' || chapter?.branchType === 'rejected';
+    const isPendingChapter = chapter?.branchType === 'pending';
+    const isArchivedChapter = chapter?.isArchived;
 
     const [isExpanded, setIsExpanded] = useState(totalBranches <= 2);
     const [promoting, setPromoting] = useState(false);
@@ -44,11 +53,111 @@ export function NavigationBottomSheet({
     const isStoryAuthor = user && chapter?.story?.author?._id
         ? user._id?.toString() === chapter.story.author._id.toString()
         : false;
-    const canPromoteToCanon = isStoryAuthor && chapter.branchType === 'fanfiction' && !promoted;
+    const isChapterAuthor = user && chapter?.author?._id
+        ? user._id?.toString() === chapter.author._id.toString()
+        : false;
+    const canPromoteToCanon = isStoryAuthor && chapter.branchType === 'fanfiction' && !promoted && !isArchivedChapter;
+    const isRootChapter = !chapter.parentChapter;
+    const canManageChapter =
+        !isRootChapter &&
+        ((chapter.branchType === 'canonical' && isStoryAuthor) ||
+            (chapter.branchType === 'fanfiction' && isChapterAuthor));
+
+    const [archiving, setArchiving] = useState(false);
+    const [unarchiving, setUnarchiving] = useState(false);
+    const [deleting, setDeleting] = useState(false);
+    const [deleteOpen, setDeleteOpen] = useState(false);
+    const [actionError, setActionError] = useState<string | null>(null);
+
+    const formatActionError = (message: string) => {
+        if (message.includes('Parent chapter is archived')) {
+            return 'You can’t unarchive this while its parent is archived.';
+        }
+        if (message.includes('Root chapters cannot be')) {
+            return 'The first chapter cannot be archived or deleted.';
+        }
+        if (message.includes('Cannot delete a chapter that has children')) {
+            return 'This chapter has children. Archive it instead of deleting.';
+        }
+        if (message.includes('Archived chapters must be unarchived before promotion')) {
+            return 'Unarchive this chapter before promoting it to canon.';
+        }
+        if (message.includes('Not authorized')) {
+            return 'You don’t have permission to do that.';
+        }
+        return message;
+    };
+
+    const handleArchive = async () => {
+        if (!canManageChapter || archiving) return;
+        setArchiving(true);
+        setActionError(null);
+        try {
+            const response = await fetch(`/api/chapters/${chapter._id}/archive`, {
+                method: 'POST',
+                credentials: 'include',
+            });
+            if (!response.ok) {
+                const data = await response.json().catch(() => ({}));
+                throw new Error(data.error || 'Failed to archive chapter');
+            }
+            window.location.reload();
+        } catch (error) {
+            const message = error instanceof Error ? error.message : 'Failed to archive chapter';
+            setActionError(formatActionError(message));
+        } finally {
+            setArchiving(false);
+        }
+    };
+
+    const handleUnarchive = async () => {
+        if (!canManageChapter || unarchiving) return;
+        setUnarchiving(true);
+        setActionError(null);
+        try {
+            const response = await fetch(`/api/chapters/${chapter._id}/unarchive`, {
+                method: 'POST',
+                credentials: 'include',
+            });
+            if (!response.ok) {
+                const data = await response.json().catch(() => ({}));
+                throw new Error(data.error || 'Failed to unarchive chapter');
+            }
+            window.location.reload();
+        } catch (error) {
+            const message = error instanceof Error ? error.message : 'Failed to unarchive chapter';
+            setActionError(formatActionError(message));
+        } finally {
+            setUnarchiving(false);
+        }
+    };
+
+    const handleDelete = async () => {
+        if (!canManageChapter || deleting) return;
+        setDeleting(true);
+        setActionError(null);
+        try {
+            const response = await fetch(`/api/chapters/${chapter._id}/delete`, {
+                method: 'POST',
+                credentials: 'include',
+            });
+            if (!response.ok) {
+                const data = await response.json().catch(() => ({}));
+                throw new Error(data.error || 'Failed to delete chapter');
+            }
+            window.location.href = `/stories/${storySlug}`;
+        } catch (error) {
+            const message = error instanceof Error ? error.message : 'Failed to delete chapter';
+            setActionError(formatActionError(message));
+        } finally {
+            setDeleting(false);
+        }
+    };
 
     const handlePromoteToCanon = async () => {
         if (!canPromoteToCanon || promoting) return;
         setPromoting(true);
+        setActionError(null);
         try {
             const response = await fetch(`/api/chapters/${chapter._id}/promote`, {
                 method: 'POST',
@@ -60,7 +169,8 @@ export function NavigationBottomSheet({
             }
             setPromoted(true);
         } catch (error) {
-            console.error('Promote to canon failed:', error);
+            const message = error instanceof Error ? error.message : 'Failed to promote chapter';
+            setActionError(formatActionError(message));
         } finally {
             setPromoting(false);
         }
@@ -145,6 +255,73 @@ export function NavigationBottomSheet({
                         </div>
                     )}
 
+                    {canManageChapter && (
+                        <div className="bg-white/[0.03] border border-white/10 rounded-2xl p-4 space-y-2">
+                            <div className="text-[10px] font-bold text-white/40 uppercase tracking-wider">
+                                Chapter Tools
+                            </div>
+                            {isArchivedChapter ? (
+                                <Button
+                                    onClick={handleUnarchive}
+                                    className="w-full bg-white/10 hover:bg-white/20 text-white border border-white/10"
+                                    disabled={unarchiving}
+                                >
+                                    {unarchiving ? 'Unarchiving...' : 'Unarchive'}
+                                </Button>
+                            ) : (
+                                <Button
+                                    onClick={handleArchive}
+                                    className="w-full bg-white/10 hover:bg-white/20 text-white border border-white/10"
+                                    disabled={archiving}
+                                >
+                                    {archiving ? 'Archiving...' : 'Archive'}
+                                </Button>
+                            )}
+                            {!chapter?.hasChildren && (
+                                <>
+                                    <Button
+                                        onClick={() => setDeleteOpen(true)}
+                                        className="w-full bg-red-500/10 hover:bg-red-500/20 text-red-300 border border-red-500/30"
+                                        disabled={deleting}
+                                    >
+                                        Delete
+                                    </Button>
+                                    <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+                                        <DialogContent>
+                                            <DialogHeader>
+                                                <DialogTitle>Delete Chapter</DialogTitle>
+                                                <DialogDescription>
+                                                    This will permanently delete the chapter. This action cannot be undone.
+                                                </DialogDescription>
+                                            </DialogHeader>
+                                            <DialogFooter>
+                                                <Button
+                                                    variant="outline"
+                                                    onClick={() => setDeleteOpen(false)}
+                                                    disabled={deleting}
+                                                >
+                                                    Cancel
+                                                </Button>
+                                                <Button
+                                                    className="bg-red-500/10 hover:bg-red-500/20 text-red-300 border border-red-500/30"
+                                                    onClick={handleDelete}
+                                                    disabled={deleting}
+                                                >
+                                                    {deleting ? 'Deleting...' : 'Delete'}
+                                                </Button>
+                                            </DialogFooter>
+                                        </DialogContent>
+                                    </Dialog>
+                                </>
+                            )}
+                            {actionError && (
+                                <div className="text-[11px] text-red-300 bg-red-500/10 border border-red-500/20 rounded-md p-2">
+                                    {actionError}
+                                </div>
+                            )}
+                        </div>
+                    )}
+
                     {/* Chapter Indicator */}
                     <div className="flex items-center gap-2 flex-wrap">
                         <Badge
@@ -154,6 +331,14 @@ export function NavigationBottomSheet({
                             Ch {chapter.chapterNumber} • {chapter.author.username}
                         </Badge>
 
+                        {chapter.isArchived && (
+                            <Badge
+                                variant="outline"
+                                className="border-border text-muted-foreground bg-muted/30 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide"
+                            >
+                                Archived
+                            </Badge>
+                        )}
                         {!chapter.parentChapter && (
                             <Badge
                                 variant="outline"
@@ -249,6 +434,11 @@ export function NavigationBottomSheet({
                                                     <span className="ml-auto text-[9px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-400">
                                                         Official
                                                     </span>
+                                                    {branch.isArchived && (
+                                                        <span className="text-[9px] px-2 py-0.5 rounded-full bg-white/10 text-white/50 border border-white/10">
+                                                            Archived
+                                                        </span>
+                                                    )}
                                                 </div>
                                                 <div className="flex items-center gap-1.5 text-[10px] text-white/40">
                                                     <span>Ch {branch.chapterNumber}</span>
@@ -295,6 +485,11 @@ export function NavigationBottomSheet({
                                                     <span className="ml-auto text-[9px] px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-400">
                                                         Fan
                                                     </span>
+                                                    {branch.isArchived && (
+                                                        <span className="text-[9px] px-2 py-0.5 rounded-full bg-white/10 text-white/50 border border-white/10">
+                                                            Archived
+                                                        </span>
+                                                    )}
                                                 </div>
                                                 <div className="flex items-center gap-1.5 text-[10px] text-white/40">
                                                     <span>Ch {branch.chapterNumber}</span>
@@ -331,7 +526,7 @@ export function NavigationBottomSheet({
                     )}
 
                     {/* Write Next Chapter CTA */}
-                    {!isPendingChapter && (
+                    {!isPendingChapter && !isArchivedChapter && (
                         <div className="pt-2 pb-2">
                             {user ? (
                                 <Button
@@ -352,6 +547,11 @@ export function NavigationBottomSheet({
                                     Login to Contribute
                                 </Button>
                             )}
+                        </div>
+                    )}
+                    {!isPendingChapter && isArchivedChapter && (
+                        <div className="pt-2 pb-2 text-[11px] text-white/40">
+                            This chapter is archived. New contributions are disabled.
                         </div>
                     )}
                 </div>

@@ -58,6 +58,14 @@ export async function POST(
                 await session.abortTransaction();
                 return;
             }
+            if (chapter.isArchived) {
+                response = NextResponse.json(
+                    { error: 'Archived chapters must be unarchived before promotion' },
+                    { status: 400 }
+                );
+                await session.abortTransaction();
+                return;
+            }
 
             if (!chapter.parentChapter) {
                 response = NextResponse.json(
@@ -87,6 +95,24 @@ export async function POST(
                 return;
             }
 
+            const parent = await Chapter.findById(chapter.parentChapter).session(session);
+            if (!parent) {
+                response = NextResponse.json(
+                    { error: 'Parent chapter not found' },
+                    { status: 404 }
+                );
+                await session.abortTransaction();
+                return;
+            }
+            if (parent.isArchived) {
+                response = NextResponse.json(
+                    { error: 'Parent chapter is archived' },
+                    { status: 409 }
+                );
+                await session.abortTransaction();
+                return;
+            }
+
             // Promote lineage (includes target chapter + its parents)
             await promoteLineageToCanonical(
                 chapter._id,
@@ -97,7 +123,7 @@ export async function POST(
 
             // Assign canonical numbering based on parent
             const branchInfo = await getNextCanonicalBranch(
-                chapter.parentChapter as mongoose.Types.ObjectId,
+                parent._id,
                 chapter.story as mongoose.Types.ObjectId,
                 session
             );

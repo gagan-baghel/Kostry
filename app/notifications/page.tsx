@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { NotificationSkeleton } from '@/components/skeletons/NotificationSkeleton';
 import { useAuth } from '@/lib/contexts/AuthContext';
-import { Bell, Trash2, User, ArrowLeft } from 'lucide-react';
+import { Bell, Trash2, ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { formatDistanceToNow } from 'date-fns';

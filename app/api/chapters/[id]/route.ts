@@ -7,6 +7,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import Chapter from '@/lib/models/Chapter';
 import { getAuthUser } from '@/lib/middleware/auth';
+import { canViewArchivedChapter, hasArchivedAncestor } from '@/lib/utils/archive';
 
 export async function GET(
     request: NextRequest,
@@ -23,7 +24,7 @@ export async function GET(
             : { slug: params.id };
 
         const chapter = await Chapter.findOne(query)
-            .select('story author branchOwner parentChapter title slug content chapterNumber baseChapterNumber branchType stats createdAt')
+            .select('story author branchOwner parentChapter title slug content chapterNumber baseChapterNumber branchType stats createdAt isArchived')
             .populate('author', 'username displayName avatar')
             .populate('branchOwner', 'username displayName')
             .populate('parentChapter', 'title slug _id chapterNumber')
@@ -39,6 +40,34 @@ export async function GET(
                 { error: 'Chapter not found' },
                 { status: 404 }
             );
+        }
+
+        if (!chapter.isArchived) {
+            const hasArchivedParent = await hasArchivedAncestor(chapter._id as any);
+            if (hasArchivedParent) {
+                return NextResponse.json(
+                    { error: 'Chapter not found' },
+                    { status: 404 }
+                );
+            }
+        }
+
+        if (chapter.isArchived) {
+            const viewerId = user?._id?.toString() || null;
+            const chapterAuthorId = chapter.author?._id?.toString() || '';
+            const storyAuthorId = chapter.story?.author?._id?.toString() || null;
+            const canView = canViewArchivedChapter({
+                chapterAuthorId,
+                storyAuthorId,
+                branchType: chapter.branchType,
+                viewerId,
+            });
+            if (!canView) {
+                return NextResponse.json(
+                    { error: 'Chapter not found' },
+                    { status: 404 }
+                );
+            }
         }
 
         if (chapter.branchType === 'pending') {
@@ -59,19 +88,36 @@ export async function GET(
             }
         }
 
-        // Get children chapters (exclude pending and rejected)
+        const hasChildren = await Chapter.countDocuments({
+            parentChapter: chapter._id,
+        });
+        (chapter as any).hasChildren = hasChildren > 0;
+
+        // Get children chapters (exclude pending)
         const children = await Chapter.find({
             parentChapter: chapter._id,
             branchType: { $in: ['canonical', 'fanfiction'] }
         })
-            .select('title slug chapterNumber branchType author createdAt')
+            .select('title slug chapterNumber branchType author createdAt isArchived')
             .populate('author', 'username displayName avatar')
             .sort({ branchType: 1, branchId: 1 })
             .lean();
 
+        const viewerId = user?._id?.toString() || null;
+        const storyAuthorId = chapter.story?.author?._id?.toString() || null;
+        const filteredChildren = children.filter((child: any) => {
+            if (!child.isArchived) return true;
+            return canViewArchivedChapter({
+                chapterAuthorId: child.author?._id?.toString() || '',
+                storyAuthorId,
+                branchType: child.branchType,
+                viewerId,
+            });
+        });
+
         return NextResponse.json({
             chapter,
-            children,
+            children: filteredChildren,
         }, {
             headers: {
                 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',

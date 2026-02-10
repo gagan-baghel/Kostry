@@ -89,8 +89,14 @@ export async function POST(request: NextRequest) {
                 });
             }
 
-            const chapter = await Chapter.findById(targetId).select('stats.reads');
+            const chapter = await Chapter.findById(targetId).select('stats.reads isArchived');
             if (!chapter) {
+                return NextResponse.json(
+                    { error: 'Chapter not found' },
+                    { status: 404 }
+                );
+            }
+            if (chapter.isArchived) {
                 return NextResponse.json(
                     { error: 'Chapter not found' },
                     { status: 404 }
@@ -127,8 +133,7 @@ export async function POST(request: NextRequest) {
             });
         } else {
             // targetType === 'chapter'
-            await EngagementService.incrementChapterReads(targetId, 1);
-            const chapter = await Chapter.findById(targetId).select('stats.reads story');
+            const chapter = await Chapter.findById(targetId).select('stats.reads story isArchived');
 
             if (!chapter) {
                 return NextResponse.json(
@@ -136,6 +141,14 @@ export async function POST(request: NextRequest) {
                     { status: 404 }
                 );
             }
+            if (chapter.isArchived) {
+                return NextResponse.json(
+                    { error: 'Chapter not found' },
+                    { status: 404 }
+                );
+            }
+
+            await EngagementService.incrementChapterReads(targetId, 1);
 
             // Also increment the parent story's read count
             await EngagementService.incrementStoryReads(chapter.story.toString(), 1);

@@ -19,6 +19,7 @@ interface Chapter {
     slug?: string;
     content: string;
     branchType: 'canonical' | 'fanfiction';
+    isArchived?: boolean;
 }
 
 export default function ContributePage() {
@@ -132,6 +133,10 @@ export default function ContributePage() {
             setError('Parent chapter details missing');
             return;
         }
+        if (parentChapter?.isArchived) {
+            setError('This chapter is archived. New contributions are disabled.');
+            return;
+        }
 
         try {
             const params = new URLSearchParams({
@@ -218,6 +223,16 @@ export default function ContributePage() {
     const rightSidebar = (
         <div className="sticky top-20 p-4 space-y-6">
             {/* Submission Type Card - Conditional Display */}
+            {parentChapter?.isArchived && (
+                <div className="p-5 rounded-2xl border border-destructive/20 bg-destructive/5">
+                    <h3 className="font-bold text-[15px] text-foreground mb-3">
+                        Archived Chapter
+                    </h3>
+                    <p className="text-sm text-muted-foreground leading-relaxed">
+                        This chapter is archived. New contributions are disabled.
+                    </p>
+                </div>
+            )}
             {submissionMode === 'canonical' ? (
                 // Story Author: Show read-only "Merge Canonical" message
                 <div className="p-5 rounded-2xl border border-primary/20 bg-primary/5">
@@ -524,7 +539,7 @@ export default function ContributePage() {
                         <div className="flex flex-col items-end gap-3 pt-4">
                             <Button
                                 type="submit"
-                                disabled={submitting || formData.content.length < 100}
+                                disabled={submitting || formData.content.length < 100 || !!parentChapter?.isArchived}
                                 className="h-12 px-10 bg-primary text-primary-foreground hover:bg-primary/90 font-black rounded-full gap-2 shadow-lg shadow-primary/10"
                             >
                                 {submitting

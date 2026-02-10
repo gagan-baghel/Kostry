@@ -27,7 +27,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         Story.find({ status: 'published' })
             .select('slug updatedAt createdAt')
             .lean(),
-        Chapter.find({ branchType: { $ne: 'rejected' } })
+        Chapter.find({ branchType: { $in: ['canonical', 'fanfiction'] }, isArchived: { $ne: true } })
             .select('slug story updatedAt createdAt')
             .populate({
                 path: 'story',

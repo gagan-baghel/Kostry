@@ -8,7 +8,7 @@ import User from '@/lib/models/User';
  * GET /api/users/[username]/published-works
  *
  * Returns only published works (fanfiction and accepted canonical chapters)
- * for a given user. Excludes pending, rejected chapters and chapters from user's own stories.
+ * for a given user. Excludes pending, archived chapters and chapters from user's own stories.
  *
  * This endpoint is used when viewing another user's profile to show only their
  * publicly accepted contributions.
@@ -44,6 +44,7 @@ export async function GET(
             Chapter.find({
                 author: user._id,
                 branchType: { $in: ['canonical', 'fanfiction'] }, // Only canonical and fanfiction
+                isArchived: { $ne: true },
             })
                 .select('_id chapterNumber title slug branchType createdAt story author parentChapter')
                 .populate('story', 'title description genre tags stats slug')
