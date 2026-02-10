@@ -3,7 +3,10 @@ import { NextResponse } from "next/server";
 
 const HSTS_VALUE = "max-age=63072000; includeSubDomains; preload";
 
-export default clerkMiddleware((req) => {
+export default clerkMiddleware((auth, req) => {
+  if (!req) {
+    return NextResponse.next();
+  }
   const host = req.headers.get("host") || "";
   const proto = req.headers.get("x-forwarded-proto") || "https";
 
