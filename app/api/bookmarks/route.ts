@@ -48,6 +48,12 @@ export async function POST(request: NextRequest) {
 
         const targetType = chapterId ? 'Chapter' : 'Story';
         const targetId = chapterId || storyId;
+        if (!targetId) {
+            return NextResponse.json(
+                { error: 'Chapter ID or Story ID is required' },
+                { status: 400 }
+            );
+        }
 
         if (targetType === 'Chapter') {
             const chapter = await EngagementService.ensureChapterExists(targetId);
@@ -140,6 +146,12 @@ export async function DELETE(request: NextRequest) {
 
         const targetType = chapterId ? 'Chapter' : 'Story';
         const targetId = chapterId || storyId;
+        if (!targetId) {
+            return NextResponse.json(
+                { error: 'Chapter ID or Story ID is required' },
+                { status: 400 }
+            );
+        }
 
         if (targetType === 'Chapter') {
             const chapter = await EngagementService.ensureChapterExists(targetId);
