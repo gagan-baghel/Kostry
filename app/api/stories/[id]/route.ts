@@ -60,12 +60,19 @@ export async function GET(
         }
 
         // Get first chapter
-        const firstChapter = await Chapter.findOne({
+        let firstChapter = await Chapter.findOne({
             story: story._id,
             branchId: '1',
         })
-            .select('title slug chapterNumber branchType createdAt')
+            .select('title slug chapterNumber branchType createdAt author isArchived')
             .lean();
+        if (firstChapter?.isArchived) {
+            const isStoryAuthor = user && story.author && story.author._id?.toString() === user._id.toString();
+            const isChapterAuthor = user && firstChapter.author?.toString() === user._id.toString();
+            if (!isStoryAuthor && !isChapterAuthor) {
+                firstChapter = null;
+            }
+        }
 
         const headers = user
             ? {

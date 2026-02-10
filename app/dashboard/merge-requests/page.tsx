@@ -198,7 +198,7 @@ export default function MergeRequestDashboard() {
                             ))}
                         </TabsList>
 
-                        <div className="p-4">
+                        <div className="p-0">
                             <TabsContent value={activeTab} className="m-0 border-none space-y-4">
                                 {loading ? (
                                     <div className="text-center py-20">
@@ -214,10 +214,13 @@ export default function MergeRequestDashboard() {
                                         .filter(r => r.status === activeTab)
                                         .map((request) => {
                                             const isExpanded = expandedIds.has(request._id);
+                                            const hasParent = !!request.parentChapter?._id;
+                                            const hasProposed = !!request.proposedChapter?._id;
+                                            const isStale = !hasParent || !hasProposed;
                                             return (
                                             <div
                                                 key={request._id}
-                                                className="group relative rounded-2xl border border-border bg-card/30 hover:bg-card/50 transition-all duration-300 p-6 space-y-6"
+                                                className="group relative rounded-none border border-border bg-card/30 hover:bg-card/50 transition-all duration-300 p-6 space-y-6 w-full"
                                             >
                                                 <div className="space-y-4">
                                                     <div className="flex items-start justify-between">
@@ -250,61 +253,76 @@ export default function MergeRequestDashboard() {
                                                         </div>
                                                     </div>
 
-                                                    <div className="grid md:grid-cols-2 gap-4">
-                                                        <div className="p-4 rounded-xl border border-border bg-background/50 space-y-2">
-                                                            <h4 className="text-[11px] font-black text-muted-foreground uppercase flex items-center gap-2">
-                                                                <GitPullRequest className="h-3 w-3" />
-                                                                Branch Point
-                                                            </h4>
-                                                            <div>
-                                                                <div className="text-xs text-primary font-bold">Chapter {request.parentChapter?.chapterNumber || '?'}</div>
-                                                                <div className="text-[15px] text-foreground font-bold">{request.parentChapter?.title || 'Unknown Chapter'}</div>
+                                                    {!isStale && (
+                                                        <div className="grid md:grid-cols-2 gap-4">
+                                                            <div className="p-4 rounded-xl border border-border bg-background/50 space-y-2">
+                                                                <h4 className="text-[11px] font-black text-muted-foreground uppercase flex items-center gap-2">
+                                                                    <GitPullRequest className="h-3 w-3" />
+                                                                    Branch Point
+                                                                </h4>
+                                                                <div>
+                                                                    <div className="text-xs text-primary font-bold">Chapter {request.parentChapter?.chapterNumber || '?'}</div>
+                                                                    <div className="text-[15px] text-foreground font-bold">
+                                                                        {request.parentChapter?.title || 'Unknown Chapter'}
+                                                                    </div>
+                                                                </div>
+                                                                {request.parentChapter?._id && (
+                                                                    <Link
+                                                                        href={`/stories/${request.story._id}/chapters/${request.parentChapter.slug || request.parentChapter._id}`}
+                                                                        className="inline-flex text-xs font-bold text-primary hover:text-primary/80"
+                                                                    >
+                                                                        Open chapter
+                                                                    </Link>
+                                                                )}
                                                             </div>
-                                                            {request.parentChapter?._id && (
-                                                                <Link
-                                                                    href={`/stories/${request.story._id}/chapters/${request.parentChapter.slug || request.parentChapter._id}`}
-                                                                    className="inline-flex text-xs font-bold text-primary hover:text-primary/80"
-                                                                >
-                                                                    Open chapter
-                                                                </Link>
-                                                            )}
-                                                        </div>
 
-                                                        <div className="p-4 rounded-xl border border-border bg-background/50 space-y-2">
-                                                            <h4 className="text-[11px] font-black text-muted-foreground uppercase flex items-center gap-2">
-                                                                <BookOpen className="h-3 w-3" />
-                                                                Proposed Change
-                                                            </h4>
-                                                            <div>
-                                                                <div className="text-xs text-primary font-bold">Chapter {request.proposedChapter?.chapterNumber || '?'}</div>
-                                                                <div className="text-[15px] text-foreground font-bold">{request.proposedChapter?.title || 'Untitled'}</div>
+                                                            <div className="p-4 rounded-xl border border-border bg-background/50 space-y-2">
+                                                                <h4 className="text-[11px] font-black text-muted-foreground uppercase flex items-center gap-2">
+                                                                    <BookOpen className="h-3 w-3" />
+                                                                    Proposed Change
+                                                                </h4>
+                                                                <div>
+                                                                    <div className="text-xs text-primary font-bold">Chapter {request.proposedChapter?.chapterNumber || '?'}</div>
+                                                                    <div className="text-[15px] text-foreground font-bold">
+                                                                        {request.proposedChapter?.title || 'Untitled'}
+                                                                    </div>
+                                                                </div>
+                                                                {request.proposedChapter?._id && (
+                                                                    <Link
+                                                                        href={`/stories/${request.story._id}/chapters/${request.proposedChapter.slug || request.proposedChapter._id}`}
+                                                                        className="inline-flex text-xs font-bold text-primary hover:text-primary/80"
+                                                                    >
+                                                                        Open proposed
+                                                                    </Link>
+                                                                )}
                                                             </div>
-                                                            {request.proposedChapter?._id && (
-                                                                <Link
-                                                                    href={`/stories/${request.story._id}/chapters/${request.proposedChapter.slug || request.proposedChapter._id}`}
-                                                                    className="inline-flex text-xs font-bold text-primary hover:text-primary/80"
-                                                                >
-                                                                    Open proposed
-                                                                </Link>
-                                                            )}
                                                         </div>
-                                                    </div>
-
-                                                    <div className={cn(
-                                                        "p-4 rounded-xl border border-border bg-card/20 italic text-[14px] text-muted-foreground/80 leading-relaxed",
-                                                        isExpanded ? "" : "line-clamp-3"
-                                                    )}>
-                                                        "{request.proposedChapter?.content || 'No content provided'}"
-                                                    </div>
-                                                    {request.proposedChapter?.content && request.proposedChapter.content.length > 220 && (
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => toggleExpanded(request._id)}
-                                                            className="text-xs font-bold text-primary hover:text-primary/80"
-                                                        >
-                                                            {isExpanded ? 'Show less' : 'Read full'}
-                                                        </button>
                                                     )}
+                                                    {isStale && (
+                                                        <div className="p-4 rounded-xl border border-border bg-card/20 text-[13px] text-muted-foreground">
+                                                            This request was closed because its chapter or parent is no longer available.
+                                                        </div>
+                                                    )}
+
+                                                    {hasProposed ? (
+                                                        <>
+                                                            <div className={cn(
+                                                                "p-4 rounded-xl border border-border bg-card/20 italic text-[14px] text-muted-foreground/80 leading-relaxed",
+                                                                isExpanded ? "" : "line-clamp-3"
+                                                            )}>
+                                                                "{request.proposedChapter?.content || 'No content provided'}"
+                                                            </div>
+                                                            {request.proposedChapter?.content && request.proposedChapter.content.length > 220 && (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => toggleExpanded(request._id)}
+                                                                    className="text-xs font-bold text-primary hover:text-primary/80"
+                                                                >
+                                                                    {isExpanded ? 'Show less' : 'Read full'}
+                                                                </button>
+                                                            )}
+                                                        </>
+                                                    ) : null}
 
                                                     {request.reviewerNotes && (
                                                         <div className="p-4 rounded-xl border border-dashed border-border bg-card/5">
@@ -312,6 +330,7 @@ export default function MergeRequestDashboard() {
                                                             <p className="text-[14px] text-muted-foreground">{request.reviewerNotes}</p>
                                                         </div>
                                                     )}
+                                                    {!request.reviewerNotes && isStale ? null : null}
 
                                                     {request.status === 'pending' && (
                                                         <div className="flex gap-3 pt-2">

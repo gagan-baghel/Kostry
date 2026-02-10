@@ -19,6 +19,7 @@ interface Chapter {
     title: string;
     slug: string;
     branchType: 'canonical' | 'fanfiction';
+    isArchived?: boolean;
     author: {
         displayName: string;
     };
@@ -331,6 +332,11 @@ export default async function StoryPage({
                                                                             )}>
                                                                                 Ch. {chapter.chapterNumber}
                                                                             </span>
+                                                                            {chapter.isArchived && (
+                                                                                <span className="px-1.5 sm:px-2 py-0.5 rounded text-[9px] sm:text-[10px] font-black uppercase tracking-widest border flex-shrink-0 bg-muted/40 text-muted-foreground border-border">
+                                                                                    Archived
+                                                                                </span>
+                                                                            )}
                                                                             <span className="text-[9px] sm:text-[11px] text-muted-foreground font-bold hidden sm:inline">
                                                                                 {new Date(chapter.createdAt).toLocaleDateString()}
                                                                             </span>
@@ -369,6 +375,11 @@ export default async function StoryPage({
                                                                         )}>
                                                                             Ch. {chapter.chapterNumber}
                                                                         </span>
+                                                                        {chapter.isArchived && (
+                                                                            <span className="px-1.5 sm:px-2 py-0.5 rounded text-[9px] sm:text-[10px] font-black uppercase tracking-widest border flex-shrink-0 bg-muted/40 text-muted-foreground border-border">
+                                                                                Archived
+                                                                            </span>
+                                                                        )}
                                                                         <span className="text-[9px] sm:text-[11px] text-muted-foreground font-bold hidden sm:inline">
                                                                             {new Date(chapter.createdAt).toLocaleDateString()}
                                                                         </span>

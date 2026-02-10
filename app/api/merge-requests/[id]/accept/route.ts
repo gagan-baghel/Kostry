@@ -118,6 +118,9 @@ export async function POST(
                 if (!parent) {
                     throw new Error('Parent chapter not found');
                 }
+                if (parent.isArchived) {
+                    throw new Error('Parent chapter is archived');
+                }
 
                 const baseChapterNumber = (parent.baseChapterNumber || (parseInt(parent.chapterNumber) || 0)) + 1;
                 const isValid = await validateBranchConsistency(chapter.story, baseChapterNumber, 'canonical');
@@ -269,6 +272,9 @@ export async function POST(
             }
             if (error.message.includes('Parent chapter not found')) {
                 return NextResponse.json({ error: error.message }, { status: 404 });
+            }
+            if (error.message.includes('Parent chapter is archived')) {
+                return NextResponse.json({ error: error.message }, { status: 409 });
             }
             if (error.message.includes('Branch consistency validation failed')) {
                 return NextResponse.json({ error: error.message }, { status: 409 });

@@ -18,6 +18,7 @@ export async function GET(request: NextRequest) {
 
         const query: any = {
             branchType: { $in: ['canonical', 'fanfiction'] },
+            isArchived: { $ne: true },
         };
 
         if (followingOnly) {

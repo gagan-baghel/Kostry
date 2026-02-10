@@ -2,7 +2,7 @@
 
 import React, { useMemo } from 'react';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/lib/contexts/AuthContext';
 import {
@@ -30,7 +30,6 @@ import { cn } from '@/lib/utils';
 // PERFORMANCE: Wrap in React.memo to prevent re-renders when auth/pathname haven't changed
 export const SidebarLeft = React.memo(function SidebarLeft() {
     const pathname = usePathname();
-    const router = useRouter();
     const { user, logout, loading } = useAuth();
 
     // PERFORMANCE: Memoize navItems to prevent recreation on every render

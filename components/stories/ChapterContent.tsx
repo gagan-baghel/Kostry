@@ -64,6 +64,11 @@ export function ChapterContent({
                                     Fan Fiction
                                 </Badge>
                             )}
+                            {chapter.isArchived && (
+                                <Badge variant="outline" className="border-border text-muted-foreground bg-muted/30 px-1.5 py-0.5 text-[9px] flex-shrink-0">
+                                    Archived
+                                </Badge>
+                            )}
                             <span className="text-white/40 text-[11px] flex-shrink-0">•</span>
                             <span className="text-white/40 text-[11px] flex-shrink-0">
                                 {chapter.createdAtLabel || chapter.createdAt}
@@ -90,6 +95,11 @@ export function ChapterContent({
                         {chapter.branchType === 'fanfiction' && (
                             <Badge variant="outline" className="border-[rgb(var(--accent-fan-rgb)/0.35)] text-[rgb(var(--accent-fan-rgb))] bg-[rgb(var(--accent-fan-rgb)/0.08)] px-2.5 py-1 text-xs">
                                 Fan Fiction
+                            </Badge>
+                        )}
+                        {chapter.isArchived && (
+                            <Badge variant="outline" className="border-border text-muted-foreground bg-muted/30 px-2.5 py-1 text-xs">
+                                Archived
                             </Badge>
                         )}
                         <span className="text-white/20">•</span>
@@ -153,16 +163,28 @@ export function ChapterContent({
                 </div>
 
                 {/* Mobile Actions (Inline) */}
-                {stats && actions && (
+                {stats && actions && !chapter.isArchived && (
                     <div className="sm:hidden">
                         <ChapterActions variant="mobile" stats={stats} actions={actions} />
+                    </div>
+                )}
+                {chapter.isArchived && (
+                    <div className="sm:hidden text-xs text-muted-foreground">
+                        This chapter is archived. Engagement is disabled.
                     </div>
                 )}
 
                 {/* Comments Section */}
                 <div id="comments" className="mt-6 sm:mt-12">
                     <h3 className="text-lg sm:text-xl font-serif text-white/90 mb-4 sm:mb-6">Discussion</h3>
-                    <CommentThread targetType="chapter" targetId={chapter._id} />
+                    {!chapter.isArchived && (
+                        <CommentThread targetType="chapter" targetId={chapter._id} />
+                    )}
+                    {chapter.isArchived && (
+                        <div className="text-xs text-muted-foreground">
+                            Comments are disabled for archived chapters.
+                        </div>
+                    )}
                 </div>
             </div>
 

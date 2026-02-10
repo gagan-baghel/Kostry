@@ -4,6 +4,14 @@ import { useState } from 'react';
 import NextLink from 'next/link';
 import { Button } from '@/components/ui/button';
 import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import {
     GitBranch,
     ArrowLeft,
     ChevronDown,
@@ -50,13 +58,114 @@ export function ChapterSidebar({
     const isStoryAuthor = user && chapter?.story?.author?._id
         ? user._id?.toString() === chapter.story.author._id.toString()
         : false;
+    const isChapterAuthor = user && chapter?.author?._id
+        ? user._id?.toString() === chapter.author._id.toString()
+        : false;
 
-    const canPromoteToCanon = isStoryAuthor && chapter.branchType === 'fanfiction' && !promoted;
-    const isPendingChapter = chapter.branchType === 'pending' || chapter.branchType === 'rejected';
+    const canPromoteToCanon = isStoryAuthor && chapter.branchType === 'fanfiction' && !promoted && !isArchivedChapter;
+    const isPendingChapter = chapter.branchType === 'pending';
+    const isArchivedChapter = chapter.isArchived;
+    const isRootChapter = !chapter.parentChapter;
+    const canManageChapter =
+        !isRootChapter &&
+        ((chapter.branchType === 'canonical' && isStoryAuthor) ||
+            (chapter.branchType === 'fanfiction' && isChapterAuthor));
+
+    const [archiving, setArchiving] = useState(false);
+    const [unarchiving, setUnarchiving] = useState(false);
+    const [deleting, setDeleting] = useState(false);
+    const [deleteOpen, setDeleteOpen] = useState(false);
+    const [actionError, setActionError] = useState<string | null>(null);
+
+    const formatActionError = (message: string) => {
+        if (message.includes('Parent chapter is archived')) {
+            return 'You can’t unarchive this while its parent is archived.';
+        }
+        if (message.includes('Root chapters cannot be')) {
+            return 'The first chapter cannot be archived or deleted.';
+        }
+        if (message.includes('Cannot delete a chapter that has children')) {
+            return 'This chapter has children. Archive it instead of deleting.';
+        }
+        if (message.includes('Archived chapters must be unarchived before promotion')) {
+            return 'Unarchive this chapter before promoting it to canon.';
+        }
+        if (message.includes('Not authorized')) {
+            return 'You don’t have permission to do that.';
+        }
+        return message;
+    };
+
+    const handleArchive = async () => {
+        if (!canManageChapter || archiving) return;
+        setArchiving(true);
+        setActionError(null);
+        try {
+            const response = await fetch(`/api/chapters/${chapter._id}/archive`, {
+                method: 'POST',
+                credentials: 'include',
+            });
+            if (!response.ok) {
+                const data = await response.json().catch(() => ({}));
+                throw new Error(data.error || 'Failed to archive chapter');
+            }
+            window.location.reload();
+        } catch (error) {
+            const message = error instanceof Error ? error.message : 'Failed to archive chapter';
+            setActionError(formatActionError(message));
+        } finally {
+            setArchiving(false);
+        }
+    };
+
+    const handleUnarchive = async () => {
+        if (!canManageChapter || unarchiving) return;
+        setUnarchiving(true);
+        setActionError(null);
+        try {
+            const response = await fetch(`/api/chapters/${chapter._id}/unarchive`, {
+                method: 'POST',
+                credentials: 'include',
+            });
+            if (!response.ok) {
+                const data = await response.json().catch(() => ({}));
+                throw new Error(data.error || 'Failed to unarchive chapter');
+            }
+            window.location.reload();
+        } catch (error) {
+            const message = error instanceof Error ? error.message : 'Failed to unarchive chapter';
+            setActionError(formatActionError(message));
+        } finally {
+            setUnarchiving(false);
+        }
+    };
+
+    const handleDelete = async () => {
+        if (!canManageChapter || deleting) return;
+        setDeleting(true);
+        setActionError(null);
+        try {
+            const response = await fetch(`/api/chapters/${chapter._id}/delete`, {
+                method: 'POST',
+                credentials: 'include',
+            });
+            if (!response.ok) {
+                const data = await response.json().catch(() => ({}));
+                throw new Error(data.error || 'Failed to delete chapter');
+            }
+            window.location.href = `/stories/${storyId}`;
+        } catch (error) {
+            const message = error instanceof Error ? error.message : 'Failed to delete chapter';
+            setActionError(formatActionError(message));
+        } finally {
+            setDeleting(false);
+        }
+    };
 
     const handlePromoteToCanon = async () => {
         if (!canPromoteToCanon || promoting) return;
         setPromoting(true);
+        setActionError(null);
         try {
             const response = await fetch(`/api/chapters/${chapter._id}/promote`, {
                 method: 'POST',
@@ -68,7 +177,8 @@ export function ChapterSidebar({
             }
             setPromoted(true);
         } catch (error) {
-            console.error('Promote to canon failed:', error);
+            const message = error instanceof Error ? error.message : 'Failed to promote chapter';
+            setActionError(formatActionError(message));
         } finally {
             setPromoting(false);
         }
@@ -85,16 +195,23 @@ export function ChapterSidebar({
         <div className="sticky top-4 space-y-6 pb-20">
 
             {/* Desktop Actions Panel */}
-            <ChapterActions
-                variant="desktop"
-                stats={{
-                    likes: stats.likes,
-                    comments: chapter.stats?.comments || 0,
-                    liked: stats.liked,
-                    bookmarked: stats.bookmarked
-                }}
-                actions={actions}
-            />
+            {!isArchivedChapter && (
+                <ChapterActions
+                    variant="desktop"
+                    stats={{
+                        likes: stats.likes,
+                        comments: chapter.stats?.comments || 0,
+                        liked: stats.liked,
+                        bookmarked: stats.bookmarked
+                    }}
+                    actions={actions}
+                />
+            )}
+            {isArchivedChapter && (
+                <div className="rounded-2xl border border-border bg-muted/30 p-4 text-xs text-muted-foreground">
+                    This chapter is archived. Engagement is disabled.
+                </div>
+            )}
 
             {(canPromoteToCanon || promoted) && (
                 <div className="bg-card/20 backdrop-blur-sm border border-border/60 rounded-2xl p-4">
@@ -111,6 +228,73 @@ export function ChapterSidebar({
                     {promoted && (
                         <div className="mt-2 text-[11px] text-primary/80">
                             Chapter promoted to canon.
+                        </div>
+                    )}
+                </div>
+            )}
+
+            {canManageChapter && (
+                <div className="bg-card/20 backdrop-blur-sm border border-border/60 rounded-2xl p-4 space-y-2">
+                    <div className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
+                        Chapter Tools
+                    </div>
+                    {isArchivedChapter ? (
+                        <Button
+                            onClick={handleUnarchive}
+                            className="w-full bg-muted/40 hover:bg-muted/60 text-foreground border border-border"
+                            disabled={unarchiving}
+                        >
+                            {unarchiving ? 'Unarchiving...' : 'Unarchive'}
+                        </Button>
+                    ) : (
+                        <Button
+                            onClick={handleArchive}
+                            className="w-full bg-muted/40 hover:bg-muted/60 text-foreground border border-border"
+                            disabled={archiving}
+                        >
+                            {archiving ? 'Archiving...' : 'Archive'}
+                        </Button>
+                    )}
+                    {!chapter?.hasChildren && (
+                        <>
+                            <Button
+                                onClick={() => setDeleteOpen(true)}
+                                className="w-full bg-destructive/10 hover:bg-destructive/20 text-destructive border border-destructive/30"
+                                disabled={deleting}
+                            >
+                                Delete
+                            </Button>
+                            <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+                                <DialogContent>
+                                    <DialogHeader>
+                                        <DialogTitle>Delete Chapter</DialogTitle>
+                                        <DialogDescription>
+                                            This will permanently delete the chapter. This action cannot be undone.
+                                        </DialogDescription>
+                                    </DialogHeader>
+                                    <DialogFooter>
+                                        <Button
+                                            variant="outline"
+                                            onClick={() => setDeleteOpen(false)}
+                                            disabled={deleting}
+                                        >
+                                            Cancel
+                                        </Button>
+                                        <Button
+                                            className="bg-destructive/10 hover:bg-destructive/20 text-destructive border border-destructive/30"
+                                            onClick={handleDelete}
+                                            disabled={deleting}
+                                        >
+                                            {deleting ? 'Deleting...' : 'Delete'}
+                                        </Button>
+                                    </DialogFooter>
+                                </DialogContent>
+                            </Dialog>
+                        </>
+                    )}
+                    {actionError && (
+                        <div className="text-[11px] text-destructive bg-destructive/10 border border-destructive/20 rounded-md p-2">
+                            {actionError}
                         </div>
                     )}
                 </div>
@@ -177,14 +361,14 @@ export function ChapterSidebar({
                         </div>
                     )}
 
-                    {!isPendingChapter && (
-                        <div className="flex items-center justify-between mb-4">
-                            <div className="flex items-center gap-2">
-                                <GitBranch className="h-4 w-4 text-primary" />
-                                <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
-                                    Next Options • {canonicalBranches.length} Official • {fanBranches.length} Fan
-                                </h3>
-                            </div>
+            {!isPendingChapter && (
+                <div className="flex items-center justify-between mb-4">
+                    <div className="flex items-center gap-2">
+                        <GitBranch className="h-4 w-4 text-primary" />
+                        <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
+                            Next Options • {canonicalBranches.length} Official • {fanBranches.length} Fan
+                        </h3>
+                    </div>
 
                             {totalBranches > 2 && (
                                 <button
@@ -238,6 +422,11 @@ export function ChapterSidebar({
                                             <span className="ml-auto text-[9px] px-2 py-0.5 rounded-full bg-primary/20 text-primary">
                                                 Official
                                             </span>
+                                            {branch.isArchived && (
+                                                <span className="text-[9px] px-2 py-0.5 rounded-full bg-muted/40 text-muted-foreground border border-border">
+                                                    Archived
+                                                </span>
+                                            )}
                                         </div>
                                         <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
                                             <span>Ch {branch.chapterNumber}</span>
@@ -283,6 +472,11 @@ export function ChapterSidebar({
                                             <span className="ml-auto text-[9px] px-2 py-0.5 rounded-full bg-[rgb(var(--accent-fan-rgb)/0.15)] text-[rgb(var(--accent-fan-rgb))]">
                                                 Fan
                                             </span>
+                                            {branch.isArchived && (
+                                                <span className="text-[9px] px-2 py-0.5 rounded-full bg-muted/40 text-muted-foreground border border-border">
+                                                    Archived
+                                                </span>
+                                            )}
                                         </div>
                                         <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
                                             <span>Ch {branch.chapterNumber}</span>
@@ -306,28 +500,33 @@ export function ChapterSidebar({
                 )}
 
                 {/* CTA */}
-                {!isPendingChapter && (
-                    <div className="shrink-0 mt-6 pt-6 border-t border-border/60">
-                        {user ? (
-                            <Button
-                                className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-bold h-10 text-xs tracking-wide uppercase"
-                                onClick={() =>
-                                    (window.location.href = `/stories/${storyId}/contribute?from=${chapter._id}`)
-                                }
-                            >
-                                Write Next Chapter
-                            </Button>
-                        ) : (
-                            <Button
-                                asChild
-                                variant="outline"
-                                className="w-full border-border/60 text-muted-foreground hover:text-foreground hover:bg-card text-xs"
-                            >
-                                <NextLink href="/login">Login to Contribute</NextLink>
-                            </Button>
-                        )}
-                    </div>
-                )}
+            {!isPendingChapter && !isArchivedChapter && (
+                <div className="shrink-0 mt-6 pt-6 border-t border-border/60">
+                    {user ? (
+                        <Button
+                            className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-bold h-10 text-xs tracking-wide uppercase"
+                            onClick={() =>
+                                (window.location.href = `/stories/${storyId}/contribute?from=${chapter._id}`)
+                            }
+                        >
+                            Write Next Chapter
+                        </Button>
+                    ) : (
+                        <Button
+                            asChild
+                            variant="outline"
+                            className="w-full border-border/60 text-muted-foreground hover:text-foreground hover:bg-card text-xs"
+                        >
+                            <NextLink href="/login">Login to Contribute</NextLink>
+                        </Button>
+                    )}
+                </div>
+            )}
+            {!isPendingChapter && isArchivedChapter && (
+                <div className="shrink-0 mt-6 pt-6 border-t border-border/60 text-[11px] text-muted-foreground">
+                    This chapter is archived. New contributions are disabled.
+                </div>
+            )}
 
             </div>
 

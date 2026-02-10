@@ -72,7 +72,7 @@ export async function GET(
                 }
             ]),
             Chapter.aggregate([
-                { $match: { author: user._id } },
+                { $match: { author: user._id, isArchived: { $ne: true } } },
                 {
                     $group: {
                         _id: null,

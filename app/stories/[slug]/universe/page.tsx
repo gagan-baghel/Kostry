@@ -15,20 +15,13 @@ interface Chapter {
     baseChapterNumber?: number;
     title: string;
     slug?: string;
-    branchType: 'canonical' | 'fanfiction' | 'pending' | 'rejected';
+    branchType: 'canonical' | 'fanfiction' | 'pending';
     author: {
         username: string;
         displayName: string;
     };
     parentChapter?: string;
-    rejectionMetadata?: {
-        rejectedAt: string;
-        rejectedBy: {
-            username: string;
-            displayName: string;
-        };
-        reason?: string;
-    };
+    isArchived?: boolean;
     createdAt: string;
 }
 
@@ -36,7 +29,6 @@ interface UniverseStats {
     total: number;
     canonical: number;
     fanfiction: number;
-    rejected: number;
     pending: number;
 }
 
@@ -54,14 +46,6 @@ const BRANCH_TYPE_CONFIG = {
         bgColor: 'bg-purple-500/10',
         borderColor: 'border-purple-500/20',
         icon: '★',
-    },
-
-    rejected: {
-        label: 'Rejected',
-        color: 'text-red-400',
-        bgColor: 'bg-red-500/10',
-        borderColor: 'border-red-500/20',
-        icon: '✗',
     },
     pending: {
         label: 'Pending',
@@ -221,19 +205,6 @@ export default function StoryUniversePage() {
                                     ★ Fan Fiction ({stats.fanfiction})
                                 </button>
                             )}
-                            {stats.rejected > 0 && (
-                                <button
-                                    onClick={() => setActiveFilter('rejected')}
-                                    className={cn(
-                                        "px-2 sm:px-3 py-1 sm:py-1.5 rounded-full font-bold transition-colors whitespace-nowrap text-[10px] sm:text-sm",
-                                        activeFilter === 'rejected'
-                                            ? "bg-red-500 text-white"
-                                            : "bg-card border border-border text-muted-foreground hover:text-foreground"
-                                    )}
-                                >
-                                    ✗ Rejected ({stats.rejected})
-                                </button>
-                            )}
                             {stats.pending > 0 && (
                                 <button
                                     onClick={() => setActiveFilter('pending')}
@@ -323,6 +294,11 @@ export default function StoryUniversePage() {
                                                         <span className={cn("text-[9px] font-bold", config.color)}>
                                                             {config.label}
                                                         </span>
+                                                        {chapter.isArchived && (
+                                                            <span className="text-[9px] font-bold text-muted-foreground bg-muted/40 border border-border rounded px-2 py-0.5">
+                                                                Archived
+                                                            </span>
+                                                        )}
                                                         <span className="text-[9px] text-muted-foreground">
                                                             {new Date(chapter.createdAt).toLocaleDateString()}
                                                         </span>
@@ -335,11 +311,6 @@ export default function StoryUniversePage() {
                                                             <div className="text-[10px] text-muted-foreground mt-1 truncate">
                                                                 by {chapter.author?.displayName || 'Unknown'}
                                                             </div>
-                                                            {chapter.rejectionMetadata && (
-                                                                <div className="mt-2 text-[10px] text-red-400/80 italic line-clamp-2">
-                                                                    Rejected: {chapter.rejectionMetadata.reason || 'No reason provided'}
-                                                                </div>
-                                                            )}
                                                         </div>
                                                         <Link
                                                             href={`/stories/${storySlug}/chapters/${chapter.slug || chapter._id}`}

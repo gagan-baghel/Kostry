@@ -6,7 +6,7 @@
 import { Author } from './user';
 
 /** Branch types for chapters */
-export type BranchType = 'canonical' | 'fanfiction' | 'pending' | 'rejected';
+export type BranchType = 'canonical' | 'fanfiction' | 'pending';
 
 /** Chapter statistics */
 export interface ChapterStats {
@@ -33,6 +33,7 @@ export interface Chapter {
     content: string;
     author: Author;
     branchType: BranchType;
+    isArchived?: boolean;
     stats: ChapterStats;
     createdAt: string;
     parentChapter?: ParentChapterRef;
@@ -45,6 +46,7 @@ export interface ChapterSummary {
     title: string;
     slug: string;
     branchType: BranchType;
+    isArchived?: boolean;
     stats: ChapterStats;
     createdAt: string;
     parentChapter?: ParentChapterRef;

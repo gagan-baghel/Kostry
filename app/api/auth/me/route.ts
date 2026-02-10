@@ -28,7 +28,7 @@ async function ensureUniqueUsername(base: string): Promise<string> {
     return candidate;
 }
 
-export async function GET(request: NextRequest) {
+export async function GET(_request: NextRequest) {
     try {
         const { isAuthenticated, userId } = await auth();
         if (!isAuthenticated || !userId) {

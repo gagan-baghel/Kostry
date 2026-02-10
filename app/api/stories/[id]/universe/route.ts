@@ -42,35 +42,57 @@ export async function GET(
         const isStoryAuthor = currentUser && story.author.toString() === currentUser._id.toString();
 
         // Fetch chapters with server-side filtering to avoid loading hidden data
-        const chapterQuery: any = { story: storyId };
+        const chapterQuery: any = { story: storyId, isArchived: { $ne: true } };
         if (isStoryAuthor) {
-            // Author can see pending, but never rejected
+            // Author can see pending
             chapterQuery.branchType = { $in: ['canonical', 'fanfiction', 'pending'] };
         } else {
             chapterQuery.branchType = { $in: ['canonical', 'fanfiction'] };
         }
 
-        const allChapters = await Chapter.find(chapterQuery)
+        const visibleChapters = await Chapter.find(chapterQuery)
             .select('chapterNumber baseChapterNumber title slug branchType author parentChapter createdAt')
             .populate('author', 'username displayName')
             .sort({ baseChapterNumber: 1, chapterNumber: 1, createdAt: 1 })
             .lean();
 
-        const visibleChapters = allChapters;
+        if (currentUser) {
+            const archivedQuery: any = {
+                story: storyId,
+                isArchived: true,
+                $or: [
+                    { branchType: 'canonical', author: currentUser._id },
+                    { branchType: 'fanfiction', author: currentUser._id },
+                ],
+            };
+            if (isStoryAuthor) {
+                archivedQuery.$or.push({ branchType: 'canonical' });
+            }
+            const archivedChapters = await Chapter.find(archivedQuery)
+                .select('chapterNumber baseChapterNumber title slug branchType author parentChapter createdAt isArchived')
+                .populate('author', 'username displayName')
+                .sort({ baseChapterNumber: 1, chapterNumber: 1, createdAt: 1 })
+                .lean();
+            const seen = new Set(visibleChapters.map(ch => ch._id.toString()));
+            for (const ch of archivedChapters) {
+                if (!seen.has(ch._id.toString())) {
+                    visibleChapters.push(ch);
+                }
+            }
+        }
 
+        const statsSource = visibleChapters.filter(ch => !ch.isArchived);
         // Group chapters by branch type for statistics
         const groupedByType = {
-            canonical: visibleChapters.filter(ch => ch.branchType === 'canonical'),
-            fanfiction: visibleChapters.filter(ch => ch.branchType === 'fanfiction'),
-            rejected: visibleChapters.filter(ch => ch.branchType === 'rejected'),
-            pending: visibleChapters.filter(ch => ch.branchType === 'pending'),
+            canonical: statsSource.filter(ch => ch.branchType === 'canonical'),
+            fanfiction: statsSource.filter(ch => ch.branchType === 'fanfiction'),
+            pending: statsSource.filter(ch => ch.branchType === 'pending'),
         };
 
         const stats = {
-            total: visibleChapters.length,
+            total: statsSource.length,
             canonical: groupedByType.canonical.length,
             fanfiction: groupedByType.fanfiction.length,
-            rejected: groupedByType.rejected.length,
             pending: groupedByType.pending.length,
         };
 

@@ -59,19 +59,12 @@ interface Contribution {
     chapterNumber: string;
     title: string;
     slug?: string;
-    branchType: 'canonical' | 'fanfiction' | 'pending' | 'rejected';
+    branchType: 'canonical' | 'fanfiction' | 'pending';
+    isArchived?: boolean;
     parentChapter?: {
         chapterNumber: string;
         title: string;
         slug?: string;
-    };
-    rejectionMetadata?: {
-        rejectedAt: string;
-        rejectedBy: {
-            username: string;
-            displayName: string;
-        };
-        reason?: string;
     };
     createdAt: string;
     story: {

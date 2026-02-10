@@ -21,7 +21,7 @@ export function ChapterContentClient({
     const [fontSize] = useState('text-lg');
     const [readCount, setReadCount] = useState(chapter?.stats?.reads ?? 0);
 
-    useReadTracking('chapter', chapter?._id || null, !!chapter, (reads) => {
+    useReadTracking('chapter', chapter?._id || null, !!chapter && !chapter?.isArchived, (reads) => {
         if (typeof reads === 'number') {
             setReadCount(reads);
         }

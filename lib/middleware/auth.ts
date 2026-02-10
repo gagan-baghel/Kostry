@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import User from '@/lib/models/User';
 import connectDB from '@/lib/mongodb';
@@ -15,7 +15,7 @@ export interface AuthenticatedRequest extends NextRequest {
  * PERFORMANCE: Uses LRU cache to avoid repeated DB queries for the same user
  * Cache TTL: 60 seconds - balances freshness with performance
  */
-export async function getAuthUser(request: NextRequest) {
+export async function getAuthUser(_request: NextRequest) {
     const { isAuthenticated, userId } = await auth();
     if (!isAuthenticated || !userId) {
         return null;

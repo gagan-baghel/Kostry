@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import Chapter from '@/lib/models/Chapter';
+import { getAuthUser } from '@/lib/middleware/auth';
 
 export async function GET(
     request: NextRequest,
@@ -27,24 +28,27 @@ export async function GET(
             }
         }
 
+        const user = await getAuthUser(request);
         // Get view parameter from query string (default: canonical)
         const { searchParams } = new URL(request.url);
         const view = searchParams.get('view') || 'canonical';
 
         // Build query based on view type
-        const query: any = { story: storyId };
+        const query: any = { story: storyId, isArchived: { $ne: true } };
         if (view === 'canonical') {
             query.branchType = 'canonical';
         } else {
-            // For 'universe' or other views, exclude pending and rejected
+            // For 'universe' or other views, exclude pending
             query.branchType = { $in: ['canonical', 'fanfiction'] };
         }
 
         const chapters = await Chapter.find(query)
-            .select('chapterNumber baseChapterNumber title slug branchType author createdAt')
+            .select('chapterNumber baseChapterNumber title slug branchType author createdAt isArchived')
             .populate('author', 'username displayName')
             .sort({ baseChapterNumber: 1, chapterNumber: 1, createdAt: 1 })
             .lean();
+
+        void user;
 
         return NextResponse.json({
             chapters,

@@ -1,0 +1,95 @@
+import mongoose from 'mongoose';
+import Chapter from '@/lib/models/Chapter';
+
+export async function hasArchivedAncestor(
+    chapterId: mongoose.Types.ObjectId,
+    session?: mongoose.ClientSession
+): Promise<boolean> {
+    let currentId: mongoose.Types.ObjectId | null = chapterId;
+    while (currentId) {
+        const chapter = await Chapter.findById(currentId)
+            .select('isArchived parentChapter')
+            .session(session || null)
+            .lean();
+        if (!chapter) return false;
+        if (chapter.isArchived) return true;
+        currentId = chapter.parentChapter ? new mongoose.Types.ObjectId(chapter.parentChapter) : null;
+    }
+    return false;
+}
+
+export async function collectSubtreeIds(
+    rootId: mongoose.Types.ObjectId,
+    session?: mongoose.ClientSession
+): Promise<mongoose.Types.ObjectId[]> {
+    const ids: mongoose.Types.ObjectId[] = [];
+    const queue: mongoose.Types.ObjectId[] = [rootId];
+
+    while (queue.length > 0) {
+        const batch = queue.splice(0, 100);
+        ids.push(...batch);
+        const children = await Chapter.find({ parentChapter: { $in: batch } })
+            .select('_id')
+            .session(session || null)
+            .lean();
+        for (const child of children) {
+            queue.push(new mongoose.Types.ObjectId(child._id));
+        }
+    }
+
+    return ids;
+}
+
+export async function archiveSubtree(
+    rootId: mongoose.Types.ObjectId,
+    userId: mongoose.Types.ObjectId,
+    session?: mongoose.ClientSession
+): Promise<mongoose.Types.ObjectId[]> {
+    const ids = await collectSubtreeIds(rootId, session);
+    await Chapter.updateMany(
+        { _id: { $in: ids } },
+        { $set: { isArchived: true, archivedAt: new Date(), archivedBy: userId } },
+        { session }
+    );
+    await Chapter.updateOne(
+        { _id: rootId },
+        { $set: { archivedExplicit: true } },
+        { session }
+    );
+    return ids;
+}
+
+export async function unarchiveSubtree(
+    rootId: mongoose.Types.ObjectId,
+    session?: mongoose.ClientSession
+): Promise<mongoose.Types.ObjectId[]> {
+    const ids = await collectSubtreeIds(rootId, session);
+    await Chapter.updateOne(
+        { _id: rootId },
+        { $set: { archivedExplicit: false } },
+        { session }
+    );
+    await Chapter.updateMany(
+        { _id: { $in: ids }, archivedExplicit: { $ne: true } },
+        { $set: { isArchived: false, archivedAt: null, archivedBy: null } },
+        { session }
+    );
+    return ids;
+}
+
+export function canViewArchivedChapter(params: {
+    chapterAuthorId: string;
+    storyAuthorId?: string | null;
+    branchType: 'canonical' | 'fanfiction' | 'pending';
+    viewerId?: string | null;
+}): boolean {
+    const { chapterAuthorId, storyAuthorId, branchType, viewerId } = params;
+    if (!viewerId) return false;
+    if (branchType === 'canonical') {
+        return viewerId === chapterAuthorId || (!!storyAuthorId && viewerId === storyAuthorId);
+    }
+    if (branchType === 'fanfiction') {
+        return viewerId === chapterAuthorId;
+    }
+    return false;
+}
