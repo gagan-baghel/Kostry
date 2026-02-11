@@ -40,6 +40,8 @@ export async function POST(
 
         const session = await mongoose.startSession();
         let response: NextResponse | null = null;
+        let unarchivedAuthorIds: string[] = [];
+        let unarchiveStoryId: mongoose.Types.ObjectId | null = null;
 
         await session.withTransaction(async () => {
             const chapter = await Chapter.findOne(query).session(session);
@@ -114,6 +116,7 @@ export async function POST(
             }
 
             const subtreeIds = await collectSubtreeIds(chapter._id, session);
+            unarchiveStoryId = chapter.story as mongoose.Types.ObjectId;
             const countToAdd = await Chapter.countDocuments({
                 _id: { $in: subtreeIds },
                 branchType: { $in: ['canonical', 'fanfiction'] },
@@ -123,6 +126,25 @@ export async function POST(
                     { _id: chapter._id },
                 ],
             }).session(session);
+
+            const unarchivedAuthorDocs = await Chapter.find({
+                _id: { $in: subtreeIds },
+                isArchived: true,
+                $or: [
+                    { archivedExplicit: { $ne: true } },
+                    { _id: chapter._id },
+                ],
+            })
+                .select('author')
+                .session(session)
+                .lean();
+
+            unarchivedAuthorIds = Array.from(new Set(
+                unarchivedAuthorDocs
+                    .map((doc: any) => doc.author?.toString())
+                    .filter(Boolean)
+                    .filter((id: string) => id !== user._id.toString())
+            ));
 
             if (countToAdd > 0) {
                 const StoryModel = (await import('@/lib/models/Story')).default;
@@ -137,6 +159,28 @@ export async function POST(
         });
 
         if (response) return response;
+
+        if (unarchivedAuthorIds.length > 0 && unarchiveStoryId) {
+            try {
+                const Notification = (await import('@/lib/models/Notification')).default;
+                const Story = (await import('@/lib/models/Story')).default;
+                const story = await Story.findById(unarchiveStoryId).select('title').lean();
+                await Notification.insertMany(
+                    unarchivedAuthorIds.map(authorId => ({
+                        user: new mongoose.Types.ObjectId(authorId),
+                        type: 'chapter_unarchived',
+                        title: 'Chapter Unarchived',
+                        message: `A chapter branch you contributed to in "${story?.title || 'a story'}" was unarchived and is visible again.`,
+                        read: false,
+                        metadata: {
+                            storyId: unarchiveStoryId,
+                        },
+                    }))
+                );
+            } catch (error) {
+                console.error('Failed to notify unarchived authors (non-blocking):', error);
+            }
+        }
 
         return NextResponse.json({ success: true, unarchived: true });
     } catch (error: any) {

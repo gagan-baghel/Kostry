@@ -13,12 +13,11 @@ type StatField =
     | 'stats.comments';
 
 async function safeDecrement(model: typeof Story | typeof Chapter, id: string, field: StatField, amount: number) {
-    const doc = await model.findById(id).select(field).lean();
-    if (!doc) return;
-    const current = field.split('.').reduce((acc: any, key) => (acc ? acc[key] : undefined), doc);
-    if (typeof current === 'number' && current > 0) {
-        await model.findByIdAndUpdate(id, { $inc: { [field]: amount } });
-    }
+    if (amount >= 0) return;
+    await model.findOneAndUpdate(
+        { _id: id, [field]: { $gt: 0 } },
+        { $inc: { [field]: amount } }
+    );
 }
 
 export class EngagementService {

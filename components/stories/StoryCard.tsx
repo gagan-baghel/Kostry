@@ -4,7 +4,7 @@ import { GitBranch, Heart, Eye, Bookmark, Share2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useMemo, useEffect, useState } from 'react';
 import { useEngagement } from '@/hooks/useEngagement';
 import type { StoryCardProps } from '@/lib/types';
 
@@ -34,12 +34,13 @@ const StoryCardComponent = ({ story, variant = 'feed', subtitle }: StoryCardProp
     });
 
     // PERFORMANCE: Memoize timeAgo computation to avoid recalculating on every render
-    const dateLabel = useMemo(() => {
-        return new Date(story.createdAt).toLocaleDateString('en-US', {
+    const [dateLabel, setDateLabel] = useState('');
+    useEffect(() => {
+        setDateLabel(new Date(story.createdAt).toLocaleDateString('en-US', {
             month: 'short',
             day: 'numeric',
             year: 'numeric'
-        });
+        }));
     }, [story.createdAt]);
 
     // PERFORMANCE: Memoize handleCardClick to prevent recreation on every render
@@ -109,7 +110,7 @@ const StoryCardComponent = ({ story, variant = 'feed', subtitle }: StoryCardProp
                             </Link>
                         </div>
                         <div className="text-[11px] sm:text-[12px] text-muted-foreground shrink-0">
-                            {dateLabel}
+                            {dateLabel || ' '}
                         </div>
                     </div>
 
