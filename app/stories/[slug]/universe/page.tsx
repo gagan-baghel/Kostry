@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useParams, useSearchParams, useRouter } from 'next/navigation';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { Button } from '@/components/ui/button';
@@ -68,6 +68,7 @@ export default function StoryUniversePage() {
     const [loading, setLoading] = useState(true);
     const [activeFilter, setActiveFilter] = useState<string>('all');
     const [currentNodeId, setCurrentNodeId] = useState<string | null>(null);
+    const hasAppliedFocus = useRef(false);
 
     useEffect(() => {
         fetchUniverseData();
@@ -120,6 +121,15 @@ export default function StoryUniversePage() {
         }
         return groups;
     }, [filteredChapters]);
+
+    useEffect(() => {
+        if (!focusChapterId || hasAppliedFocus.current || chapters.length === 0) return;
+        const target = chapters.find((chapter) => chapter._id === focusChapterId);
+        if (!target) return;
+        hasAppliedFocus.current = true;
+        setActiveFilter('all');
+        setCurrentNodeId(target.parentChapter || target._id);
+    }, [chapters, focusChapterId]);
 
     useEffect(() => {
         if (currentNodeId !== null) return;

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useCallback, useMemo } from 'react';
+import React, { useState, useCallback, useMemo, useEffect } from 'react';
 import { ChevronUp, ChevronDown, MoreHorizontal, MessageSquare } from 'lucide-react';
 import Link from 'next/link';
 import { useAuth } from '@/lib/contexts/AuthContext';
@@ -26,8 +26,12 @@ export const ThreadedComment = React.memo(function ThreadedComment({
     const { user } = useAuth();
     const [showReplyForm, setShowReplyForm] = useState(false);
     const [collapsed, setCollapsed] = useState(false);
-    const [voted, setVoted] = useState<'up' | 'down' | null>(null);
+    const [voted, setVoted] = useState<'up' | 'down' | null>(
+        comment.userVote === 1 ? 'up' : comment.userVote === -1 ? 'down' : null
+    );
     const [score, setScore] = useState(comment.likes || 0);
+    const [voteError, setVoteError] = useState('');
+    const [voteLoading, setVoteLoading] = useState(false);
 
     // PERFORMANCE: Memoize timeAgo computation
     const timeAgo = useMemo(() => {
@@ -39,28 +43,56 @@ export const ThreadedComment = React.memo(function ThreadedComment({
         return `${Math.floor(seconds / 604800)}w`;
     }, [comment.createdAt]);
 
-    // PERFORMANCE: Memoize vote handlers
-    const handleUpvote = useCallback(() => {
-        if (voted === 'up') {
-            setVoted(null);
-            setScore(score - 1);
-        } else {
-            setVoted('up');
-            setScore(voted === 'down' ? score + 2 : score + 1);
+    useEffect(() => {
+        setVoted(comment.userVote === 1 ? 'up' : comment.userVote === -1 ? 'down' : null);
+        setScore(comment.likes || 0);
+    }, [comment._id, comment.likes, comment.userVote]);
+
+    const submitVote = useCallback(async (value: 1 | -1) => {
+        if (!user || voteLoading) return;
+        setVoteError('');
+        setVoteLoading(true);
+
+        try {
+            const response = await fetch('/api/comments/vote', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
+                body: JSON.stringify({
+                    commentId: comment._id,
+                    value,
+                }),
+            });
+
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                throw new Error(data.error || 'Unable to update vote right now.');
+            }
+
+            setScore(typeof data.likes === 'number' ? data.likes : score);
+            setVoted(data.userVote === 1 ? 'up' : data.userVote === -1 ? 'down' : null);
+        } catch (error: any) {
+            setVoteError(error.message || 'Unable to update vote right now.');
+        } finally {
+            setVoteLoading(false);
         }
-        // TODO: API call for vote
-    }, [voted, score]);
+    }, [comment._id, score, user, voteLoading]);
+
+    const handleUpvote = useCallback(() => {
+        if (!user) {
+            setVoteError('Log in to vote.');
+            return;
+        }
+        submitVote(1);
+    }, [submitVote, user]);
 
     const handleDownvote = useCallback(() => {
-        if (voted === 'down') {
-            setVoted(null);
-            setScore(score + 1);
-        } else {
-            setVoted('down');
-            setScore(voted === 'up' ? score - 2 : score - 1);
+        if (!user) {
+            setVoteError('Log in to vote.');
+            return;
         }
-        // TODO: API call for vote
-    }, [voted, score]);
+        submitVote(-1);
+    }, [submitVote, user]);
 
     const handleReplySubmitted = useCallback(() => {
         setShowReplyForm(false);
@@ -111,23 +143,25 @@ export const ThreadedComment = React.memo(function ThreadedComment({
                         onClick={handleUpvote}
                         className={cn(
                             "p-0.5 sm:p-1 hover:bg-primary/10 rounded transition-colors",
-                            !user && "opacity-50 cursor-not-allowed"
+                            (!user || voteLoading) && "opacity-50 cursor-not-allowed"
                         )}
-                        disabled={!user}
+                        disabled={!user || voteLoading}
                         aria-label="Upvote"
                     >
                         <ChevronUp
                             className={cn(
-                                "h-4 w-4 sm:h-5 sm:w-5",
-                                voted === 'up' ? 'text-primary fill-primary' : 'text-muted-foreground'
+                                "h-4 w-4 sm:h-5 sm:w-5 transition-transform duration-200",
+                                voted === 'up'
+                                    ? 'text-primary fill-primary scale-110'
+                                    : 'text-muted-foreground scale-100'
                             )}
                         />
                     </button>
                     <span
                         className={cn(
-                            "text-[10px] sm:text-xs font-bold tabular-nums",
-                            voted === 'up' && "text-primary",
-                            voted === 'down' && "text-muted-foreground",
+                            "text-[10px] sm:text-xs font-bold tabular-nums transition-transform duration-200",
+                            voted === 'up' && "text-primary scale-110",
+                            voted === 'down' && "text-muted-foreground scale-95",
                             !voted && "text-foreground"
                         )}
                     >
@@ -137,15 +171,17 @@ export const ThreadedComment = React.memo(function ThreadedComment({
                         onClick={handleDownvote}
                         className={cn(
                             "p-0.5 sm:p-1 hover:bg-primary/10 rounded transition-colors",
-                            !user && "opacity-50 cursor-not-allowed"
+                            (!user || voteLoading) && "opacity-50 cursor-not-allowed"
                         )}
-                        disabled={!user}
+                        disabled={!user || voteLoading}
                         aria-label="Downvote"
                     >
                         <ChevronDown
                             className={cn(
-                                "h-4 w-4 sm:h-5 sm:w-5",
-                                voted === 'down' ? 'text-muted-foreground fill-muted-foreground' : 'text-muted-foreground'
+                                "h-4 w-4 sm:h-5 sm:w-5 transition-transform duration-200",
+                                voted === 'down'
+                                    ? 'text-muted-foreground fill-muted-foreground scale-110'
+                                    : 'text-muted-foreground scale-100'
                             )}
                         />
                     </button>
@@ -213,6 +249,12 @@ export const ThreadedComment = React.memo(function ThreadedComment({
                                     </DropdownMenuContent>
                                 </DropdownMenu>
                             </div>
+
+                            {voteError && (
+                                <div className="text-[11px] text-destructive mt-1">
+                                    {voteError}
+                                </div>
+                            )}
 
                             {/* Reply Form */}
                             {showReplyForm && (

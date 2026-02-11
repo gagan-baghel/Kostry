@@ -14,6 +14,7 @@ export interface Comment {
     author: Author;
     content: string;
     likes: number;
+    userVote?: -1 | 0 | 1;
     createdAt: string;
     parentComment?: string;
     /** Nested replies (populated on demand) */

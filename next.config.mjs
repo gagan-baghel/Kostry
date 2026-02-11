@@ -4,6 +4,7 @@ const nextConfig = {
     ignoreBuildErrors: true,
   },
   async headers() {
+    const isProd = process.env.NODE_ENV === 'production';
     const baseCsp = [
       "default-src 'self'",
       "base-uri 'self'",
@@ -17,7 +18,7 @@ const nextConfig = {
       "connect-src 'self' https://*.clerk.accounts.dev https://*.clerk.com https://*.clerk.dev https://vitals.vercel-insights.com https://*.vercel-insights.com",
       "frame-src 'self' https://*.clerk.accounts.dev https://*.clerk.com",
       "worker-src 'self' blob:",
-      "upgrade-insecure-requests",
+      ...(isProd ? ["upgrade-insecure-requests"] : []),
     ];
     const csp = baseCsp.join('; ');
 
@@ -32,7 +33,9 @@ const nextConfig = {
           { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
           { key: 'Cross-Origin-Resource-Policy', value: 'same-origin' },
           { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=()' },
-          { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains; preload' },
+          ...(isProd
+            ? [{ key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains; preload' }]
+            : []),
         ],
       },
     ];

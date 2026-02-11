@@ -31,9 +31,6 @@ export function HomeContent({ initialStories, initialCursor }: HomeContentProps)
     const [activeTab, setActiveTab] = useState<'foryou' | 'following'>('foryou');
     const [heroVisible, setHeroVisible] = useState(true);
 
-    // For You tab maps to 'trending' filter for now
-    const currentFilter = activeTab === 'foryou' ? 'trending' : 'following';
-
     return (
         <>
             {/* Hero Section (Only if not logged in and not dismissed) */}
@@ -127,14 +124,20 @@ export function HomeContent({ initialStories, initialCursor }: HomeContentProps)
                         {activeTab === 'foryou' ? 'Trending Now' : 'From Authors You Follow'}
                     </h2>
                 </div>
-                {/* Key change forces re-render when switching tabs */}
-                <StoryList
-                    key={activeTab}
-                    filter={currentFilter}
-                    limit={6}
-                    initialStories={activeTab === 'foryou' ? initialStories : undefined}
-                    initialCursor={activeTab === 'foryou' ? initialCursor : null}
-                />
+                <div className={activeTab === 'foryou' ? 'block' : 'hidden'}>
+                    <StoryList
+                        filter="trending"
+                        limit={6}
+                        initialStories={initialStories}
+                        initialCursor={initialCursor}
+                    />
+                </div>
+                <div className={activeTab === 'following' ? 'block' : 'hidden'}>
+                    <StoryList
+                        filter="following"
+                        limit={6}
+                    />
+                </div>
             </div>
         </>
     );

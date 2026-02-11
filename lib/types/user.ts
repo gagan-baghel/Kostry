@@ -19,7 +19,7 @@ export interface Author {
 /** User profile for profile pages and settings */
 export interface UserProfile extends Author {
     _id: string;
-    age?: number;
+    dob?: string;
     bio?: string;
     location?: string;
     website?: string;

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState, useCallback, useRef, useMemo } from 'react';
+import React, { createContext, useContext, useCallback, useRef, useMemo, useSyncExternalStore } from 'react';
 import { useAuth } from './AuthContext';
 
 interface FollowChangeData {
@@ -10,45 +10,72 @@ interface FollowChangeData {
     followingCount?: number;
 }
 
-interface FollowContextType {
-    followingMap: Record<string, boolean>;
-    isFollowing: (userId: string) => boolean;
+interface FollowActions {
     toggleFollow: (userId: string, username: string) => Promise<boolean>;
     setFollowStatus: (userId: string, status: boolean, force?: boolean) => void;
     clearFollowState: () => void;
     subscribeToFollowChanges: (callback: (data: FollowChangeData) => void) => () => void;
-    version: number;
 }
 
-const FollowContext = createContext<FollowContextType | undefined>(undefined);
+interface FollowState {
+    followingMap: Record<string, boolean>;
+}
+
+interface FollowStore {
+    getState: () => FollowState;
+    setState: (updater: (prev: FollowState) => FollowState) => void;
+    subscribe: (listener: () => void) => () => void;
+}
+
+const FollowStoreContext = createContext<FollowStore | undefined>(undefined);
+const FollowActionsContext = createContext<FollowActions | undefined>(undefined);
+
+function createFollowStore(): FollowStore {
+    let state: FollowState = { followingMap: {} };
+    const listeners = new Set<() => void>();
+    return {
+        getState: () => state,
+        setState: (updater) => {
+            const next = updater(state);
+            if (next === state) return;
+            state = next;
+            listeners.forEach(listener => listener());
+        },
+        subscribe: (listener) => {
+            listeners.add(listener);
+            return () => listeners.delete(listener);
+        },
+    };
+}
 
 export function FollowProvider({ children }: { children: React.ReactNode }) {
     const { user } = useAuth();
-    const [followingMap, setFollowingMap] = useState<Record<string, boolean>>({});
-    const [version, setVersion] = useState(0);
+    const storeRef = useRef<FollowStore>();
+    if (!storeRef.current) {
+        storeRef.current = createFollowStore();
+    }
+    const store = storeRef.current;
     const inFlightRequests = useRef<Set<string>>(new Set());
     const changeListeners = useRef<Set<(data: FollowChangeData) => void>>(new Set());
 
-    const isFollowing = useCallback((userId: string): boolean => {
-        return followingMap[userId] || false;
-    }, [followingMap]);
-
     const setFollowStatus = useCallback((userId: string, status: boolean, force = false) => {
-        setFollowingMap(prev => {
+        store.setState(prev => {
             // Only update if forcing or if not currently in flight
             if (!force && inFlightRequests.current.has(userId)) {
                 return prev;
             }
 
-            if (prev[userId] === status) return prev;
+            if (prev.followingMap[userId] === status) return prev;
 
             return {
                 ...prev,
-                [userId]: status
+                followingMap: {
+                    ...prev.followingMap,
+                    [userId]: status
+                }
             };
         });
-        setVersion(v => v + 1);
-    }, []);
+    }, [store]);
 
     const notifyListeners = useCallback((data: FollowChangeData) => {
         changeListeners.current.forEach(listener => {
@@ -67,20 +94,22 @@ export function FollowProvider({ children }: { children: React.ReactNode }) {
         }
 
         if (inFlightRequests.current.has(userId)) {
-            return followingMap[userId] || false;
+            return store.getState().followingMap[userId] || false;
         }
 
-        const currentStatus = followingMap[userId] || false;
+        const currentStatus = store.getState().followingMap[userId] || false;
         const newStatus = !currentStatus;
 
         inFlightRequests.current.add(userId);
 
         // Optimistic update
-        setFollowingMap(prev => ({
+        store.setState(prev => ({
             ...prev,
-            [userId]: newStatus
+            followingMap: {
+                ...prev.followingMap,
+                [userId]: newStatus
+            }
         }));
-        setVersion(v => v + 1);
 
         try {
             const response = await fetch(`/api/users/${username}/follow`, {
@@ -99,11 +128,13 @@ export function FollowProvider({ children }: { children: React.ReactNode }) {
             const data = await response.json();
 
             // Explicitly update with server response
-            setFollowingMap(prev => ({
+            store.setState(prev => ({
                 ...prev,
-                [userId]: data.isFollowing
+                followingMap: {
+                    ...prev.followingMap,
+                    [userId]: data.isFollowing
+                }
             }));
-            setVersion(v => v + 1);
 
             // Notify listeners
             notifyListeners({
@@ -119,16 +150,18 @@ export function FollowProvider({ children }: { children: React.ReactNode }) {
             console.error('Error toggling follow:', error);
 
             // Rollback on error
-            setFollowingMap(prev => ({
+            store.setState(prev => ({
                 ...prev,
-                [userId]: currentStatus
+                followingMap: {
+                    ...prev.followingMap,
+                    [userId]: currentStatus
+                }
             }));
-            setVersion(v => v + 1);
             throw error;
         } finally {
             inFlightRequests.current.delete(userId);
         }
-    }, [user, followingMap, notifyListeners]);
+    }, [user, notifyListeners, store]);
 
     const subscribeToFollowChanges = useCallback((callback: (data: FollowChangeData) => void) => {
         changeListeners.current.add(callback);
@@ -138,33 +171,56 @@ export function FollowProvider({ children }: { children: React.ReactNode }) {
     }, []);
 
     const clearFollowState = useCallback(() => {
-        setFollowingMap({});
-        setVersion(0);
-    }, []);
+        store.setState(() => ({ followingMap: {} }));
+    }, [store]);
 
-    // PERFORMANCE: Memoize context value to prevent all consumers from re-rendering
-    // when the object reference changes but values haven't
-    const contextValue = useMemo(() => ({
-        followingMap,
-        isFollowing,
+    const actionsValue = useMemo(() => ({
         toggleFollow,
         setFollowStatus,
         clearFollowState,
         subscribeToFollowChanges,
-        version
-    }), [followingMap, isFollowing, toggleFollow, setFollowStatus, clearFollowState, subscribeToFollowChanges, version]);
+    }), [toggleFollow, setFollowStatus, clearFollowState, subscribeToFollowChanges]);
 
     return (
-        <FollowContext.Provider value={contextValue}>
-            {children}
-        </FollowContext.Provider>
+        <FollowStoreContext.Provider value={store}>
+            <FollowActionsContext.Provider value={actionsValue}>
+                {children}
+            </FollowActionsContext.Provider>
+        </FollowStoreContext.Provider>
+    );
+}
+
+export function useFollowActions() {
+    const context = useContext(FollowActionsContext);
+    if (context === undefined) {
+        throw new Error('useFollowActions must be used within a FollowProvider');
+    }
+    return context;
+}
+
+export function useIsFollowing(userId: string) {
+    const store = useContext(FollowStoreContext);
+    if (!store) {
+        throw new Error('useIsFollowing must be used within a FollowProvider');
+    }
+    return useSyncExternalStore(
+        store.subscribe,
+        () => store.getState().followingMap[userId] || false,
+        () => false
     );
 }
 
 export function useFollow() {
-    const context = useContext(FollowContext);
-    if (context === undefined) {
+    const actions = useFollowActions();
+    const store = useContext(FollowStoreContext);
+    if (!store) {
         throw new Error('useFollow must be used within a FollowProvider');
     }
-    return context;
+    const followingMap = useSyncExternalStore(
+        store.subscribe,
+        () => store.getState().followingMap,
+        () => ({})
+    );
+    const isFollowing = useCallback((id: string) => followingMap[id] || false, [followingMap]);
+    return { ...actions, followingMap, isFollowing };
 }

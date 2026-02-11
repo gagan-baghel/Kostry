@@ -35,7 +35,10 @@ export async function GET(
 
         const contributionsQuery: any = {
             author: user._id,
-            story: { $nin: userStoryIds }, // Exclude chapters from their own stories
+            $or: [
+                { story: { $nin: userStoryIds } },
+                { branchType: 'fanfiction' },
+            ],
         };
 
         if (!canViewPrivate) {
