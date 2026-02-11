@@ -32,8 +32,15 @@ export class ErrorBoundary extends Component<Props, State> {
             this.props.onError(error, errorInfo);
         }
 
-        // TODO: Send to error tracking service (Sentry) when implemented
-        // Sentry.captureException(error, { contexts: { react: { componentStack: errorInfo.componentStack } } });
+        // Optional error tracking hook (e.g., Sentry) if present on window
+        if (typeof window !== 'undefined') {
+            const sentry = (window as any).Sentry;
+            if (sentry && typeof sentry.captureException === 'function') {
+                sentry.captureException(error, {
+                    contexts: { react: { componentStack: errorInfo.componentStack } }
+                });
+            }
+        }
     }
 
     handleReset = () => {
@@ -125,4 +132,3 @@ export function RouteErrorBoundary({ children }: { children: ReactNode }) {
         </ErrorBoundary>
     );
 }
-

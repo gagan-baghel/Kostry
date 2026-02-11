@@ -15,6 +15,7 @@ interface Comment {
     };
     content: string;
     likes: number;
+    userVote?: -1 | 0 | 1;
     createdAt: string;
     parentComment?: string;
     replies?: Comment[];
@@ -28,11 +29,13 @@ interface CommentThreadProps {
 export function CommentThread({ targetType, targetId }: CommentThreadProps) {
     const [comments, setComments] = useState<Comment[]>([]);
     const [loading, setLoading] = useState(true);
+    const [error, setError] = useState('');
 
     // PERFORMANCE: Memoize fetchComments
     const fetchComments = useCallback(async () => {
         try {
             setLoading(true);
+            setError('');
             const response = await fetch(
                 `/api/comments?targetType=${targetType}&targetId=${targetId}`
             );
@@ -40,9 +43,13 @@ export function CommentThread({ targetType, targetId }: CommentThreadProps) {
             if (response.ok) {
                 const data = await response.json();
                 setComments(data.comments);
+            } else {
+                const data = await response.json().catch(() => ({}));
+                setError(data.error || 'Unable to load comments right now.');
             }
         } catch (error) {
             console.error('Failed to fetch comments:', error);
+            setError('Unable to load comments right now.');
         } finally {
             setLoading(false);
         }
@@ -100,6 +107,10 @@ export function CommentThread({ targetType, targetId }: CommentThreadProps) {
             {loading ? (
                 <div className="space-y-4">
                     <CommentSkeleton count={3} />
+                </div>
+            ) : error ? (
+                <div className="text-center py-8 text-sm text-muted-foreground">
+                    {error}
                 </div>
             ) : commentTree.length === 0 ? (
                 <div className="text-center py-8 text-sm text-muted-foreground">

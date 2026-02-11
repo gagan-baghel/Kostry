@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useCallback } from 'react';
 import { useAuth } from '@/lib/contexts/AuthContext';
 import { useEngagement } from '@/hooks/useEngagement';
 import { useReadTracking } from '@/hooks/useReadTracking';
@@ -21,11 +21,13 @@ export function ChapterContentClient({
     const [fontSize] = useState('text-lg');
     const [readCount, setReadCount] = useState(chapter?.stats?.reads ?? 0);
 
-    useReadTracking('chapter', chapter?._id || null, !!chapter && !chapter?.isArchived, (reads) => {
+    const handleTracked = useCallback((reads: unknown) => {
         if (typeof reads === 'number') {
             setReadCount(reads);
         }
-    });
+    }, []);
+
+    useReadTracking('chapter', chapter?._id || null, !!chapter && !chapter?.isArchived, handleTracked);
 
     const {
         liked,

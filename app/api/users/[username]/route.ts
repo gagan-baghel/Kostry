@@ -138,7 +138,6 @@ export async function GET(
                 displayName: user.displayName,
                 email: isOwnProfile ? user.email : undefined, // SECURITY: Only expose email to owner
                 role: user.role,
-                age: user.age,
                 bio: user.bio,
                 avatar: user.avatar,
                 location: user.location,

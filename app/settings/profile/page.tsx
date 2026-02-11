@@ -9,6 +9,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useAuth } from '@/lib/contexts/AuthContext';
 import { User, MapPin, Link as LinkIcon, ArrowLeft, Pencil, Shield } from 'lucide-react';
 import Link from 'next/link';
+import { formatDobForInput } from '@/lib/utils/age';
 
 import { MainLayout } from '@/components/layout/MainLayout';
 
@@ -28,7 +29,7 @@ export default function ProfileSettingsPage() {
         bio: '',
         location: '',
         website: '',
-        age: '',
+        dob: '',
     });
 
     const [initialFormData, setInitialFormData] = useState({
@@ -37,7 +38,7 @@ export default function ProfileSettingsPage() {
         bio: '',
         location: '',
         website: '',
-        age: '',
+        dob: '',
     });
 
     const [isEditing, setIsEditing] = useState(false);
@@ -51,7 +52,7 @@ export default function ProfileSettingsPage() {
                 bio: user.bio || '',
                 location: user.location || '',
                 website: user.website || '',
-                age: typeof user.age === 'number' ? String(user.age) : '',
+                dob: formatDobForInput(user.dob),
             };
             setFormData(nextData);
             setInitialFormData(nextData);
@@ -64,7 +65,7 @@ export default function ProfileSettingsPage() {
         formData.bio !== initialFormData.bio ||
         formData.location !== initialFormData.location ||
         formData.website !== initialFormData.website ||
-        formData.age !== initialFormData.age;
+        formData.dob !== initialFormData.dob;
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
         const { name, value } = e.target;
@@ -139,7 +140,7 @@ export default function ProfileSettingsPage() {
                 credentials: 'include',
                 body: JSON.stringify({
                     ...formData,
-                    age: formData.age === '' ? null : Number(formData.age),
+                    dob: formData.dob === '' ? null : formData.dob,
                 }),
             });
 
@@ -303,15 +304,13 @@ export default function ProfileSettingsPage() {
                                         </div>
 
                                         <div className="space-y-2">
-                                            <Label htmlFor="age" className="text-sm font-semibold">Age <span className="text-muted-foreground font-normal">(optional)</span></Label>
+                                            <Label htmlFor="dob" className="text-sm font-semibold">Date of birth <span className="text-muted-foreground font-normal">(optional)</span></Label>
                                             <Input
-                                                id="age"
-                                                name="age"
-                                                type="number"
-                                                min={13}
-                                                max={120}
-                                                placeholder="Age"
-                                                value={formData.age}
+                                                id="dob"
+                                                name="dob"
+                                                type="date"
+                                                placeholder="YYYY-MM-DD"
+                                                value={formData.dob}
                                                 onChange={handleChange}
                                                 className="bg-background/50 border-border focus:border-primary/50 transition-colors"
                                             />
@@ -361,9 +360,9 @@ export default function ProfileSettingsPage() {
                                             </div>
                                         </div>
                                         <div>
-                                            <div className="text-xs text-muted-foreground mb-1">Age</div>
+                                            <div className="text-xs text-muted-foreground mb-1">Date of birth</div>
                                             <div className="text-sm text-foreground">
-                                                {formData.age || 'Not set'}
+                                                {formData.dob || 'Not set'}
                                             </div>
                                         </div>
                                         <div>

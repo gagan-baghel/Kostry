@@ -10,6 +10,7 @@ import { useSignUp, useUser } from '@clerk/nextjs';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Flame, Loader2 } from 'lucide-react';
+import { calculateAgeFromDob, parseDobInput } from '@/lib/utils/age';
 
 export default function SignupPage() {
     const { user } = useAuth();
@@ -21,7 +22,7 @@ export default function SignupPage() {
     const [username, setUsername] = useState('');
     const [email, setEmail] = useState('');
     const [displayName, setDisplayName] = useState('');
-    const [age, setAge] = useState('');
+    const [dob, setDob] = useState('');
     const [password, setPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
     const [error, setError] = useState('');
@@ -81,8 +82,15 @@ export default function SignupPage() {
             if (!displayName.trim()) return 'Display name is required';
         }
         if (currentStep === 1) {
-            if (age && (parseInt(age) < 13 || parseInt(age) > 120)) {
-                return 'Age must be between 13 and 120';
+            if (dob) {
+                const parsed = parseDobInput(dob);
+                const calculatedAge = parsed ? calculateAgeFromDob(parsed) : null;
+                if (!parsed || calculatedAge === null) {
+                    return 'Date of birth must be a valid date';
+                }
+                if (calculatedAge < 13 || calculatedAge > 120) {
+                    return 'You must be between 13 and 120 years old';
+                }
             }
             if (!email.trim()) return 'Email is required';
         }
@@ -159,9 +167,17 @@ export default function SignupPage() {
             return;
         }
 
-        if (age && (parseInt(age) < 13 || parseInt(age) > 120)) {
-            setError('Age must be between 13 and 120');
-            return;
+        if (dob) {
+            const parsed = parseDobInput(dob);
+            const calculatedAge = parsed ? calculateAgeFromDob(parsed) : null;
+            if (!parsed || calculatedAge === null) {
+                setError('Date of birth must be a valid date');
+                return;
+            }
+            if (calculatedAge < 13 || calculatedAge > 120) {
+                setError('You must be between 13 and 120 years old');
+                return;
+            }
         }
 
         setLoading(true);
@@ -173,7 +189,7 @@ export default function SignupPage() {
                 unsafeMetadata: {
                     username: username.trim(),
                     displayName: displayName.trim(),
-                    age: age ? parseInt(age) : undefined,
+                    dob: dob || undefined,
                 },
             });
 
@@ -198,14 +214,24 @@ export default function SignupPage() {
             return;
         }
         setGoogleLoading(true);
-        if (age && (parseInt(age) < 13 || parseInt(age) > 120)) {
-            setError('Age must be between 13 and 120');
-            return;
+        if (dob) {
+            const parsed = parseDobInput(dob);
+            const calculatedAge = parsed ? calculateAgeFromDob(parsed) : null;
+            if (!parsed || calculatedAge === null) {
+                setError('Date of birth must be a valid date');
+                setGoogleLoading(false);
+                return;
+            }
+            if (calculatedAge < 13 || calculatedAge > 120) {
+                setError('You must be between 13 and 120 years old');
+                setGoogleLoading(false);
+                return;
+            }
         }
         const meta: Record<string, unknown> = {};
         if (username.trim()) meta.username = username.trim();
         if (displayName.trim()) meta.displayName = displayName.trim();
-        if (age) meta.age = parseInt(age);
+        if (dob) meta.dob = dob;
         if (Object.keys(meta).length > 0) {
             await signUp.update({ unsafeMetadata: meta });
         }
@@ -274,15 +300,13 @@ export default function SignupPage() {
                         {!verifying && step === 1 && (
                             <div className="space-y-2.5">
                                 <div className="space-y-1.5">
-                                    <Label htmlFor="age" className="text-sm font-bold text-foreground">Age <span className="text-muted-foreground font-normal">(optional)</span></Label>
+                                    <Label htmlFor="dob" className="text-sm font-bold text-foreground">Date of birth <span className="text-muted-foreground font-normal">(optional)</span></Label>
                                     <Input
-                                        id="age"
-                                        type="number"
-                                        placeholder="18"
-                                        value={age}
-                                        onChange={(e) => setAge(e.target.value)}
-                                        min={13}
-                                        max={120}
+                                        id="dob"
+                                        type="date"
+                                        placeholder="YYYY-MM-DD"
+                                        value={dob}
+                                        onChange={(e) => setDob(e.target.value)}
                                         className="bg-background border-border h-10 rounded-xl px-4"
                                     />
                                 </div>

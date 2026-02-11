@@ -7,7 +7,7 @@ import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { UserCardSkeleton } from '@/components/skeletons/UserCardSkeleton';
 import Link from 'next/link';
 import { useAuth } from '@/lib/contexts/AuthContext';
-import { useFollow } from '@/lib/contexts/FollowContext';
+import { useFollowActions, useIsFollowing } from '@/lib/contexts/FollowContext';
 
 interface SuggestedUser {
     _id: string;
@@ -22,7 +22,7 @@ let suggestedCache: { userId: string; ts: number; data: SuggestedUser[] } | null
 
 export function WhoToFollow() {
     const { user } = useAuth();
-    const { isFollowing, toggleFollow, setFollowStatus } = useFollow();
+    const { toggleFollow, setFollowStatus } = useFollowActions();
     const [users, setUsers] = useState<SuggestedUser[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -94,24 +94,6 @@ export function WhoToFollow() {
         return () => controller.abort();
     }, [fetchSuggestedUsers]);
 
-    const handleFollow = async (userId: string, username: string) => {
-        if (!user) {
-            return;
-        }
-
-        const wasFollowing = isFollowing(userId);
-        await toggleFollow(userId, username);
-        if (!wasFollowing) {
-            setUsers((prev) => prev.filter((u) => u._id !== userId));
-            if (suggestedCache) {
-                suggestedCache = {
-                    ts: suggestedCache.ts,
-                    data: suggestedCache.data.filter((u) => u._id !== userId),
-                };
-            }
-        }
-    };
-
     const getInitials = (name: string) => {
         if (!name) return '??';
         return name
@@ -165,40 +147,80 @@ export function WhoToFollow() {
             </CardHeader>
             <CardContent className="space-y-4">
                 {users.map((suggestedUser) => (
-                    <div key={suggestedUser._id} className="flex items-center justify-between">
-                        <Link
-                            href={`/profile/${suggestedUser.username}`}
-                            className="flex items-center gap-3 flex-1 min-w-0 group"
-                        >
-                            <Avatar className="h-10 w-10 bg-primary/20 flex-shrink-0">
-                                <AvatarFallback className="bg-primary/20 text-primary font-semibold">
-                                    {getInitials(suggestedUser.displayName || suggestedUser.username)}
-                                </AvatarFallback>
-                            </Avatar>
-                            <div className="flex-1 min-w-0">
-                                <p className="text-sm font-semibold text-foreground group-hover:text-primary transition-colors truncate">
-                                    {suggestedUser.displayName}
-                                </p>
-                                <p className="text-xs text-muted-foreground truncate">
-                                    @{suggestedUser.username}
-                                </p>
-                            </div>
-                        </Link>
-                        <Button
-                            size="sm"
-                            variant={isFollowing(suggestedUser._id) ? 'outline' : 'default'}
-                            onClick={() => handleFollow(suggestedUser._id, suggestedUser.username)}
-                            className={
-                                isFollowing(suggestedUser._id)
-                                    ? 'text-foreground border-border hover:bg-card/80 hover:text-foreground'
-                                    : 'bg-primary text-primary-foreground hover:bg-primary/90'
+                    <SuggestedRow
+                        key={suggestedUser._id}
+                        user={suggestedUser}
+                        onToggle={toggleFollow}
+                        getInitials={getInitials}
+                        removeSuggestion={(userId) => {
+                            setUsers((prev) => prev.filter((u) => u._id !== userId));
+                            if (suggestedCache) {
+                                suggestedCache = {
+                                    ts: suggestedCache.ts,
+                                    data: suggestedCache.data.filter((u) => u._id !== userId),
+                                };
                             }
-                        >
-                            {isFollowing(suggestedUser._id) ? 'Following' : 'Follow'}
-                        </Button>
-                    </div>
+                        }}
+                    />
                 ))}
             </CardContent>
         </Card>
+    );
+}
+
+function SuggestedRow({
+    user,
+    onToggle,
+    getInitials,
+    removeSuggestion,
+}: {
+    user: SuggestedUser;
+    onToggle: (userId: string, username: string) => Promise<boolean>;
+    getInitials: (name: string) => string;
+    removeSuggestion: (userId: string) => void;
+}) {
+    const isFollowing = useIsFollowing(user._id);
+
+    const handleFollow = async () => {
+        const wasFollowing = isFollowing;
+        await onToggle(user._id, user.username);
+        if (!wasFollowing) {
+            removeSuggestion(user._id);
+        }
+    };
+
+    return (
+        <div className="flex items-center justify-between">
+            <Link
+                href={`/profile/${user.username}`}
+                className="flex items-center gap-3 flex-1 min-w-0 group"
+            >
+                <Avatar className="h-10 w-10 bg-primary/20 flex-shrink-0">
+                    <AvatarFallback className="bg-primary/20 text-primary font-semibold">
+                        {getInitials(user.displayName || user.username)}
+                    </AvatarFallback>
+                </Avatar>
+                <div className="flex-1 min-w-0">
+                    <p className="text-sm font-semibold text-foreground group-hover:text-primary transition-colors truncate">
+                        {user.displayName}
+                    </p>
+                    <p className="text-xs text-muted-foreground truncate">
+                        @{user.username}
+                    </p>
+                </div>
+            </Link>
+            <Button
+                size="sm"
+                variant={isFollowing ? 'outline' : 'default'}
+                onClick={handleFollow}
+                className={
+                    isFollowing
+                        ? 'text-foreground border-border hover:bg-card/80 hover:text-foreground'
+                        : 'bg-primary text-primary-foreground hover:bg-primary/90'
+                }
+            >
+                {isFollowing ? 'Following' : 'Follow'}
+            </Button>
+        </div>
     );
 }

@@ -6,6 +6,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import Comment from '@/lib/models/Comment';
+import CommentVote from '@/lib/models/CommentVote';
 import { getAuthUser } from '@/lib/middleware/auth';
 import { EngagementService } from '@/lib/services/EngagementService';
 import { checkRateLimit } from '@/lib/rate-limit';
@@ -86,6 +87,21 @@ export async function GET(request: NextRequest) {
             .limit(limit)
             .lean();
 
+        const currentUser = await getAuthUser(request);
+        let voteMap = new Map<string, number>();
+        if (currentUser && comments.length > 0) {
+            const voteDocs = await CommentVote.find({
+                user: currentUser._id,
+                comment: { $in: comments.map((comment) => comment._id) },
+            }).select('comment value').lean();
+            voteMap = new Map(voteDocs.map((vote) => [vote.comment.toString(), vote.value]));
+        }
+
+        const commentsWithVotes = comments.map((comment: any) => ({
+            ...comment,
+            userVote: voteMap.get(comment._id.toString()) || 0,
+        }));
+
         const nextCursor = comments.length > 0
             ? Buffer.from(JSON.stringify({
                 createdAt: comments[comments.length - 1].createdAt.toISOString(),
@@ -93,7 +109,7 @@ export async function GET(request: NextRequest) {
             })).toString('base64url')
             : null;
 
-        return NextResponse.json({ comments, pagination: { limit, nextCursor } });
+        return NextResponse.json({ comments: commentsWithVotes, pagination: { limit, nextCursor } });
     } catch (error: any) {
         console.error('Get comments error:', error);
         return NextResponse.json(

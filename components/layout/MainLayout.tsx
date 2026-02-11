@@ -1,7 +1,7 @@
 import { SidebarLeft } from './SidebarLeft';
 import { SidebarRight } from './SidebarRight';
 import { MobileBottomNav } from './MobileBottomNav';
-import { MobileMenu } from './MobileMenu';
+import { MobileMenu } from '@/components/layout/MobileMenu';
 
 interface MainLayoutProps {
     children: React.ReactNode;

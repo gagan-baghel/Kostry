@@ -10,7 +10,7 @@ interface User {
     email: string;
     displayName: string;
     role: string;
-    age?: number;
+    dob?: string;
     avatar?: string;
     bio?: string;
     location?: string;
@@ -23,7 +23,7 @@ interface AuthContextType {
     token: string | null;
     loading: boolean;
     login: (email: string, password: string) => Promise<void>;
-    signup: (username: string, email: string, password: string, displayName: string, age?: number) => Promise<void>;
+    signup: (username: string, email: string, password: string, displayName: string, dob?: string) => Promise<void>;
     logout: () => void;
     isAuthenticated: boolean;
 }
@@ -110,7 +110,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         email: string,
         password: string,
         displayName: string,
-        age?: number
+        dob?: string
     ) => {
         if (!signUpLoaded || !signUp) {
             throw new Error('Authentication is not ready yet.');
@@ -122,7 +122,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             unsafeMetadata: {
                 username,
                 displayName,
-                age,
+                dob,
             },
         });
 

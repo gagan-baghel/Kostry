@@ -14,13 +14,12 @@ import { ProfileHeaderSkeleton } from '@/components/skeletons/ProfileHeaderSkele
 import { cn } from '@/lib/utils';
 import {
     Calendar,
-    User as UserIcon,
     MapPin,
     Link as LinkIcon,
     ArrowLeft
 } from 'lucide-react';
 import { useAuth } from '@/lib/contexts/AuthContext';
-import { useFollow } from '@/lib/contexts/FollowContext';
+import { useFollowActions, useIsFollowing } from '@/lib/contexts/FollowContext';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
@@ -32,7 +31,6 @@ interface UserProfile {
     displayName: string;
     email: string;
     role: string;
-    age?: number;
     bio?: string;
     avatar?: string;
     location?: string;
@@ -107,7 +105,7 @@ export default function ProfilePage() {
     const router = useRouter();
     const username = params.username as string;
     const { user: currentUser } = useAuth();
-    const { isFollowing, toggleFollow, setFollowStatus, subscribeToFollowChanges } = useFollow();
+    const { toggleFollow, setFollowStatus, subscribeToFollowChanges } = useFollowActions();
 
     const [profile, setProfile] = useState<UserProfile | null>(null);
     const [stories, setStories] = useState<Story[]>([]);
@@ -124,6 +122,8 @@ export default function ProfilePage() {
     const [modalLoading, setModalLoading] = useState(false);
 
     const requestIdRef = useRef(0);
+
+    const isFollowingProfile = useIsFollowing(profile?._id || '');
 
     const decodedUsername = decodeURIComponent(username);
     const isOwnProfile =
@@ -423,10 +423,10 @@ export default function ProfilePage() {
                                     disabled={!currentUser}
                                     className={cn(
                                         "rounded-full font-bold px-3 h-8 text-xs sm:h-9 sm:px-4 sm:text-sm",
-                                        isFollowing(profile._id) ? "bg-background border border-border text-foreground hover:border-destructive hover:text-destructive hover:bg-destructive/5" : "bg-foreground text-background hover:bg-foreground/90"
+                                        isFollowingProfile ? "bg-background border border-border text-foreground hover:border-destructive hover:text-destructive hover:bg-destructive/5" : "bg-foreground text-background hover:bg-foreground/90"
                                     )}
                                 >
-                                    {!currentUser ? 'Login' : isFollowing(profile._id) ? 'Following' : 'Follow'}
+                                    {!currentUser ? 'Login' : isFollowingProfile ? 'Following' : 'Follow'}
                                 </Button>
                             )}
                         </div>
@@ -445,12 +445,6 @@ export default function ProfilePage() {
                                 <div className="flex items-center gap-1">
                                     <MapPin className="h-4 w-4" />
                                     <span>{profile.location}</span>
-                                </div>
-                            )}
-                            {typeof profile.age === 'number' && (
-                                <div className="flex items-center gap-1">
-                                    <UserIcon className="h-4 w-4" />
-                                    <span>Age {profile.age}</span>
                                 </div>
                             )}
                             {profile.website && (

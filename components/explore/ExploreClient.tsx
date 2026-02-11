@@ -11,7 +11,7 @@ import { useDebounce } from '@/hooks/use-debounce';
 import { useIsMobile } from '@/hooks/use-is-mobile';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/lib/contexts/AuthContext';
-import { useFollow } from '@/lib/contexts/FollowContext';
+import { useFollowActions, useIsFollowing } from '@/lib/contexts/FollowContext';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import Link from 'next/link';
 import { Story } from '@/lib/types';
@@ -35,7 +35,7 @@ interface ExploreClientProps {
 
 export default function ExploreClient({ initialStories, initialCursor }: ExploreClientProps) {
     const { user } = useAuth();
-    const { isFollowing, toggleFollow, setFollowStatus } = useFollow();
+    const { toggleFollow, setFollowStatus } = useFollowActions();
     const [selectedGenre, setSelectedGenre] = useState('All');
     const [selectedSort, setSelectedSort] = useState<typeof SORT_OPTIONS[number]>('Hot');
     const [searchQuery, setSearchQuery] = useState('');
@@ -270,39 +270,59 @@ export default function ExploreClient({ initialStories, initialCursor }: Explore
                                 <div className="text-sm text-muted-foreground">No users found.</div>
                             )}
                             {people.map((u: any) => (
-                                <div key={u._id} className="flex items-center justify-between">
-                                    <Link href={`/profile/${u.username}`} className="flex items-center gap-3 flex-1 min-w-0">
-                                        <Avatar className="h-9 w-9 bg-primary/20 flex-shrink-0">
-                                            <AvatarImage src={u.avatar} />
-                                            <AvatarFallback className="bg-primary/20 text-primary font-semibold">
-                                                {(u.displayName || u.username || '?').charAt(0).toUpperCase()}
-                                            </AvatarFallback>
-                                        </Avatar>
-                                        <div className="min-w-0">
-                                            <p className="text-sm font-semibold text-foreground truncate">{u.displayName}</p>
-                                            <p className="text-xs text-muted-foreground truncate">@{u.username}</p>
-                                        </div>
-                                    </Link>
-                                    {user && (
-                                        <Button
-                                            size="sm"
-                                            variant={isFollowing(u._id) ? 'outline' : 'default'}
-                                            onClick={() => toggleFollow(u._id, u.username)}
-                                            className={
-                                                isFollowing(u._id)
-                                                    ? 'text-foreground border-border hover:bg-card/80'
-                                                    : 'bg-primary text-primary-foreground hover:bg-primary/90'
-                                            }
-                                        >
-                                            {isFollowing(u._id) ? 'Following' : 'Follow'}
-                                        </Button>
-                                    )}
-                                </div>
+                                <PersonRow
+                                    key={u._id}
+                                    user={u}
+                                    currentUser={user}
+                                    onToggle={toggleFollow}
+                                />
                             ))}
                         </div>
                     )}
                 </div>
             </div>
         </MainLayout>
+    );
+}
+
+function PersonRow({
+    user,
+    currentUser,
+    onToggle,
+}: {
+    user: any;
+    currentUser: any;
+    onToggle: (userId: string, username: string) => Promise<boolean>;
+}) {
+    const isFollowing = useIsFollowing(user._id);
+    return (
+        <div className="flex items-center justify-between">
+            <Link href={`/profile/${user.username}`} className="flex items-center gap-3 flex-1 min-w-0">
+                <Avatar className="h-9 w-9 bg-primary/20 flex-shrink-0">
+                    <AvatarImage src={user.avatar} />
+                    <AvatarFallback className="bg-primary/20 text-primary font-semibold">
+                        {(user.displayName || user.username || '?').charAt(0).toUpperCase()}
+                    </AvatarFallback>
+                </Avatar>
+                <div className="min-w-0">
+                    <p className="text-sm font-semibold text-foreground truncate">{user.displayName}</p>
+                    <p className="text-xs text-muted-foreground truncate">@{user.username}</p>
+                </div>
+            </Link>
+            {currentUser && (
+                <Button
+                    size="sm"
+                    variant={isFollowing ? 'outline' : 'default'}
+                    onClick={() => onToggle(user._id, user.username)}
+                    className={
+                        isFollowing
+                            ? 'text-foreground border-border hover:bg-card/80'
+                            : 'bg-primary text-primary-foreground hover:bg-primary/90'
+                    }
+                >
+                    {isFollowing ? 'Following' : 'Follow'}
+                </Button>
+            )}
+        </div>
     );
 }

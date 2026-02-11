@@ -11,6 +11,7 @@ import connectDB from '@/lib/mongodb';
 import { handleApiError } from '@/lib/api/handle-api-error';
 import { escapeRegExp } from '@/lib/api/validation';
 import { checkRateLimit } from '@/lib/rate-limit';
+import { calculateAgeFromDob, formatDobForInput, parseDobInput } from '@/lib/utils/age';
 
 function pickUsername(input: unknown): string | null {
     if (typeof input !== 'string') return null;
@@ -61,25 +62,21 @@ export async function GET(_request: NextRequest) {
                 [clerkUser.firstName, clerkUser.lastName].filter(Boolean).join(' ') ||
                 username;
 
-            const age =
-                typeof unsafe.age === 'number'
-                    ? unsafe.age
-                    : typeof unsafe.age === 'string'
-                        ? Number(unsafe.age)
-                        : undefined;
+            const dob = parseDobInput(unsafe.dob);
 
             user = await User.create({
                 clerkUserId: clerkUser.id,
                 username,
                 email: primaryEmail || `${username}@example.com`,
                 displayName,
-                age: Number.isFinite(age as number) ? (age as number) : undefined,
+                dob: dob || undefined,
                 avatar: clerkUser.imageUrl || undefined,
                 role: 'writer',
                 achievements: [],
             });
         }
 
+        const derivedAge = calculateAgeFromDob(user.dob);
         const response = NextResponse.json({
             user: {
                 _id: user._id,
@@ -88,7 +85,7 @@ export async function GET(_request: NextRequest) {
                 email: user.email,
                 displayName: user.displayName,
                 role: user.role,
-                age: user.age,
+                dob: user.dob ? formatDobForInput(user.dob) : undefined,
                 avatar: user.avatar,
                 bio: user.bio,
                 location: user.location,
@@ -132,7 +129,7 @@ export async function PUT(request: NextRequest) {
         }
 
         const body = await request.json();
-        const { displayName, bio, location, website, username, age } = body;
+        const { displayName, bio, location, website, username, dob } = body;
 
         // Validation
         if (displayName && displayName.length > 50) {
@@ -155,25 +152,32 @@ export async function PUT(request: NextRequest) {
             );
         }
 
-        let normalizedAge: number | undefined;
-        if (age !== undefined) {
-            if (age === null || age === '') {
-                normalizedAge = undefined;
+        let normalizedDob: Date | undefined;
+        if (dob !== undefined) {
+            if (dob === null || dob === '') {
+                normalizedDob = undefined;
             } else {
-                const parsed = typeof age === 'number' ? age : Number(age);
-                if (!Number.isFinite(parsed)) {
+                const parsed = parseDobInput(dob);
+                if (!parsed) {
                     return NextResponse.json(
-                        { error: 'Age must be a number' },
+                        { error: 'Date of birth must be a valid date' },
                         { status: 400 }
                     );
                 }
-                if (parsed < 13 || parsed > 120) {
+                const calculatedAge = calculateAgeFromDob(parsed);
+                if (calculatedAge === null) {
                     return NextResponse.json(
-                        { error: 'Age must be between 13 and 120' },
+                        { error: 'Date of birth must be a valid date' },
                         { status: 400 }
                     );
                 }
-                normalizedAge = parsed;
+                if (calculatedAge < 13 || calculatedAge > 120) {
+                    return NextResponse.json(
+                        { error: 'You must be between 13 and 120 years old' },
+                        { status: 400 }
+                    );
+                }
+                normalizedDob = parsed;
             }
         }
 
@@ -193,7 +197,9 @@ export async function PUT(request: NextRequest) {
         if (bio !== undefined) userDoc.bio = bio;
         if (location !== undefined) userDoc.location = location;
         if (website !== undefined) userDoc.website = website;
-        if (age !== undefined) userDoc.age = normalizedAge;
+        if (normalizedDob !== undefined) {
+            userDoc.dob = normalizedDob;
+        }
         if (username && username !== userDoc.username) {
             const existing = await User.findOne({
                 _id: { $ne: userDoc._id },
@@ -210,6 +216,7 @@ export async function PUT(request: NextRequest) {
 
         await userDoc.save();
 
+        const updatedAge = calculateAgeFromDob(userDoc.dob);
         return NextResponse.json({
             user: {
                 _id: userDoc._id,
@@ -218,7 +225,7 @@ export async function PUT(request: NextRequest) {
                 email: userDoc.email,
                 displayName: userDoc.displayName,
                 role: userDoc.role,
-                age: userDoc.age,
+                dob: userDoc.dob ? formatDobForInput(userDoc.dob) : undefined,
                 avatar: userDoc.avatar,
                 bio: userDoc.bio,
                 location: userDoc.location,

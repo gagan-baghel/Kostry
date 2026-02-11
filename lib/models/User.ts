@@ -6,7 +6,7 @@ export interface IUser extends Document {
     email: string;
     password?: string;
     displayName: string;
-    age?: number;
+    dob?: Date;
     bio?: string;
     avatar?: string;
     location?: string;
@@ -48,10 +48,8 @@ const UserSchema = new Schema<IUser>(
             required: true,
             trim: true,
         },
-        age: {
-            type: Number,
-            min: 13,
-            max: 120,
+        dob: {
+            type: Date,
         },
         bio: {
             type: String,
