@@ -7,6 +7,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import Story from '@/lib/models/Story';
 import Chapter from '@/lib/models/Chapter';
+import Like from '@/lib/models/Like';
+import Bookmark from '@/lib/models/Bookmark';
 import { getAuthUser } from '@/lib/middleware/auth';
 import { handleApiError } from '@/lib/api/handle-api-error';
 import { checkRateLimit } from '@/lib/rate-limit';
@@ -229,6 +231,8 @@ export async function DELETE(
         // Can delete if only has Chapter 1
         await Story.findByIdAndDelete(params.id);
         await Chapter.deleteMany({ story: params.id });
+        await Like.deleteMany({ targetType: { $in: ['Story', 'story'] }, target: params.id });
+        await Bookmark.deleteMany({ targetType: { $in: ['Story', 'story'] }, target: params.id });
 
         return NextResponse.json({
             message: 'Story deleted successfully',

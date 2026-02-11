@@ -26,10 +26,6 @@ interface Chapter {
     createdAt: string;
 }
 
-function serialize<T>(value: T): T {
-    return JSON.parse(JSON.stringify(value));
-}
-
 const getStoryData = cache(async (slug: string, baseUrl: string, cookie: string | null) => {
     try {
         const requestHeaders = cookie ? { cookie } : undefined;
@@ -74,8 +70,8 @@ const getStoryData = cache(async (slug: string, baseUrl: string, cookie: string 
         }
 
         return {
-            story: serialize(storyData.story),
-            chapters: serialize(chaptersData.chapters || []),
+            story: storyData.story,
+            chapters: chaptersData.chapters || [],
             chaptersError,
         };
     } catch (error) {
