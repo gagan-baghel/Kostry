@@ -162,7 +162,7 @@ export function StoryList({
     }
 
     return (
-        <div className="space-y-3 relative">
+        <div className="space-y-0 relative pt-2">
             {stories.map((story) => {
                 const isDuplicate = titleCounts[story.title.trim().toLowerCase()] > 1;
                 const dateLabel = new Date(story.createdAt).toLocaleDateString('en-US', {
