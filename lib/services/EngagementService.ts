@@ -16,8 +16,24 @@ async function safeDecrement(model: typeof Story | typeof Chapter, id: string, f
     if (amount >= 0) return;
     const targetModel = model as any;
     await targetModel.findOneAndUpdate(
-        { _id: id, [field]: { $gt: 0 } },
-        { $inc: { [field]: amount } }
+        { _id: id },
+        [
+            {
+                $set: {
+                    [field]: {
+                        $max: [
+                            0,
+                            {
+                                $add: [
+                                    { $ifNull: [`$${field}`, 0] },
+                                    amount,
+                                ],
+                            },
+                        ],
+                    },
+                },
+            },
+        ]
     );
 }
 

@@ -12,6 +12,7 @@ import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { handleApiError } from '@/lib/api/handle-api-error';
 
 const READ_DEDUPE_WINDOW_MS = 10_000;
+const MAX_DEDUPE_ENTRIES = 10_000;
 
 type ReadDedupeStore = Map<string, number>;
 
@@ -21,6 +22,15 @@ function getReadDedupeStore(): ReadDedupeStore {
         globalAny.__readDedupeStore = new Map();
     }
     return globalAny.__readDedupeStore;
+}
+
+function pruneReadDedupeStore(store: ReadDedupeStore, now: number) {
+    if (store.size <= MAX_DEDUPE_ENTRIES) return;
+    for (const [key, ts] of store.entries()) {
+        if (now - ts > READ_DEDUPE_WINDOW_MS) {
+            store.delete(key);
+        }
+    }
 }
 
 export async function POST(request: NextRequest) {
@@ -70,6 +80,7 @@ export async function POST(request: NextRequest) {
         const dedupeKey = `${getClientIp(request)}:${targetType}:${targetId}`;
         const store = getReadDedupeStore();
         const now = Date.now();
+        pruneReadDedupeStore(store, now);
         const lastSeen = store.get(dedupeKey);
         if (lastSeen && now - lastSeen < READ_DEDUPE_WINDOW_MS) {
             if (targetType === 'story') {
@@ -153,9 +164,17 @@ export async function POST(request: NextRequest) {
             // Also increment the parent story's read count
             await EngagementService.incrementStoryReads(chapter.story.toString(), 1);
 
+            const updatedChapter = await Chapter.findById(targetId).select('stats.reads');
+            if (!updatedChapter) {
+                return NextResponse.json(
+                    { error: 'Chapter not found' },
+                    { status: 404 }
+                );
+            }
+
             return NextResponse.json({
                 success: true,
-                reads: chapter.stats.reads,
+                reads: updatedChapter.stats.reads,
             }, {
                 headers: { 'Cache-Control': 'no-store' }
             });
