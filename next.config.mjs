@@ -1,8 +1,5 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  typescript: {
-    ignoreBuildErrors: true,
-  },
   async headers() {
     const isProd = process.env.NODE_ENV === 'production';
     const baseCsp = [

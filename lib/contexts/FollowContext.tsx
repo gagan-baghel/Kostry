@@ -50,7 +50,7 @@ function createFollowStore(): FollowStore {
 
 export function FollowProvider({ children }: { children: React.ReactNode }) {
     const { user } = useAuth();
-    const storeRef = useRef<FollowStore>();
+    const storeRef = useRef<FollowStore | undefined>(undefined);
     if (!storeRef.current) {
         storeRef.current = createFollowStore();
     }
@@ -219,7 +219,7 @@ export function useFollow() {
     const followingMap = useSyncExternalStore(
         store.subscribe,
         () => store.getState().followingMap,
-        () => ({})
+        () => ({}) as Record<string, boolean>
     );
     const isFollowing = useCallback((id: string) => followingMap[id] || false, [followingMap]);
     return { ...actions, followingMap, isFollowing };

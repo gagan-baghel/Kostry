@@ -39,7 +39,7 @@ export default function RootLayout({
     children: React.ReactNode
 }>) {
     return (
-        <ClerkProvider>
+        <ClerkProvider signInUrl="/login" signUpUrl="/signup">
             <html lang="en" className="dark" style={{ colorScheme: 'dark' }} suppressHydrationWarning>
                 <body className={`${geistSans.variable} ${geistMono.variable} font-sans antialiased bg-background text-foreground`} suppressHydrationWarning>
                     <ClerkClientElements />

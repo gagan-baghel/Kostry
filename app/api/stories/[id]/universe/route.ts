@@ -96,7 +96,7 @@ export async function GET(
             pending: groupedByType.pending.length,
         };
 
-        const headers = currentUser
+        const headers: Record<string, string> = currentUser
             ? {
                 'Cache-Control': 'private, no-store',
                 'Vary': 'Cookie',

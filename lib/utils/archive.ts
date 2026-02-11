@@ -7,10 +7,10 @@ export async function hasArchivedAncestor(
 ): Promise<boolean> {
     let currentId: mongoose.Types.ObjectId | null = chapterId;
     while (currentId) {
-        const chapter = await Chapter.findById(currentId)
+        const chapter: { isArchived?: boolean; parentChapter?: mongoose.Types.ObjectId | string | null } | null = await Chapter.findById(currentId)
             .select('isArchived parentChapter')
             .session(session || null)
-            .lean();
+            .lean() as any;
         if (!chapter) return false;
         if (chapter.isArchived) return true;
         currentId = chapter.parentChapter ? new mongoose.Types.ObjectId(chapter.parentChapter) : null;

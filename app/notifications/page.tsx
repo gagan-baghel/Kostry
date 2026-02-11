@@ -31,6 +31,8 @@ interface Notification {
     metadata?: {
         storyId?: string;
         chapterId?: string;
+        storySlug?: string;
+        chapterSlug?: string;
     };
 }
 

@@ -156,6 +156,7 @@ export function WhoToFollow() {
                             setUsers((prev) => prev.filter((u) => u._id !== userId));
                             if (suggestedCache) {
                                 suggestedCache = {
+                                    userId: suggestedCache.userId,
                                     ts: suggestedCache.ts,
                                     data: suggestedCache.data.filter((u) => u._id !== userId),
                                 };

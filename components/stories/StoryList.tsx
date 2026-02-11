@@ -170,12 +170,13 @@ export function StoryList({
                     day: 'numeric',
                     year: 'numeric'
                 });
+                const storyType = (story as any).type;
                 const subtitle = isDuplicate
-                    ? (story.type === 'chapter'
+                    ? (storyType === 'chapter'
                         ? `Chaptered on ${dateLabel}`
                         : `by @${story.author?.username || 'unknown'}`)
                     : undefined;
-                const key = `${story._id}-${story.type || 'story'}-${story.slug || ''}`;
+                const key = `${story._id}-${storyType || 'story'}-${story.slug || ''}`;
                 return (
                     <StoryCard key={key} story={story} variant={variant} subtitle={subtitle} />
                 );

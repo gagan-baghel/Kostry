@@ -111,7 +111,7 @@ export async function GET(req: NextRequest) {
             suggestedUsersCache.set(cacheKey, response, 300000);
         }
 
-        const headers = currentUserId
+        const headers: Record<string, string> = currentUserId
             ? {
                 'X-Cache': 'MISS',
                 'Cache-Control': 'private, no-store',

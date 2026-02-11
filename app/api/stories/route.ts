@@ -53,7 +53,7 @@ export async function GET(request: NextRequest) {
             query.author = resolvedAuthorId;
         }
 
-        let fallbackRegexQuery: Record<string, any> | null = null;
+        let fallbackRegexQuery: any = null;
         let usedTextSearch = false;
         if (search) {
             const normalizedSearch = search.trim();
@@ -98,11 +98,11 @@ export async function GET(request: NextRequest) {
             }
         }
 
-        const withIdTiebreaker = (order: Record<string, 1 | -1>) => {
+        const withIdTiebreaker = (order: Record<string, 1 | -1>): Record<string, 1 | -1> => {
             if (Object.prototype.hasOwnProperty.call(order, '_id')) {
                 return order;
             }
-            return { ...order, _id: -1 };
+            return { ...order, _id: -1 as -1 };
         };
 
         // Sorting options (deterministic with _id tiebreaker)

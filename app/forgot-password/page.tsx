@@ -59,6 +59,10 @@ export default function ForgotPasswordPage() {
     }, [isLoaded, isSignedIn, signIn]);
 
     const sendCode = async (targetEmail: string) => {
+        if (!signIn) {
+            setError('Authentication is not ready yet.');
+            return;
+        }
         setLoading(true);
         setError('');
         try {

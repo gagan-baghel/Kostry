@@ -14,7 +14,8 @@ type StatField =
 
 async function safeDecrement(model: typeof Story | typeof Chapter, id: string, field: StatField, amount: number) {
     if (amount >= 0) return;
-    await model.findOneAndUpdate(
+    const targetModel = model as any;
+    await targetModel.findOneAndUpdate(
         { _id: id, [field]: { $gt: 0 } },
         { $inc: { [field]: amount } }
     );

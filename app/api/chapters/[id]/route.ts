@@ -6,6 +6,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import Chapter from '@/lib/models/Chapter';
+import Story from '@/lib/models/Story';
 import { getAuthUser } from '@/lib/middleware/auth';
 import { canViewArchivedChapter, hasArchivedAncestor } from '@/lib/utils/archive';
 
@@ -15,6 +16,8 @@ export async function GET(
 ) {
     try {
         await connectDB();
+        // Ensure Story model is registered before populate('story').
+        void Story;
         const params = await context.params;
         const { isValidObjectId } = await import('mongoose');
         const user = await getAuthUser(request);
@@ -52,10 +55,11 @@ export async function GET(
             }
         }
 
+        const chapterAny = chapter as any;
         if (chapter.isArchived) {
             const viewerId = user?._id?.toString() || null;
-            const chapterAuthorId = chapter.author?._id?.toString() || '';
-            const storyAuthorId = chapter.story?.author?._id?.toString() || null;
+            const chapterAuthorId = chapterAny.author?._id?.toString() || '';
+            const storyAuthorId = chapterAny.story?.author?._id?.toString() || null;
             const canView = canViewArchivedChapter({
                 chapterAuthorId,
                 storyAuthorId,
@@ -78,8 +82,8 @@ export async function GET(
                 );
             }
             const userId = user._id.toString();
-            const authorId = chapter.author?._id?.toString();
-            const storyAuthorId = chapter.story?.author?._id?.toString();
+            const authorId = chapterAny.author?._id?.toString();
+            const storyAuthorId = chapterAny.story?.author?._id?.toString();
             if (userId !== authorId && userId !== storyAuthorId) {
                 return NextResponse.json(
                     { error: 'Chapter not found' },
@@ -104,7 +108,7 @@ export async function GET(
             .lean();
 
         const viewerId = user?._id?.toString() || null;
-        const storyAuthorId = chapter.story?.author?._id?.toString() || null;
+        const storyAuthorId = chapterAny.story?.author?._id?.toString() || null;
         const filteredChildren = children.filter((child: any) => {
             if (!child.isArchived) return true;
             return canViewArchivedChapter({
