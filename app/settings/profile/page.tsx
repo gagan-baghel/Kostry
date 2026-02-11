@@ -10,6 +10,7 @@ import { useAuth } from '@/lib/contexts/AuthContext';
 import { User, MapPin, Link as LinkIcon, ArrowLeft, Pencil, Shield } from 'lucide-react';
 import Link from 'next/link';
 import { formatDobForInput } from '@/lib/utils/age';
+import { cn } from '@/lib/utils';
 
 import { MainLayout } from '@/components/layout/MainLayout';
 
@@ -202,7 +203,7 @@ export default function ProfileSettingsPage() {
                     <div className="ml-auto" />
                 </header>
 
-                <div className="p-3 sm:p-4 space-y-3 sm:space-y-6">
+                <div className="p-0 sm:p-4 space-y-3 sm:space-y-6">
                     {/* Profile Information Section */}
                     <div className="space-y-6">
                         <div className="flex items-center justify-between gap-3">
@@ -227,7 +228,15 @@ export default function ProfileSettingsPage() {
                             </Button>
                         </div>
 
-                        <form onSubmit={handleSubmit} className="space-y-3 sm:space-y-6 bg-card/30 border border-border p-4 sm:p-6 rounded-2xl">
+                        <form
+                            onSubmit={handleSubmit}
+                            className={cn(
+                                "space-y-3 sm:space-y-6 p-4 sm:p-6 w-full",
+                                isEditing
+                                    ? "bg-card/30 border-y border-border rounded-none"
+                                    : "bg-card/30 border border-border rounded-2xl"
+                            )}
+                        >
                             {isEditing ? (
                                 <>
                                     <div className="space-y-2">

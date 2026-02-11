@@ -57,7 +57,7 @@ const StoryCardComponent = ({ story, variant = 'feed', subtitle }: StoryCardProp
     return (
         <div
             className={cn(
-                "group cursor-pointer px-4 sm:px-5 py-3 sm:py-3.5 border-b border-border/60 hover:bg-card/40 transition-colors cv-auto min-h-[160px] sm:min-h-[180px]",
+                "group cursor-pointer px-4 sm:px-5 py-2 sm:py-2.5 border-b border-border/60 hover:bg-card/40 transition-colors cv-auto min-h-[142px] sm:min-h-[162px]",
                 story.type === 'chapter' && "bg-purple-500/[0.02]"
             )}
             onClick={handleCardClick}
