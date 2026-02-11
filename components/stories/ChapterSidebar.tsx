@@ -62,9 +62,9 @@ export function ChapterSidebar({
         ? user._id?.toString() === chapter.author._id.toString()
         : false;
 
-    const canPromoteToCanon = isStoryAuthor && chapter.branchType === 'fanfiction' && !promoted && !isArchivedChapter;
     const isPendingChapter = chapter.branchType === 'pending';
     const isArchivedChapter = chapter.isArchived;
+    const canPromoteToCanon = isStoryAuthor && chapter.branchType === 'fanfiction' && !promoted && !isArchivedChapter;
     const isRootChapter = !chapter.parentChapter;
     const canManageChapter =
         !isRootChapter &&

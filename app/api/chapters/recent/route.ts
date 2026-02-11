@@ -1,12 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import Chapter from '@/lib/models/Chapter';
+import Story from '@/lib/models/Story';
 import { getAuthUser } from '@/lib/middleware/auth';
 import { EngagementService } from '@/lib/services/EngagementService';
 
 export async function GET(request: NextRequest) {
     try {
         await connectDB();
+        // Ensure Story model is registered before populate('story').
+        void Story;
 
         const { searchParams } = new URL(request.url);
         const requestedLimit = parseInt(searchParams.get('limit') || '6', 10);

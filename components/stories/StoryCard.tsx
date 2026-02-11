@@ -4,7 +4,7 @@ import { GitBranch, Heart, Eye, Bookmark, Share2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import React, { useCallback, useMemo, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useEngagement } from '@/hooks/useEngagement';
 import type { StoryCardProps } from '@/lib/types';
 

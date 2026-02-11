@@ -215,7 +215,7 @@ export default async function StoryPage({
                             <span className="px-1.5 py-0.5 rounded-full bg-primary/10 border border-primary/20 text-primary text-[8px] sm:text-[10px] uppercase tracking-wider font-black">
                                 {story.genre}
                             </span>
-                            {(story.tags || []).slice(0, 3).map((tag) => (
+                            {(story.tags || []).slice(0, 3).map((tag: string) => (
                                 <span key={tag} className="px-1.5 py-0.5 rounded-full bg-card border border-border text-muted-foreground text-[8px] sm:text-[10px] uppercase tracking-wider font-bold">
                                     #{tag}
                                 </span>

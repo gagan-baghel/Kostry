@@ -76,7 +76,6 @@ export async function GET(_request: NextRequest) {
             });
         }
 
-        const derivedAge = calculateAgeFromDob(user.dob);
         const response = NextResponse.json({
             user: {
                 _id: user._id,
@@ -216,7 +215,6 @@ export async function PUT(request: NextRequest) {
 
         await userDoc.save();
 
-        const updatedAge = calculateAgeFromDob(userDoc.dob);
         return NextResponse.json({
             user: {
                 _id: userDoc._id,

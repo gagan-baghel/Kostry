@@ -34,11 +34,14 @@ interface MergeRequest {
         _id: string;
         chapterNumber: string;
         title: string;
+        slug?: string;
     };
     proposedChapter: {
+        _id?: string;
         title: string;
         content: string;
         chapterNumber: string;
+        slug?: string;
     };
     status: 'pending' | 'accepted' | 'rejected';
     reviewerNotes?: string;

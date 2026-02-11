@@ -31,7 +31,7 @@ function getStore(): RateLimitStore {
 
 export function getClientIp(request: NextRequest): string {
     const forwardedFor = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
-    return forwardedFor || request.headers.get('x-real-ip') || request.ip || 'unknown';
+    return forwardedFor || request.headers.get('x-real-ip') || 'unknown';
 }
 
 function checkRateLimitMemory(request: NextRequest, config: RateLimitConfig): RateLimitResult {
