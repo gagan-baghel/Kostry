@@ -21,22 +21,42 @@ const withBaseUrl = async (path: string) => {
 };
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-    await connectDB();
-
-    const [stories, chapters] = await Promise.all([
-        Story.find({ status: 'published' })
-            .select('slug updatedAt createdAt')
-            .lean(),
-        Chapter.find({ branchType: { $in: ['canonical', 'fanfiction'] }, isArchived: { $ne: true } })
-            .select('slug story updatedAt createdAt')
-            .populate({
-                path: 'story',
-                select: 'slug status',
-            })
-            .lean()
-    ]);
-
     const entries: MetadataRoute.Sitemap = [];
+    const now = new Date();
+
+    // Always include stable public routes.
+    for (const path of ['/', '/explore']) {
+        entries.push({
+            url: await withBaseUrl(path),
+            lastModified: now,
+        });
+    }
+
+    // In CI/build environments without DB config, return static routes only.
+    if (!process.env.MONGODB_URI) {
+        return entries;
+    }
+
+    let stories: any[] = [];
+    let chapters: any[] = [];
+    try {
+        await connectDB();
+        [stories, chapters] = await Promise.all([
+            Story.find({ status: 'published' })
+                .select('slug updatedAt createdAt')
+                .lean(),
+            Chapter.find({ branchType: { $in: ['canonical', 'fanfiction'] }, isArchived: { $ne: true } })
+                .select('slug story updatedAt createdAt')
+                .populate({
+                    path: 'story',
+                    select: 'slug status',
+                })
+                .lean()
+        ]);
+    } catch {
+        // Keep sitemap generation resilient; fallback to static routes.
+        return entries;
+    }
 
     for (const story of stories) {
         const path = `/stories/${story.slug || story._id}`;
