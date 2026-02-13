@@ -73,15 +73,16 @@ export const SidebarRight = React.memo(function SidebarRight() {
                         trendingUniverses.map((universe) => (
                             <div key={universe._id} className="group cursor-pointer">
                                 <Link href={`/stories/${universe.slug}`}>
-                                    <p className="text-xs text-muted-foreground uppercase tracking-wider font-semibold">Universe · Trending in {universe.genre}</p>
+                                    <p className="text-xs text-muted-foreground uppercase tracking-wider font-semibold">Story · Trending in {universe.genre}</p>
                                     <p className="text-base font-bold text-foreground group-hover:text-primary transition-colors line-clamp-2">
                                         {universe.title}
                                     </p>
                                     <div className="flex items-center gap-3 mt-1 text-xs text-muted-foreground">
                                         <span className="flex items-center gap-1">
                                             <MessageSquare className="h-3 w-3" />
-                                            {universe.stats?.totalChapters || 0} branches
+                                            {universe.stats?.totalChapters || 0} chapters
                                         </span>
+                                        <span>{Math.max(0, (universe.stats?.totalBranches || 0) - (universe.stats?.totalChapters || 0))} contributions</span>
                                         <span>{universe.stats?.totalLikes || 0} likes</span>
                                     </div>
                                 </Link>

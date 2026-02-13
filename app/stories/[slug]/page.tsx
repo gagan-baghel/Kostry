@@ -22,6 +22,7 @@ interface Chapter {
     isArchived?: boolean;
     author: {
         displayName: string;
+        username?: string;
     };
     createdAt: string;
 }
@@ -142,7 +143,7 @@ export async function generateMetadata(
     }
 }
 
-function groupChapters(chapters: Chapter[]) {
+function groupEpisodes(chapters: Chapter[]) {
     const groups: Record<string, Chapter[]> = {};
     chapters.forEach(chapter => {
         const mainChapterNum = chapter.chapterNumber.split('.')[0];
@@ -168,7 +169,7 @@ export default async function StoryPage({
     }
 
     const { story, chapters, chaptersError } = data;
-    const groupedChapters = groupChapters(chapters);
+    const groupedEpisodes = groupEpisodes(chapters);
     const canonicalPath = `/stories/${story.slug || story._id}`;
     const canonicalUrl = withSiteUrl(canonicalPath);
 
@@ -262,17 +263,17 @@ export default async function StoryPage({
                             </div>
                             <div className="flex gap-1 sm:gap-1.5 items-center">
                                 <span className="font-black text-foreground">{story.stats.totalBranches}</span>
-                                <span className="text-muted-foreground tracking-tight">Branches</span>
+                                <span className="text-muted-foreground tracking-tight">Paths</span>
                             </div>
                         </div>
                     </div>
 
-                    {/* Chapters Section */}
+                    {/* Episodes Section */}
                     <div className="space-y-2 sm:space-y-4 pt-2 sm:pt-4">
                         <div className="flex items-center justify-between">
                             <h2 className="text-base sm:text-xl font-black text-foreground flex items-center gap-1.5 sm:gap-2">
                                 <BookOpen className="h-4 w-4 sm:h-5 sm:w-5 text-primary" />
-                                Chapters
+                                Episodes
                             </h2>
                             <div className="flex gap-1 sm:gap-2">
                                 <Button asChild variant="ghost" size="sm" className="text-primary hover:bg-primary/10 gap-1 sm:gap-1.5 font-bold h-7 sm:h-8 rounded-full px-2 sm:px-4 text-[10px] sm:text-xs">
@@ -293,12 +294,12 @@ export default async function StoryPage({
                                     </p>
                                 </div>
                             )}
-                            {Object.entries(groupedChapters).map(([mainChapterNum, groupChapters]) => {
-                                const hasSubChapters = groupChapters.length > 1 || groupChapters[0].chapterNumber.includes('.');
+                            {Object.entries(groupedEpisodes).map(([mainChapterNum, groupEpisodes]) => {
+                                const hasSubEpisodes = groupEpisodes.length > 1 || groupEpisodes[0].chapterNumber.includes('.');
 
                                 return (
                                     <div key={mainChapterNum} className="space-y-2 sm:space-y-3">
-                                        {hasSubChapters && (
+                                        {hasSubEpisodes && (
                                             <details open className="group">
                                                 <summary className="list-none w-full flex items-center justify-between p-3 sm:p-4 rounded-xl border border-border bg-card/50 hover:bg-card transition-all cursor-pointer">
                                                     <div className="flex items-center gap-2 sm:gap-3">
@@ -306,15 +307,15 @@ export default async function StoryPage({
                                                             <ChevronRight className="h-3 w-3 sm:h-4 sm:w-4 text-primary" />
                                                         </div>
                                                         <h3 className="text-sm sm:text-base font-black text-foreground">
-                                                            Chapter {mainChapterNum}
+                                                            Episode {mainChapterNum}
                                                         </h3>
                                                         <span className="text-[10px] sm:text-xs text-muted-foreground">
-                                                            ({groupChapters.length} {groupChapters.length === 1 ? 'path' : 'paths'})
+                                                            ({groupEpisodes.length} {groupEpisodes.length === 1 ? 'path' : 'paths'})
                                                         </span>
                                                     </div>
                                                 </summary>
                                                 <div className="space-y-2 sm:space-y-3 pt-2 sm:pt-3">
-                                                    {groupChapters.map((chapter) => (
+                                                    {groupEpisodes.map((chapter) => (
                                                         <Link key={chapter._id} href={`/stories/${story.slug || story._id}/chapters/${chapter.slug || chapter._id}`}>
                                                             <div className="group relative rounded-xl sm:rounded-2xl border border-border bg-card/30 hover:bg-card/50 transition-all duration-300 p-3 sm:p-5">
                                                                 <div className="flex items-center justify-between gap-2 sm:gap-4">
@@ -326,7 +327,7 @@ export default async function StoryPage({
                                                                                     ? "bg-foreground text-background border-foreground"
                                                                                     : "bg-primary/10 text-primary border-primary/20"
                                                                             )}>
-                                                                                Ch. {chapter.chapterNumber}
+                                                                                Ep. {chapter.chapterNumber}
                                                                             </span>
                                                                             {chapter.isArchived && (
                                                                                 <span className="px-1.5 sm:px-2 py-0.5 rounded text-[9px] sm:text-[10px] font-black uppercase tracking-widest border flex-shrink-0 bg-muted/40 text-muted-foreground border-border">
@@ -341,7 +342,12 @@ export default async function StoryPage({
                                                                             {chapter.title}
                                                                         </h3>
                                                                         <div className="flex items-center gap-1 sm:gap-1.5">
-                                                                            <span className="text-[10px] sm:text-xs text-muted-foreground">Contribution by</span>
+                                                                            <span className="text-[10px] sm:text-xs text-muted-foreground">
+                                                                                {(chapter.author?.username && story.author?.username && chapter.author.username === story.author.username)
+                                                                                    || chapter.author?.displayName === story.author?.displayName
+                                                                                    ? 'Author'
+                                                                                    : 'Contributed by'}
+                                                                            </span>
                                                                             <span className="text-[10px] sm:text-xs text-foreground font-bold truncate">{chapter.author.displayName}</span>
                                                                         </div>
                                                                     </div>
@@ -355,9 +361,9 @@ export default async function StoryPage({
                                                 </div>
                                             </details>
                                         )}
-                                        {!hasSubChapters && (
+                                        {!hasSubEpisodes && (
                                             <div className="space-y-2 sm:space-y-3">
-                                                {groupChapters.map((chapter) => (
+                                                {groupEpisodes.map((chapter) => (
                                                     <Link key={chapter._id} href={`/stories/${story.slug || story._id}/chapters/${chapter.slug || chapter._id}`}>
                                                         <div className="group relative rounded-xl sm:rounded-2xl border border-border bg-card/30 hover:bg-card/50 transition-all duration-300 p-3 sm:p-5">
                                                             <div className="flex items-center justify-between gap-2 sm:gap-4">
@@ -369,7 +375,7 @@ export default async function StoryPage({
                                                                                 ? "bg-foreground text-background border-foreground"
                                                                                 : "bg-primary/10 text-primary border-primary/20"
                                                                         )}>
-                                                                            Ch. {chapter.chapterNumber}
+                                                                            Ep. {chapter.chapterNumber}
                                                                         </span>
                                                                         {chapter.isArchived && (
                                                                             <span className="px-1.5 sm:px-2 py-0.5 rounded text-[9px] sm:text-[10px] font-black uppercase tracking-widest border flex-shrink-0 bg-muted/40 text-muted-foreground border-border">
@@ -384,7 +390,12 @@ export default async function StoryPage({
                                                                         {chapter.title}
                                                                     </h3>
                                                                     <div className="flex items-center gap-1 sm:gap-1.5">
-                                                                        <span className="text-[10px] sm:text-xs text-muted-foreground">Contribution by</span>
+                                                                        <span className="text-[10px] sm:text-xs text-muted-foreground">
+                                                                            {(chapter.author?.username && story.author?.username && chapter.author.username === story.author.username)
+                                                                                || chapter.author?.displayName === story.author?.displayName
+                                                                                ? 'Author'
+                                                                                : 'Contributed by'}
+                                                                        </span>
                                                                         <span className="text-[10px] sm:text-xs text-foreground font-bold truncate">{chapter.author.displayName}</span>
                                                                     </div>
                                                                 </div>
