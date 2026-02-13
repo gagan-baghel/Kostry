@@ -22,7 +22,7 @@ export function NavigationFAB({ onClick, branchCount = 0 }: NavigationFABProps) 
                 active:scale-95
                 hover:shadow-xl hover:shadow-amber-500/30
             "
-            aria-label={`Open navigation${branchCount > 0 ? ` (${branchCount} branch${branchCount > 1 ? 'es' : ''} available)` : ''}`}
+            aria-label={`Open navigation${branchCount > 0 ? ` (${branchCount} path${branchCount > 1 ? 'es' : ''} available)` : ''}`}
         >
             <GitBranch className="h-6 w-6" />
 

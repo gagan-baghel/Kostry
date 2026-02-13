@@ -80,7 +80,7 @@ export function NavigationBottomSheet({
             return 'This chapter has children. Archive it instead of deleting.';
         }
         if (message.includes('Archived chapters must be unarchived before promotion')) {
-            return 'Unarchive this chapter before promoting it to canon.';
+            return 'Unarchive this episode before making it mainline.';
         }
         if (message.includes('Not authorized')) {
             return 'You don’t have permission to do that.';
@@ -249,7 +249,7 @@ export function NavigationBottomSheet({
                             </Button>
                             {promoted && (
                                 <div className="mt-2 text-[11px] text-amber-300/80">
-                                    Chapter promoted to canon.
+                                    Episode made mainline.
                                 </div>
                             )}
                         </div>
@@ -258,7 +258,7 @@ export function NavigationBottomSheet({
                     {canManageChapter && (
                         <div className="bg-white/[0.03] border border-white/10 rounded-2xl p-4 space-y-2">
                             <div className="text-[10px] font-bold text-white/40 uppercase tracking-wider">
-                                Chapter Tools
+                                Episode Tools
                             </div>
                             {isArchivedChapter ? (
                                 <Button
@@ -289,9 +289,9 @@ export function NavigationBottomSheet({
                                     <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
                                         <DialogContent>
                                             <DialogHeader>
-                                                <DialogTitle>Delete Chapter</DialogTitle>
+                                                <DialogTitle>Delete Episode</DialogTitle>
                                                 <DialogDescription>
-                                                    This will permanently delete the chapter. This action cannot be undone.
+                                                    This will permanently delete the episode. This action cannot be undone.
                                                 </DialogDescription>
                                             </DialogHeader>
                                             <DialogFooter>
@@ -328,7 +328,7 @@ export function NavigationBottomSheet({
                             variant="outline"
                             className="border-white/10 text-white/60 bg-white/5 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide"
                         >
-                            Ch {chapter.chapterNumber} • {chapter.author.username}
+                            Ep {chapter.chapterNumber} • {chapter.author.username}
                         </Badge>
 
                         {chapter.isArchived && (
@@ -366,7 +366,7 @@ export function NavigationBottomSheet({
                                         {chapter.parentChapter.title}
                                     </div>
                                     <div className="text-[10px] text-white/40">
-                                        Ch {chapter.parentChapter.chapterNumber} •{' '}
+                                        Ep {chapter.parentChapter.chapterNumber} •{' '}
                                         {chapter.parentChapter.chapterNumber === '1'
                                             ? 'Story Start'
                                             : 'Previous'}
@@ -385,7 +385,7 @@ export function NavigationBottomSheet({
                                 <div className="flex items-center gap-1.5">
                                     <GitBranch className="h-3.5 w-3.5 text-amber-500" />
                                     <h4 className="text-[10px] font-bold text-white/60 uppercase tracking-wider">
-                                        Next Options • {canonicalBranches.length} Official • {fanBranches.length} Fan
+                                        Next Paths • {canonicalBranches.length} Mainline • {fanBranches.length} Alternate
                                     </h4>
                                 </div>
 
@@ -413,7 +413,7 @@ export function NavigationBottomSheet({
                             {visibleCanonical.length > 0 && (
                                 <div className="space-y-2">
                                     <h5 className="flex items-center justify-between text-[9px] font-bold text-amber-400/80 uppercase tracking-wider">
-                                        <span>Canonical Path</span>
+                                        <span>Mainline Path</span>
                                         <span className="text-white/40">
                                             {canonicalBranches.length}
                                         </span>
@@ -441,7 +441,7 @@ export function NavigationBottomSheet({
                                                     )}
                                                 </div>
                                                 <div className="flex items-center gap-1.5 text-[10px] text-white/40">
-                                                    <span>Ch {branch.chapterNumber}</span>
+                                                    <span>Ep {branch.chapterNumber}</span>
                                                     <span>•</span>
                                                     <span className="truncate">
                                                         {branch.author.displayName}
@@ -454,13 +454,13 @@ export function NavigationBottomSheet({
                                     {!isExpanded &&
                                         canonicalBranches.length > visibleCanonical.length && (
                                             <div className="text-[10px] text-white/40 pl-3">
-                                                +{canonicalBranches.length - visibleCanonical.length} more canonical branches
+                                                +{canonicalBranches.length - visibleCanonical.length} more mainline paths
                                             </div>
                                         )}
                                 </div>
                             )}
 
-                            {/* Fan Branches */}
+                            {/* Alternate Branches */}
                             {visibleFan.length > 0 && (
                                 <div className="space-y-2">
                                     <h5 className="flex items-center justify-between text-[9px] font-bold text-purple-400/80 uppercase tracking-wider">
@@ -483,7 +483,7 @@ export function NavigationBottomSheet({
                                                         {branch.title}
                                                     </div>
                                                     <span className="ml-auto text-[9px] px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-400">
-                                                        Fan
+                                                        Alternate
                                                     </span>
                                                     {branch.isArchived && (
                                                         <span className="text-[9px] px-2 py-0.5 rounded-full bg-white/10 text-white/50 border border-white/10">
@@ -492,7 +492,7 @@ export function NavigationBottomSheet({
                                                     )}
                                                 </div>
                                                 <div className="flex items-center gap-1.5 text-[10px] text-white/40">
-                                                    <span>Ch {branch.chapterNumber}</span>
+                                                    <span>Ep {branch.chapterNumber}</span>
                                                     <span>•</span>
                                                     <span className="truncate">
                                                         {branch.author.displayName}
@@ -505,7 +505,7 @@ export function NavigationBottomSheet({
                                     {!isExpanded &&
                                         fanBranches.length > visibleFan.length && (
                                             <div className="text-[10px] text-white/40 pl-3">
-                                                +{fanBranches.length - visibleFan.length} more fan extensions
+                                                +{fanBranches.length - visibleFan.length} more alternate paths
                                             </div>
                                         )}
                                 </div>
@@ -525,7 +525,7 @@ export function NavigationBottomSheet({
                         </div>
                     )}
 
-                    {/* Write Next Chapter CTA */}
+                    {/* Continue CTA */}
                     {!isPendingChapter && !isArchivedChapter && (
                         <div className="pt-2 pb-2">
                             {user ? (
@@ -536,7 +536,7 @@ export function NavigationBottomSheet({
                                     }
                                 >
                                     <GitBranch className="h-4 w-4 mr-2" />
-                                    Write Next Chapter
+                                    Write Next Episode
                                 </Button>
                             ) : (
                                 <Button
@@ -551,7 +551,7 @@ export function NavigationBottomSheet({
                     )}
                     {!isPendingChapter && isArchivedChapter && (
                         <div className="pt-2 pb-2 text-[11px] text-white/40">
-                            This chapter is archived. New contributions are disabled.
+                            This episode is archived. New continuations are disabled.
                         </div>
                     )}
                 </div>

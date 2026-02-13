@@ -173,7 +173,7 @@ export function StoryList({
                 const storyType = (story as any).type;
                 const subtitle = isDuplicate
                     ? (storyType === 'chapter'
-                        ? `Chaptered on ${dateLabel}`
+                        ? `Published on ${dateLabel}`
                         : `by @${story.author?.username || 'unknown'}`)
                     : undefined;
                 const key = `${story._id}-${storyType || 'story'}-${story.slug || ''}`;

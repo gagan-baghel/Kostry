@@ -145,7 +145,7 @@ export default function MergeRequestDashboard() {
         return (
             <MainLayout>
                 <div className="p-8 text-center space-y-4">
-                    <h1 className="text-2xl font-bold text-foreground">Please log in to view merge requests</h1>
+                    <h1 className="text-2xl font-bold text-foreground">Please log in to view pitches</h1>
                     <Button onClick={() => router.push('/')} variant="outline" className="border-border">
                         Go Home
                     </Button>
@@ -174,7 +174,7 @@ export default function MergeRequestDashboard() {
                         <ArrowLeft className="h-5 w-5" />
                     </Button>
                     <div>
-                        <h1 className="text-lg font-bold text-foreground leading-tight">Merge Requests</h1>
+                        <h1 className="text-lg font-bold text-foreground leading-tight">Pitches</h1>
                         <p className="text-xs text-muted-foreground">{totalCount} contributions</p>
                     </div>
                 </header>
@@ -205,7 +205,7 @@ export default function MergeRequestDashboard() {
                             <TabsContent value={activeTab} className="m-0 border-none space-y-4">
                                 {loading ? (
                                     <div className="text-center py-20">
-                                        <p className="text-muted-foreground animate-pulse">Loading merge requests...</p>
+                                        <p className="text-muted-foreground animate-pulse">Loading pitches...</p>
                                     </div>
                                 ) : requests.length === 0 ? (
                                     <div className="flex flex-col items-center justify-center py-20 border border-dashed border-border rounded-2xl bg-card/10">
@@ -261,12 +261,12 @@ export default function MergeRequestDashboard() {
                                                             <div className="p-4 rounded-xl border border-border bg-background/50 space-y-2">
                                                                 <h4 className="text-[11px] font-black text-muted-foreground uppercase flex items-center gap-2">
                                                                     <GitPullRequest className="h-3 w-3" />
-                                                                    Branch Point
+                                                                    Path Point
                                                                 </h4>
                                                                 <div>
-                                                                    <div className="text-xs text-primary font-bold">Chapter {request.parentChapter?.chapterNumber || '?'}</div>
+                                                                    <div className="text-xs text-primary font-bold">Episode {request.parentChapter?.chapterNumber || '?'}</div>
                                                                     <div className="text-[15px] text-foreground font-bold">
-                                                                        {request.parentChapter?.title || 'Unknown Chapter'}
+                                                                        {request.parentChapter?.title || 'Unknown Episode'}
                                                                     </div>
                                                                 </div>
                                                                 {request.parentChapter?._id && (
@@ -285,7 +285,7 @@ export default function MergeRequestDashboard() {
                                                                     Proposed Change
                                                                 </h4>
                                                                 <div>
-                                                                    <div className="text-xs text-primary font-bold">Chapter {request.proposedChapter?.chapterNumber || '?'}</div>
+                                                                    <div className="text-xs text-primary font-bold">Episode {request.proposedChapter?.chapterNumber || '?'}</div>
                                                                     <div className="text-[15px] text-foreground font-bold">
                                                                         {request.proposedChapter?.title || 'Untitled'}
                                                                     </div>

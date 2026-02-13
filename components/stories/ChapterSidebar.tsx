@@ -88,7 +88,7 @@ export function ChapterSidebar({
             return 'This chapter has children. Archive it instead of deleting.';
         }
         if (message.includes('Archived chapters must be unarchived before promotion')) {
-            return 'Unarchive this chapter before promoting it to canon.';
+            return 'Unarchive this episode before making it mainline.';
         }
         if (message.includes('Not authorized')) {
             return 'You don’t have permission to do that.';
@@ -227,7 +227,7 @@ export function ChapterSidebar({
                     </Button>
                     {promoted && (
                         <div className="mt-2 text-[11px] text-primary/80">
-                            Chapter promoted to canon.
+                            Episode made mainline.
                         </div>
                     )}
                 </div>
@@ -236,7 +236,7 @@ export function ChapterSidebar({
             {canManageChapter && (
                 <div className="bg-card/20 backdrop-blur-sm border border-border/60 rounded-2xl p-4 space-y-2">
                     <div className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
-                        Chapter Tools
+                        Episode Tools
                     </div>
                     {isArchivedChapter ? (
                         <Button
@@ -267,9 +267,9 @@ export function ChapterSidebar({
                             <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
                                 <DialogContent>
                                     <DialogHeader>
-                                        <DialogTitle>Delete Chapter</DialogTitle>
+                                        <DialogTitle>Delete Episode</DialogTitle>
                                         <DialogDescription>
-                                            This will permanently delete the chapter. This action cannot be undone.
+                                            This will permanently delete the episode. This action cannot be undone.
                                         </DialogDescription>
                                     </DialogHeader>
                                     <DialogFooter>
@@ -316,7 +316,7 @@ export function ChapterSidebar({
                         <div className="mb-6 pb-6 border-b border-border/60">
                             <h4 className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-3">
                                 {chapter.parentChapter.chapterNumber === '1'
-                                    ? 'Base Chapter'
+                                    ? 'Base Episode'
                                     : 'Previous'}
                             </h4>
 
@@ -351,7 +351,7 @@ export function ChapterSidebar({
                                 </div>
                                 <div className="flex-1 min-w-0">
                                     <div className="text-xs font-medium text-primary truncate">
-                                        Base Chapter
+                                        Base Episode
                                     </div>
                                     <div className="text-[10px] text-muted-foreground">
                                         Story Start
@@ -361,14 +361,14 @@ export function ChapterSidebar({
                         </div>
                     )}
 
-            {!isPendingChapter && (
-                <div className="flex items-center justify-between mb-4">
-                    <div className="flex items-center gap-2">
-                        <GitBranch className="h-4 w-4 text-primary" />
-                        <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
-                            Next Options • {canonicalBranches.length} Official • {fanBranches.length} Fan
-                        </h3>
-                    </div>
+                    {!isPendingChapter && (
+                        <div className="flex items-center justify-between mb-4">
+                            <div className="flex items-center gap-2">
+                                <GitBranch className="h-4 w-4 text-primary" />
+                                <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
+                                    Next Paths • {canonicalBranches.length} Mainline • {fanBranches.length} Alternate
+                                </h3>
+                            </div>
 
                             {totalBranches > 2 && (
                                 <button
@@ -396,137 +396,137 @@ export function ChapterSidebar({
                 {!isPendingChapter && (
                     <div className="flex-1 overflow-y-auto pr-1 space-y-6">
 
-                    {/* Canonical */}
-                    {visibleCanonical.length > 0 && (
-                        <div>
-                            <h4 className="flex items-center justify-between text-[10px] font-bold text-primary/80 uppercase tracking-wider mb-3">
-                                <span>Canonical Path</span>
-                                <span className="text-muted-foreground">
-                                    {canonicalBranches.length}
-                                </span>
-                            </h4>
+                        {/* Canonical */}
+                        {visibleCanonical.length > 0 && (
+                            <div>
+                                <h4 className="flex items-center justify-between text-[10px] font-bold text-primary/80 uppercase tracking-wider mb-3">
+                                    <span>Mainline Path</span>
+                                    <span className="text-muted-foreground">
+                                        {canonicalBranches.length}
+                                    </span>
+                                </h4>
 
-                            <div className="space-y-4">
-                                {visibleCanonical.map((branch: any) => (
-                                    <div
-                                        key={branch._id}
-                                        className="group cursor-pointer relative pl-4 border-l-2 border-primary/30 hover:border-primary transition-colors"
-                                        onClick={() =>
-                                            (window.location.href = `/stories/${storyId}/chapters/${branch.slug || branch._id}`)
-                                        }
-                                    >
-                                        <div className="flex items-start gap-2">
-                                            <div className="text-sm font-medium text-foreground group-hover:text-foreground transition-colors line-clamp-2 mb-1">
-                                                {branch.title}
-                                            </div>
-                                            <span className="ml-auto text-[9px] px-2 py-0.5 rounded-full bg-primary/20 text-primary">
-                                                Official
-                                            </span>
-                                            {branch.isArchived && (
-                                                <span className="text-[9px] px-2 py-0.5 rounded-full bg-muted/40 text-muted-foreground border border-border">
-                                                    Archived
+                                <div className="space-y-4">
+                                    {visibleCanonical.map((branch: any) => (
+                                        <div
+                                            key={branch._id}
+                                            className="group cursor-pointer relative pl-4 border-l-2 border-primary/30 hover:border-primary transition-colors"
+                                            onClick={() =>
+                                                (window.location.href = `/stories/${storyId}/chapters/${branch.slug || branch._id}`)
+                                            }
+                                        >
+                                            <div className="flex items-start gap-2">
+                                                <div className="text-sm font-medium text-foreground group-hover:text-foreground transition-colors line-clamp-2 mb-1">
+                                                    {branch.title}
+                                                </div>
+                                                <span className="ml-auto text-[9px] px-2 py-0.5 rounded-full bg-primary/20 text-primary">
+                                                    Official
                                                 </span>
-                                            )}
-                                        </div>
-                                        <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
-                                            <span>Ch {branch.chapterNumber}</span>
-                                            <span>•</span>
-                                            <span>{branch.author.displayName}</span>
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-
-                            {!isExpanded &&
-                                canonicalBranches.length > visibleCanonical.length && (
-                                    <div className="text-[10px] text-muted-foreground pl-4 mt-2">
-                                        +{canonicalBranches.length - visibleCanonical.length} more canonical branches
-                                    </div>
-                                )}
-                        </div>
-                    )}
-
-                    {/* Fan */}
-                    {visibleFan.length > 0 && (
-                        <div>
-                            <h4 className="flex items-center justify-between text-[10px] font-bold text-[rgb(var(--accent-fan-rgb))] uppercase tracking-wider mb-3">
-                                <span>Fan Extended</span>
-                                <span className="text-muted-foreground">
-                                    {fanBranches.length}
-                                </span>
-                            </h4>
-
-                            <div className="space-y-4">
-                                {visibleFan.map((branch: any) => (
-                                    <div
-                                        key={branch._id}
-                                        className="group cursor-pointer relative pl-4 border-l border-border/60 hover:border-[rgb(var(--accent-fan-rgb)/0.6)] transition-colors"
-                                        onClick={() =>
-                                            (window.location.href = `/stories/${storyId}/chapters/${branch.slug || branch._id}`)
-                                        }
-                                    >
-                                        <div className="flex items-start gap-2">
-                                            <div className="text-sm font-medium text-foreground group-hover:text-foreground transition-colors line-clamp-2 mb-1">
-                                                {branch.title}
+                                                {branch.isArchived && (
+                                                    <span className="text-[9px] px-2 py-0.5 rounded-full bg-muted/40 text-muted-foreground border border-border">
+                                                        Archived
+                                                    </span>
+                                                )}
                                             </div>
-                                            <span className="ml-auto text-[9px] px-2 py-0.5 rounded-full bg-[rgb(var(--accent-fan-rgb)/0.15)] text-[rgb(var(--accent-fan-rgb))]">
-                                                Fan
-                                            </span>
-                                            {branch.isArchived && (
-                                                <span className="text-[9px] px-2 py-0.5 rounded-full bg-muted/40 text-muted-foreground border border-border">
-                                                    Archived
-                                                </span>
-                                            )}
+                                            <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
+                                                <span>Ep {branch.chapterNumber}</span>
+                                                <span>•</span>
+                                                <span>{branch.author.displayName}</span>
+                                            </div>
                                         </div>
-                                        <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
-                                            <span>Ch {branch.chapterNumber}</span>
-                                            <span>•</span>
-                                            <span>{branch.author.displayName}</span>
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
+                                    ))}
+                                </div>
 
-                            {!isExpanded &&
-                                fanBranches.length > visibleFan.length && (
-                                    <div className="text-[10px] text-muted-foreground pl-4 mt-2">
-                                        +{fanBranches.length - visibleFan.length} more fan extensions
-                                    </div>
-                                )}
-                        </div>
-                    )}
+                                {!isExpanded &&
+                                    canonicalBranches.length > visibleCanonical.length && (
+                                        <div className="text-[10px] text-muted-foreground pl-4 mt-2">
+                                            +{canonicalBranches.length - visibleCanonical.length} more mainline paths
+                                        </div>
+                                    )}
+                            </div>
+                        )}
+
+                        {/* Alternate */}
+                        {visibleFan.length > 0 && (
+                            <div>
+                                <h4 className="flex items-center justify-between text-[10px] font-bold text-[rgb(var(--accent-fan-rgb))] uppercase tracking-wider mb-3">
+                                    <span>Fan Extended</span>
+                                    <span className="text-muted-foreground">
+                                        {fanBranches.length}
+                                    </span>
+                                </h4>
+
+                                <div className="space-y-4">
+                                    {visibleFan.map((branch: any) => (
+                                        <div
+                                            key={branch._id}
+                                            className="group cursor-pointer relative pl-4 border-l border-border/60 hover:border-[rgb(var(--accent-fan-rgb)/0.6)] transition-colors"
+                                            onClick={() =>
+                                                (window.location.href = `/stories/${storyId}/chapters/${branch.slug || branch._id}`)
+                                            }
+                                        >
+                                            <div className="flex items-start gap-2">
+                                                <div className="text-sm font-medium text-foreground group-hover:text-foreground transition-colors line-clamp-2 mb-1">
+                                                    {branch.title}
+                                                </div>
+                                                <span className="ml-auto text-[9px] px-2 py-0.5 rounded-full bg-[rgb(var(--accent-fan-rgb)/0.15)] text-[rgb(var(--accent-fan-rgb))]">
+                                                    Alternate
+                                                </span>
+                                                {branch.isArchived && (
+                                                    <span className="text-[9px] px-2 py-0.5 rounded-full bg-muted/40 text-muted-foreground border border-border">
+                                                        Archived
+                                                    </span>
+                                                )}
+                                            </div>
+                                            <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
+                                                <span>Ep {branch.chapterNumber}</span>
+                                                <span>•</span>
+                                                <span>{branch.author.displayName}</span>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+
+                                {!isExpanded &&
+                                    fanBranches.length > visibleFan.length && (
+                                        <div className="text-[10px] text-muted-foreground pl-4 mt-2">
+                                            +{fanBranches.length - visibleFan.length} more alternate paths
+                                        </div>
+                                    )}
+                            </div>
+                        )}
 
                     </div>
                 )}
 
                 {/* CTA */}
-            {!isPendingChapter && !isArchivedChapter && (
-                <div className="shrink-0 mt-6 pt-6 border-t border-border/60">
-                    {user ? (
-                        <Button
-                            className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-bold h-10 text-xs tracking-wide uppercase"
-                            onClick={() =>
-                                (window.location.href = `/stories/${storyId}/contribute?from=${chapter._id}`)
-                            }
-                        >
-                            Write Next Chapter
-                        </Button>
-                    ) : (
-                        <Button
-                            asChild
-                            variant="outline"
-                            className="w-full border-border/60 text-muted-foreground hover:text-foreground hover:bg-card text-xs"
-                        >
-                            <NextLink href="/login">Login to Contribute</NextLink>
-                        </Button>
-                    )}
-                </div>
-            )}
-            {!isPendingChapter && isArchivedChapter && (
-                <div className="shrink-0 mt-6 pt-6 border-t border-border/60 text-[11px] text-muted-foreground">
-                    This chapter is archived. New contributions are disabled.
-                </div>
-            )}
+                {!isPendingChapter && !isArchivedChapter && (
+                    <div className="shrink-0 mt-6 pt-6 border-t border-border/60">
+                        {user ? (
+                            <Button
+                                className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-bold h-10 text-xs tracking-wide uppercase"
+                                onClick={() =>
+                                    (window.location.href = `/stories/${storyId}/contribute?from=${chapter._id}`)
+                                }
+                            >
+                                Write Next Episode
+                            </Button>
+                        ) : (
+                            <Button
+                                asChild
+                                variant="outline"
+                                className="w-full border-border/60 text-muted-foreground hover:text-foreground hover:bg-card text-xs"
+                            >
+                                <NextLink href="/login">Login to Contribute</NextLink>
+                            </Button>
+                        )}
+                    </div>
+                )}
+                {!isPendingChapter && isArchivedChapter && (
+                    <div className="shrink-0 mt-6 pt-6 border-t border-border/60 text-[11px] text-muted-foreground">
+                        This episode is archived. New continuations are disabled.
+                    </div>
+                )}
 
             </div>
 

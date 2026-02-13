@@ -115,7 +115,7 @@ export default function ContributePage() {
         e.preventDefault();
 
         if (!user) {
-            setError('You must be logged in to contribute');
+            setError('You must be logged in to continue');
             return;
         }
 
@@ -125,16 +125,16 @@ export default function ContributePage() {
         }
 
         if (formData.content.length < 100) {
-            setError('Chapter content must be at least 100 characters');
+            setError('Episode content must be at least 100 characters');
             return;
         }
 
         if (fromChapterId && !parentChapter) {
-            setError('Parent chapter details missing');
+            setError('Parent episode details missing');
             return;
         }
         if (parentChapter?.isArchived) {
-            setError('This chapter is archived. New contributions are disabled.');
+            setError('This episode is archived. New continuations are disabled.');
             return;
         }
 
@@ -153,11 +153,11 @@ export default function ContributePage() {
 
             if (!validationResponse.ok) {
                 const errorData = await validationResponse.json();
-                setError(errorData.error || 'Title already exists under this parent');
+                setError(errorData.error || 'Title already exists under this parent episode');
                 return;
             }
         } catch {
-            setError('Failed to validate chapter title');
+            setError('Failed to validate episode title');
             return;
         }
 
@@ -184,7 +184,7 @@ export default function ContributePage() {
 
                 if (!response.ok) {
                     const errorData = await response.json();
-                    throw new Error(errorData.error || 'Failed to submit merge request');
+                    throw new Error(errorData.error || 'Failed to submit pitch');
                 }
                 router.push(`/stories/${story._id}?submitted=true`);
             } else {
@@ -207,7 +207,7 @@ export default function ContributePage() {
 
                 if (!response.ok) {
                     const errorData = await response.json();
-                    throw new Error(errorData.error || 'Failed to publish chapter');
+                    throw new Error(errorData.error || 'Failed to publish episode');
                 }
                 const data = await response.json();
                 router.push(`/stories/${storySlug}/chapters/${data.chapter.slug || data.chapter._id}`);
@@ -226,15 +226,15 @@ export default function ContributePage() {
             {parentChapter?.isArchived && (
                 <div className="p-5 rounded-2xl border border-destructive/20 bg-destructive/5">
                     <h3 className="font-bold text-[15px] text-foreground mb-3">
-                        Archived Chapter
+                        Archived Episode
                     </h3>
                     <p className="text-sm text-muted-foreground leading-relaxed">
-                        This chapter is archived. New contributions are disabled.
+                        This episode is archived. New continuations are disabled.
                     </p>
                 </div>
             )}
             {submissionMode === 'canonical' ? (
-                // Story Author: Show read-only "Merge Canonical" message
+                // Story Author: Show read-only "Mainline" message
                 <div className="p-5 rounded-2xl border border-primary/20 bg-primary/5">
                     <h3 className="font-bold text-[15px] text-foreground mb-3 flex items-center gap-2">
                         <FileText className="h-4 w-4 text-primary" />
@@ -243,10 +243,10 @@ export default function ContributePage() {
                     <div className="p-4 rounded-xl bg-primary/10 border border-primary/30">
                         <div className="flex items-center gap-2 mb-2">
                             <Send className="h-4 w-4 text-primary" />
-                            <h4 className="font-bold text-sm text-primary">Merge Canonical</h4>
+                            <h4 className="font-bold text-sm text-primary">Mainline</h4>
                         </div>
                         <p className="text-xs text-muted-foreground leading-relaxed">
-                            As the story author, your chapter will be published directly as official canon.
+                            As the story author, your episode will be published directly as mainline.
                         </p>
                     </div>
                 </div>
@@ -258,11 +258,11 @@ export default function ContributePage() {
                         Independent Timeline
                     </h3>
                     <p className="text-sm text-muted-foreground leading-relaxed mb-3">
-                        You're extending a fan-fiction branch. Your chapter will be published as fan-fiction.
+                        You&apos;re extending an alternate path. Your episode will be published as alternate.
                     </p>
                     <div className="p-3 rounded-lg bg-purple-500/10 border border-purple-500/30">
                         <p className="text-xs text-muted-foreground italic">
-                            Independent fan-fiction branches cannot submit merge requests to canon unless the story author extends this path.
+                            Independent alternate paths cannot become mainline unless the story author extends this path.
                         </p>
                     </div>
                 </div>
@@ -296,9 +296,9 @@ export default function ContributePage() {
                             <h4 className={cn(
                                 "font-bold text-sm mb-1",
                                 submissionType === 'merge' ? 'text-primary' : 'text-foreground'
-                            )}>Merge Request</h4>
+                            )}>Pitch</h4>
                             <p className="text-xs text-muted-foreground leading-relaxed">
-                                Submit to canon. The author decides if it becomes the official continuation.
+                                Submit as a pitch. The story author decides whether to make it mainline.
                             </p>
                         </div>
 
@@ -324,9 +324,9 @@ export default function ContributePage() {
                             <h4 className={cn(
                                 "font-bold text-sm mb-1",
                                 submissionType === 'fanfiction' ? 'text-purple-400' : 'text-foreground'
-                            )}>Fan Fiction</h4>
+                            )}>Alternate</h4>
                             <p className="text-xs text-muted-foreground leading-relaxed">
-                                Publish immediately as your own divergent timeline.
+                                Publish immediately as your own alternate path.
                             </p>
                         </div>
                     </div>
@@ -342,7 +342,7 @@ export default function ContributePage() {
                 <ul className="space-y-3 text-[14px] text-muted-foreground list-none ml-0">
                     <li className="flex gap-2">
                         <span className="font-bold text-foreground shrink-0">•</span>
-                        <span>Match the tone of previous chapters.</span>
+                        <span>Match the tone of previous episodes.</span>
                     </li>
                     <li className="flex gap-2">
                         <span className="font-bold text-foreground shrink-0">•</span>
@@ -381,11 +381,11 @@ export default function ContributePage() {
                 <div className="p-8 text-center space-y-4">
                     <h1 className="text-2xl font-bold text-foreground">Join the Story</h1>
                     <p className="text-muted-foreground max-w-md mx-auto">
-                        You need to be logged in to create branches and contribute to stories.
+                        You need to be logged in to create paths and continue stories.
                     </p>
                     <Button asChild className="bg-primary text-primary-foreground hover:bg-primary/90 font-bold px-8 rounded-full" suppressHydrationWarning>
                         <Link href="/login">
-                            Login to Contribute
+                            Login to Continue
                         </Link>
                     </Button>
                 </div>
@@ -408,7 +408,7 @@ export default function ContributePage() {
                         <ArrowLeft className="h-5 w-5" />
                     </Button>
                     <div>
-                        <h1 className="text-lg font-bold text-foreground leading-tight">Write the Next Chapter</h1>
+                        <h1 className="text-lg font-bold text-foreground leading-tight">Continue the Story</h1>
                         <p className="text-xs text-muted-foreground">Continue the narrative</p>
                     </div>
                 </header>
@@ -418,7 +418,7 @@ export default function ContributePage() {
                     {parentChapter && (
                         <div className="p-4 rounded-xl border border-primary/20 bg-primary/5">
                             <div className="text-xs font-bold text-primary uppercase tracking-wider mb-2">
-                                Continuing from Chapter {parentChapter.chapterNumber}
+                                Continuing from Episode {parentChapter.chapterNumber}
                             </div>
                             <div className="font-serif text-muted-foreground italic text-sm line-clamp-3">
                                 "{parentChapter.content.substring(0, 200)}..."
@@ -432,9 +432,9 @@ export default function ContributePage() {
                         <div className="lg:hidden p-4 rounded-xl border border-primary/20 bg-primary/5">
                             <div className="flex items-center gap-2 mb-2">
                                 <Send className="h-4 w-4 text-primary" />
-                                <h4 className="font-bold text-sm text-primary">Merge Canonical</h4>
+                                <h4 className="font-bold text-sm text-primary">Mainline</h4>
                             </div>
-                            <p className="text-xs text-muted-foreground">Your chapter will be published as official canon.</p>
+                            <p className="text-xs text-muted-foreground">Your episode will be published as mainline.</p>
                         </div>
                     ) : submissionMode === 'fanfiction-only' ? (
                         // Extending Fan-fiction: Show info message
@@ -443,7 +443,7 @@ export default function ContributePage() {
                                 <GitBranch className="h-4 w-4 text-purple-400" />
                                 <h4 className="font-bold text-sm text-purple-400">Independent Timeline</h4>
                             </div>
-                            <p className="text-xs text-muted-foreground">Your chapter will be published as fan-fiction.</p>
+                            <p className="text-xs text-muted-foreground">Your episode will be published as alternate.</p>
                         </div>
                     ) : (
                         // Non-author extending canonical: Show choice
@@ -467,7 +467,7 @@ export default function ContributePage() {
                                     <h4 className={cn(
                                         "font-bold text-xs",
                                         submissionType === 'merge' ? 'text-primary' : 'text-foreground'
-                                    )}>Merge Request</h4>
+                                    )}>Pitch</h4>
                                 </div>
 
                                 {/* Fanfic Option - Compact */}
@@ -487,7 +487,7 @@ export default function ContributePage() {
                                     <h4 className={cn(
                                         "font-bold text-xs",
                                         submissionType === 'fanfiction' ? 'text-purple-400' : 'text-foreground'
-                                    )}>Fan Fiction</h4>
+                                    )}>Alternate</h4>
                                 </div>
                             </div>
                         </div>
@@ -496,7 +496,7 @@ export default function ContributePage() {
                     <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-6">
                         {/* Chapter Title */}
                         <div className="space-y-2">
-                            <Label htmlFor="title" className="text-[13px] font-bold text-muted-foreground ml-1">CHAPTER TITLE</Label>
+                            <Label htmlFor="title" className="text-[13px] font-bold text-muted-foreground ml-1">EPISODE NAME</Label>
                             <Input
                                 id="title"
                                 placeholder="Enter a compelling title..."
@@ -510,7 +510,7 @@ export default function ContributePage() {
 
                         {/* Story Content */}
                         <div className="space-y-2">
-                            <Label htmlFor="content" className="text-[13px] font-bold text-muted-foreground ml-1">STORY CONTENT</Label>
+                            <Label htmlFor="content" className="text-[13px] font-bold text-muted-foreground ml-1">EPISODE CONTENT</Label>
                             <div className="relative">
                                 <Textarea
                                     id="content"
@@ -545,7 +545,7 @@ export default function ContributePage() {
                                 {submitting
                                     ? 'Processing...'
                                     : isAuthorCanonical
-                                        ? 'Publish Canonical'
+                                        ? 'Publish Mainline'
                                         : submissionType === 'merge'
                                             ? 'Submit for Review'
                                             : 'Publish Immediately'}
@@ -559,10 +559,10 @@ export default function ContributePage() {
                             </Button>
                             <p className="text-xs text-muted-foreground text-right">
                                 {isAuthorCanonical
-                                    ? "Your chapter will be published directly as official canon."
+                                    ? "Your episode will be published directly as mainline."
                                     : submissionType === 'merge'
-                                        ? "Your chapter will be sent to the author for approval."
-                                        : "Your chapter will be published instantly as a fan-fiction branch."}
+                                        ? "Your episode will be sent to the author for approval."
+                                        : "Your episode will be published instantly as an alternate path."}
                             </p>
                         </div>
                     </form>

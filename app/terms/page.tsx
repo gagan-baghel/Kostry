@@ -92,9 +92,9 @@ export default function TermsPage() {
                                 </p>
                             </div>
                             <div>
-                                <h3 className="text-sm font-bold text-foreground">Branches and Contributions</h3>
+                                <h3 className="text-sm font-bold text-foreground">Paths and Continuations</h3>
                                 <p className="text-sm text-muted-foreground">
-                                    By submitting a chapter or branch to an existing story, you grant Kostry and other users a non-exclusive, worldwide, royalty-free license to use, reproduce, modify, adapt, publish, and display such content in connection with the story.
+                                    By submitting an episode or path to an existing story, you grant Kostry and other users a non-exclusive, worldwide, royalty-free license to use, reproduce, modify, adapt, publish, and display such content in connection with the story.
                                 </p>
                             </div>
                         </div>

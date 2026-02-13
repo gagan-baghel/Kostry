@@ -34,14 +34,14 @@ interface UniverseStats {
 
 const BRANCH_TYPE_CONFIG = {
     canonical: {
-        label: 'Canonical',
+        label: 'Mainline',
         color: 'text-primary',
         bgColor: 'bg-primary/10',
         borderColor: 'border-primary/20',
         icon: '✓',
     },
     fanfiction: {
-        label: 'Fan Fiction',
+        label: 'Alternate',
         color: 'text-purple-400',
         bgColor: 'bg-purple-500/10',
         borderColor: 'border-purple-500/20',
@@ -166,10 +166,10 @@ export default function StoryUniversePage() {
                     <div className="flex-1">
                         <h1 className="text-base sm:text-lg font-bold text-foreground leading-tight flex items-center gap-1.5 sm:gap-2">
                             <GitBranch className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-primary" />
-                            <span className="truncate">Story Universe</span>
+                            <span className="truncate">Story Map</span>
                         </h1>
                         <p className="text-[10px] sm:text-xs text-muted-foreground">
-                            {stats?.total || 0} total chapters
+                            {stats?.total || 0} total episodes
                         </p>
                     </div>
                 </header>
@@ -199,7 +199,7 @@ export default function StoryUniversePage() {
                                             : "bg-card border border-border text-muted-foreground hover:text-foreground"
                                     )}
                                 >
-                                    ✓ Canonical ({stats.canonical})
+                                    ✓ Mainline ({stats.canonical})
                                 </button>
                             )}
                             {stats.fanfiction > 0 && (
@@ -212,7 +212,7 @@ export default function StoryUniversePage() {
                                             : "bg-card border border-border text-muted-foreground hover:text-foreground"
                                     )}
                                 >
-                                    ★ Fan Fiction ({stats.fanfiction})
+                                    ★ Alternate ({stats.fanfiction})
                                 </button>
                             )}
                             {stats.pending > 0 && (
@@ -232,7 +232,7 @@ export default function StoryUniversePage() {
                     </div>
                 )}
 
-                {/* Step-by-Step Branch Navigator */}
+                {/* Step-by-Step Path Navigator */}
                 <div className="flex-1 overflow-auto p-2 sm:p-6 md:p-8">
                     <div className="rounded-2xl border border-border bg-card/30 p-3 sm:p-6">
                         <div className="relative">
@@ -248,12 +248,12 @@ export default function StoryUniversePage() {
                                         <div>
                                             <h2 className="text-base sm:text-lg font-black text-foreground">
                                                 {currentNodeId
-                                                    ? chapterById.get(currentNodeId)?.title || `Chapter ${chapterById.get(currentNodeId)?.chapterNumber}`
+                                                    ? chapterById.get(currentNodeId)?.title || `Episode ${chapterById.get(currentNodeId)?.chapterNumber}`
                                                     : 'Root'}
                                             </h2>
                                             <p className="text-[10px] sm:text-xs text-muted-foreground">
                                                 {currentNodeId
-                                                    ? `Ch. ${chapterById.get(currentNodeId)?.chapterNumber}`
+                                                    ? `Ep. ${chapterById.get(currentNodeId)?.chapterNumber}`
                                                     : 'Start of Story'}
                                             </p>
                                         </div>
@@ -263,7 +263,7 @@ export default function StoryUniversePage() {
                                                     href={`/stories/${storySlug}/chapters/${rootChapter.slug || rootChapter._id}`}
                                                     className="text-xs font-bold text-primary hover:text-primary/80"
                                                 >
-                                                    Open root chapter
+                                                    Open first episode
                                                 </Link>
                                             )}
                                             {currentNodeId && chapterById.get(currentNodeId)?.parentChapter && (
@@ -299,7 +299,7 @@ export default function StoryUniversePage() {
                                                             config.color,
                                                             config.borderColor
                                                         )}>
-                                                            {config.icon} Ch. {chapter.chapterNumber}
+                                                            {config.icon} Ep. {chapter.chapterNumber}
                                                         </span>
                                                         <span className={cn("text-[9px] font-bold", config.color)}>
                                                             {config.label}
@@ -338,7 +338,7 @@ export default function StoryUniversePage() {
                                             <div className="text-center py-10 sm:py-16">
                                                 <GitBranch className="h-12 w-12 text-muted-foreground/20 mx-auto mb-4" />
                                                 <p className="text-muted-foreground">
-                                                    No branches from this chapter.
+                                                    No paths from this episode.
                                                 </p>
                                             </div>
                                         )}

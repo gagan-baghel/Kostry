@@ -33,21 +33,21 @@ interface Contribution {
 
 const BRANCH_TYPE_CONFIG = {
     canonical: {
-        label: 'Canonical',
+        label: 'Mainline',
         icon: '✓',
         color: 'text-green-500',
         bgColor: 'bg-green-500/10',
         borderColor: 'border-green-500/20',
     },
     fanfiction: {
-        label: 'Fan Fiction',
+        label: 'Alternate',
         icon: '★',
         color: 'text-purple-500',
         bgColor: 'bg-purple-500/10',
         borderColor: 'border-purple-500/20',
     },
     pending: {
-        label: 'Pending Review',
+        label: 'Under Review',
         icon: '⏳',
         color: 'text-amber-500',
         bgColor: 'bg-amber-500/10',
@@ -95,17 +95,17 @@ export function ContributionCard({ contribution }: { contribution: Contribution 
                             </span>
                         )}
                         <span className="text-xs text-muted-foreground">
-                            Chapter {contribution.chapterNumber}
+                            Episode {contribution.chapterNumber}
                         </span>
                         {contribution.parentChapter && (
                             <span className="text-xs text-muted-foreground flex items-center gap-1">
                                 <GitBranch className="h-3 w-3" />
-                                from Ch. {contribution.parentChapter.chapterNumber}
+                                from Ep. {contribution.parentChapter.chapterNumber}
                             </span>
                         )}
                     </div>
 
-                    {/* Chapter Title */}
+                    {/* Episode Title */}
                     <div className="text-xs sm:text-sm text-foreground/80">
                         <span className="font-medium">"{contribution.title}"</span>
                     </div>

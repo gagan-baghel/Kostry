@@ -57,11 +57,11 @@ export function ChapterContent({
                         </Avatar>
                         <div className="flex items-center gap-1.5 flex-wrap min-w-0 flex-1">
                             <Badge variant="outline" className="border-white/10 text-white/60 bg-white/5 px-1.5 py-0.5 text-[9px] flex-shrink-0">
-                                Chapter {chapter.chapterNumber}
+                                Episode {chapter.chapterNumber}
                             </Badge>
                             {chapter.branchType === 'fanfiction' && (
                                 <Badge variant="outline" className="border-[rgb(var(--accent-fan-rgb)/0.35)] text-[rgb(var(--accent-fan-rgb))] bg-[rgb(var(--accent-fan-rgb)/0.08)] px-1.5 py-0.5 text-[9px] flex-shrink-0">
-                                    Fan Fiction
+                                    Alternate
                                 </Badge>
                             )}
                             {chapter.isArchived && (
@@ -90,11 +90,11 @@ export function ChapterContent({
                 <div className="hidden sm:block">
                     <div className="flex items-center gap-3 justify-center md:justify-start mb-4 text-xs font-bold tracking-wider uppercase flex-wrap">
                         <Badge variant="outline" className="border-white/10 text-white/60 bg-white/5 hover:bg-white/10 px-2.5 py-1 text-xs">
-                            Chapter {chapter.chapterNumber}
+                            Episode {chapter.chapterNumber}
                         </Badge>
                         {chapter.branchType === 'fanfiction' && (
                             <Badge variant="outline" className="border-[rgb(var(--accent-fan-rgb)/0.35)] text-[rgb(var(--accent-fan-rgb))] bg-[rgb(var(--accent-fan-rgb)/0.08)] px-2.5 py-1 text-xs">
-                                Fan Fiction
+                                Alternate
                             </Badge>
                         )}
                         {chapter.isArchived && (
@@ -170,7 +170,7 @@ export function ChapterContent({
                 )}
                 {chapter.isArchived && (
                     <div className="sm:hidden text-xs text-muted-foreground">
-                        This chapter is archived. Engagement is disabled.
+                        This episode is archived. Engagement is disabled.
                     </div>
                 )}
 

@@ -56,12 +56,12 @@ async function getRequestContext() {
 }
 
 function buildDescription(content?: string) {
-    if (!content) return 'Read this chapter on Kostry.';
+    if (!content) return 'Read this episode on Kostry.';
     const text = content
         .replace(/<[^>]+>/g, ' ')
         .replace(/\s+/g, ' ')
         .trim();
-    if (!text) return 'Read this chapter on Kostry.';
+    if (!text) return 'Read this episode on Kostry.';
     return text.length > 160 ? `${text.slice(0, 157)}...` : text;
 }
 
@@ -74,8 +74,8 @@ export async function generateMetadata(
 
     if (!data) {
         return {
-            title: 'Chapter Not Found',
-            description: 'This chapter could not be found.',
+            title: 'Episode Not Found',
+            description: 'This episode could not be found.',
         };
     }
 

@@ -109,7 +109,7 @@ export default function CreateStoryPage() {
                     </li>
                     <li className="flex gap-2">
                         <span className="font-bold text-foreground">2.</span>
-                        <span>Write a strong opening chapter that sets the tone for your universe.</span>
+                        <span>Write a strong opening episode that sets the tone for your universe.</span>
                     </li>
                     <li className="flex gap-2 text-primary/80 font-medium italic">
                         <span>Remember to leave room for branching!</span>
@@ -157,7 +157,7 @@ export default function CreateStoryPage() {
                             <form onSubmit={handleNext} className="space-y-4 sm:space-y-6 animate-in slide-in-from-left-4 fade-in duration-300">
                                 <div className="space-y-3 sm:space-y-5">
                                     <div className="space-y-2">
-                                        <Label htmlFor="title" className="text-[13px] font-bold text-muted-foreground ml-1">STORY TITLE</Label>
+                                        <Label htmlFor="title" className="text-[13px] font-bold text-muted-foreground ml-1">STORY NAME</Label>
                                         <Input
                                             id="title"
                                             placeholder="The Chronicles of..."
@@ -170,7 +170,7 @@ export default function CreateStoryPage() {
                                     </div>
 
                                     <div className="space-y-2">
-                                        <Label htmlFor="description" className="text-[13px] font-bold text-muted-foreground ml-1">SYNOPSIS</Label>
+                                        <Label htmlFor="description" className="text-[13px] font-bold text-muted-foreground ml-1">ABOUT</Label>
                                         <Textarea
                                             id="description"
                                             placeholder="What is your story about?"
@@ -234,7 +234,7 @@ export default function CreateStoryPage() {
                             <div className="space-y-4 sm:space-y-6 animate-in slide-in-from-right-4 fade-in duration-300">
                                 <div className="space-y-3 sm:space-y-5">
                                     <div className="space-y-2">
-                                        <Label htmlFor="chapterTitle" className="text-[13px] font-bold text-muted-foreground ml-1">CHAPTER TITLE</Label>
+                                        <Label htmlFor="chapterTitle" className="text-[13px] font-bold text-muted-foreground ml-1">EPISODE NAME</Label>
                                         <Input
                                             id="chapterTitle"
                                             placeholder="The New Beginning"
@@ -247,7 +247,7 @@ export default function CreateStoryPage() {
                                     </div>
 
                                     <div className="space-y-2">
-                                        <Label htmlFor="chapterContent" className="text-[13px] font-bold text-muted-foreground ml-1">STORY CONTENT</Label>
+                                        <Label htmlFor="chapterContent" className="text-[13px] font-bold text-muted-foreground ml-1">EPISODE CONTENT</Label>
                                         <div className="relative">
                                             <Textarea
                                                 id="chapterContent"
