@@ -80,7 +80,7 @@ export const SidebarRight = React.memo(function SidebarRight() {
                                     <div className="flex items-center gap-3 mt-1 text-xs text-muted-foreground">
                                         <span className="flex items-center gap-1">
                                             <MessageSquare className="h-3 w-3" />
-                                            {universe.stats?.totalChapters || 0} chapters
+                                            {universe.stats?.totalChapters || 0} episodes
                                         </span>
                                         <span>{Math.max(0, (universe.stats?.totalBranches || 0) - (universe.stats?.totalChapters || 0))} contributions</span>
                                         <span>{universe.stats?.totalLikes || 0} likes</span>
