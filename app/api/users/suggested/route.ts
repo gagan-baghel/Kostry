@@ -10,6 +10,7 @@ import { getAuthUser } from '@/lib/middleware/auth';
 import mongoose from 'mongoose';
 import { suggestedUsersCache, CacheKeys } from '@/lib/cache';
 import Follow from '@/lib/models/Follow';
+import { handleApiError } from '@/lib/api/handle-api-error';
 
 export async function GET(req: NextRequest) {
     try {
@@ -123,11 +124,8 @@ export async function GET(req: NextRequest) {
             };
 
         return NextResponse.json(response, { headers });
-    } catch (error: any) {
+    } catch (error: unknown) {
         console.error('Error fetching suggested users:', error);
-        return NextResponse.json(
-            { success: false, error: error.message || 'Failed to fetch suggested users' },
-            { status: 500 }
-        );
+        return handleApiError(error as any, 'Failed to fetch suggested users');
     }
 }

@@ -11,6 +11,7 @@ import Chapter from '@/lib/models/Chapter';
 import { getAuthUser } from '@/lib/middleware/auth';
 import Follow from '@/lib/models/Follow';
 import { escapeRegExp } from '@/lib/api/validation';
+import { handleApiError } from '@/lib/api/handle-api-error';
 
 // PERFORMANCE: Removed force-dynamic to enable caching optimizations
 
@@ -59,7 +60,7 @@ export async function GET(
 
         // PERFORMANCE: Use Aggregation instead of finding all documents
         // This avoids fetching thousands of documents into memory just to count them.
-        const [storyStats, chapterStats] = await Promise.all([
+        const [storyStats, chapterStats, canonicalContributionStats] = await Promise.all([
             Story.aggregate([
                 { $match: { author: user._id } },
                 {
@@ -83,11 +84,26 @@ export async function GET(
                         }
                     }
                 }
+            ]),
+            Chapter.aggregate([
+                { $match: { author: user._id, branchType: 'canonical', isArchived: { $ne: true } } },
+                {
+                    $lookup: {
+                        from: 'stories',
+                        localField: 'story',
+                        foreignField: '_id',
+                        as: 'storyDoc',
+                    }
+                },
+                { $unwind: '$storyDoc' },
+                { $match: { $expr: { $ne: ['$storyDoc.author', '$author'] } } },
+                { $count: 'count' }
             ])
         ]);
 
         const sStats = storyStats[0] || { count: 0, totalLikes: 0, totalReads: 0 };
         const cStats = chapterStats[0] || { count: 0, totalLikes: 0, branchesCreated: 0 };
+        const canonicalContribs = canonicalContributionStats[0]?.count || 0;
 
         // Calculate stats
         const stats = {
@@ -96,24 +112,13 @@ export async function GET(
             totalLikes: (sStats.totalLikes || 0) + (cStats.totalLikes || 0),
             totalReads: sStats.totalReads || 0,
             branchesCreated: cStats.branchesCreated,
-            // Note: canonicalContributions logic in original code was effectively alwaysreturning 0
-            // because it checked author != user._id on a query where author == user._id.
-            // Keeping it as 0 to maintain behavior without expensive queries.
-            canonicalContributions: 0,
+            canonicalContributions: canonicalContribs,
         };
 
         // Social stats
-        const [followersDocs, followingDocs] = await Promise.all([
-            Follow.find({ following: user._id }).select('follower').lean(),
-            Follow.find({ follower: user._id }).select('following').lean()
-        ]);
-
-        const followerIds = followersDocs.map((doc: any) => doc.follower);
-        const followingIds = followingDocs.map((doc: any) => doc.following);
-
         const [followersCount, followingCount] = await Promise.all([
-            User.countDocuments({ _id: { $in: followerIds } }),
-            User.countDocuments({ _id: { $in: followingIds } })
+            Follow.countDocuments({ following: user._id }),
+            Follow.countDocuments({ follower: user._id })
         ]);
 
         const socialStats = {
@@ -157,11 +162,8 @@ export async function GET(
                 'Vary': 'Cookie',
             },
         });
-    } catch (error: any) {
+    } catch (error: unknown) {
         console.error('Get user profile error:', error);
-        return NextResponse.json(
-            { error: 'Failed to get user profile' },
-            { status: 500 }
-        );
+        return handleApiError(error as any, 'Failed to get user profile');
     }
 }

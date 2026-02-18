@@ -1,10 +1,12 @@
-import mongoose from 'mongoose';
+import mongoose, { type ConnectOptions } from 'mongoose';
+
+type MongooseCache = {
+  conn: typeof mongoose | null;
+  promise: Promise<typeof mongoose> | null;
+};
 
 declare global {
-  var mongoose: {
-    conn: any;
-    promise: Promise<any> | null;
-  };
+  var mongoose: MongooseCache | undefined;
 }
 
 /**
@@ -12,17 +14,28 @@ declare global {
  * in development. This prevents connections growing exponentially
  * during API Route usage.
  */
-let cached = global.mongoose;
+const globalWithMongoose = globalThis as typeof globalThis & { mongoose?: MongooseCache };
+const cached: MongooseCache = globalWithMongoose.mongoose ?? { conn: null, promise: null };
+globalWithMongoose.mongoose = cached;
 
-if (!cached) {
-  cached = global.mongoose = { conn: null, promise: null };
+function getMongoUri(): string {
+  const raw = process.env.MONGODB_URI;
+  if (!raw) {
+    throw new Error('Please define the MONGODB_URI environment variable');
+  }
+
+  const uri = raw.trim();
+  if (!uri.startsWith('mongodb://') && !uri.startsWith('mongodb+srv://')) {
+    throw new Error('MONGODB_URI must start with mongodb:// or mongodb+srv://');
+  }
+  if (/\s/.test(uri)) {
+    throw new Error('MONGODB_URI must not contain whitespace');
+  }
+  return uri;
 }
 
 async function connectDB() {
-  const MONGODB_URI = process.env.MONGODB_URI;
-  if (!MONGODB_URI) {
-    throw new Error('Please define the MONGODB_URI environment variable');
-  }
+  const MONGODB_URI = getMongoUri();
 
   if (cached.conn) {
     if (cached.conn.connection.readyState === 1) {
@@ -34,7 +47,7 @@ async function connectDB() {
   }
 
   if (!cached.promise) {
-    const opts = {
+    const opts: ConnectOptions = {
       bufferCommands: false,
       // Connection pooling configuration
       maxPoolSize: 10, // Maximum number of connections in the pool

@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server';
+import { isIP } from 'node:net';
 import connectDB from '@/lib/mongodb';
 import RateLimit from '@/lib/models/RateLimit';
 
@@ -30,8 +31,30 @@ function getStore(): RateLimitStore {
 }
 
 export function getClientIp(request: NextRequest): string {
-    const forwardedFor = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
-    return forwardedFor || request.headers.get('x-real-ip') || 'unknown';
+    const normalizeIp = (value: string | null): string | null => {
+        if (!value) return null;
+        const ip = value.trim();
+        return isIP(ip) ? ip : null;
+    };
+
+    // Prefer provider-set headers before generic proxy headers.
+    const providerIp =
+        normalizeIp(request.headers.get('x-vercel-forwarded-for')) ||
+        normalizeIp(request.headers.get('cf-connecting-ip')) ||
+        normalizeIp(request.headers.get('x-real-ip'));
+    if (providerIp) return providerIp;
+
+    const forwardedFor = request.headers.get('x-forwarded-for');
+    if (forwardedFor) {
+        const candidates = forwardedFor.split(',').map(part => part.trim()).filter(Boolean);
+        // Use right-most hop to reduce spoofing from client-prepended values.
+        for (let idx = candidates.length - 1; idx >= 0; idx -= 1) {
+            const candidate = normalizeIp(candidates[idx]);
+            if (candidate) return candidate;
+        }
+    }
+
+    return 'unknown';
 }
 
 function checkRateLimitMemory(request: NextRequest, config: RateLimitConfig): RateLimitResult {

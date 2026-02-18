@@ -2,16 +2,16 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { Button } from '@/components/ui/button';
-import { BookOpen, GitBranch, ArrowLeft } from 'lucide-react';
+import { BookOpen, GitBranch } from 'lucide-react';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
-import { getSiteUrl, withSiteUrl } from '@/lib/site';
+import { withSiteUrl } from '@/lib/site';
 import { StoryActionsClient } from '@/components/stories/StoryActionsClient';
-import { headers } from 'next/headers';
 import { cache } from 'react';
+import { StoryBackButton } from '@/components/stories/StoryBackButton';
 
 export const runtime = 'nodejs';
-export const dynamic = 'force-dynamic';
+export const revalidate = 120;
 
 interface Chapter {
     _id: string;
@@ -27,18 +27,15 @@ interface Chapter {
     createdAt: string;
 }
 
-const getStoryData = cache(async (slug: string, baseUrl: string, cookie: string | null) => {
+const getStoryData = cache(async (slug: string) => {
     try {
-        const requestHeaders = cookie ? { cookie } : undefined;
+        const cacheOptions: RequestInit & { next: { revalidate: number; tags: string[] } } = {
+            next: { revalidate, tags: [`story:${slug}`] },
+        };
+
         const [storyRes, chaptersRes] = await Promise.all([
-            fetch(`${baseUrl}/api/stories/${slug}`, {
-                cache: 'no-store',
-                headers: requestHeaders,
-            }),
-            fetch(`${baseUrl}/api/stories/${slug}/chapters`, {
-                cache: 'no-store',
-                headers: requestHeaders,
-            }),
+            fetch(withSiteUrl(`/api/stories/${slug}`), cacheOptions),
+            fetch(withSiteUrl(`/api/stories/${slug}/chapters`), cacheOptions),
         ]);
 
         if (!storyRes.ok) {
@@ -56,10 +53,7 @@ const getStoryData = cache(async (slug: string, baseUrl: string, cookie: string 
         } else {
             // Retry once to avoid transient empty states
             try {
-                const retryRes = await fetch(`${baseUrl}/api/stories/${slug}/chapters`, {
-                    cache: 'no-store',
-                    headers: requestHeaders,
-                });
+                const retryRes = await fetch(withSiteUrl(`/api/stories/${slug}/chapters`), cacheOptions);
                 if (retryRes.ok) {
                     chaptersData = await retryRes.json();
                 } else {
@@ -81,15 +75,6 @@ const getStoryData = cache(async (slug: string, baseUrl: string, cookie: string 
     }
 });
 
-async function getRequestContext() {
-    const headerStore = await headers();
-    const host = headerStore.get('x-forwarded-host') || headerStore.get('host');
-    const proto = headerStore.get('x-forwarded-proto') || 'http';
-    const baseUrl = host ? `${proto}://${host}` : getSiteUrl();
-    const cookie = headerStore.get('cookie');
-    return { baseUrl, cookie };
-}
-
 function buildDescription(text?: string) {
     if (!text) return 'Read this story on Kostry.';
     const normalized = text.replace(/\s+/g, ' ').trim();
@@ -101,8 +86,7 @@ export async function generateMetadata(
 ): Promise<Metadata> {
     try {
         const { slug } = await params;
-        const { baseUrl, cookie } = await getRequestContext();
-        const data = await getStoryData(slug, baseUrl, cookie);
+        const data = await getStoryData(slug);
 
         if (!data) {
             return {
@@ -161,8 +145,7 @@ export default async function StoryPage({
     params: Promise<{ slug: string }>;
 }) {
     const { slug } = await params;
-    const { baseUrl, cookie } = await getRequestContext();
-    const data = await getStoryData(slug, baseUrl, cookie);
+    const data = await getStoryData(slug);
 
     if (!data) {
         notFound();
@@ -193,16 +176,7 @@ export default async function StoryPage({
                 {/* Sticky Header */}
                 <header className="sticky top-0 z-[70] bg-background/80 backdrop-blur-md border-b border-border flex items-center px-3 sm:px-4 py-2 gap-3">
                     {/* Back Button */}
-                    <Button
-                        variant="ghost"
-                        size="icon"
-                        className="rounded-full h-8 w-8 sm:h-9 sm:w-9"
-                        asChild
-                    >
-                        <Link href="/explore" aria-label="Back to Explore">
-                            <ArrowLeft className="h-4 w-4 sm:h-5 sm:w-5" />
-                        </Link>
-                    </Button>
+                    <StoryBackButton fallbackHref="/explore" ariaLabel="Go back" />
                 </header>
 
                 <div className="p-2 sm:p-4 space-y-3 sm:space-y-6">
@@ -302,17 +276,17 @@ export default async function StoryPage({
                                         {hasSubEpisodes && (
                                             <details open className="group">
                                                 <summary className="list-none w-full flex items-center justify-between p-3 sm:p-4 rounded-xl border border-border bg-card/50 hover:bg-card transition-all cursor-pointer">
-                                                    <div className="flex items-center gap-2 sm:gap-3">
-                                                        <div className="h-6 w-6 sm:h-7 sm:w-7 rounded-full border-2 border-primary/30 flex items-center justify-center transition-transform group-open:rotate-90">
+                                                    <span className="flex items-center gap-2 sm:gap-3">
+                                                        <span className="h-6 w-6 sm:h-7 sm:w-7 rounded-full border-2 border-primary/30 flex items-center justify-center transition-transform group-open:rotate-90">
                                                             <ChevronRight className="h-3 w-3 sm:h-4 sm:w-4 text-primary" />
-                                                        </div>
-                                                        <h3 className="text-sm sm:text-base font-black text-foreground">
+                                                        </span>
+                                                        <span className="text-sm sm:text-base font-black text-foreground">
                                                             Episode {mainChapterNum}
-                                                        </h3>
+                                                        </span>
                                                         <span className="text-[10px] sm:text-xs text-muted-foreground">
                                                             ({groupEpisodes.length} {groupEpisodes.length === 1 ? 'path' : 'paths'})
                                                         </span>
-                                                    </div>
+                                                    </span>
                                                 </summary>
                                                 <div className="space-y-2 sm:space-y-3 pt-2 sm:pt-3">
                                                     {groupEpisodes.map((chapter) => (

@@ -14,7 +14,8 @@ export async function GET(request: NextRequest) {
 
         const { searchParams } = new URL(request.url);
         const q = (searchParams.get('q') || '').trim();
-        const limit = Math.min(parseInt(searchParams.get('limit') || '10', 10), 20);
+        const parsedLimit = parseInt(searchParams.get('limit') || '10', 10);
+        const limit = Number.isFinite(parsedLimit) ? Math.min(Math.max(parsedLimit, 1), 20) : 10;
 
         if (!q) {
             return NextResponse.json({ users: [] }, {

@@ -4,14 +4,14 @@
 // Used by: Frontend story feed and story creation pages.
 
 import { NextRequest, NextResponse } from 'next/server';
-import { Types } from 'mongoose';
+import mongoose, { Types } from 'mongoose';
 import connectDB from '@/lib/mongodb';
 import Story from '@/lib/models/Story';
 import { getAuthUser } from '@/lib/middleware/auth';
 import { EngagementService } from '@/lib/services/EngagementService';
 import { handleApiError } from '@/lib/api/handle-api-error';
 import { normalizeUnicode } from '@/lib/utils/unicode';
-import { validateStringArray, validateStringField } from '@/lib/api/validation';
+import { storyCreateSchema } from '@/lib/api/schemas';
 import { checkRateLimit } from '@/lib/rate-limit';
 
 export async function GET(request: NextRequest) {
@@ -19,8 +19,10 @@ export async function GET(request: NextRequest) {
         await connectDB();
 
         const { searchParams } = new URL(request.url);
-        const page = parseInt(searchParams.get('page') || '1');
-        const limit = parseInt(searchParams.get('limit') || '20');
+        const requestedPage = parseInt(searchParams.get('page') || '1', 10);
+        const requestedLimit = parseInt(searchParams.get('limit') || '20', 10);
+        const page = Number.isFinite(requestedPage) ? Math.max(requestedPage, 1) : 1;
+        const limit = Number.isFinite(requestedLimit) ? Math.min(Math.max(requestedLimit, 1), 50) : 20;
         const cursor = searchParams.get('cursor');
         const genre = searchParams.get('genre');
         const author = searchParams.get('author');
@@ -301,115 +303,114 @@ export async function POST(request: NextRequest) {
         }
 
         const body = await request.json();
-        const { title, description, genre, coverImage, chapterTitle, chapterContent, tags } = body;
-        const normalizedTitle = typeof title === 'string' ? normalizeUnicode(title) : title;
-        const normalizedDescription = typeof description === 'string' ? normalizeUnicode(description) : description;
-        const normalizedChapterTitle = typeof chapterTitle === 'string' ? normalizeUnicode(chapterTitle) : chapterTitle;
-        const normalizedChapterContent = typeof chapterContent === 'string' ? normalizeUnicode(chapterContent) : chapterContent;
-
-        // Validation
-        const titleCheck = validateStringField(normalizedTitle, { field: 'Title', max: 200 });
-        if (!titleCheck.ok) {
-            return NextResponse.json({ error: titleCheck.error }, { status: 400 });
-        }
-        const descriptionCheck = validateStringField(normalizedDescription, { field: 'Description', max: 2000 });
-        if (!descriptionCheck.ok) {
-            return NextResponse.json({ error: descriptionCheck.error }, { status: 400 });
-        }
-        const chapterTitleCheck = validateStringField(normalizedChapterTitle, { field: 'Chapter title', max: 200 });
-        if (!chapterTitleCheck.ok) {
-            return NextResponse.json({ error: chapterTitleCheck.error }, { status: 400 });
-        }
-        const chapterContentCheck = validateStringField(normalizedChapterContent, { field: 'Chapter content', max: 20000 });
-        if (!chapterContentCheck.ok) {
-            return NextResponse.json({ error: chapterContentCheck.error }, { status: 400 });
-        }
-        const safeTitle = titleCheck.value;
-        const safeDescription = descriptionCheck.value;
-        const safeChapterTitle = chapterTitleCheck.value;
-        const safeChapterContent = chapterContentCheck.value;
-
-        if (genre !== undefined) {
-            const genreCheck = validateStringField(genre, { field: 'Genre', max: 50 });
-            if (!genreCheck.ok) {
-                return NextResponse.json({ error: genreCheck.error }, { status: 400 });
-            }
-        }
-
-        let sanitizedTags: string[] | undefined;
-        if (tags !== undefined) {
-            const tagsCheck = validateStringArray(tags, { field: 'Tags', maxItems: 20, itemMaxLen: 30 });
-            if (!tagsCheck.ok) {
-                return NextResponse.json({ error: tagsCheck.error }, { status: 400 });
-            }
-            sanitizedTags = tagsCheck.value;
-        }
-
-        // Create story
-        // Generate base slug
-        const { slugify } = await import('@/lib/utils/slugify');
-        let slug = slugify(safeTitle);
-
-        // Ensure uniqueness
-        let counter = 1;
-        while (await Story.findOne({ slug })) {
-            slug = `${slugify(safeTitle)}-${counter}`;
-            counter++;
-        }
-
-        const story = await Story.create({
-            title: safeTitle,
-            slug,
-            description: safeDescription,
-            author: user._id,
-            genre: genre || 'General',
-            coverImage,
-            status: 'published', // Set to published immediately as it has content
-            tags: sanitizedTags ?? (Array.isArray(tags) ? tags : []),
-            stats: {
-                totalChapters: 1,
-                totalBranches: 1,
-                totalReads: 0,
-                totalLikes: 0
-            }
+        const validation = storyCreateSchema.safeParse({
+            title: typeof body?.title === 'string' ? normalizeUnicode(body.title) : body?.title,
+            description: typeof body?.description === 'string' ? normalizeUnicode(body.description) : body?.description,
+            chapterTitle: typeof body?.chapterTitle === 'string' ? normalizeUnicode(body.chapterTitle) : body?.chapterTitle,
+            chapterContent: typeof body?.chapterContent === 'string' ? normalizeUnicode(body.chapterContent) : body?.chapterContent,
+            genre: body?.genre,
+            coverImage: body?.coverImage,
+            tags: body?.tags,
         });
 
-        // Create first chapter
-        try {
-            const Chapter = (await import('@/lib/models/Chapter')).default;
-
-            const { slugify } = await import('@/lib/utils/slugify');
-            const chapterSlug = `${story.slug}-${slugify(safeChapterTitle)}`;
-
-            await Chapter.create({
-                story: story._id,
-                author: user._id,
-                title: safeChapterTitle,
-                slug: chapterSlug,
-                content: safeChapterContent,
-                chapterNumber: '1',
-                baseChapterNumber: 1,
-                branchId: '1',
-                branchType: 'canonical',
-                branchOwner: user._id,
-                parentChapter: null,
-            });
-
-            const populatedStory = await Story.findById(story._id)
-                .populate('author', 'username displayName avatar')
-                .lean();
-
+        if (!validation.success) {
+            const firstIssue = validation.error.issues[0];
             return NextResponse.json(
-                { story: populatedStory },
-                { status: 201 }
+                { error: firstIssue?.message || 'Invalid request body' },
+                { status: 400 }
             );
-
-        } catch (chapterError) {
-            // Manual Rollback: Delete the story if chapter creation fails
-            console.error('Failed to create initial chapter, rolling back story:', chapterError);
-            await Story.findByIdAndDelete(story._id);
-            throw new Error('Failed to create initial chapter');
         }
+
+        const { title, description, chapterTitle, chapterContent, genre, coverImage, tags } = validation.data;
+        const safeGenre = genre || 'General';
+        const safeTags = tags ?? [];
+
+        const { slugify } = await import('@/lib/utils/slugify');
+        const baseStorySlug = slugify(title);
+        const baseChapterSlug = slugify(chapterTitle);
+        const Chapter = (await import('@/lib/models/Chapter')).default;
+
+        const MAX_SLUG_ATTEMPTS = 10;
+        let createdStoryId: mongoose.Types.ObjectId | null = null;
+
+        for (let attempt = 0; attempt < MAX_SLUG_ATTEMPTS; attempt += 1) {
+            const storySlug = attempt === 0 ? baseStorySlug : `${baseStorySlug}-${attempt}`;
+            const session = await mongoose.startSession();
+
+            try {
+                await session.withTransaction(async () => {
+                    const existingStory = await Story.findOne({ slug: storySlug })
+                        .select('_id')
+                        .session(session)
+                        .lean();
+                    if (existingStory) {
+                        const err = new Error('Story slug already exists');
+                        (err as Error & { code?: string }).code = 'SLUG_EXISTS';
+                        throw err;
+                    }
+
+                    const [storyDoc] = await Story.create([{
+                        title,
+                        slug: storySlug,
+                        description,
+                        author: user._id,
+                        genre: safeGenre,
+                        coverImage,
+                        status: 'published',
+                        tags: safeTags,
+                        stats: {
+                            totalChapters: 1,
+                            totalBranches: 1,
+                            totalReads: 0,
+                            totalLikes: 0
+                        }
+                    }], { session });
+
+                    const chapterSlug = `${storySlug}-${baseChapterSlug}`;
+                    await Chapter.create([{
+                        story: storyDoc._id,
+                        author: user._id,
+                        title: chapterTitle,
+                        slug: chapterSlug,
+                        content: chapterContent,
+                        chapterNumber: '1',
+                        baseChapterNumber: 1,
+                        branchId: '1',
+                        branchType: 'canonical',
+                        branchOwner: user._id,
+                        parentChapter: null,
+                    }], { session });
+
+                    createdStoryId = storyDoc._id as mongoose.Types.ObjectId;
+                });
+
+                break;
+            } catch (error: unknown) {
+                const err = error as { code?: number | string };
+                if ((err.code === 'SLUG_EXISTS' || err.code === 11000) && attempt < MAX_SLUG_ATTEMPTS - 1) {
+                    continue;
+                }
+                throw error;
+            } finally {
+                await session.endSession();
+            }
+        }
+
+        if (!createdStoryId) {
+            return NextResponse.json(
+                { error: 'Failed to allocate a unique story slug. Please try again.' },
+                { status: 409 }
+            );
+        }
+
+        const populatedStory = await Story.findById(createdStoryId)
+            .populate('author', 'username displayName avatar')
+            .lean();
+
+        return NextResponse.json(
+            { story: populatedStory },
+            { status: 201 }
+        );
 
     } catch (error: any) {
         console.error('Create story error:', error);

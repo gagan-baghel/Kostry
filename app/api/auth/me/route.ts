@@ -151,10 +151,12 @@ export async function PUT(request: NextRequest) {
             );
         }
 
-        let normalizedDob: Date | undefined;
+        let normalizedDob: Date | null | undefined;
+        let shouldUpdateDob = false;
         if (dob !== undefined) {
+            shouldUpdateDob = true;
             if (dob === null || dob === '') {
-                normalizedDob = undefined;
+                normalizedDob = null;
             } else {
                 const parsed = parseDobInput(dob);
                 if (!parsed) {
@@ -196,8 +198,8 @@ export async function PUT(request: NextRequest) {
         if (bio !== undefined) userDoc.bio = bio;
         if (location !== undefined) userDoc.location = location;
         if (website !== undefined) userDoc.website = website;
-        if (normalizedDob !== undefined) {
-            userDoc.dob = normalizedDob;
+        if (shouldUpdateDob) {
+            userDoc.dob = normalizedDob ?? undefined;
         }
         if (username && username !== userDoc.username) {
             const existing = await User.findOne({

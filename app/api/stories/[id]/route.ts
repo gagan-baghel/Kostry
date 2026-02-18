@@ -9,6 +9,9 @@ import Story from '@/lib/models/Story';
 import Chapter from '@/lib/models/Chapter';
 import Like from '@/lib/models/Like';
 import Bookmark from '@/lib/models/Bookmark';
+import MergeRequest from '@/lib/models/MergeRequest';
+import Comment from '@/lib/models/Comment';
+import CommentVote from '@/lib/models/CommentVote';
 import { getAuthUser } from '@/lib/middleware/auth';
 import { handleApiError } from '@/lib/api/handle-api-error';
 import { checkRateLimit } from '@/lib/rate-limit';
@@ -229,10 +232,42 @@ export async function DELETE(
         }
 
         // Can delete if only has Chapter 1
+        const chapterDocs = await Chapter.find({ story: params.id }).select('_id').lean();
+        const chapterIds = chapterDocs.map(chapter => chapter._id);
+
+        const commentDocs = await Comment.find({
+            $or: [
+                { targetType: 'story', targetId: story._id },
+                { targetType: 'chapter', targetId: { $in: chapterIds } },
+            ]
+        }).select('_id').lean();
+        const commentIds = commentDocs.map(comment => comment._id);
+
         await Story.findByIdAndDelete(params.id);
         await Chapter.deleteMany({ story: params.id });
-        await Like.deleteMany({ targetType: { $in: ['Story', 'story'] }, target: params.id });
-        await Bookmark.deleteMany({ targetType: { $in: ['Story', 'story'] }, target: params.id });
+        await MergeRequest.deleteMany({ story: params.id });
+        await Like.deleteMany({
+            $or: [
+                { targetType: { $in: ['Story', 'story'] }, target: story._id },
+                { targetType: { $in: ['Chapter', 'chapter'] }, target: { $in: chapterIds } },
+                { chapter: { $in: chapterIds } },
+            ]
+        });
+        await Bookmark.deleteMany({
+            $or: [
+                { targetType: { $in: ['Story', 'story'] }, target: story._id },
+                { targetType: { $in: ['Chapter', 'chapter'] }, target: { $in: chapterIds } },
+            ]
+        });
+        await Comment.deleteMany({
+            $or: [
+                { targetType: 'story', targetId: story._id },
+                { targetType: 'chapter', targetId: { $in: chapterIds } },
+            ]
+        });
+        if (commentIds.length > 0) {
+            await CommentVote.deleteMany({ comment: { $in: commentIds } });
+        }
 
         return NextResponse.json({
             message: 'Story deleted successfully',

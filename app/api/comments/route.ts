@@ -24,8 +24,8 @@ export async function GET(request: NextRequest) {
         const targetId = searchParams.get('targetId');
         const parentComment = searchParams.get('parentComment');
         const cursor = searchParams.get('cursor');
-        const requestedLimit = parseInt(searchParams.get('limit') || '50');
-        const limit = Math.min(Math.max(requestedLimit, 1), 100);
+        const requestedLimit = parseInt(searchParams.get('limit') || '50', 10);
+        const limit = Number.isFinite(requestedLimit) ? Math.min(Math.max(requestedLimit, 1), 100) : 50;
 
         if (!targetType || !targetId) {
             return NextResponse.json(
@@ -164,10 +164,38 @@ export async function POST(request: NextRequest) {
         if (parentComment && !isValidObjectId(parentComment)) {
             return NextResponse.json({ error: 'parentComment is invalid' }, { status: 400 });
         }
+        if (targetType === 'story') {
+            const Story = (await import('@/lib/models/Story')).default;
+            const story = await Story.findById(targetId).select('_id').lean();
+            if (!story) {
+                return NextResponse.json({ error: 'Story not found' }, { status: 404 });
+            }
+        }
+        if (targetType === 'comment') {
+            const targetComment = await Comment.findById(targetId).select('_id').lean();
+            if (!targetComment) {
+                return NextResponse.json({ error: 'Comment not found' }, { status: 404 });
+            }
+        }
         if (targetType === 'chapter') {
             const chapter = await EngagementService.ensureChapterExists(targetId);
             if (!chapter) {
                 return NextResponse.json({ error: 'Chapter not found' }, { status: 404 });
+            }
+        }
+        if (parentComment) {
+            const parent = await Comment.findById(parentComment).select('targetType targetId').lean();
+            if (!parent) {
+                return NextResponse.json({ error: 'parentComment not found' }, { status: 404 });
+            }
+            if (
+                parent.targetType !== targetType ||
+                parent.targetId.toString() !== targetId.toString()
+            ) {
+                return NextResponse.json(
+                    { error: 'parentComment does not belong to the specified target' },
+                    { status: 400 }
+                );
             }
         }
 
@@ -180,7 +208,7 @@ export async function POST(request: NextRequest) {
             targetType,
             targetId,
             author: user._id,
-            content: normalizedContent,
+            content: contentCheck.value,
             parentComment: parentComment || undefined,
         });
 
