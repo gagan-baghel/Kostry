@@ -1,0 +1,43 @@
+import { z } from 'zod';
+
+export const API_LIMITS = {
+    story: {
+        titleMax: 200,
+        descriptionMax: 2000,
+        genreMax: 50,
+        chapterTitleMax: 200,
+        chapterContentMax: 20000,
+        tagsMaxItems: 20,
+        tagMaxLen: 30,
+        coverImageMax: 2048,
+    },
+} as const;
+
+const requiredTrimmedString = (field: string, max: number) =>
+    z.string()
+        .trim()
+        .min(1, `${field} is required`)
+        .max(max, `${field} is too long (max ${max} characters)`);
+
+const optionalTrimmedString = (field: string, max: number) =>
+    z.string()
+        .trim()
+        .max(max, `${field} is too long (max ${max} characters)`)
+        .optional();
+
+export const storyCreateSchema = z.object({
+    title: requiredTrimmedString('Title', API_LIMITS.story.titleMax),
+    description: requiredTrimmedString('Description', API_LIMITS.story.descriptionMax),
+    chapterTitle: requiredTrimmedString('Chapter title', API_LIMITS.story.chapterTitleMax),
+    chapterContent: requiredTrimmedString('Chapter content', API_LIMITS.story.chapterContentMax),
+    genre: optionalTrimmedString('Genre', API_LIMITS.story.genreMax),
+    coverImage: optionalTrimmedString('Cover image', API_LIMITS.story.coverImageMax),
+    tags: z.array(
+        z.string()
+            .trim()
+            .max(API_LIMITS.story.tagMaxLen, `Tags item is too long (max ${API_LIMITS.story.tagMaxLen} characters)`)
+    )
+        .max(API_LIMITS.story.tagsMaxItems, `Tags has too many items (max ${API_LIMITS.story.tagsMaxItems})`)
+        .optional()
+        .transform((items) => items?.map(item => item.trim()).filter(Boolean)),
+});

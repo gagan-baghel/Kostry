@@ -209,7 +209,8 @@ export async function GET(request: NextRequest) {
         const { searchParams } = new URL(request.url);
         // Allow case-insensitive type param, but we mostly care about fetching all
         const typeParam = searchParams.get('type');
-        const limit = Math.min(parseInt(searchParams.get('limit') || '20', 10), 50);
+        const parsedLimit = parseInt(searchParams.get('limit') || '20', 10);
+        const limit = Number.isFinite(parsedLimit) ? Math.min(Math.max(parsedLimit, 1), 50) : 20;
         const cursor = searchParams.get('cursor');
 
         const query: any = { user: user._id };

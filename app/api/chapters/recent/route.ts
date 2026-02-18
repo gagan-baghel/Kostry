@@ -13,7 +13,7 @@ export async function GET(request: NextRequest) {
 
         const { searchParams } = new URL(request.url);
         const requestedLimit = parseInt(searchParams.get('limit') || '6', 10);
-        const limit = Math.min(Math.max(requestedLimit, 1), 20);
+        const limit = Number.isFinite(requestedLimit) ? Math.min(Math.max(requestedLimit, 1), 20) : 6;
         const cursor = searchParams.get('cursor');
         const followingOnly = searchParams.get('following') === '1';
 
