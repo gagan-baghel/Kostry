@@ -9,7 +9,8 @@ import { useAuth } from '@/lib/contexts/AuthContext';
 import { useSignIn } from '@clerk/nextjs';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Flame, Loader2 } from 'lucide-react';
+import Image from 'next/image';
+import { Loader2 } from 'lucide-react';
 
 export default function LoginPage() {
     const { login, user } = useAuth();
@@ -62,7 +63,14 @@ export default function LoginPage() {
                 <div className="w-full max-w-md space-y-4 sm:space-y-6">
                     <div className="text-center">
                         <Link href="/" className="inline-block">
-                            <Flame className="h-12 w-12 text-primary mx-auto mb-4" />
+                            <Image
+                                src="/icon.svg"
+                                alt="Kostry logo"
+                                width={56}
+                                height={56}
+                                className="h-14 w-14 object-contain mx-auto mb-4"
+                                priority
+                            />
                         </Link>
                         <h1 className="text-3xl font-black text-foreground tracking-tight">Welcome Back</h1>
                         <p className="text-muted-foreground mt-2 text-sm">Log in to your account to continue</p>
