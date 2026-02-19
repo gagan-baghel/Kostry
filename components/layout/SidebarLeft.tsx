@@ -2,6 +2,7 @@
 
 import React, { useMemo } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/lib/contexts/AuthContext';
@@ -12,7 +13,6 @@ import {
     GitBranch,
     User,
     PlusCircle,
-    Flame,
     Bookmark,
     LogOut,
     MoreHorizontal,
@@ -80,7 +80,14 @@ export const SidebarLeft = React.memo(function SidebarLeft() {
             {/* Logo */}
             <Link href="/" className="mb-6 px-4" aria-label="Kostry home">
                 <div className="flex items-center gap-2 group">
-                    <Flame className="h-8 w-8 logo-icon group-hover:scale-110 transition-transform" />
+                    <Image
+                        src="/icon.svg"
+                        alt="Kostry logo"
+                        width={32}
+                        height={32}
+                        className="h-8 w-8 object-contain group-hover:scale-110 transition-transform"
+                        priority
+                    />
                     <span className="text-2xl font-black logo-text hidden xl:block tracking-tighter">KOSTRY</span>
                 </div>
             </Link>
