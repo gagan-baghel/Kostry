@@ -18,7 +18,7 @@ export default clerkMiddleware(async (auth, req) => {
   if (isProtectedPage(req)) {
     await auth.protect();
   }
-  const host = req.headers.get("host") || "";
+  const host = (req.headers.get("host") || "").toLowerCase().split(":")[0];
   const proto = req.headers.get("x-forwarded-proto") || "https";
 
   if (host === "kostry.in") {
