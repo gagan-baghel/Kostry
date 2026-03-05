@@ -214,14 +214,12 @@ export async function POST(
             await Chapter.deleteOne({ _id: chapter._id }).session(session);
 
             await Like.deleteMany({
-                $or: [
-                    { targetType: { $in: ['Chapter', 'chapter'] }, target: chapter._id },
-                    { chapter: chapter._id }
-                ]
+                targetType: 'chapter',
+                target: chapter._id,
             }).session(session);
             await Bookmark.deleteMany({
-                targetType: { $in: ['Chapter', 'chapter'] },
-                target: chapter._id
+                targetType: 'chapter',
+                target: chapter._id,
             }).session(session);
             await Comment.deleteMany({
                 targetType: 'chapter',

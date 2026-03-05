@@ -13,13 +13,25 @@ export async function GET(
         const params = await context.params;
         const { id } = params;
         const mongoose = await import('mongoose');
+        const user = await getAuthUser(request);
 
-        let storyId = id;
+        let storyDoc: any = null;
         if (!mongoose.isValidObjectId(id)) {
             const Story = (await import('@/lib/models/Story')).default;
-            const story = await Story.findOne({ slug: id }).select('_id');
+            const story = await Story.findOne({ slug: id }).select('_id author status').lean();
             if (story) {
-                storyId = story._id.toString();
+                storyDoc = story;
+            } else {
+                return NextResponse.json(
+                    { error: 'Story not found' },
+                    { status: 404 }
+                );
+            }
+        } else {
+            const Story = (await import('@/lib/models/Story')).default;
+            const story = await Story.findById(id).select('_id author status').lean();
+            if (story) {
+                storyDoc = story;
             } else {
                 return NextResponse.json(
                     { error: 'Story not found' },
@@ -28,7 +40,15 @@ export async function GET(
             }
         }
 
-        const user = await getAuthUser(request);
+        const storyId = storyDoc._id.toString();
+        const isStoryAuthor = !!user && storyDoc.author.toString() === user._id.toString();
+        if (storyDoc.status !== 'published' && !isStoryAuthor) {
+            return NextResponse.json(
+                { error: 'Story not found' },
+                { status: 404 }
+            );
+        }
+
         // Get view parameter from query string (default: canonical)
         const { searchParams } = new URL(request.url);
         const view = searchParams.get('view') || 'canonical';
@@ -58,8 +78,6 @@ export async function GET(
 
         const chapters = await chaptersQuery.lean();
 
-        void user;
-
         const responsePayload: any = {
             chapters,
             view,
@@ -73,12 +91,17 @@ export async function GET(
             };
         }
 
-        return NextResponse.json(responsePayload, {
-            headers: {
+        const headers = user
+            ? {
+                'Cache-Control': 'private, no-store',
+                'Vary': 'Cookie',
+            }
+            : {
                 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',
                 'Vary': 'Cookie',
-            },
-        });
+            };
+
+        return NextResponse.json(responsePayload, { headers });
     } catch (error: any) {
         console.error('Get chapters error:', error);
         return NextResponse.json(

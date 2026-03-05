@@ -10,6 +10,7 @@ import Chapter from '@/lib/models/Chapter';
 import { EngagementService } from '@/lib/services/EngagementService';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { handleApiError } from '@/lib/api/handle-api-error';
+import { getAuthUser } from '@/lib/middleware/auth';
 
 const READ_DEDUPE_WINDOW_MS = 10_000;
 const MAX_DEDUPE_ENTRIES = 10_000;
@@ -33,6 +34,34 @@ function pruneReadDedupeStore(store: ReadDedupeStore, now: number) {
     }
 }
 
+async function getReadableStory(storyId: string, viewerId?: string | null) {
+    const story = await Story.findById(storyId).select('stats.totalReads author status');
+    if (!story) return null;
+    if (story.status !== 'published') {
+        if (!viewerId || story.author.toString() !== viewerId) {
+            return null;
+        }
+    }
+    return story;
+}
+
+async function getReadableChapter(chapterId: string, viewerId?: string | null) {
+    const chapter = await Chapter.findById(chapterId).select('stats.reads story author isArchived');
+    if (!chapter || chapter.isArchived) return null;
+    const story = await Story.findById(chapter.story).select('author status');
+    if (!story) return null;
+    if (story.status !== 'published') {
+        const canView = !!viewerId && (
+            story.author.toString() === viewerId ||
+            chapter.author.toString() === viewerId
+        );
+        if (!canView) {
+            return null;
+        }
+    }
+    return chapter;
+}
+
 export async function POST(request: NextRequest) {
     try {
         const rate = await checkRateLimit(request, {
@@ -49,6 +78,8 @@ export async function POST(request: NextRequest) {
         }
 
         await connectDB();
+        const viewer = await getAuthUser(request);
+        const viewerId = viewer?._id?.toString();
 
         const body = await request.json();
         const { targetType, targetId } = body;
@@ -84,7 +115,7 @@ export async function POST(request: NextRequest) {
         const lastSeen = store.get(dedupeKey);
         if (lastSeen && now - lastSeen < READ_DEDUPE_WINDOW_MS) {
             if (targetType === 'story') {
-                const story = await Story.findById(targetId).select('stats.totalReads');
+                const story = await getReadableStory(targetId, viewerId);
                 if (!story) {
                     return NextResponse.json(
                         { error: 'Story not found' },
@@ -100,14 +131,8 @@ export async function POST(request: NextRequest) {
                 });
             }
 
-            const chapter = await Chapter.findById(targetId).select('stats.reads isArchived');
+            const chapter = await getReadableChapter(targetId, viewerId);
             if (!chapter) {
-                return NextResponse.json(
-                    { error: 'Chapter not found' },
-                    { status: 404 }
-                );
-            }
-            if (chapter.isArchived) {
                 return NextResponse.json(
                     { error: 'Chapter not found' },
                     { status: 404 }
@@ -126,10 +151,17 @@ export async function POST(request: NextRequest) {
 
         // Atomically increment the appropriate counter
         if (targetType === 'story') {
-            await EngagementService.incrementStoryReads(targetId, 1);
-            const story = await Story.findById(targetId).select('stats.totalReads');
-
+            const story = await getReadableStory(targetId, viewerId);
             if (!story) {
+                return NextResponse.json(
+                    { error: 'Story not found' },
+                    { status: 404 }
+                );
+            }
+            await EngagementService.incrementStoryReads(targetId, 1);
+            const updatedStory = await Story.findById(targetId).select('stats.totalReads');
+
+            if (!updatedStory) {
                 return NextResponse.json(
                     { error: 'Story not found' },
                     { status: 404 }
@@ -138,21 +170,15 @@ export async function POST(request: NextRequest) {
 
             return NextResponse.json({
                 success: true,
-                reads: story.stats.totalReads,
+                reads: updatedStory.stats.totalReads,
             }, {
                 headers: { 'Cache-Control': 'no-store' }
             });
         } else {
             // targetType === 'chapter'
-            const chapter = await Chapter.findById(targetId).select('stats.reads story isArchived');
+            const chapter = await getReadableChapter(targetId, viewerId);
 
             if (!chapter) {
-                return NextResponse.json(
-                    { error: 'Chapter not found' },
-                    { status: 404 }
-                );
-            }
-            if (chapter.isArchived) {
                 return NextResponse.json(
                     { error: 'Chapter not found' },
                     { status: 404 }

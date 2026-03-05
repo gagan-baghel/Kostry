@@ -46,7 +46,8 @@ export async function POST(request: NextRequest) {
             );
         }
 
-        const targetType = chapterId ? 'Chapter' : 'Story';
+        const targetType: 'chapter' | 'story' = chapterId ? 'chapter' : 'story';
+        const targetLabel = targetType === 'chapter' ? 'Chapter' : 'Story';
         const targetId = chapterId || storyId;
         if (!targetId) {
             return NextResponse.json(
@@ -55,8 +56,8 @@ export async function POST(request: NextRequest) {
             );
         }
 
-        if (targetType === 'Chapter') {
-            const chapter = await EngagementService.ensureChapterExists(targetId);
+        if (targetType === 'chapter') {
+            const chapter = await EngagementService.ensureChapterExists(targetId, user._id.toString());
             if (!chapter) {
                 return NextResponse.json(
                     { error: 'Chapter not found' },
@@ -64,7 +65,7 @@ export async function POST(request: NextRequest) {
                 );
             }
         } else {
-            const story = await EngagementService.ensureStoryExists(targetId);
+            const story = await EngagementService.ensureStoryExists(targetId, user._id.toString());
             if (!story) {
                 return NextResponse.json(
                     { error: 'Story not found' },
@@ -90,7 +91,7 @@ export async function POST(request: NextRequest) {
         }
 
         // Create bookmark
-        const _bookmark = await Bookmark.create({
+        await Bookmark.create({
             user: user._id,
             targetType,
             target: targetId,
@@ -99,7 +100,7 @@ export async function POST(request: NextRequest) {
 
 
         return NextResponse.json({
-            message: `${targetType.charAt(0).toUpperCase() + targetType.slice(1)} bookmarked successfully`,
+            message: `${targetLabel} bookmarked successfully`,
             bookmarked: true,
         });
     } catch (error: any) {
@@ -144,7 +145,7 @@ export async function DELETE(request: NextRequest) {
             );
         }
 
-        const targetType = chapterId ? 'Chapter' : 'Story';
+        const targetType: 'chapter' | 'story' = chapterId ? 'chapter' : 'story';
         const targetId = chapterId || storyId;
         if (!targetId) {
             return NextResponse.json(
@@ -153,8 +154,8 @@ export async function DELETE(request: NextRequest) {
             );
         }
 
-        if (targetType === 'Chapter') {
-            const chapter = await EngagementService.ensureChapterExists(targetId);
+        if (targetType === 'chapter') {
+            const chapter = await EngagementService.ensureChapterExists(targetId, user._id.toString());
             if (!chapter) {
                 return NextResponse.json(
                     { error: 'Chapter not found' },
@@ -162,7 +163,7 @@ export async function DELETE(request: NextRequest) {
                 );
             }
         } else {
-            const story = await EngagementService.ensureStoryExists(targetId);
+            const story = await EngagementService.ensureStoryExists(targetId, user._id.toString());
             if (!story) {
                 return NextResponse.json(
                     { error: 'Story not found' },
@@ -222,8 +223,7 @@ export async function GET(request: NextRequest) {
                     { status: 400 }
                 );
             }
-            // Case-insensitive exact match for query if specific type requested
-            query.targetType = new RegExp(`^${normalizedType}$`, 'i');
+            query.targetType = normalizedType;
         }
 
         const parseCursor = (raw: string | null) => {
@@ -252,12 +252,12 @@ export async function GET(request: NextRequest) {
             .lean();
 
 
-        // 2. Separate IDs by type (handle both cases)
+        // 2. Separate IDs by type
         const storyIds = rawBookmarks
-            .filter(b => b.targetType && b.targetType.toLowerCase() === 'story')
+            .filter(b => b.targetType === 'story')
             .map(b => b.target);
         const chapterIds = rawBookmarks
-            .filter(b => b.targetType && b.targetType.toLowerCase() === 'chapter')
+            .filter(b => b.targetType === 'chapter')
             .map(b => b.target);
 
 
@@ -268,11 +268,13 @@ export async function GET(request: NextRequest) {
 
         const [stories, chapters] = await Promise.all([
             Story.find({ _id: { $in: storyIds } })
+                .select('title slug description genre tags stats createdAt author status')
                 .populate('author', 'username displayName avatar')
                 .lean(),
             Chapter.find({ _id: { $in: chapterIds } })
+                .select('title slug chapterNumber author story stats createdAt isArchived')
                 .populate('author', 'username displayName avatar')
-                .populate('story', 'title slug author')
+                .populate('story', 'title slug author status')
                 .lean(),
         ]);
 
@@ -286,33 +288,34 @@ export async function GET(request: NextRequest) {
         const userLikes = await Like.find({
             user: user._id,
             $or: [
-                { targetType: { $in: ['Story', 'story'] }, target: { $in: storyIds } },
-                { targetType: { $in: ['Chapter', 'chapter'] }, target: { $in: chapterIds } },
-            ]
+                { targetType: 'story', target: { $in: storyIds } },
+                { targetType: 'chapter', target: { $in: chapterIds } },
+            ],
         }).select('target targetType').lean();
 
         const likedStories = new Set(
             userLikes
-                .filter((l: any) => typeof l.targetType === 'string' && l.targetType.toLowerCase() === 'story')
+                .filter((l: any) => l.targetType === 'story')
                 .map((l: any) => l.target.toString())
         );
         const likedChapters = new Set(
             userLikes
-                .filter((l: any) => typeof l.targetType === 'string' && l.targetType.toLowerCase() === 'chapter')
+                .filter((l: any) => l.targetType === 'chapter')
                 .map((l: any) => l.target.toString())
         );
 
         // 5. Attach targets to bookmarks and normalize data
+        const userId = user._id.toString();
         const bookmarks = rawBookmarks.map(b => {
-            if (!b.targetType) return null;
-
-            const type = b.targetType.toLowerCase();
+            const type = b.targetType;
             let target: any = null;
             const targetIdStr = b.target.toString();
 
             if (type === 'story') {
-                const s = storyMap.get(targetIdStr);
-                if (s && s.slug) {
+                const s: any = storyMap.get(targetIdStr);
+                const storyAuthorId = s?.author?._id?.toString?.() || s?.author?.toString?.();
+                const canViewStory = s && (s.status === 'published' || storyAuthorId === userId);
+                if (canViewStory && s.slug) {
                     target = {
                         ...s,
                         stats: {
@@ -328,7 +331,14 @@ export async function GET(request: NextRequest) {
                 }
             } else if (type === 'chapter') {
                 const c: any = chapterMap.get(targetIdStr);
-                if (c?.isArchived) {
+                const storyAuthorId = c?.story?.author?._id?.toString?.() || c?.story?.author?.toString?.();
+                const chapterAuthorId = c?.author?._id?.toString?.() || c?.author?.toString?.();
+                const canViewChapter = c && (
+                    c.story?.status === 'published' ||
+                    storyAuthorId === userId ||
+                    chapterAuthorId === userId
+                );
+                if (c?.isArchived || !canViewChapter) {
                     return null;
                 }
                 // Ensure chapter has a slug AND its story is populated and has a slug
@@ -358,7 +368,7 @@ export async function GET(request: NextRequest) {
                 ...b,
                 _id: b._id.toString(),
                 target,
-                targetType: type.charAt(0).toUpperCase() + type.slice(1),
+                targetType: type,
                 isBroken: !target
             };
         }).filter(b => b !== null && b.target !== null) as any[];

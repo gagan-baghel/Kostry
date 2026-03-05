@@ -21,10 +21,46 @@ export async function GET(
         const params = await context.params;
         const { isValidObjectId } = await import('mongoose');
         const user = await getAuthUser(request);
+        const { searchParams } = new URL(request.url);
+        const storyParam = searchParams.get('story');
 
-        const query = isValidObjectId(params.id)
-            ? { _id: params.id }
-            : { slug: params.id };
+        let storyScopeId: string | null = null;
+        if (storyParam) {
+            if (isValidObjectId(storyParam)) {
+                storyScopeId = storyParam;
+            } else {
+                const storyBySlug = await Story.findOne({ slug: storyParam }).select('_id').lean();
+                if (!storyBySlug) {
+                    return NextResponse.json(
+                        { error: 'Story not found' },
+                        { status: 404 }
+                    );
+                }
+                storyScopeId = storyBySlug._id.toString();
+            }
+        }
+
+        let query: any;
+        if (isValidObjectId(params.id)) {
+            query = storyScopeId ? { _id: params.id, story: storyScopeId } : { _id: params.id };
+        } else if (storyScopeId) {
+            query = { slug: params.id, story: storyScopeId };
+        } else {
+            const candidates = await Chapter.find({ slug: params.id }).select('_id').limit(2).lean();
+            if (candidates.length === 0) {
+                return NextResponse.json(
+                    { error: 'Chapter not found' },
+                    { status: 404 }
+                );
+            }
+            if (candidates.length > 1) {
+                return NextResponse.json(
+                    { error: 'Chapter slug is ambiguous. Provide story in query.' },
+                    { status: 400 }
+                );
+            }
+            query = { _id: candidates[0]._id };
+        }
 
         const chapter = await Chapter.findOne(query)
             .select('story author branchOwner parentChapter title slug content chapterNumber baseChapterNumber branchType stats createdAt isArchived')
@@ -33,7 +69,7 @@ export async function GET(
             .populate('parentChapter', 'title slug _id chapterNumber')
             .populate({
                 path: 'story',
-                select: 'title slug author',
+                select: 'title slug author status',
                 populate: { path: 'author', select: '_id username displayName' }
             })
             .lean();
@@ -56,10 +92,20 @@ export async function GET(
         }
 
         const chapterAny = chapter as any;
+        const viewerId = user?._id?.toString() || null;
+        const chapterAuthorId = chapterAny.author?._id?.toString() || '';
+        const storyAuthorId = chapterAny.story?.author?._id?.toString() || null;
+        if (chapterAny.story?.status !== 'published') {
+            const canViewHiddenStory = !!viewerId && (viewerId === storyAuthorId || viewerId === chapterAuthorId);
+            if (!canViewHiddenStory) {
+                return NextResponse.json(
+                    { error: 'Chapter not found' },
+                    { status: 404 }
+                );
+            }
+        }
+
         if (chapter.isArchived) {
-            const viewerId = user?._id?.toString() || null;
-            const chapterAuthorId = chapterAny.author?._id?.toString() || '';
-            const storyAuthorId = chapterAny.story?.author?._id?.toString() || null;
             const canView = canViewArchivedChapter({
                 chapterAuthorId,
                 storyAuthorId,
@@ -107,8 +153,6 @@ export async function GET(
             .sort({ branchType: 1, branchId: 1 })
             .lean();
 
-        const viewerId = user?._id?.toString() || null;
-        const storyAuthorId = chapterAny.story?.author?._id?.toString() || null;
         const filteredChildren = children.filter((child: any) => {
             if (!child.isArchived) return true;
             return canViewArchivedChapter({
@@ -119,15 +163,20 @@ export async function GET(
             });
         });
 
+        const headers = user
+            ? {
+                'Cache-Control': 'private, no-store',
+                'Vary': 'Cookie',
+            }
+            : {
+                'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',
+                'Vary': 'Cookie',
+            };
+
         return NextResponse.json({
             chapter,
             children: filteredChildren,
-        }, {
-            headers: {
-                'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',
-                'Vary': 'Cookie',
-            },
-        });
+        }, { headers });
     } catch (error: any) {
         console.error('Get chapter error:', error);
         return NextResponse.json(

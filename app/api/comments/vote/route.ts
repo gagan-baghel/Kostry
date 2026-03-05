@@ -3,6 +3,8 @@ import mongoose from 'mongoose';
 import connectDB from '@/lib/mongodb';
 import Comment from '@/lib/models/Comment';
 import CommentVote from '@/lib/models/CommentVote';
+import Story from '@/lib/models/Story';
+import Chapter from '@/lib/models/Chapter';
 import { getAuthUser } from '@/lib/middleware/auth';
 import { isValidObjectId } from '@/lib/api/validation';
 
@@ -57,6 +59,43 @@ export async function POST(request: NextRequest) {
                     { error: 'Comment not found.' },
                     { status: 404 }
                 );
+            }
+
+            if (comment.targetType === 'story') {
+                const targetStory = await Story.findById(comment.targetId).select('author status').session(session);
+                const canViewStory = !!targetStory && (
+                    targetStory.status === 'published' ||
+                    targetStory.author.toString() === user._id.toString()
+                );
+                if (!canViewStory) {
+                    await session.abortTransaction();
+                    return NextResponse.json(
+                        { error: 'Comment not found.' },
+                        { status: 404 }
+                    );
+                }
+            } else if (comment.targetType === 'chapter') {
+                const targetChapter = await Chapter.findById(comment.targetId).select('author story isArchived').session(session);
+                if (!targetChapter || targetChapter.isArchived) {
+                    await session.abortTransaction();
+                    return NextResponse.json(
+                        { error: 'Comment not found.' },
+                        { status: 404 }
+                    );
+                }
+                const parentStory = await Story.findById(targetChapter.story).select('author status').session(session);
+                const canViewChapter = !!parentStory && (
+                    parentStory.status === 'published' ||
+                    parentStory.author.toString() === user._id.toString() ||
+                    targetChapter.author.toString() === user._id.toString()
+                );
+                if (!canViewChapter) {
+                    await session.abortTransaction();
+                    return NextResponse.json(
+                        { error: 'Comment not found.' },
+                        { status: 404 }
+                    );
+                }
             }
 
             const existing = await CommentVote.findOne({

@@ -25,9 +25,9 @@ function formatDateLabel(dateValue?: string | Date): string {
     }).format(date);
 }
 
-const getChapterData = cache(async (chapterSlug: string, baseUrl: string, cookie: string | null) => {
+const getChapterData = cache(async (storySlug: string, chapterSlug: string, baseUrl: string, cookie: string | null) => {
     const requestHeaders = cookie ? { cookie } : undefined;
-    const response = await fetch(`${baseUrl}/api/chapters/${chapterSlug}`, {
+    const response = await fetch(`${baseUrl}/api/chapters/${chapterSlug}?story=${encodeURIComponent(storySlug)}`, {
         cache: 'no-store',
         headers: requestHeaders,
     });
@@ -70,7 +70,7 @@ export async function generateMetadata(
 ): Promise<Metadata> {
     const { slug, chapterSlug } = await params;
     const { baseUrl, cookie } = await getRequestContext();
-    const data = await getChapterData(chapterSlug, baseUrl, cookie);
+    const data = await getChapterData(slug, chapterSlug, baseUrl, cookie);
 
     if (!data) {
         return {
@@ -120,7 +120,7 @@ export default async function ChapterPage({
 }) {
     const { slug, chapterSlug } = await params;
     const { baseUrl, cookie } = await getRequestContext();
-    const data = await getChapterData(chapterSlug, baseUrl, cookie);
+    const data = await getChapterData(slug, chapterSlug, baseUrl, cookie);
 
     if (!data) {
         notFound();

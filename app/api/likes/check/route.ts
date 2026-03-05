@@ -16,6 +16,7 @@ import connectDB from '@/lib/mongodb';
 import Like from '@/lib/models/Like';
 import { getAuthUser } from '@/lib/middleware/auth';
 import { isValidObjectId } from '@/lib/api/validation';
+import { EngagementService } from '@/lib/services/EngagementService';
 
 export async function GET(request: NextRequest) {
     try {
@@ -38,15 +39,15 @@ export async function GET(request: NextRequest) {
         }
 
 
-        const targetType = chapterId ? 'Chapter' : 'Story';
+        const targetType: 'chapter' | 'story' = chapterId ? 'chapter' : 'story';
         const targetId = chapterId || storyId;
 
-        if (targetType === 'Chapter' && !isValidObjectId(targetId)) {
+        if (targetType === 'chapter' && !isValidObjectId(targetId)) {
             return NextResponse.json({ liked: false });
         }
 
         let resolvedTargetId: any = targetId;
-        if (targetType === 'Story' && !isValidObjectId(targetId)) {
+        if (targetType === 'story' && !isValidObjectId(targetId)) {
             const Story = (await import('@/lib/models/Story')).default;
             const story = await Story.findOne({ slug: targetId }).select('_id');
             if (story) {
@@ -56,10 +57,16 @@ export async function GET(request: NextRequest) {
             }
         }
 
-        // Optimized query - use simple equality checks
+        const targetExists = targetType === 'chapter'
+            ? await EngagementService.ensureChapterExists(resolvedTargetId.toString(), user._id.toString())
+            : await EngagementService.ensureStoryExists(resolvedTargetId.toString(), user._id.toString());
+        if (!targetExists) {
+            return NextResponse.json({ liked: false });
+        }
+
         const like = await Like.findOne({
             user: user._id,
-            targetType: { $in: [targetType, targetType.toLowerCase()] },
+            targetType,
             target: resolvedTargetId
         }).lean();
 
