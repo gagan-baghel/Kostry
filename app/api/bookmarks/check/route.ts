@@ -16,6 +16,7 @@ import connectDB from '@/lib/mongodb';
 import Bookmark from '@/lib/models/Bookmark';
 import { getAuthUser } from '@/lib/middleware/auth';
 import { isValidObjectId } from '@/lib/api/validation';
+import { EngagementService } from '@/lib/services/EngagementService';
 
 export async function GET(request: NextRequest) {
     try {
@@ -37,13 +38,13 @@ export async function GET(request: NextRequest) {
             );
         }
 
-        const targetType = chapterId ? 'Chapter' : 'Story';
+        const targetType: 'chapter' | 'story' = chapterId ? 'chapter' : 'story';
         const targetId = chapterId || storyId;
 
         let resolvedTargetId: any = targetId;
 
         // Resolve slug to ID if needed
-        if (targetType === 'Story' && !isValidObjectId(targetId)) {
+        if (targetType === 'story' && !isValidObjectId(targetId)) {
             const Story = (await import('@/lib/models/Story')).default;
             const story = await Story.findOne({ slug: targetId }).select('_id');
             if (story) {
@@ -54,14 +55,20 @@ export async function GET(request: NextRequest) {
                 return NextResponse.json({ bookmarked: false });
             }
         }
-        if (targetType === 'Chapter' && !isValidObjectId(targetId)) {
+        if (targetType === 'chapter' && !isValidObjectId(targetId)) {
             return NextResponse.json({ bookmarked: false });
         }
 
+        const targetExists = targetType === 'chapter'
+            ? await EngagementService.ensureChapterExists(resolvedTargetId.toString(), user._id.toString())
+            : await EngagementService.ensureStoryExists(resolvedTargetId.toString(), user._id.toString());
+        if (!targetExists) {
+            return NextResponse.json({ bookmarked: false });
+        }
 
         const bookmark = await Bookmark.findOne({
             user: user._id,
-            targetType: { $in: [targetType, targetType.toLowerCase()] },
+            targetType,
             target: resolvedTargetId,
         }).lean();
 

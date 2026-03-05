@@ -46,7 +46,8 @@ export async function POST(request: NextRequest) {
             );
         }
 
-        const targetType = chapterId ? 'Chapter' : 'Story';
+        const targetType: 'chapter' | 'story' = chapterId ? 'chapter' : 'story';
+        const targetLabel = targetType === 'chapter' ? 'Chapter' : 'Story';
         const targetId = chapterId || storyId;
         if (!targetId) {
             return NextResponse.json(
@@ -55,8 +56,8 @@ export async function POST(request: NextRequest) {
             );
         }
 
-        if (targetType === 'Chapter') {
-            const chapter = await EngagementService.ensureChapterExists(targetId);
+        if (targetType === 'chapter') {
+            const chapter = await EngagementService.ensureChapterExists(targetId, user._id.toString());
             if (!chapter) {
                 return NextResponse.json(
                     { error: 'Chapter not found' },
@@ -64,7 +65,7 @@ export async function POST(request: NextRequest) {
                 );
             }
         } else {
-            const story = await EngagementService.ensureStoryExists(targetId);
+            const story = await EngagementService.ensureStoryExists(targetId, user._id.toString());
             if (!story) {
                 return NextResponse.json(
                     { error: 'Story not found' },
@@ -73,14 +74,11 @@ export async function POST(request: NextRequest) {
             }
         }
 
-        // Check if already liked (checking both formats to avoid duplicates)
+        // Check if already liked
         const existingLike = await Like.findOne({
             user: user._id,
-            $or: [
-                { targetType, target: targetId },
-                { targetType: targetType.toLowerCase(), target: targetId },
-                ...(chapterId ? [{ chapter: chapterId }] : [])
-            ]
+            targetType,
+            target: targetId,
         });
 
         if (existingLike) {
@@ -88,7 +86,7 @@ export async function POST(request: NextRequest) {
             await Like.findByIdAndDelete(existingLike._id);
 
             // Update stats (prevent negative counts)
-            if (targetType === 'Chapter') {
+            if (targetType === 'chapter') {
                 await EngagementService.incrementChapterLikes(targetId, -1);
             } else {
                 await EngagementService.incrementStoryLikes(targetId, -1);
@@ -106,15 +104,13 @@ export async function POST(request: NextRequest) {
                 user: user._id,
                 targetType,
                 target: targetId,
-                // For backward compatibility
-                ...(chapterId && { chapter: chapterId }),
             });
         } catch (error: any) {
-            // Handle race condition or legacy index collision
+            // Handle race condition
             if (error.code === 11000) {
                 // Already exists, treat as success
                 return NextResponse.json({
-                    message: `${targetType.charAt(0).toUpperCase() + targetType.slice(1)} already liked`,
+                    message: `${targetLabel} already liked`,
                     liked: true,
                 });
             }
@@ -122,14 +118,14 @@ export async function POST(request: NextRequest) {
         }
 
         // Update stats
-        if (targetType === 'Chapter') {
+        if (targetType === 'chapter') {
             await EngagementService.incrementChapterLikes(targetId, 1);
         } else {
             await EngagementService.incrementStoryLikes(targetId, 1);
         }
 
         return NextResponse.json({
-            message: `${targetType.charAt(0).toUpperCase() + targetType.slice(1)} liked successfully`,
+            message: `${targetLabel} liked successfully`,
             liked: true,
         });
     } catch (error: any) {
@@ -174,7 +170,7 @@ export async function DELETE(request: NextRequest) {
             );
         }
 
-        const targetType = chapterId ? 'Chapter' : 'Story';
+        const targetType: 'chapter' | 'story' = chapterId ? 'chapter' : 'story';
         const targetId = chapterId || storyId;
         if (!targetId) {
             return NextResponse.json(
@@ -183,8 +179,8 @@ export async function DELETE(request: NextRequest) {
             );
         }
 
-        if (targetType === 'Chapter') {
-            const chapter = await EngagementService.ensureChapterExists(targetId);
+        if (targetType === 'chapter') {
+            const chapter = await EngagementService.ensureChapterExists(targetId, user._id.toString());
             if (!chapter) {
                 return NextResponse.json(
                     { error: 'Chapter not found' },
@@ -192,7 +188,7 @@ export async function DELETE(request: NextRequest) {
                 );
             }
         } else {
-            const story = await EngagementService.ensureStoryExists(targetId);
+            const story = await EngagementService.ensureStoryExists(targetId, user._id.toString());
             if (!story) {
                 return NextResponse.json(
                     { error: 'Story not found' },
@@ -201,14 +197,11 @@ export async function DELETE(request: NextRequest) {
             }
         }
 
-        // Find and delete like (robust query)
+        // Find and delete like
         const like = await Like.findOneAndDelete({
             user: user._id,
-            $or: [
-                { targetType, target: targetId },
-                { targetType: targetType.toLowerCase(), target: targetId },
-                ...(chapterId ? [{ chapter: chapterId }] : [])
-            ]
+            targetType,
+            target: targetId,
         });
 
         if (!like) {
@@ -219,7 +212,7 @@ export async function DELETE(request: NextRequest) {
         }
 
         // Update stats (prevent negative counts)
-        if (targetType === 'Chapter') {
+        if (targetType === 'chapter') {
             await EngagementService.incrementChapterLikes(targetId, -1);
         } else {
             await EngagementService.incrementStoryLikes(targetId, -1);

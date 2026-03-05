@@ -14,6 +14,27 @@ import { handleApiError } from '@/lib/api/handle-api-error';
 import { normalizeUnicode } from '@/lib/utils/unicode';
 import { isValidObjectId, validateStringField } from '@/lib/api/validation';
 
+async function ensureCommentThreadVisible(commentId: string, viewerId?: string | null) {
+    let cursorId: string | null = commentId;
+    for (let depth = 0; depth < 10 && cursorId; depth += 1) {
+        const targetComment: any = await Comment.findById(cursorId).select('targetType targetId').lean();
+        if (!targetComment) {
+            return false;
+        }
+        if (targetComment.targetType === 'story') {
+            return !!(await EngagementService.ensureStoryExists(targetComment.targetId.toString(), viewerId));
+        }
+        if (targetComment.targetType === 'chapter') {
+            return !!(await EngagementService.ensureChapterExists(targetComment.targetId.toString(), viewerId));
+        }
+        if (targetComment.targetType !== 'comment') {
+            return false;
+        }
+        cursorId = targetComment.targetId?.toString() || null;
+    }
+    return false;
+}
+
 // Get comments for a target
 export async function GET(request: NextRequest) {
     try {
@@ -26,6 +47,7 @@ export async function GET(request: NextRequest) {
         const cursor = searchParams.get('cursor');
         const requestedLimit = parseInt(searchParams.get('limit') || '50', 10);
         const limit = Number.isFinite(requestedLimit) ? Math.min(Math.max(requestedLimit, 1), 100) : 50;
+        const currentUser = await getAuthUser(request);
 
         if (!targetType || !targetId) {
             return NextResponse.json(
@@ -44,9 +66,21 @@ export async function GET(request: NextRequest) {
             return NextResponse.json({ error: 'parentComment is invalid' }, { status: 400 });
         }
         if (targetType === 'chapter') {
-            const chapter = await EngagementService.ensureChapterExists(targetId);
+            const chapter = await EngagementService.ensureChapterExists(targetId, currentUser?._id?.toString());
             if (!chapter) {
                 return NextResponse.json({ error: 'Chapter not found' }, { status: 404 });
+            }
+        }
+        if (targetType === 'story') {
+            const story = await EngagementService.ensureStoryExists(targetId, currentUser?._id?.toString());
+            if (!story) {
+                return NextResponse.json({ error: 'Story not found' }, { status: 404 });
+            }
+        }
+        if (targetType === 'comment') {
+            const isVisible = await ensureCommentThreadVisible(targetId, currentUser?._id?.toString());
+            if (!isVisible) {
+                return NextResponse.json({ error: 'Comment not found' }, { status: 404 });
             }
         }
 
@@ -87,7 +121,6 @@ export async function GET(request: NextRequest) {
             .limit(limit)
             .lean();
 
-        const currentUser = await getAuthUser(request);
         let voteMap = new Map<string, number>();
         if (currentUser && comments.length > 0) {
             const voteDocs = await CommentVote.find({
@@ -165,20 +198,19 @@ export async function POST(request: NextRequest) {
             return NextResponse.json({ error: 'parentComment is invalid' }, { status: 400 });
         }
         if (targetType === 'story') {
-            const Story = (await import('@/lib/models/Story')).default;
-            const story = await Story.findById(targetId).select('_id').lean();
+            const story = await EngagementService.ensureStoryExists(targetId, user._id.toString());
             if (!story) {
                 return NextResponse.json({ error: 'Story not found' }, { status: 404 });
             }
         }
         if (targetType === 'comment') {
-            const targetComment = await Comment.findById(targetId).select('_id').lean();
-            if (!targetComment) {
+            const isVisible = await ensureCommentThreadVisible(targetId, user._id.toString());
+            if (!isVisible) {
                 return NextResponse.json({ error: 'Comment not found' }, { status: 404 });
             }
         }
         if (targetType === 'chapter') {
-            const chapter = await EngagementService.ensureChapterExists(targetId);
+            const chapter = await EngagementService.ensureChapterExists(targetId, user._id.toString());
             if (!chapter) {
                 return NextResponse.json({ error: 'Chapter not found' }, { status: 404 });
             }

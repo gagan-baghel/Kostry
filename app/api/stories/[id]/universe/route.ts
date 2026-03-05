@@ -13,33 +13,31 @@ export async function GET(
         const params = await context.params;
         const { id } = params;
         const mongoose = await import('mongoose');
-
-        let storyId = id;
-        if (!mongoose.isValidObjectId(id)) {
-            const story = await Story.findOne({ slug: id }).select('_id');
-            if (story) {
-                storyId = story._id.toString();
-            } else {
-                return NextResponse.json(
-                    { error: 'Story not found' },
-                    { status: 404 }
-                );
-            }
-        }
-
-        // Check if user is the story author (to show pending chapters)
         const { getAuthUser } = await import('@/lib/middleware/auth');
         const currentUser = await getAuthUser(request);
 
-        const story = await Story.findById(storyId).select('author').lean();
-        if (!story) {
+        let storyDoc: any = null;
+        if (!mongoose.isValidObjectId(id)) {
+            storyDoc = await Story.findOne({ slug: id }).select('_id author status').lean();
+        } else {
+            storyDoc = await Story.findById(id).select('_id author status').lean();
+        }
+
+        if (!storyDoc) {
             return NextResponse.json(
                 { error: 'Story not found' },
                 { status: 404 }
             );
         }
 
-        const isStoryAuthor = currentUser && story.author.toString() === currentUser._id.toString();
+        const storyId = storyDoc._id.toString();
+        const isStoryAuthor = !!currentUser && storyDoc.author.toString() === currentUser._id.toString();
+        if (storyDoc.status !== 'published' && !isStoryAuthor) {
+            return NextResponse.json(
+                { error: 'Story not found' },
+                { status: 404 }
+            );
+        }
 
         // Fetch chapters with server-side filtering to avoid loading hidden data
         const chapterQuery: any = { story: storyId, isArchived: { $ne: true } };

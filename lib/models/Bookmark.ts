@@ -2,7 +2,7 @@ import mongoose, { Schema, Document, Model } from 'mongoose';
 
 export interface IBookmark extends Document {
     user: mongoose.Types.ObjectId;
-    targetType: 'Chapter' | 'Story';
+    targetType: 'chapter' | 'story';
     target: mongoose.Types.ObjectId;
     createdAt: Date;
 }
@@ -16,12 +16,11 @@ const BookmarkSchema = new Schema<IBookmark>(
         },
         targetType: {
             type: String,
-            enum: ['Chapter', 'Story'],
+            enum: ['chapter', 'story'],
             required: true,
         },
         target: {
             type: Schema.Types.ObjectId,
-            refPath: 'targetType',
             required: true,
         },
     },

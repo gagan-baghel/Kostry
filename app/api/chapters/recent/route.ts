@@ -66,12 +66,29 @@ export async function GET(request: NextRequest) {
         const chapters = await Chapter.find(query)
             .select('title slug chapterNumber stats createdAt author story')
             .populate('author', 'username displayName avatar')
-            .populate('story', 'title slug')
+            .populate('story', 'title slug status author')
             .sort({ createdAt: -1, _id: -1 })
             .limit(limit)
             .lean();
 
-        const chapterIds = chapters.map(c => c._id.toString());
+        const viewerId = user?._id?.toString() || null;
+        const visibleChapters = chapters.filter((chapter: any) => {
+            const story = chapter.story;
+            if (!story || typeof story !== 'object' || !story.slug) {
+                return false;
+            }
+            if (story.status === 'published') {
+                return true;
+            }
+            if (!viewerId) {
+                return false;
+            }
+            const storyAuthorId = story.author?._id?.toString?.() || story.author?.toString?.();
+            const chapterAuthorId = chapter.author?._id?.toString?.() || chapter.author?.toString?.();
+            return storyAuthorId === viewerId || chapterAuthorId === viewerId;
+        });
+
+        const chapterIds = visibleChapters.map(c => c._id.toString());
         let liked = new Set<string>();
         let bookmarked = new Set<string>();
         if (user && chapterIds.length > 0) {
@@ -80,8 +97,7 @@ export async function GET(request: NextRequest) {
             bookmarked = flags.bookmarked;
         }
 
-        const normalized = chapters
-            .filter(c => c.story && typeof c.story === 'object' && (c.story as any).slug)
+        const normalized = visibleChapters
             .map((c: any) => {
                 const storyTitle = c.story?.title || 'Unknown Story';
                 const storySlug = c.story?.slug;

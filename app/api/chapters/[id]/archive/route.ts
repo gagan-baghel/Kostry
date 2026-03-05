@@ -129,6 +129,13 @@ export async function POST(
             const subtreeIds = await collectSubtreeIds(chapter._id, session);
             archiveStoryId = chapter.story as mongoose.Types.ObjectId;
 
+            const StoryModel = (await import('@/lib/models/Story')).default;
+            const countToRemove = await Chapter.countDocuments({
+                _id: { $in: subtreeIds },
+                branchType: { $in: ['canonical', 'fanfiction'] },
+                isArchived: { $ne: true },
+            }).session(session);
+
             // Auto-reject any pending chapters under this subtree
             const pendingChapters = await Chapter.find({
                 _id: { $in: subtreeIds },
@@ -172,13 +179,6 @@ export async function POST(
                     storyId: chapter.story as mongoose.Types.ObjectId,
                 });
             }
-
-            const StoryModel = (await import('@/lib/models/Story')).default;
-            const countToRemove = await Chapter.countDocuments({
-                _id: { $in: subtreeIds },
-                branchType: { $in: ['canonical', 'fanfiction'] },
-                isArchived: { $ne: true },
-            }).session(session);
 
             if (countToRemove > 0) {
                 await StoryModel.findByIdAndUpdate(

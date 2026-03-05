@@ -47,14 +47,21 @@ export async function GET(
         }
 
         const contributions = await Chapter.find(contributionsQuery)
-            .populate('story', 'title description genre tags stats slug')
+            .populate('story', 'title description genre tags stats slug status author')
             .populate('author', 'username displayName')
             .populate('parentChapter', 'chapterNumber title slug')
             .sort({ createdAt: -1 })
             .limit(50);
 
+        const visibleContributions = contributions.filter((chapter: any) => {
+            const storyData = chapter.story as any;
+            if (!storyData) return false;
+            if (canViewPrivate) return true;
+            return storyData.status === 'published';
+        });
+
         // Return detailed contribution data with metadata
-        const contributionsWithMetadata = contributions.map(chapter => {
+        const contributionsWithMetadata = visibleContributions.map(chapter => {
             const storyData = chapter.story as any; // Type assertion for populated field
             return {
                 _id: chapter._id,

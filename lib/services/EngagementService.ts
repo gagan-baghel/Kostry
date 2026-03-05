@@ -38,13 +38,33 @@ async function safeDecrement(model: typeof Story | typeof Chapter, id: string, f
 }
 
 export class EngagementService {
-    static async ensureStoryExists(storyId: string) {
-        return Story.findById(storyId).select('_id').lean();
+    static async ensureStoryExists(storyId: string, viewerId?: string | null) {
+        const story: any = await Story.findById(storyId).select('_id author status').lean();
+        if (!story) return null;
+        if (story.status !== 'published') {
+            const viewer = viewerId ? viewerId.toString() : null;
+            if (!viewer || story.author?.toString() !== viewer) {
+                return null;
+            }
+        }
+        return story;
     }
 
-    static async ensureChapterExists(chapterId: string) {
-        const chapter = await Chapter.findById(chapterId).select('_id story isArchived').lean();
-        if (!chapter || (chapter as any).isArchived) return null;
+    static async ensureChapterExists(chapterId: string, viewerId?: string | null) {
+        const chapter: any = await Chapter.findById(chapterId).select('_id story author isArchived').lean();
+        if (!chapter || chapter.isArchived) return null;
+        const story: any = await Story.findById(chapter.story).select('_id author status').lean();
+        if (!story) return null;
+        if (story.status !== 'published') {
+            const viewer = viewerId ? viewerId.toString() : null;
+            const canView = !!viewer && (
+                story.author?.toString() === viewer ||
+                chapter.author?.toString() === viewer
+            );
+            if (!canView) {
+                return null;
+            }
+        }
         return chapter;
     }
 
@@ -95,10 +115,10 @@ export class EngagementService {
 
         if (targetType === 'story') {
             const [userLikes, userBookmarks] = await Promise.all([
-                Like.find({ user: userId, targetType: { $in: ['Story', 'story'] }, target: { $in: targetIds } })
+                Like.find({ user: userId, targetType: 'story', target: { $in: targetIds } })
                     .select('target')
                     .lean(),
-                Bookmark.find({ user: userId, targetType: { $in: ['Story', 'story'] }, target: { $in: targetIds } })
+                Bookmark.find({ user: userId, targetType: 'story', target: { $in: targetIds } })
                     .select('target')
                     .lean(),
             ]);
@@ -110,10 +130,10 @@ export class EngagementService {
         }
 
         const [userLikes, userBookmarks] = await Promise.all([
-            Like.find({ user: userId, targetType: { $in: ['Chapter', 'chapter'] }, target: { $in: targetIds } })
+            Like.find({ user: userId, targetType: 'chapter', target: { $in: targetIds } })
                 .select('target')
                 .lean(),
-            Bookmark.find({ user: userId, targetType: { $in: ['Chapter', 'chapter'] }, target: { $in: targetIds } })
+            Bookmark.find({ user: userId, targetType: 'chapter', target: { $in: targetIds } })
                 .select('target')
                 .lean(),
         ]);

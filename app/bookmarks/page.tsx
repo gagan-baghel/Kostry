@@ -15,7 +15,7 @@ export const dynamic = 'force-dynamic';
 
 interface BookmarkItem {
     _id: string;
-    targetType: 'Story' | 'Chapter';
+    targetType: 'story' | 'chapter';
     target: any;
     createdAt: string;
 }

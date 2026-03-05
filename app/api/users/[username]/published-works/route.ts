@@ -47,7 +47,7 @@ export async function GET(
                 isArchived: { $ne: true },
             })
                 .select('_id chapterNumber title slug branchType createdAt story author parentChapter')
-                .populate('story', 'title description genre tags stats slug')
+                .populate('story', 'title description genre tags stats slug status')
                 .populate('author', 'username displayName')
                 .populate('parentChapter', 'chapterNumber title slug')
                 .sort({ createdAt: -1 })
@@ -59,7 +59,9 @@ export async function GET(
 
         // Filter out chapters from user's own stories
         const filteredPublishedWorks = publishedWorks.filter(
-            (chapter: any) => !userStoryIds.has(chapter.story?._id?.toString())
+            (chapter: any) =>
+                chapter.story?.status === 'published' &&
+                !userStoryIds.has(chapter.story?._id?.toString())
         );
 
         // Format the response data
