@@ -16,6 +16,9 @@ import CommentVote from '@/lib/models/CommentVote';
 import { getAuthUser } from '@/lib/middleware/auth';
 import { handleApiError } from '@/lib/api/handle-api-error';
 import { checkRateLimit } from '@/lib/rate-limit';
+import { sanitizePublicAuthor } from '@/lib/utils/anonymization';
+
+const PUBLIC_STORY_AUTHOR_SELECT = 'username displayName avatar clerkUserId moderation role visibility';
 
 export async function GET(
     request: NextRequest,
@@ -36,7 +39,7 @@ export async function GET(
         if (mongoose.isValidObjectId(id)) {
             story = await Story.findById(id)
                 .select('title slug description genre tags stats createdAt author status')
-                .populate('author', 'username displayName avatar')
+                .populate('author', PUBLIC_STORY_AUTHOR_SELECT)
                 .lean();
         }
 
@@ -44,7 +47,7 @@ export async function GET(
         if (!story) {
             story = await Story.findOne({ slug: id })
                 .select('title slug description genre tags stats createdAt author status')
-                .populate('author', 'username displayName avatar')
+                .populate('author', PUBLIC_STORY_AUTHOR_SELECT)
                 .lean();
         }
 
@@ -64,6 +67,11 @@ export async function GET(
                 );
             }
         }
+
+        story = {
+            ...story,
+            author: sanitizePublicAuthor(story.author),
+        };
 
         // Get first chapter
         let firstChapter = await Chapter.findOne({
@@ -162,10 +170,17 @@ export async function PUT(
         await story.save();
 
         const updatedStory = await Story.findById(story._id)
-            .populate('author', 'username displayName avatar')
+            .populate('author', PUBLIC_STORY_AUTHOR_SELECT)
             .lean();
 
-        return NextResponse.json({ story: updatedStory });
+        return NextResponse.json({
+            story: updatedStory
+                ? {
+                    ...updatedStory,
+                    author: sanitizePublicAuthor((updatedStory as any).author),
+                }
+                : null,
+        });
     } catch (error: any) {
         console.error('Update story error:', error);
         return handleApiError(error, 'Failed to update story');

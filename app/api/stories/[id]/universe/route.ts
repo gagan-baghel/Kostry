@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import Chapter from '@/lib/models/Chapter';
 import Story from '@/lib/models/Story';
+import { sanitizePublicAuthor } from '@/lib/utils/anonymization';
 
 export async function GET(
     request: NextRequest,
@@ -49,8 +50,8 @@ export async function GET(
         }
 
         const visibleChapters = await Chapter.find(chapterQuery)
-            .select('chapterNumber baseChapterNumber title slug branchType author parentChapter createdAt')
-            .populate('author', 'username displayName')
+            .select('chapterNumber baseChapterNumber title slug branchType author parentChapter createdAt anonymization')
+            .populate('author', 'username displayName avatar clerkUserId moderation role visibility')
             .sort({ baseChapterNumber: 1, chapterNumber: 1, createdAt: 1 })
             .lean();
 
@@ -67,8 +68,8 @@ export async function GET(
                 archivedQuery.$or.push({ branchType: 'canonical' });
             }
             const archivedChapters = await Chapter.find(archivedQuery)
-                .select('chapterNumber baseChapterNumber title slug branchType author parentChapter createdAt isArchived')
-                .populate('author', 'username displayName')
+                .select('chapterNumber baseChapterNumber title slug branchType author parentChapter createdAt isArchived anonymization')
+                .populate('author', 'username displayName avatar clerkUserId moderation role visibility')
                 .sort({ baseChapterNumber: 1, chapterNumber: 1, createdAt: 1 })
                 .lean();
             const seen = new Set(visibleChapters.map(ch => ch._id.toString()));
@@ -79,7 +80,12 @@ export async function GET(
             }
         }
 
-        const statsSource = visibleChapters.filter(ch => !ch.isArchived);
+        const normalizedChapters = visibleChapters.map((chapter: any) => ({
+            ...chapter,
+            author: sanitizePublicAuthor(chapter.author, chapter.anonymization),
+        }));
+
+        const statsSource = normalizedChapters.filter(ch => !ch.isArchived);
         // Group chapters by branch type for statistics
         const groupedByType = {
             canonical: statsSource.filter(ch => ch.branchType === 'canonical'),
@@ -104,7 +110,7 @@ export async function GET(
             };
 
         return NextResponse.json({
-            chapters: visibleChapters,
+            chapters: normalizedChapters,
             groupedByType,
             stats,
         }, { headers });

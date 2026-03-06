@@ -22,14 +22,19 @@ export function MobileBottomNav() {
     const isMobile = useIsMobile();
     const lastScrollY = useRef(0);
     const ticking = useRef(false);
+    const accountHref = user && (user.role === 'admin' || user.visibility === 'staff-private' || user.visibility === 'system')
+        ? '/settings/profile'
+        : user
+            ? `/profile/${user.username}`
+            : '/login';
 
     const navItems = useMemo(() => ([
         { label: 'Home', icon: Home, href: '/', requiresAuth: false },
         { label: 'Explore', icon: Search, href: '/explore', requiresAuth: false },
         { label: 'Create', icon: PlusCircle, href: '/create', requiresAuth: true, isCenter: true },
         { label: 'Notifications', icon: Bell, href: '/notifications', requiresAuth: true },
-        { label: 'Profile', icon: User, href: user ? `/profile/${user.username}` : '/login', requiresAuth: true },
-    ]), [user]);
+        { label: 'Profile', icon: User, href: accountHref, requiresAuth: true },
+    ]), [accountHref]);
 
     // Filter nav items based on authentication
     const visibleNavItems = useMemo(() => navItems.filter(item => {

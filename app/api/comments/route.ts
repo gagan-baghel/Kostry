@@ -13,6 +13,7 @@ import { checkRateLimit } from '@/lib/rate-limit';
 import { handleApiError } from '@/lib/api/handle-api-error';
 import { normalizeUnicode } from '@/lib/utils/unicode';
 import { isValidObjectId, validateStringField } from '@/lib/api/validation';
+import { sanitizePublicAuthor } from '@/lib/utils/anonymization';
 
 async function ensureCommentThreadVisible(commentId: string, viewerId?: string | null) {
     let cursorId: string | null = commentId;
@@ -116,7 +117,7 @@ export async function GET(request: NextRequest) {
         }
 
         const comments = await Comment.find(query)
-            .populate('author', 'username displayName avatar')
+            .populate('author', 'username displayName avatar clerkUserId moderation role visibility')
             .sort({ createdAt: -1, _id: -1 })
             .limit(limit)
             .lean();
@@ -132,6 +133,7 @@ export async function GET(request: NextRequest) {
 
         const commentsWithVotes = comments.map((comment: any) => ({
             ...comment,
+            author: sanitizePublicAuthor(comment.author),
             userVote: voteMap.get(comment._id.toString()) || 0,
         }));
 
@@ -249,10 +251,17 @@ export async function POST(request: NextRequest) {
         }
 
         const populatedComment = await Comment.findById(comment._id)
-            .populate('author', 'username displayName avatar');
+            .populate('author', 'username displayName avatar clerkUserId moderation role visibility');
 
         return NextResponse.json(
-            { comment: populatedComment },
+            {
+                comment: populatedComment
+                    ? {
+                        ...populatedComment.toObject(),
+                        author: sanitizePublicAuthor((populatedComment as any).author),
+                    }
+                    : null,
+            },
             { status: 201 }
         );
     } catch (error: any) {

@@ -1,17 +1,23 @@
 'use client';
 
-import { GitBranch, Heart, Eye, Bookmark, Share2 } from 'lucide-react';
+import { GitBranch, Heart, Eye, Bookmark, Share2, Flag } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useMemo } from 'react';
 import { useEngagement } from '@/hooks/useEngagement';
 import type { StoryCardProps } from '@/lib/types';
+import { useReportDialog } from '@/components/reporting/ReportDialogProvider';
 
 // PERFORMANCE: Wrap in React.memo to prevent re-renders when props haven't changed
 // This is critical for list performance - prevents all cards from re-rendering when one changes
 const StoryCardComponent = ({ story, variant = 'feed', subtitle }: StoryCardProps) => {
     const router = useRouter();
+    const { openReportDialog } = useReportDialog();
+    const authorName = story.author?.displayName || story.author?.username || 'Anonymous';
+    const authorUsername = typeof story.author?.username === 'string' && story.author.username.trim()
+        ? story.author.username
+        : null;
 
     // Use centralized engagement hook
     // PERFORMANCE: /api/stories provides batched engagement data (isLiked, isBookmarked)
@@ -33,20 +39,27 @@ const StoryCardComponent = ({ story, variant = 'feed', subtitle }: StoryCardProp
         initialBookmarked: story.isBookmarked ?? false,
     });
 
-    // PERFORMANCE: Memoize timeAgo computation to avoid recalculating on every render
-    const [dateLabel, setDateLabel] = useState('');
-    useEffect(() => {
-        setDateLabel(new Date(story.createdAt).toLocaleDateString('en-US', {
+    const dateLabel = useMemo(() => (
+        new Date(story.createdAt).toLocaleDateString('en-US', {
             month: 'short',
             day: 'numeric',
             year: 'numeric'
-        }));
-    }, [story.createdAt]);
+        })
+    ), [story.createdAt]);
 
     // PERFORMANCE: Memoize handleCardClick to prevent recreation on every render
     const handleCardClick = useCallback(() => {
         router.push(`/stories/${story.slug || story._id}`);
     }, [router, story.slug, story._id]);
+
+    const handleReport = useCallback(async (e?: React.MouseEvent) => {
+        if (e) e.stopPropagation();
+        await openReportDialog({
+            subjectType: story.type === 'chapter' ? 'chapter' : 'story',
+            subjectId: story._id,
+            label: story.type === 'chapter' ? 'chapter' : 'story',
+        });
+    }, [openReportDialog, story.type, story._id]);
 
     const showLike = variant === 'profile' || variant === 'bookmarks';
     const showShare = variant === 'profile' || variant === 'bookmarks';
@@ -84,7 +97,7 @@ const StoryCardComponent = ({ story, variant = 'feed', subtitle }: StoryCardProp
                             "font-bold text-[11px] sm:text-xs",
                             story.type === 'chapter' ? "text-purple-500" : "text-primary"
                         )}>
-                            {story.author?.displayName?.charAt(0) || 'U'}
+                            {authorName.charAt(0) || 'A'}
                         </span>
                     </div>
                 </div>
@@ -101,16 +114,22 @@ const StoryCardComponent = ({ story, variant = 'feed', subtitle }: StoryCardProp
                                     {subtitle}
                                 </div>
                             )}
-                            <Link
-                                href={`/profile/${story.author?.username || ''}`}
-                                className="text-[11px] sm:text-[12px] text-muted-foreground hover:underline truncate"
-                                onClick={(e) => e.stopPropagation()}
-                            >
-                                @{story.author?.username || 'unknown'}
-                            </Link>
+                            {authorUsername ? (
+                                <Link
+                                    href={`/profile/${authorUsername}`}
+                                    className="text-[11px] sm:text-[12px] text-muted-foreground hover:underline truncate"
+                                    onClick={(e) => e.stopPropagation()}
+                                >
+                                    @{authorUsername}
+                                </Link>
+                            ) : (
+                                <div className="text-[11px] sm:text-[12px] text-muted-foreground truncate">
+                                    {authorName}
+                                </div>
+                            )}
                         </div>
                         <div className="text-[11px] sm:text-[12px] text-muted-foreground shrink-0">
-                            {dateLabel || ' '}
+                            {dateLabel}
                         </div>
                     </div>
 
@@ -175,6 +194,13 @@ const StoryCardComponent = ({ story, variant = 'feed', subtitle }: StoryCardProp
                                     <Share2 className="h-3.5 w-3.5" />
                                 </button>
                             )}
+                            <button
+                                className="p-1 rounded-full hover:bg-destructive/10 hover:text-destructive transition-colors"
+                                onClick={handleReport}
+                                aria-label="Report story"
+                            >
+                                <Flag className="h-3.5 w-3.5" />
+                            </button>
                         </div>
                     </div>
                 </div>

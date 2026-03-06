@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { startTransition, useEffect, useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -37,10 +38,18 @@ export function NavigationBottomSheet({
     storySlug,
     user
 }: NavigationBottomSheetProps) {
-    if (!chapter) return null;
+    const router = useRouter();
 
-    const canonicalBranches = branches.filter((b: any) => b.branchType === 'canonical');
-    const fanBranches = branches.filter((b: any) => b.branchType === 'fanfiction');
+    const authorLabel = chapter.author?.username || chapter.author?.displayName || 'Anonymous';
+
+    const canonicalBranches = useMemo(
+        () => branches.filter((b: any) => b.branchType === 'canonical'),
+        [branches]
+    );
+    const fanBranches = useMemo(
+        () => branches.filter((b: any) => b.branchType === 'fanfiction'),
+        [branches]
+    );
 
     const totalBranches = canonicalBranches.length + fanBranches.length;
     const isPendingChapter = chapter?.branchType === 'pending';
@@ -56,18 +65,20 @@ export function NavigationBottomSheet({
     const isChapterAuthor = user && chapter?.author?._id
         ? user._id?.toString() === chapter.author._id.toString()
         : false;
-    const canPromoteToCanon = isStoryAuthor && chapter.branchType === 'fanfiction' && !promoted && !isArchivedChapter;
-    const isRootChapter = !chapter.parentChapter;
+    const canPromoteToCanon = isStoryAuthor && chapter?.branchType === 'fanfiction' && !promoted && !isArchivedChapter;
+    const isRootChapter = !chapter?.parentChapter;
     const canManageChapter =
         !isRootChapter &&
-        ((chapter.branchType === 'canonical' && isStoryAuthor) ||
-            (chapter.branchType === 'fanfiction' && isChapterAuthor));
+        ((chapter?.branchType === 'canonical' && isStoryAuthor) ||
+            (chapter?.branchType === 'fanfiction' && isChapterAuthor));
 
     const [archiving, setArchiving] = useState(false);
     const [unarchiving, setUnarchiving] = useState(false);
     const [deleting, setDeleting] = useState(false);
     const [deleteOpen, setDeleteOpen] = useState(false);
     const [actionError, setActionError] = useState<string | null>(null);
+
+    if (!chapter) return null;
 
     const formatActionError = (message: string) => {
         if (message.includes('Parent chapter is archived')) {
@@ -101,7 +112,9 @@ export function NavigationBottomSheet({
                 const data = await response.json().catch(() => ({}));
                 throw new Error(data.error || 'Failed to archive chapter');
             }
-            window.location.reload();
+            startTransition(() => {
+                router.refresh();
+            });
         } catch (error) {
             const message = error instanceof Error ? error.message : 'Failed to archive chapter';
             setActionError(formatActionError(message));
@@ -123,7 +136,9 @@ export function NavigationBottomSheet({
                 const data = await response.json().catch(() => ({}));
                 throw new Error(data.error || 'Failed to unarchive chapter');
             }
-            window.location.reload();
+            startTransition(() => {
+                router.refresh();
+            });
         } catch (error) {
             const message = error instanceof Error ? error.message : 'Failed to unarchive chapter';
             setActionError(formatActionError(message));
@@ -145,7 +160,11 @@ export function NavigationBottomSheet({
                 const data = await response.json().catch(() => ({}));
                 throw new Error(data.error || 'Failed to delete chapter');
             }
-            window.location.href = `/stories/${storySlug}`;
+            onClose();
+            startTransition(() => {
+                router.push(`/stories/${storySlug}`);
+                router.refresh();
+            });
         } catch (error) {
             const message = error instanceof Error ? error.message : 'Failed to delete chapter';
             setActionError(formatActionError(message));
@@ -328,7 +347,7 @@ export function NavigationBottomSheet({
                             variant="outline"
                             className="border-white/10 text-white/60 bg-white/5 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide"
                         >
-                            Ep {chapter.chapterNumber} • {chapter.author.username}
+                            Ep {chapter.chapterNumber} • {authorLabel}
                         </Badge>
 
                         {chapter.isArchived && (
@@ -530,21 +549,23 @@ export function NavigationBottomSheet({
                         <div className="pt-2 pb-2">
                             {user ? (
                                 <Button
+                                    asChild
                                     className="w-full bg-amber-500 hover:bg-amber-600 text-black font-bold h-11 text-sm tracking-wide uppercase active:scale-[0.98] transition-transform"
-                                    onClick={() =>
-                                        (window.location.href = `/stories/${storySlug}/contribute?from=${chapter._id}`)
-                                    }
                                 >
-                                    <GitBranch className="h-4 w-4 mr-2" />
-                                    Write Next Episode
+                                    <Link href={`/stories/${storySlug}/contribute?from=${chapter._id}`} onClick={onClose}>
+                                        <GitBranch className="h-4 w-4 mr-2" />
+                                        Write Next Episode
+                                    </Link>
                                 </Button>
                             ) : (
                                 <Button
+                                    asChild
                                     variant="outline"
                                     className="w-full border-white/10 text-white/60 hover:text-white hover:bg-white/5 h-11 text-sm"
-                                    onClick={() => (window.location.href = '/login')}
                                 >
-                                    Login to Contribute
+                                    <Link href="/login" onClick={onClose}>
+                                        Login to Contribute
+                                    </Link>
                                 </Button>
                             )}
                         </div>

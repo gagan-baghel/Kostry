@@ -36,6 +36,11 @@ export function ChapterContent({
 
     if (!chapter) return null;
 
+    const authorName = chapter.author?.displayName || chapter.author?.username || 'Anonymous';
+    const authorUsername = typeof chapter.author?.username === 'string' && chapter.author.username.trim()
+        ? chapter.author.username
+        : null;
+
     return (
         <div className="pb-20 sm:pb-32 px-3 sm:px-4 md:px-0">
             <header className="mb-4 sm:mb-8 pt-2 sm:pt-4">
@@ -81,8 +86,10 @@ export function ChapterContent({
                         </div>
                     </div>
                     <div className="text-[11px] text-white/70 mb-1">
-                        <span className="font-semibold">{chapter.author.displayName}</span>
-                        <span className="text-white/40 ml-1">@{chapter.author.username}</span>
+                        <span className="font-semibold">{authorName}</span>
+                        {authorUsername && (
+                            <span className="text-white/40 ml-1">@{authorUsername}</span>
+                        )}
                     </div>
                 </div>
 
@@ -129,11 +136,13 @@ export function ChapterContent({
                     </Avatar>
                     <div className="text-left">
                         <div className="text-sm font-semibold text-white/90">
-                            {chapter.author.displayName}
+                            {authorName}
                         </div>
-                        <div className="text-xs text-white/40">
-                            @{chapter.author.username}
-                        </div>
+                        {authorUsername && (
+                            <div className="text-xs text-white/40">
+                                @{authorUsername}
+                            </div>
+                        )}
                     </div>
                 </div>
             </header>

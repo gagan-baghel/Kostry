@@ -6,9 +6,11 @@
     "build": "next build",
     "dev": "next dev",
     "lint": "eslint .",
+    "test:e2e": "node scripts/e2e-smoke.mjs",
+    "test:e2e:playwright": "playwright test",
+    "test:unit": "vitest run",
     "typecheck": "tsc --noEmit",
-    "start": "next start",
-    "test:e2e": "playwright test"
+    "start": "next start"
   },
   "dependencies": {
     "@clerk/nextjs": "^6.20.0",

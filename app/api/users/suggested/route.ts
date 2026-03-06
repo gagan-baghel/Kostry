@@ -11,6 +11,7 @@ import mongoose from 'mongoose';
 import { suggestedUsersCache, CacheKeys } from '@/lib/cache';
 import Follow from '@/lib/models/Follow';
 import { handleApiError } from '@/lib/api/handle-api-error';
+import { getPublicUserVisibilityFilter } from '@/lib/utils/anonymization';
 
 export async function GET(req: NextRequest) {
     try {
@@ -37,7 +38,9 @@ export async function GET(req: NextRequest) {
         }
 
         // Build query to exclude current user and people they already follow
-        const query: any = {};
+        const query: any = {
+            ...getPublicUserVisibilityFilter(),
+        };
         const excludedUserIds: any[] = [];
         if (currentUser && currentUserId) {
             excludedUserIds.push(new mongoose.Types.ObjectId(currentUserId));

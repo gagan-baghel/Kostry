@@ -3,6 +3,7 @@ import connectDB from '@/lib/mongodb';
 import User from '@/lib/models/User';
 import Follow from '@/lib/models/Follow';
 import { getAuthUser } from '@/lib/middleware/auth';
+import { getPublicUserVisibilityFilter } from '@/lib/utils/anonymization';
 
 function escapeRegExp(value: string) {
     return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -32,7 +33,8 @@ export async function GET(request: NextRequest) {
             $or: [
                 { username: { $regex: regex } },
                 { displayName: { $regex: regex } }
-            ]
+            ],
+            ...getPublicUserVisibilityFilter(),
         };
 
         if (currentUser?._id) {

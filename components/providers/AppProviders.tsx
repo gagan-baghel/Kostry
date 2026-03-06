@@ -5,6 +5,7 @@ import { AuthProvider } from '@/lib/contexts/AuthContext';
 import { FollowProvider } from '@/lib/contexts/FollowContext';
 import { MobileMenuProvider } from '@/components/layout/MobileMenu';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
+import { ReportDialogProvider } from '@/components/reporting/ReportDialogProvider';
 
 /**
  * Consolidated providers component to reduce nesting depth
@@ -19,7 +20,9 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
             <AuthProvider>
                 <FollowProvider>
                     <MobileMenuProvider>
-                        {children}
+                        <ReportDialogProvider>
+                            {children}
+                        </ReportDialogProvider>
                     </MobileMenuProvider>
                 </FollowProvider>
             </AuthProvider>

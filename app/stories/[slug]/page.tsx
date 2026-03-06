@@ -21,8 +21,9 @@ interface Chapter {
     branchType: 'canonical' | 'fanfiction';
     isArchived?: boolean;
     author: {
+        _id?: string;
         displayName: string;
-        username?: string;
+        username?: string | null;
     };
     createdAt: string;
 }
@@ -139,6 +140,16 @@ function groupEpisodes(chapters: Chapter[]) {
     return groups;
 }
 
+function isSameAuthor(left: { _id?: string; username?: string | null; displayName?: string } | undefined, right: { _id?: string; username?: string | null; displayName?: string } | undefined) {
+    if (left?._id && right?._id) {
+        return String(left._id) === String(right._id);
+    }
+    if (left?.username && right?.username) {
+        return left.username === right.username;
+    }
+    return !!left?.displayName && left.displayName === right?.displayName;
+}
+
 export default async function StoryPage({
     params
 }: {
@@ -155,6 +166,10 @@ export default async function StoryPage({
     const groupedEpisodes = groupEpisodes(chapters);
     const canonicalPath = `/stories/${story.slug || story._id}`;
     const canonicalUrl = withSiteUrl(canonicalPath);
+    const storyAuthorName = story.author?.displayName || story.author?.username || 'Unknown Author';
+    const storyAuthorUsername = typeof story.author?.username === 'string' && story.author.username.trim()
+        ? story.author.username
+        : null;
 
     const jsonLd = {
         '@context': 'https://schema.org',
@@ -164,7 +179,7 @@ export default async function StoryPage({
         url: canonicalUrl,
         author: {
             '@type': 'Person',
-            name: story.author?.displayName || story.author?.username || 'Author',
+            name: storyAuthorName,
         },
         datePublished: story.createdAt,
         dateModified: story.updatedAt || story.createdAt,
@@ -206,18 +221,29 @@ export default async function StoryPage({
                         </p>
 
                         <div className="flex items-center justify-between py-2 sm:py-4 border-y border-border">
-                            <Link
-                                href={`/profile/${story.author?.username}`}
-                                className="flex items-center gap-2 sm:gap-3 group min-w-0 flex-1"
-                            >
-                                <div className="h-8 w-8 sm:h-10 sm:w-10 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center text-[10px] sm:text-xs font-black text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-all flex-shrink-0">
-                                    {(story.author?.displayName || story.author?.username || 'A').charAt(0).toUpperCase()}
+                            {storyAuthorUsername ? (
+                                <Link
+                                    href={`/profile/${storyAuthorUsername}`}
+                                    className="flex items-center gap-2 sm:gap-3 group min-w-0 flex-1"
+                                >
+                                    <div className="h-8 w-8 sm:h-10 sm:w-10 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center text-[10px] sm:text-xs font-black text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-all flex-shrink-0">
+                                        {storyAuthorName.charAt(0).toUpperCase()}
+                                    </div>
+                                    <div className="min-w-0">
+                                        <div className="text-foreground font-black text-xs sm:text-[15px] group-hover:underline truncate">{storyAuthorName}</div>
+                                        <div className="text-[10px] sm:text-xs text-muted-foreground truncate">@{storyAuthorUsername}</div>
+                                    </div>
+                                </Link>
+                            ) : (
+                                <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+                                    <div className="h-8 w-8 sm:h-10 sm:w-10 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center text-[10px] sm:text-xs font-black text-primary flex-shrink-0">
+                                        {storyAuthorName.charAt(0).toUpperCase()}
+                                    </div>
+                                    <div className="min-w-0">
+                                        <div className="text-foreground font-black text-xs sm:text-[15px] truncate">{storyAuthorName}</div>
+                                    </div>
                                 </div>
-                                <div className="min-w-0">
-                                    <div className="text-foreground font-black text-xs sm:text-[15px] group-hover:underline truncate">{story.author?.displayName || story.author?.username || 'Unknown Author'}</div>
-                                    <div className="text-[10px] sm:text-xs text-muted-foreground truncate">@{story.author?.username}</div>
-                                </div>
-                            </Link>
+                            )}
 
                             <StoryActionsClient
                                 storyId={story._id}
@@ -317,8 +343,7 @@ export default async function StoryPage({
                                                                         </h3>
                                                                         <div className="flex items-center gap-1 sm:gap-1.5">
                                                                             <span className="text-[10px] sm:text-xs text-muted-foreground">
-                                                                                {(chapter.author?.username && story.author?.username && chapter.author.username === story.author.username)
-                                                                                    || chapter.author?.displayName === story.author?.displayName
+                                                                                {isSameAuthor(chapter.author, story.author)
                                                                                     ? 'Author'
                                                                                     : 'Contributed by'}
                                                                             </span>
@@ -365,8 +390,7 @@ export default async function StoryPage({
                                                                     </h3>
                                                                     <div className="flex items-center gap-1 sm:gap-1.5">
                                                                         <span className="text-[10px] sm:text-xs text-muted-foreground">
-                                                                            {(chapter.author?.username && story.author?.username && chapter.author.username === story.author.username)
-                                                                                || chapter.author?.displayName === story.author?.displayName
+                                                                            {isSameAuthor(chapter.author, story.author)
                                                                                 ? 'Author'
                                                                                 : 'Contributed by'}
                                                                         </span>

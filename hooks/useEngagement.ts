@@ -46,10 +46,13 @@ export function useEngagement(props: UseEngagementProps & { skipInitialFetch?: b
     const router = useRouter();
     const { user } = useAuth();
 
-    const [liked, setLiked] = useState(initialLiked);
-    const [bookmarked, setBookmarked] = useState(initialBookmarked);
-    const [likeCount, setLikeCount] = useState(initialLikeCount);
+    const [likedOverride, setLikedOverride] = useState<boolean | null>(null);
+    const [bookmarkedOverride, setBookmarkedOverride] = useState<boolean | null>(null);
+    const [likeCountOverride, setLikeCountOverride] = useState<number | null>(null);
     const [loading, setLoading] = useState(!skipInitialFetch);
+    const liked = likedOverride ?? initialLiked;
+    const bookmarked = bookmarkedOverride ?? initialBookmarked;
+    const likeCount = likeCountOverride ?? initialLikeCount;
 
     // Build the query param based on target type
     const targetParam = useMemo(() => {
@@ -65,7 +68,7 @@ export function useEngagement(props: UseEngagementProps & { skipInitialFetch?: b
             });
             if (response.ok) {
                 const data = await response.json();
-                setLiked(data.liked);
+                setLikedOverride(data.liked);
             }
         } catch (error) {
             console.error('Failed to check like status:', error);
@@ -81,7 +84,7 @@ export function useEngagement(props: UseEngagementProps & { skipInitialFetch?: b
             });
             if (response.ok) {
                 const data = await response.json();
-                setBookmarked(data.bookmarked);
+                setBookmarkedOverride(data.bookmarked);
             }
         } catch (error) {
             console.error('Failed to check bookmark status:', error);
@@ -110,20 +113,14 @@ export function useEngagement(props: UseEngagementProps & { skipInitialFetch?: b
             }
         };
         fetchStatus();
-    }, [targetId, user, skipInitialFetch, hasEngagementData]);
+    }, [checkBookmarkStatus, checkLikeStatus, hasEngagementData, skipInitialFetch, targetId, user]);
 
-    // Update state when initial values change
+    // Reset local optimistic overrides when switching targets.
     useEffect(() => {
-        setLikeCount(initialLikeCount);
-    }, [initialLikeCount]);
-
-    useEffect(() => {
-        setLiked(initialLiked);
-    }, [initialLiked]);
-
-    useEffect(() => {
-        setBookmarked(initialBookmarked);
-    }, [initialBookmarked]);
+        setLikedOverride(null);
+        setBookmarkedOverride(null);
+        setLikeCountOverride(null);
+    }, [targetId, targetType]);
 
     // Handle like action with optimistic update
     const handleLike = useCallback(async (e?: React.MouseEvent) => {
@@ -139,8 +136,8 @@ export function useEngagement(props: UseEngagementProps & { skipInitialFetch?: b
         const previousLiked = liked;
         const previousCount = likeCount;
 
-        setLiked(!previousLiked);
-        setLikeCount(Math.max(0, previousLiked ? likeCount - 1 : likeCount + 1));
+        setLikedOverride(!previousLiked);
+        setLikeCountOverride(Math.max(0, previousLiked ? likeCount - 1 : likeCount + 1));
 
         try {
             const body = targetType === 'story'
@@ -158,18 +155,18 @@ export function useEngagement(props: UseEngagementProps & { skipInitialFetch?: b
 
             if (response.ok) {
                 const data = await response.json();
-                setLiked(data.liked);
+                setLikedOverride(data.liked);
                 // Don't update likeCount from response to avoid UI jitter
             } else {
                 // Rollback on error
-                setLiked(previousLiked);
-                setLikeCount(previousCount);
+                setLikedOverride(previousLiked);
+                setLikeCountOverride(previousCount);
             }
         } catch (error) {
             console.error('Failed to toggle like:', error);
             // Rollback on error
-            setLiked(previousLiked);
-            setLikeCount(previousCount);
+            setLikedOverride(previousLiked);
+            setLikeCountOverride(previousCount);
         }
     }, [user, router, liked, likeCount, targetType, targetId]);
 
@@ -185,7 +182,7 @@ export function useEngagement(props: UseEngagementProps & { skipInitialFetch?: b
 
         // Optimistic update
         const previousBookmarked = bookmarked;
-        setBookmarked(!previousBookmarked);
+        setBookmarkedOverride(!previousBookmarked);
 
         try {
             const body = targetType === 'story'
@@ -203,15 +200,15 @@ export function useEngagement(props: UseEngagementProps & { skipInitialFetch?: b
 
             if (response.ok) {
                 const data = await response.json();
-                setBookmarked(data.bookmarked);
+                setBookmarkedOverride(data.bookmarked);
             } else {
                 // Rollback on error
-                setBookmarked(previousBookmarked);
+                setBookmarkedOverride(previousBookmarked);
             }
         } catch (error) {
             console.error('Failed to toggle bookmark:', error);
             // Rollback on error
-            setBookmarked(previousBookmarked);
+            setBookmarkedOverride(previousBookmarked);
         }
     }, [user, router, bookmarked, targetType, targetId]);
 

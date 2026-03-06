@@ -7,18 +7,23 @@ const eslintConfig = [
     {
         ignores: [
             '.next/**',
+            '**/.next/**',
             'node_modules/**',
             'out/**',
             'build/**',
+            'kostry-admin/**',
+            '*.config.ts',
             '*.config.js',
             '*.config.mjs',
         ],
     },
     {
-        files: ['scripts/**/*.js'],
+        files: ['scripts/**/*.js', 'scripts/**/*.mjs'],
         languageOptions: {
             globals: {
+                AbortSignal: 'readonly',
                 console: 'readonly',
+                fetch: 'readonly',
                 process: 'readonly',
                 require: 'readonly',
                 module: 'readonly',

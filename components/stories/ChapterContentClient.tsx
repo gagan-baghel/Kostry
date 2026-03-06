@@ -1,10 +1,11 @@
 'use client';
 
-import { useState, useCallback } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useAuth } from '@/lib/contexts/AuthContext';
 import { useEngagement } from '@/hooks/useEngagement';
 import { useReadTracking } from '@/hooks/useReadTracking';
 import { ChapterContent } from './ChapterContent';
+import { useReportDialog } from '@/components/reporting/ReportDialogProvider';
 
 interface ChapterContentClientProps {
     chapter: any;
@@ -18,7 +19,8 @@ export function ChapterContentClient({
     storySlug,
 }: ChapterContentClientProps) {
     const { user } = useAuth();
-    const [fontSize] = useState('text-lg');
+    const { openReportDialog } = useReportDialog();
+    const fontSize = 'text-lg';
     const [readCount, setReadCount] = useState(chapter?.stats?.reads ?? 0);
 
     const handleTracked = useCallback((reads: unknown) => {
@@ -44,6 +46,29 @@ export function ChapterContentClient({
         initialBookmarked: chapter.isBookmarked,
     });
 
+    const handleReport = useCallback(async () => {
+        await openReportDialog({
+            subjectType: 'chapter',
+            subjectId: chapter._id,
+            label: 'chapter',
+        });
+    }, [chapter._id, openReportDialog]);
+
+    const chapterStats = useMemo(() => ({
+        likes: likeCount,
+        comments: chapter.stats?.comments || 0,
+        reads: chapter.stats?.reads || 0,
+        liked,
+        bookmarked,
+    }), [bookmarked, chapter.stats?.comments, chapter.stats?.reads, likeCount, liked]);
+
+    const chapterActions = useMemo(() => ({
+        handleLike,
+        handleBookmark,
+        handleShare,
+        handleReport,
+    }), [handleBookmark, handleLike, handleReport, handleShare]);
+
     return (
         <ChapterContent
             chapter={chapter}
@@ -52,18 +77,8 @@ export function ChapterContentClient({
             readCount={readCount}
             branches={branches}
             user={user}
-            stats={{
-                likes: likeCount,
-                comments: chapter.stats?.comments || 0,
-                reads: chapter.stats?.reads || 0,
-                liked,
-                bookmarked
-            }}
-            actions={{
-                handleLike,
-                handleBookmark,
-                handleShare,
-            }}
+            stats={chapterStats}
+            actions={chapterActions}
         />
     );
 }

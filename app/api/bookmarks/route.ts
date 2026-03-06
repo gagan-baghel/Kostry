@@ -10,6 +10,7 @@ import { getAuthUser } from '@/lib/middleware/auth';
 import { EngagementService } from '@/lib/services/EngagementService';
 import { handleApiError } from '@/lib/api/handle-api-error';
 import { checkRateLimit } from '@/lib/rate-limit';
+import { sanitizePublicAuthor } from '@/lib/utils/anonymization';
 
 export async function POST(request: NextRequest) {
     try {
@@ -269,11 +270,11 @@ export async function GET(request: NextRequest) {
         const [stories, chapters] = await Promise.all([
             Story.find({ _id: { $in: storyIds } })
                 .select('title slug description genre tags stats createdAt author status')
-                .populate('author', 'username displayName avatar')
+                .populate('author', 'username displayName avatar clerkUserId moderation role visibility')
                 .lean(),
             Chapter.find({ _id: { $in: chapterIds } })
-                .select('title slug chapterNumber author story stats createdAt isArchived')
-                .populate('author', 'username displayName avatar')
+                .select('title slug chapterNumber author story stats createdAt isArchived anonymization')
+                .populate('author', 'username displayName avatar clerkUserId moderation role visibility')
                 .populate('story', 'title slug author status')
                 .lean(),
         ]);
@@ -318,6 +319,7 @@ export async function GET(request: NextRequest) {
                 if (canViewStory && s.slug) {
                     target = {
                         ...s,
+                        author: sanitizePublicAuthor(s.author),
                         stats: {
                             totalLikes: s.stats?.totalLikes ?? 0,
                             totalReads: s.stats?.totalReads ?? 0,
@@ -349,7 +351,7 @@ export async function GET(request: NextRequest) {
                         slug: `${c.story.slug}/chapters/${c.slug}`,
                         description: `Chapter ${c.chapterNumber} of ${c.story.title || 'Unknown Story'}.`,
                         genre: 'Chapter',
-                        author: c.author,
+                        author: sanitizePublicAuthor(c.author, c.anonymization),
                         stats: {
                             totalLikes: c.stats?.likes || 0,
                             totalReads: c.stats?.reads || 0,

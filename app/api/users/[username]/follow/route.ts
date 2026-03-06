@@ -8,6 +8,8 @@ import Notification from '@/lib/models/Notification';
 import { suggestedUsersCache, CacheKeys } from '@/lib/cache';
 import { handleApiError } from '@/lib/api/handle-api-error';
 import { checkRateLimit } from '@/lib/rate-limit';
+import { isInternalOnlyUser, shouldHideUserFromPublic } from '@/lib/utils/anonymization';
+import { buildCaseInsensitiveUsernameRegex } from '@/lib/api/user-lookup';
 
 export async function POST(
     request: NextRequest,
@@ -36,6 +38,13 @@ export async function POST(
         );
     }
 
+    if (isInternalOnlyUser(currentUser)) {
+        return NextResponse.json(
+            { error: 'This account cannot use public social features' },
+            { status: 403 }
+        );
+    }
+
     const params = await context.params;
     const { username: targetUsername } = params;
 
@@ -45,12 +54,12 @@ export async function POST(
     try {
         await session.withTransaction(async () => {
             const targetUser = await User.findOne(
-                { username: targetUsername },
+                { username: { $regex: buildCaseInsensitiveUsernameRegex(targetUsername) } },
                 null,
                 { session }
             );
 
-            if (!targetUser) {
+            if (!targetUser || shouldHideUserFromPublic(targetUser)) {
                 response = NextResponse.json(
                     { error: 'User not found' },
                     { status: 404 }

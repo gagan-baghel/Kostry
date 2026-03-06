@@ -1,7 +1,9 @@
 'use client';
 
+import { useCallback, useMemo } from 'react';
 import { useAuth } from '@/lib/contexts/AuthContext';
 import { useEngagement } from '@/hooks/useEngagement';
+import { useReportDialog } from '@/components/reporting/ReportDialogProvider';
 import { ChapterSidebar } from './ChapterSidebar';
 
 interface ChapterSidebarClientProps {
@@ -16,6 +18,7 @@ export function ChapterSidebarClient({
     branches,
 }: ChapterSidebarClientProps) {
     const { user } = useAuth();
+    const { openReportDialog } = useReportDialog();
 
     const {
         liked,
@@ -32,22 +35,35 @@ export function ChapterSidebarClient({
         initialBookmarked: chapter.isBookmarked,
     });
 
+    const handleReport = useCallback(async () => {
+        await openReportDialog({
+            subjectType: 'chapter',
+            subjectId: chapter._id,
+            label: 'chapter',
+        });
+    }, [chapter._id, openReportDialog]);
+
+    const chapterActions = useMemo(() => ({
+        handleLike,
+        handleBookmark,
+        handleShare,
+        handleReport,
+    }), [handleBookmark, handleLike, handleReport, handleShare]);
+
+    const chapterStats = useMemo(() => ({
+        likes: likeCount,
+        liked,
+        bookmarked,
+    }), [bookmarked, likeCount, liked]);
+
     return (
         <ChapterSidebar
             storyId={storyId}
             chapter={chapter}
             branches={branches}
             user={user}
-            actions={{
-                handleLike,
-                handleBookmark,
-                handleShare,
-            }}
-            stats={{
-                likes: likeCount,
-                liked,
-                bookmarked,
-            }}
+            actions={chapterActions}
+            stats={chapterStats}
         />
     );
 }

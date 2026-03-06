@@ -12,6 +12,7 @@ import { handleApiError } from '@/lib/api/handle-api-error';
 import { escapeRegExp } from '@/lib/api/validation';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { calculateAgeFromDob, formatDobForInput, parseDobInput } from '@/lib/utils/age';
+import { isUserAccessBlocked } from '@/lib/utils/anonymization';
 
 function pickUsername(input: unknown): string | null {
     if (typeof input !== 'string') return null;
@@ -76,6 +77,13 @@ export async function GET(_request: NextRequest) {
             });
         }
 
+        if (isUserAccessBlocked(user)) {
+            return NextResponse.json(
+                { error: 'Account is unavailable' },
+                { status: 403 }
+            );
+        }
+
         const response = NextResponse.json({
             user: {
                 _id: user._id,
@@ -84,6 +92,7 @@ export async function GET(_request: NextRequest) {
                 email: user.email,
                 displayName: user.displayName,
                 role: user.role,
+                visibility: user.visibility,
                 dob: user.dob ? formatDobForInput(user.dob) : undefined,
                 avatar: user.avatar,
                 bio: user.bio,
@@ -225,6 +234,7 @@ export async function PUT(request: NextRequest) {
                 email: userDoc.email,
                 displayName: userDoc.displayName,
                 role: userDoc.role,
+                visibility: userDoc.visibility,
                 dob: userDoc.dob ? formatDobForInput(userDoc.dob) : undefined,
                 avatar: userDoc.avatar,
                 bio: userDoc.bio,

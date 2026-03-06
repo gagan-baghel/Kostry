@@ -182,20 +182,6 @@ export default function ProfilePage() {
                 }
             } catch (err: any) {
                 if (cancelled) return;
-                try {
-                    const meRes = await fetch('/api/auth/me', { credentials: 'include' });
-                    if (meRes.ok) {
-                        const meData = await meRes.json();
-                        const nextUsername = meData?.user?.username;
-                        if (nextUsername && nextUsername.toLowerCase() !== decodedUsername.toLowerCase()) {
-                            router.replace(`/profile/${encodeURIComponent(nextUsername)}`);
-                            return;
-                        }
-                    }
-                } catch {
-                    // ignore fallback errors
-                }
-
                 console.error('Profile load error:', err);
                 setError('Failed to load profile');
                 setProfile(null);
