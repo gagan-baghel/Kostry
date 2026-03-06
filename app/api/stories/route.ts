@@ -9,10 +9,14 @@ import connectDB from '@/lib/mongodb';
 import Story from '@/lib/models/Story';
 import { getAuthUser } from '@/lib/middleware/auth';
 import { EngagementService } from '@/lib/services/EngagementService';
+import { escapeRegExp } from '@/lib/api/validation';
 import { handleApiError } from '@/lib/api/handle-api-error';
 import { normalizeUnicode } from '@/lib/utils/unicode';
 import { storyCreateSchema } from '@/lib/api/schemas';
 import { checkRateLimit } from '@/lib/rate-limit';
+import { getPublicUserVisibilityFilter, sanitizePublicAuthor } from '@/lib/utils/anonymization';
+
+const PUBLIC_STORY_AUTHOR_SELECT = 'username displayName avatar clerkUserId moderation role visibility';
 
 export async function GET(request: NextRequest) {
     try {
@@ -37,22 +41,35 @@ export async function GET(request: NextRequest) {
             query.genre = genre;
         }
 
-        // PERFORMANCE: Canonicalize author to ensure stable cache keys
-        let resolvedAuthorId: string | null = null;
-
         if (author) {
+            const normalizedAuthor = author.trim();
             const User = (await import('@/lib/models/User')).default;
-            const authorUser = await User.findOne({ username: author }).select('_id').lean();
+            const authorLookups: any[] = [];
 
-            if (authorUser) {
-                resolvedAuthorId = authorUser._id.toString();
-            } else if (author.match(/^[0-9a-fA-F]{24}$/)) {
-                resolvedAuthorId = author;
-            } else {
-                resolvedAuthorId = '__invalid__';
+            if (normalizedAuthor) {
+                authorLookups.push({
+                    username: { $regex: new RegExp(`^${escapeRegExp(normalizedAuthor)}$`, 'i') }
+                });
             }
 
-            query.author = resolvedAuthorId;
+            if (Types.ObjectId.isValid(normalizedAuthor)) {
+                authorLookups.push({ _id: new Types.ObjectId(normalizedAuthor) });
+            }
+
+            if (authorLookups.length === 0) {
+                query._id = { $exists: false };
+            } else {
+                const authorUser = await User.findOne({
+                    ...getPublicUserVisibilityFilter(),
+                    $or: authorLookups,
+                }).select('_id').lean();
+
+                if (authorUser?._id) {
+                    query.author = authorUser._id;
+                } else {
+                    query._id = { $exists: false };
+                }
+            }
         }
 
         let fallbackRegexQuery: any = null;
@@ -177,7 +194,7 @@ export async function GET(request: NextRequest) {
         let [stories, total] = await Promise.all([
             Story.find(query)
                 .select('title slug description genre tags stats createdAt author')
-                .populate('author', 'username displayName avatar')
+                .populate('author', PUBLIC_STORY_AUTHOR_SELECT)
                 .sort(sortOrder)
                 .skip(cursorData ? 0 : skip)
                 .find(cursorFilter ? cursorFilter : {})
@@ -190,7 +207,7 @@ export async function GET(request: NextRequest) {
             [stories, total] = await Promise.all([
                 Story.find(fallbackRegexQuery)
                     .select('title slug description genre tags stats createdAt author')
-                    .populate('author', 'username displayName avatar')
+                    .populate('author', PUBLIC_STORY_AUTHOR_SELECT)
                     .sort(sortOrder)
                     .skip(cursorData ? 0 : skip)
                     .find(cursorFilter ? cursorFilter : {})
@@ -199,6 +216,11 @@ export async function GET(request: NextRequest) {
                 Story.countDocuments(fallbackRegexQuery)
             ]);
         }
+
+        stories = stories.map((story: any) => ({
+            ...story,
+            author: sanitizePublicAuthor(story.author),
+        }));
 
         // PERFORMANCE: Batch check engagement status if user is logged in
         // This is the SINGLE SOURCE OF TRUTH for feed engagement data.

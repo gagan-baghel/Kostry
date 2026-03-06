@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthUser } from '@/lib/middleware/auth';
 import connectDB from '@/lib/mongodb';
-import User from '@/lib/models/User';
 import Follow from '@/lib/models/Follow';
+import { shouldHideUserFromPublic } from '@/lib/utils/anonymization';
+import { findUserByUsername } from '@/lib/api/user-lookup';
 
 export async function GET(
     request: NextRequest,
@@ -14,9 +15,9 @@ export async function GET(
         const params = await context.params;
         const { username } = params;
 
-        const user = await User.findOne({ username }).select('_id').lean();
+        const user = await findUserByUsername(username, '_id clerkUserId moderation role visibility');
 
-        if (!user) {
+        if (!user || shouldHideUserFromPublic(user)) {
             return NextResponse.json(
                 { error: 'User not found' },
                 { status: 404 }
@@ -24,10 +25,12 @@ export async function GET(
         }
 
         const followDocs = await Follow.find({ following: user._id })
-            .populate('follower', 'username displayName avatar bio')
+            .populate('follower', 'username displayName avatar bio clerkUserId moderation role visibility')
             .lean();
 
-        const followerUsers = followDocs.map((doc: any) => doc.follower).filter(Boolean);
+        const followerUsers = followDocs
+            .map((doc: any) => doc.follower)
+            .filter((candidate: any) => !shouldHideUserFromPublic(candidate));
 
         const followerIds = followerUsers.map((u: any) => u._id.toString());
 
@@ -44,7 +47,11 @@ export async function GET(
         }
 
         const followers = followerUsers.map((u: any) => ({
-            ...u,
+            _id: u._id,
+            username: u.username,
+            displayName: u.displayName,
+            avatar: u.avatar,
+            bio: u.bio,
             isFollowing: followingSet.has(u._id.toString())
         }));
 

@@ -1,5 +1,6 @@
 'use client';
 
+import React from 'react';
 import { GitBranch } from 'lucide-react';
 
 interface NavigationFABProps {
@@ -7,7 +8,7 @@ interface NavigationFABProps {
     branchCount?: number;
 }
 
-export function NavigationFAB({ onClick, branchCount = 0 }: NavigationFABProps) {
+export const NavigationFAB = React.memo(function NavigationFAB({ onClick, branchCount = 0 }: NavigationFABProps) {
     return (
         <button
             onClick={onClick}
@@ -36,4 +37,4 @@ export function NavigationFAB({ onClick, branchCount = 0 }: NavigationFABProps) 
             )}
         </button>
     );
-}
+});

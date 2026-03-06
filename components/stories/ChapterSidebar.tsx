@@ -1,7 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { startTransition, useMemo, useState } from 'react';
 import NextLink from 'next/link';
+import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -28,6 +29,7 @@ interface ChapterSidebarProps {
         handleLike: () => void;
         handleBookmark: () => void;
         handleShare: () => void;
+        handleReport: () => void;
     };
     stats: {
         likes: number;
@@ -44,10 +46,16 @@ export function ChapterSidebar({
     actions,
     stats
 }: ChapterSidebarProps) {
-    if (!chapter) return null;
+    const router = useRouter();
 
-    const canonicalBranches = branches.filter((b: any) => b.branchType === 'canonical');
-    const fanBranches = branches.filter((b: any) => b.branchType === 'fanfiction');
+    const canonicalBranches = useMemo(
+        () => branches.filter((b: any) => b.branchType === 'canonical'),
+        [branches]
+    );
+    const fanBranches = useMemo(
+        () => branches.filter((b: any) => b.branchType === 'fanfiction'),
+        [branches]
+    );
 
     const totalBranches = canonicalBranches.length + fanBranches.length;
 
@@ -62,20 +70,22 @@ export function ChapterSidebar({
         ? user._id?.toString() === chapter.author._id.toString()
         : false;
 
-    const isPendingChapter = chapter.branchType === 'pending';
-    const isArchivedChapter = chapter.isArchived;
-    const canPromoteToCanon = isStoryAuthor && chapter.branchType === 'fanfiction' && !promoted && !isArchivedChapter;
-    const isRootChapter = !chapter.parentChapter;
+    const isPendingChapter = chapter?.branchType === 'pending';
+    const isArchivedChapter = chapter?.isArchived;
+    const canPromoteToCanon = isStoryAuthor && chapter?.branchType === 'fanfiction' && !promoted && !isArchivedChapter;
+    const isRootChapter = !chapter?.parentChapter;
     const canManageChapter =
         !isRootChapter &&
-        ((chapter.branchType === 'canonical' && isStoryAuthor) ||
-            (chapter.branchType === 'fanfiction' && isChapterAuthor));
+        ((chapter?.branchType === 'canonical' && isStoryAuthor) ||
+            (chapter?.branchType === 'fanfiction' && isChapterAuthor));
 
     const [archiving, setArchiving] = useState(false);
     const [unarchiving, setUnarchiving] = useState(false);
     const [deleting, setDeleting] = useState(false);
     const [deleteOpen, setDeleteOpen] = useState(false);
     const [actionError, setActionError] = useState<string | null>(null);
+
+    if (!chapter) return null;
 
     const formatActionError = (message: string) => {
         if (message.includes('Parent chapter is archived')) {
@@ -109,7 +119,9 @@ export function ChapterSidebar({
                 const data = await response.json().catch(() => ({}));
                 throw new Error(data.error || 'Failed to archive chapter');
             }
-            window.location.reload();
+            startTransition(() => {
+                router.refresh();
+            });
         } catch (error) {
             const message = error instanceof Error ? error.message : 'Failed to archive chapter';
             setActionError(formatActionError(message));
@@ -131,7 +143,9 @@ export function ChapterSidebar({
                 const data = await response.json().catch(() => ({}));
                 throw new Error(data.error || 'Failed to unarchive chapter');
             }
-            window.location.reload();
+            startTransition(() => {
+                router.refresh();
+            });
         } catch (error) {
             const message = error instanceof Error ? error.message : 'Failed to unarchive chapter';
             setActionError(formatActionError(message));
@@ -153,7 +167,10 @@ export function ChapterSidebar({
                 const data = await response.json().catch(() => ({}));
                 throw new Error(data.error || 'Failed to delete chapter');
             }
-            window.location.href = `/stories/${storyId}`;
+            startTransition(() => {
+                router.push(`/stories/${storyId}`);
+                router.refresh();
+            });
         } catch (error) {
             const message = error instanceof Error ? error.message : 'Failed to delete chapter';
             setActionError(formatActionError(message));
@@ -408,32 +425,32 @@ export function ChapterSidebar({
 
                                 <div className="space-y-4">
                                     {visibleCanonical.map((branch: any) => (
-                                        <div
+                                        <NextLink
                                             key={branch._id}
-                                            className="group cursor-pointer relative pl-4 border-l-2 border-primary/30 hover:border-primary transition-colors"
-                                            onClick={() =>
-                                                (window.location.href = `/stories/${storyId}/chapters/${branch.slug || branch._id}`)
-                                            }
+                                            href={`/stories/${storyId}/chapters/${branch.slug || branch._id}`}
+                                            className="block"
                                         >
-                                            <div className="flex items-start gap-2">
-                                                <div className="text-sm font-medium text-foreground group-hover:text-foreground transition-colors line-clamp-2 mb-1">
-                                                    {branch.title}
-                                                </div>
-                                                <span className="ml-auto text-[9px] px-2 py-0.5 rounded-full bg-primary/20 text-primary">
-                                                    Official
-                                                </span>
-                                                {branch.isArchived && (
-                                                    <span className="text-[9px] px-2 py-0.5 rounded-full bg-muted/40 text-muted-foreground border border-border">
-                                                        Archived
+                                            <div className="group cursor-pointer relative pl-4 border-l-2 border-primary/30 hover:border-primary transition-colors">
+                                                <div className="flex items-start gap-2">
+                                                    <div className="text-sm font-medium text-foreground group-hover:text-foreground transition-colors line-clamp-2 mb-1">
+                                                        {branch.title}
+                                                    </div>
+                                                    <span className="ml-auto text-[9px] px-2 py-0.5 rounded-full bg-primary/20 text-primary">
+                                                        Official
                                                     </span>
-                                                )}
+                                                    {branch.isArchived && (
+                                                        <span className="text-[9px] px-2 py-0.5 rounded-full bg-muted/40 text-muted-foreground border border-border">
+                                                            Archived
+                                                        </span>
+                                                    )}
+                                                </div>
+                                                <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
+                                                    <span>Ep {branch.chapterNumber}</span>
+                                                    <span>•</span>
+                                                    <span>{branch.author.displayName}</span>
+                                                </div>
                                             </div>
-                                            <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
-                                                <span>Ep {branch.chapterNumber}</span>
-                                                <span>•</span>
-                                                <span>{branch.author.displayName}</span>
-                                            </div>
-                                        </div>
+                                        </NextLink>
                                     ))}
                                 </div>
 
@@ -458,32 +475,32 @@ export function ChapterSidebar({
 
                                 <div className="space-y-4">
                                     {visibleFan.map((branch: any) => (
-                                        <div
+                                        <NextLink
                                             key={branch._id}
-                                            className="group cursor-pointer relative pl-4 border-l border-border/60 hover:border-[rgb(var(--accent-fan-rgb)/0.6)] transition-colors"
-                                            onClick={() =>
-                                                (window.location.href = `/stories/${storyId}/chapters/${branch.slug || branch._id}`)
-                                            }
+                                            href={`/stories/${storyId}/chapters/${branch.slug || branch._id}`}
+                                            className="block"
                                         >
-                                            <div className="flex items-start gap-2">
-                                                <div className="text-sm font-medium text-foreground group-hover:text-foreground transition-colors line-clamp-2 mb-1">
-                                                    {branch.title}
-                                                </div>
-                                                <span className="ml-auto text-[9px] px-2 py-0.5 rounded-full bg-[rgb(var(--accent-fan-rgb)/0.15)] text-[rgb(var(--accent-fan-rgb))]">
-                                                    Alternate
-                                                </span>
-                                                {branch.isArchived && (
-                                                    <span className="text-[9px] px-2 py-0.5 rounded-full bg-muted/40 text-muted-foreground border border-border">
-                                                        Archived
+                                            <div className="group cursor-pointer relative pl-4 border-l border-border/60 hover:border-[rgb(var(--accent-fan-rgb)/0.6)] transition-colors">
+                                                <div className="flex items-start gap-2">
+                                                    <div className="text-sm font-medium text-foreground group-hover:text-foreground transition-colors line-clamp-2 mb-1">
+                                                        {branch.title}
+                                                    </div>
+                                                    <span className="ml-auto text-[9px] px-2 py-0.5 rounded-full bg-[rgb(var(--accent-fan-rgb)/0.15)] text-[rgb(var(--accent-fan-rgb))]">
+                                                        Alternate
                                                     </span>
-                                                )}
+                                                    {branch.isArchived && (
+                                                        <span className="text-[9px] px-2 py-0.5 rounded-full bg-muted/40 text-muted-foreground border border-border">
+                                                            Archived
+                                                        </span>
+                                                    )}
+                                                </div>
+                                                <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
+                                                    <span>Ep {branch.chapterNumber}</span>
+                                                    <span>•</span>
+                                                    <span>{branch.author.displayName}</span>
+                                                </div>
                                             </div>
-                                            <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
-                                                <span>Ep {branch.chapterNumber}</span>
-                                                <span>•</span>
-                                                <span>{branch.author.displayName}</span>
-                                            </div>
-                                        </div>
+                                        </NextLink>
                                     ))}
                                 </div>
 
@@ -504,12 +521,12 @@ export function ChapterSidebar({
                     <div className="shrink-0 mt-6 pt-6 border-t border-border/60">
                         {user ? (
                             <Button
+                                asChild
                                 className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-bold h-10 text-xs tracking-wide uppercase"
-                                onClick={() =>
-                                    (window.location.href = `/stories/${storyId}/contribute?from=${chapter._id}`)
-                                }
                             >
-                                Write Next Episode
+                                <NextLink href={`/stories/${storyId}/contribute?from=${chapter._id}`}>
+                                    Write Next Episode
+                                </NextLink>
                             </Button>
                         ) : (
                             <Button

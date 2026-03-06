@@ -9,6 +9,7 @@ import Chapter from '@/lib/models/Chapter';
 import Story from '@/lib/models/Story';
 import { getAuthUser } from '@/lib/middleware/auth';
 import { canViewArchivedChapter, hasArchivedAncestor } from '@/lib/utils/archive';
+import { sanitizePublicAuthor } from '@/lib/utils/anonymization';
 
 export async function GET(
     request: NextRequest,
@@ -63,14 +64,14 @@ export async function GET(
         }
 
         const chapter = await Chapter.findOne(query)
-            .select('story author branchOwner parentChapter title slug content chapterNumber baseChapterNumber branchType stats createdAt isArchived')
-            .populate('author', 'username displayName avatar')
-            .populate('branchOwner', 'username displayName')
+            .select('story author branchOwner parentChapter title slug content chapterNumber baseChapterNumber branchType stats createdAt isArchived anonymization')
+            .populate('author', 'username displayName avatar clerkUserId moderation role visibility')
+            .populate('branchOwner', 'username displayName avatar clerkUserId moderation role visibility')
             .populate('parentChapter', 'title slug _id chapterNumber')
             .populate({
                 path: 'story',
                 select: 'title slug author status',
-                populate: { path: 'author', select: '_id username displayName' }
+                populate: { path: 'author', select: '_id username displayName avatar clerkUserId moderation role visibility' }
             })
             .lean();
 
@@ -92,6 +93,11 @@ export async function GET(
         }
 
         const chapterAny = chapter as any;
+        chapterAny.author = sanitizePublicAuthor(chapterAny.author, chapterAny.anonymization);
+        chapterAny.branchOwner = sanitizePublicAuthor(chapterAny.branchOwner);
+        if (chapterAny.story?.author) {
+            chapterAny.story.author = sanitizePublicAuthor(chapterAny.story.author);
+        }
         const viewerId = user?._id?.toString() || null;
         const chapterAuthorId = chapterAny.author?._id?.toString() || '';
         const storyAuthorId = chapterAny.story?.author?._id?.toString() || null;
@@ -148,8 +154,8 @@ export async function GET(
             parentChapter: chapter._id,
             branchType: { $in: ['canonical', 'fanfiction'] }
         })
-            .select('title slug chapterNumber branchType author createdAt isArchived')
-            .populate('author', 'username displayName avatar')
+            .select('title slug chapterNumber branchType author createdAt isArchived anonymization')
+            .populate('author', 'username displayName avatar clerkUserId moderation role visibility')
             .sort({ branchType: 1, branchId: 1 })
             .lean();
 
@@ -161,7 +167,10 @@ export async function GET(
                 branchType: child.branchType,
                 viewerId,
             });
-        });
+        }).map((child: any) => ({
+            ...child,
+            author: sanitizePublicAuthor(child.author, child.anonymization),
+        }));
 
         const headers = user
             ? {

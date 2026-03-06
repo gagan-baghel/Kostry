@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import Chapter from '@/lib/models/Chapter';
 import Story from '@/lib/models/Story';
-import User from '@/lib/models/User';
+import { shouldHideUserFromPublic } from '@/lib/utils/anonymization';
+import { findUserByUsername } from '@/lib/api/user-lookup';
 
 /**
  * GET /api/users/[username]/published-works
@@ -24,9 +25,9 @@ export async function GET(
         const { username } = params;
 
         // Find user
-        const user = await User.findOne({ username });
+        const user = await findUserByUsername(username);
 
-        if (!user) {
+        if (!user || shouldHideUserFromPublic(user)) {
             return NextResponse.json(
                 { error: 'User not found' },
                 { status: 404 }

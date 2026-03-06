@@ -12,6 +12,7 @@ import { getAuthUser } from '@/lib/middleware/auth';
 import Follow from '@/lib/models/Follow';
 import { escapeRegExp } from '@/lib/api/validation';
 import { handleApiError } from '@/lib/api/handle-api-error';
+import { shouldHideUserFromPublic } from '@/lib/utils/anonymization';
 
 // PERFORMANCE: Removed force-dynamic to enable caching optimizations
 
@@ -48,6 +49,13 @@ export async function GET(
         }
 
         if (!user) {
+            return NextResponse.json(
+                { error: 'User not found' },
+                { status: 404 }
+            );
+        }
+
+        if (shouldHideUserFromPublic(user)) {
             return NextResponse.json(
                 { error: 'User not found' },
                 { status: 404 }

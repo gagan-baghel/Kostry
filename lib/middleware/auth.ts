@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import User from '@/lib/models/User';
 import connectDB from '@/lib/mongodb';
-import { userCache, CacheKeys } from '@/lib/cache';
+import { isUserAccessBlocked } from '@/lib/utils/anonymization';
 
 export interface AuthenticatedRequest extends NextRequest {
     userId?: string;
@@ -12,8 +12,8 @@ export interface AuthenticatedRequest extends NextRequest {
 
 /**
  * Helper to get authenticated user from request
- * PERFORMANCE: Uses LRU cache to avoid repeated DB queries for the same user
- * Cache TTL: 60 seconds - balances freshness with performance
+ * SECURITY: We intentionally fetch current moderation state from DB every time.
+ * This guarantees disabled/banned users are blocked immediately.
  */
 export async function getAuthUser(_request: NextRequest) {
     const { isAuthenticated, userId } = await auth();
@@ -21,22 +21,10 @@ export async function getAuthUser(_request: NextRequest) {
         return null;
     }
 
-    // PERFORMANCE: Check cache first
-    const cacheKey = CacheKeys.authUser(userId);
-    let user = userCache.get(cacheKey);
-
-    if (user) {
-        return user;
-    }
-
-    // Cache miss - fetch from database
     await connectDB();
-    user = await User.findOne({ clerkUserId: userId }).select('-password').lean();
-
-    if (user) {
-        // Cache for 60 seconds
-        userCache.set(cacheKey, user, 60000);
+    const user = await User.findOne({ clerkUserId: userId }).select('-password').lean();
+    if (isUserAccessBlocked(user)) {
+        return null;
     }
-
     return user;
 }

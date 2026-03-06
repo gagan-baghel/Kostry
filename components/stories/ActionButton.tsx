@@ -1,5 +1,6 @@
 'use client';
 
+import React from 'react';
 import { LucideIcon } from 'lucide-react';
 
 interface ActionButtonProps {
@@ -10,7 +11,7 @@ interface ActionButtonProps {
     ariaLabel?: string;
 }
 
-export function ActionButton({ icon: Icon, label, active, onClick, ariaLabel }: ActionButtonProps) {
+export const ActionButton = React.memo(function ActionButton({ icon: Icon, label, active, onClick, ariaLabel }: ActionButtonProps) {
     return (
         <button
             onClick={onClick}
@@ -28,4 +29,4 @@ export function ActionButton({ icon: Icon, label, active, onClick, ariaLabel }: 
             )}
         </button>
     );
-}
+});

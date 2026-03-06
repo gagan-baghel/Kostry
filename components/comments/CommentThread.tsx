@@ -8,10 +8,11 @@ import { CommentSkeleton } from '@/components/skeletons/CommentSkeleton';
 interface Comment {
     _id: string;
     author: {
-        username: string;
+        username: string | null;
         displayName: string;
-        avatar?: string;
+        avatar?: string | null;
         role?: string;
+        isAnonymous?: boolean;
     };
     content: string;
     likes: number;

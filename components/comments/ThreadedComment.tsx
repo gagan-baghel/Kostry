@@ -15,6 +15,7 @@ import {
 import { CommentForm } from './CommentForm';
 import { cn } from '@/lib/utils';
 import type { ThreadedCommentProps } from '@/lib/types';
+import { useReportDialog } from '@/components/reporting/ReportDialogProvider';
 
 export const ThreadedComment = React.memo(function ThreadedComment({
     comment,
@@ -24,14 +25,20 @@ export const ThreadedComment = React.memo(function ThreadedComment({
     onReplyAdded
 }: ThreadedCommentProps) {
     const { user } = useAuth();
+    const { openReportDialog } = useReportDialog();
     const [showReplyForm, setShowReplyForm] = useState(false);
     const [collapsed, setCollapsed] = useState(false);
-    const [voted, setVoted] = useState<'up' | 'down' | null>(
-        comment.userVote === 1 ? 'up' : comment.userVote === -1 ? 'down' : null
-    );
-    const [score, setScore] = useState(comment.likes || 0);
+    const [localVoted, setLocalVoted] = useState<'up' | 'down' | null | undefined>(undefined);
+    const [localScore, setLocalScore] = useState<number | undefined>(undefined);
     const [voteError, setVoteError] = useState('');
     const [voteLoading, setVoteLoading] = useState(false);
+    const [reporting, setReporting] = useState(false);
+    const authorUsername = typeof comment.author.username === 'string' && comment.author.username.trim()
+        ? comment.author.username
+        : null;
+    const remoteVote = comment.userVote === 1 ? 'up' : comment.userVote === -1 ? 'down' : null;
+    const voted = localVoted ?? remoteVote;
+    const score = localScore ?? (comment.likes || 0);
 
     // PERFORMANCE: Memoize timeAgo computation
     const timeAgo = useMemo(() => {
@@ -44,9 +51,9 @@ export const ThreadedComment = React.memo(function ThreadedComment({
     }, [comment.createdAt]);
 
     useEffect(() => {
-        setVoted(comment.userVote === 1 ? 'up' : comment.userVote === -1 ? 'down' : null);
-        setScore(comment.likes || 0);
-    }, [comment._id, comment.likes, comment.userVote]);
+        setLocalVoted(undefined);
+        setLocalScore(undefined);
+    }, [comment._id]);
 
     const submitVote = useCallback(async (value: 1 | -1) => {
         if (!user || voteLoading) return;
@@ -69,8 +76,8 @@ export const ThreadedComment = React.memo(function ThreadedComment({
                 throw new Error(data.error || 'Unable to update vote right now.');
             }
 
-            setScore(typeof data.likes === 'number' ? data.likes : score);
-            setVoted(data.userVote === 1 ? 'up' : data.userVote === -1 ? 'down' : null);
+            setLocalScore(typeof data.likes === 'number' ? data.likes : score);
+            setLocalVoted(data.userVote === 1 ? 'up' : data.userVote === -1 ? 'down' : null);
         } catch (error: any) {
             setVoteError(error.message || 'Unable to update vote right now.');
         } finally {
@@ -101,9 +108,27 @@ export const ThreadedComment = React.memo(function ThreadedComment({
         }
     }, [onReplyAdded]);
 
+    const handleReport = useCallback(async () => {
+        if (reporting) {
+            return;
+        }
+
+        setReporting(true);
+        try {
+            setVoteError('');
+            await openReportDialog({
+                subjectType: 'comment',
+                subjectId: comment._id,
+                label: 'comment',
+            });
+        } finally {
+            setReporting(false);
+        }
+    }, [comment._id, openReportDialog, reporting]);
+
     const toggleCollapse = useCallback(() => {
-        setCollapsed(!collapsed);
-    }, [collapsed]);
+        setCollapsed((current) => !current);
+    }, []);
 
     // Calculate indentation (12px per level on desktop, 8px on mobile)
     const hasReplies = comment.replies && comment.replies.length > 0;
@@ -124,7 +149,7 @@ export const ThreadedComment = React.memo(function ThreadedComment({
                         </button>
                     ) : (
                         <Avatar className="h-6 w-6 sm:h-7 sm:w-7 shrink-0 mt-0.5">
-                            <AvatarImage src={comment.author.avatar} />
+                            <AvatarImage src={comment.author.avatar || undefined} />
                             <AvatarFallback className="bg-primary/20 text-primary text-[10px] sm:text-xs">
                                 {comment.author.displayName.charAt(0).toUpperCase()}
                             </AvatarFallback>
@@ -194,19 +219,25 @@ export const ThreadedComment = React.memo(function ThreadedComment({
                         {/* Show avatar for comments with replies (since collapse button replaces it) */}
                         {hasReplies && (
                             <Avatar className="h-5 w-5 sm:h-6 sm:w-6 shrink-0">
-                                <AvatarImage src={comment.author.avatar} />
+                                <AvatarImage src={comment.author.avatar || undefined} />
                                 <AvatarFallback className="bg-gradient-to-br from-purple-500 to-blue-500 text-white text-[10px] sm:text-xs">
                                     {comment.author.displayName.charAt(0).toUpperCase()}
                                 </AvatarFallback>
                             </Avatar>
                         )}
 
-                        <Link
-                            href={`/profile/${comment.author.username}`}
-                            className="font-bold text-xs sm:text-sm hover:underline truncate"
-                        >
-                            {comment.author.displayName}
-                        </Link>
+                        {authorUsername ? (
+                            <Link
+                                href={`/profile/${authorUsername}`}
+                                className="font-bold text-xs sm:text-sm hover:underline truncate"
+                            >
+                                {comment.author.displayName}
+                            </Link>
+                        ) : (
+                            <span className="font-bold text-xs sm:text-sm truncate">
+                                {comment.author.displayName}
+                            </span>
+                        )}
 
                         {comment.author.role && (
                             <Badge className="h-4 px-1.5 text-[9px] sm:text-[10px] shrink-0 bg-yellow-400/80 text-black border-yellow-500/50">
@@ -245,7 +276,9 @@ export const ThreadedComment = React.memo(function ThreadedComment({
                                         </button>
                                     </DropdownMenuTrigger>
                                     <DropdownMenuContent align="start" className="w-32">
-                                        <DropdownMenuItem className="text-xs">Report</DropdownMenuItem>
+                                        <DropdownMenuItem className="text-xs" onClick={handleReport} disabled={reporting}>
+                                            {reporting ? 'Reporting...' : 'Report'}
+                                        </DropdownMenuItem>
                                     </DropdownMenuContent>
                                 </DropdownMenu>
                             </div>

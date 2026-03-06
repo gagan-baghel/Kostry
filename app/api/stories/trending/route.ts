@@ -9,6 +9,9 @@ import Story from '@/lib/models/Story';
 import { trendingCache, CacheKeys } from '@/lib/cache';
 import { getAuthUser } from '@/lib/middleware/auth';
 import { EngagementService } from '@/lib/services/EngagementService';
+import { sanitizePublicAuthor } from '@/lib/utils/anonymization';
+
+const PUBLIC_STORY_AUTHOR_SELECT = 'username displayName avatar clerkUserId moderation role visibility';
 
 export const dynamic = 'force-dynamic';
 
@@ -33,7 +36,7 @@ export async function GET(request: NextRequest) {
         // PERFORMANCE: Use lean() and only select needed fields to reduce data transfer
         const trendingStories = await Story.find({ status: 'published' })
             .select('title stats slug genre author')
-            .populate('author', 'username displayName avatar')
+            .populate('author', PUBLIC_STORY_AUTHOR_SELECT)
             .sort({
                 'stats.totalLikes': -1,
                 'stats.totalReads': -1,
@@ -42,6 +45,10 @@ export async function GET(request: NextRequest) {
             })
             .limit(4)
             .lean();
+
+        trendingStories.forEach((story: any) => {
+            story.author = sanitizePublicAuthor(story.author);
+        });
 
         if (user && trendingStories.length > 0) {
             const storyIds = trendingStories.map(s => s._id.toString());

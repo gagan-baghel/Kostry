@@ -14,18 +14,29 @@ function normalizeSiteUrl(raw: string): string {
     return `${isLocalhost ? 'http' : 'https'}://${trimmed}`;
 }
 
+function ensureAbsoluteUrl(value: string): string {
+    const normalized = normalizeSiteUrl(value);
+    try {
+        return new URL(normalized).origin;
+    } catch {
+        return '';
+    }
+}
+
 export function getSiteUrl(): string {
     const envUrl = process.env.NEXT_PUBLIC_SITE_URL || process.env.SITE_URL;
     if (envUrl) {
-        const normalized = normalizeSiteUrl(envUrl);
+        const normalized = ensureAbsoluteUrl(envUrl);
         if (normalized) {
             return normalized;
         }
     }
     const vercelUrl = process.env.VERCEL_URL;
     if (vercelUrl) {
-        const normalized = normalizeSiteUrl(vercelUrl);
-        return normalized.replace(/\/+$/, '');
+        const normalized = ensureAbsoluteUrl(vercelUrl);
+        if (normalized) {
+            return normalized;
+        }
     }
     if (process.env.NODE_ENV === 'production') {
         return 'https://www.kostry.in';
@@ -34,8 +45,11 @@ export function getSiteUrl(): string {
 }
 
 export function withSiteUrl(path: string): string {
-    if (!path.startsWith('/')) {
-        return `${getSiteUrl()}/${path}`;
+    const baseUrl = getSiteUrl();
+    const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+    try {
+        return new URL(normalizedPath, baseUrl).toString();
+    } catch {
+        return new URL(normalizedPath, 'http://localhost:3000').toString();
     }
-    return `${getSiteUrl()}${path}`;
 }

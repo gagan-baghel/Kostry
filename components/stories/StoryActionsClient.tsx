@@ -1,10 +1,12 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
-import { Bookmark, Heart, Share2 } from 'lucide-react';
+import { Bookmark, Flag, Heart, Share2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useEngagement } from '@/hooks/useEngagement';
 import { useReadTracking } from '@/hooks/useReadTracking';
+import { useState } from 'react';
+import { useReportDialog } from '@/components/reporting/ReportDialogProvider';
 
 interface StoryActionsClientProps {
     storyId: string;
@@ -17,6 +19,8 @@ export function StoryActionsClient({
     title,
     initialLikeCount,
 }: StoryActionsClientProps) {
+    const [reporting, setReporting] = useState(false);
+    const { openReportDialog } = useReportDialog();
     useReadTracking('story', storyId, true);
 
     const {
@@ -46,6 +50,23 @@ export function StoryActionsClient({
             }
         }
         await handleShare();
+    };
+
+    const onReport = async () => {
+        if (reporting) {
+            return;
+        }
+
+        setReporting(true);
+        try {
+            await openReportDialog({
+                subjectType: 'story',
+                subjectId: storyId,
+                label: 'story',
+            });
+        } finally {
+            setReporting(false);
+        }
     };
 
     return (
@@ -82,6 +103,16 @@ export function StoryActionsClient({
                 aria-label="Share story"
             >
                 <Share2 className="h-4 w-4 sm:h-5 sm:w-5" />
+            </Button>
+            <Button
+                variant="ghost"
+                size="icon"
+                className="rounded-full h-7 w-7 sm:h-9 sm:w-9 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                onClick={onReport}
+                aria-label="Report story"
+                disabled={reporting}
+            >
+                <Flag className="h-4 w-4 sm:h-5 sm:w-5" />
             </Button>
             <div className="sr-only">{likeCount}</div>
         </div>

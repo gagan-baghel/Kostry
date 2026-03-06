@@ -4,6 +4,7 @@ import Chapter from '@/lib/models/Chapter';
 import Story from '@/lib/models/Story';
 import { getAuthUser } from '@/lib/middleware/auth';
 import { EngagementService } from '@/lib/services/EngagementService';
+import { sanitizePublicAuthor } from '@/lib/utils/anonymization';
 
 export async function GET(request: NextRequest) {
     try {
@@ -64,8 +65,8 @@ export async function GET(request: NextRequest) {
         }
 
         const chapters = await Chapter.find(query)
-            .select('title slug chapterNumber stats createdAt author story')
-            .populate('author', 'username displayName avatar')
+            .select('title slug chapterNumber stats createdAt author story anonymization')
+            .populate('author', 'username displayName avatar clerkUserId moderation role visibility')
             .populate('story', 'title slug status author')
             .sort({ createdAt: -1, _id: -1 })
             .limit(limit)
@@ -107,7 +108,7 @@ export async function GET(request: NextRequest) {
                     slug: `${storySlug}/chapters/${c.slug}`,
                     description: `Chapter ${c.chapterNumber} of ${storyTitle}.`,
                     genre: 'Chapter',
-                    author: c.author,
+                    author: sanitizePublicAuthor(c.author, c.anonymization),
                     stats: {
                         totalLikes: c.stats?.likes || 0,
                         totalReads: c.stats?.reads || 0,

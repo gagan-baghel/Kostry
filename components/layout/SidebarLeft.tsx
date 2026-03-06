@@ -31,6 +31,11 @@ import { cn } from '@/lib/utils';
 export const SidebarLeft = React.memo(function SidebarLeft() {
     const pathname = usePathname();
     const { user, logout, loading } = useAuth();
+    const accountHref = user && (user.role === 'admin' || user.visibility === 'staff-private' || user.visibility === 'system')
+        ? '/settings/profile'
+        : user
+            ? `/profile/${user.username}`
+            : '/login';
 
     // PERFORMANCE: Memoize navItems to prevent recreation on every render
     const navItems = useMemo(() => [
@@ -39,9 +44,9 @@ export const SidebarLeft = React.memo(function SidebarLeft() {
         { label: 'Notifications', icon: Bell, href: '/notifications', requiresAuth: true },
         { label: 'Bookmarks', icon: Bookmark, href: '/bookmarks', requiresAuth: true },
         { label: 'Dashboard', icon: GitBranch, href: '/dashboard/merge-requests', requiresAuth: true },
-        { label: 'Profile', icon: User, href: user ? `/profile/${user.username}` : '/login', requiresAuth: true },
+        { label: 'Profile', icon: User, href: accountHref, requiresAuth: true },
         { label: 'Login', icon: LogIn, href: '/login', requiresAuth: false, guestOnly: true },
-    ], [user]);
+    ], [accountHref]);
 
     // PERFORMANCE: Memoize visibleNavItems to prevent filtering on every render
     const visibleNavItems = useMemo(() => navItems.filter(item => {
@@ -146,9 +151,9 @@ export const SidebarLeft = React.memo(function SidebarLeft() {
                                 <MoreHorizontal className="hidden xl:block h-4 w-4 ml-auto text-muted-foreground" />
                             </div>
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent className="w-56 mb-2" align="end" side="top">
+                            <DropdownMenuContent className="w-56 mb-2" align="end" side="top">
                             <DropdownMenuItem asChild>
-                                <Link href={`/profile/${user.username}`}>
+                                <Link href={accountHref}>
                                     <User className="mr-2 h-4 w-4" />
                                     <span>Profile</span>
                                 </Link>

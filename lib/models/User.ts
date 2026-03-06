@@ -12,7 +12,17 @@ export interface IUser extends Document {
     location?: string;
     website?: string;
     role: 'reader' | 'writer' | 'moderator' | 'admin';
+    visibility?: 'public' | 'staff-private' | 'system';
     achievements: string[];
+    moderation?: {
+        status: 'active' | 'muted' | 'suspended' | 'disabled' | 'banned';
+        loginBlocked: boolean;
+        disabledAt?: Date | null;
+        disabledReason?: string | null;
+        lastDisableActionId?: mongoose.Types.ObjectId | null;
+        anonymizationPolicy?: 'PERMANENT' | 'REVERSIBLE';
+        restoredAt?: Date | null;
+    };
     passwordChangedAt?: Date;
     createdAt: Date;
     updatedAt: Date;
@@ -71,9 +81,47 @@ const UserSchema = new Schema<IUser>(
             enum: ['reader', 'writer', 'moderator', 'admin'],
             default: 'reader',
         },
+        visibility: {
+            type: String,
+            enum: ['public', 'staff-private', 'system'],
+            default: 'public',
+            index: true,
+        },
         achievements: [{
             type: String,
         }],
+        moderation: {
+            status: {
+                type: String,
+                enum: ['active', 'muted', 'suspended', 'disabled', 'banned'],
+                default: 'active',
+            },
+            loginBlocked: {
+                type: Boolean,
+                default: false,
+            },
+            disabledAt: {
+                type: Date,
+                default: null,
+            },
+            disabledReason: {
+                type: String,
+                default: null,
+            },
+            lastDisableActionId: {
+                type: Schema.Types.ObjectId,
+                default: null,
+            },
+            anonymizationPolicy: {
+                type: String,
+                enum: ['PERMANENT', 'REVERSIBLE'],
+                default: 'REVERSIBLE',
+            },
+            restoredAt: {
+                type: Date,
+                default: null,
+            },
+        },
         passwordChangedAt: {
             type: Date,
         },
@@ -86,6 +134,7 @@ const UserSchema = new Schema<IUser>(
 // Indexes for efficient querying
 UserSchema.index({ username: 1 }, { unique: true });
 UserSchema.index({ email: 1 }, { unique: true });
+UserSchema.index({ 'moderation.status': 1 });
 
 
 // Don't return password in JSON responses

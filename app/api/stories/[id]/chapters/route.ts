@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import Chapter from '@/lib/models/Chapter';
 import { getAuthUser } from '@/lib/middleware/auth';
+import { sanitizePublicAuthor } from '@/lib/utils/anonymization';
 
 export async function GET(
     request: NextRequest,
@@ -68,15 +69,19 @@ export async function GET(
         }
 
         const chaptersQuery = Chapter.find(query)
-            .select('chapterNumber baseChapterNumber title slug branchType author createdAt isArchived')
-            .populate('author', 'username displayName')
+            .select('chapterNumber baseChapterNumber title slug branchType author createdAt isArchived anonymization')
+            .populate('author', 'username displayName avatar clerkUserId moderation role visibility')
             .sort({ baseChapterNumber: 1, chapterNumber: 1, createdAt: 1 });
 
         if (limit) {
             chaptersQuery.skip(skip).limit(limit);
         }
 
-        const chapters = await chaptersQuery.lean();
+        const chaptersRaw = await chaptersQuery.lean();
+        const chapters = chaptersRaw.map((chapter: any) => ({
+            ...chapter,
+            author: sanitizePublicAuthor(chapter.author, chapter.anonymization),
+        }));
 
         const responsePayload: any = {
             chapters,
