@@ -12,15 +12,20 @@ type VerifiedGoogleUser = {
 let googleClient: OAuth2Client | null = null;
 
 export function getGoogleClientId() {
-    const clientId =
-        process.env.GOOGLE_CLIENT_ID?.trim() ||
-        process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID?.trim();
-
-    if (!clientId) {
-        throw new Error('GOOGLE_CLIENT_ID or NEXT_PUBLIC_GOOGLE_CLIENT_ID must be configured.');
+    const serverClientId = process.env.GOOGLE_CLIENT_ID?.trim();
+    if (serverClientId) {
+        return serverClientId;
     }
 
-    return clientId;
+    const publicClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID?.trim();
+    if (publicClientId) {
+        if (process.env.NODE_ENV !== 'test') {
+            console.warn('[auth] GOOGLE_CLIENT_ID is not set; falling back to NEXT_PUBLIC_GOOGLE_CLIENT_ID for server-side verification. Set GOOGLE_CLIENT_ID in your server environment.');
+        }
+        return publicClientId;
+    }
+
+    throw new Error('GOOGLE_CLIENT_ID must be configured in the server environment.');
 }
 
 function getGoogleClient() {

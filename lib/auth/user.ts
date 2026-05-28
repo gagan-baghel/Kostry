@@ -76,7 +76,7 @@ export function normalizeDob(value: unknown) {
 }
 
 export function needsProfileCompletion(user: { onboardingCompletedAt?: Date | string | null }) {
-    return user.onboardingCompletedAt === null;
+    return user.onboardingCompletedAt == null;
 }
 
 export function serializeAuthUser(user: any): AuthUserResponse {
