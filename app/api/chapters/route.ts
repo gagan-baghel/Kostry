@@ -17,6 +17,7 @@ import { normalizeTitle } from '@/lib/utils/normalize-title';
 import { isValidObjectId, validateStringField } from '@/lib/api/validation';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { hasArchivedAncestor } from '@/lib/utils/archive';
+import { buildUniqueSlug } from '@/lib/utils/build-unique-slug';
 
 async function ensureUniqueTitleUnderParent(params: {
     storyId: string;
@@ -40,25 +41,6 @@ async function ensureUniqueTitleUnderParent(params: {
     }
 }
 
-async function buildUniqueSlug(params: {
-    storyId: string;
-    baseSlug: string;
-    session?: mongoose.ClientSession;
-}) {
-    let slug = params.baseSlug;
-    for (let attempt = 0; attempt < 5; attempt += 1) {
-        const exists = await Chapter.findOne(
-            { story: params.storyId, slug },
-            undefined,
-            params.session ? { session: params.session } : undefined
-        ).lean();
-        if (!exists) {
-            return slug;
-        }
-        slug = `${params.baseSlug}-${attempt + 1}`;
-    }
-    return `${params.baseSlug}-${Date.now()}`;
-}
 
 export async function POST(request: NextRequest) {
     try {

@@ -7,26 +7,7 @@ import Chapter from '@/lib/models/Chapter';
 import { getAuthUser } from '@/lib/middleware/auth';
 import { handleApiError } from '@/lib/api/handle-api-error';
 import { checkRateLimit } from '@/lib/rate-limit';
-
-async function buildUniqueSlug(params: {
-    storyId: string;
-    baseSlug: string;
-    session: mongoose.ClientSession;
-}) {
-    let slug = params.baseSlug;
-    for (let attempt = 0; attempt < 5; attempt += 1) {
-        const exists = await Chapter.findOne(
-            { story: params.storyId, slug },
-            undefined,
-            { session: params.session }
-        ).lean();
-        if (!exists) {
-            return slug;
-        }
-        slug = `${params.baseSlug}-${attempt + 1}`;
-    }
-    return `${params.baseSlug}-${Date.now()}`;
-}
+import { buildUniqueSlug } from '@/lib/utils/build-unique-slug';
 
 export async function POST(
     request: NextRequest,

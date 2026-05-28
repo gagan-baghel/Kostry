@@ -121,9 +121,6 @@ export default function BookmarksPage() {
                         <Button asChild className="rounded-full px-8 font-bold">
                             <Link href="/login">Log in</Link>
                         </Button>
-                        <Button asChild variant="outline" className="rounded-full px-8 font-bold border-border">
-                            <Link href="/signup">Sign up</Link>
-                        </Button>
                     </div>
                 </div>
             </MainLayout>

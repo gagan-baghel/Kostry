@@ -5,9 +5,23 @@ import Story from '@/lib/models/Story';
 import { getAuthUser } from '@/lib/middleware/auth';
 import { EngagementService } from '@/lib/services/EngagementService';
 import { sanitizePublicAuthor } from '@/lib/utils/anonymization';
+import { checkRateLimit } from '@/lib/rate-limit';
 
 export async function GET(request: NextRequest) {
     try {
+        const rate = await checkRateLimit(request, {
+            key: 'chapters:recent',
+            limit: 120,
+            windowMs: 60_000,
+        });
+        if (!rate.allowed) {
+            const retryAfter = Math.max(1, Math.ceil((rate.resetAt - Date.now()) / 1000));
+            return NextResponse.json(
+                { error: 'Too many requests. Please slow down.' },
+                { status: 429, headers: { 'Retry-After': String(retryAfter) } }
+            );
+        }
+
         await connectDB();
         // Ensure Story model is registered before populate('story').
         void Story;
@@ -66,7 +80,7 @@ export async function GET(request: NextRequest) {
 
         const chapters = await Chapter.find(query)
             .select('title slug chapterNumber stats createdAt author story anonymization')
-            .populate('author', 'username displayName avatar clerkUserId moderation role visibility')
+            .populate('author', 'username displayName avatar moderation role visibility')
             .populate('story', 'title slug status author')
             .sort({ createdAt: -1, _id: -1 })
             .limit(limit)

@@ -1,10 +1,8 @@
 import type { Metadata, Viewport } from 'next'
 import { Geist, Geist_Mono } from 'next/font/google'
 import { AppProviders } from '@/components/providers/AppProviders'
-import { ClerkClientElements } from '@/components/providers/ClerkClientElements'
 import { PWARegistration } from '@/components/providers/PWARegistration'
 import { appMetadata, themeMetadata } from '@/lib/theme/branding'
-import { ClerkProvider } from '@clerk/nextjs'
 import './globals.css'
 
 const geistSans = Geist({
@@ -59,16 +57,13 @@ export default function RootLayout({
     children: React.ReactNode
 }>) {
     return (
-        <ClerkProvider signInUrl="/login" signUpUrl="/signup">
-            <html lang="en" className="dark" style={{ colorScheme: 'dark' }} suppressHydrationWarning>
-                <body className={`${geistSans.variable} ${geistMono.variable} font-sans antialiased bg-background text-foreground`} suppressHydrationWarning>
-                    <ClerkClientElements />
-                    <PWARegistration />
-                    <AppProviders>
-                        {children}
-                    </AppProviders>
-                </body>
-            </html>
-        </ClerkProvider>
+        <html lang="en" className="dark" style={{ colorScheme: 'dark' }} suppressHydrationWarning>
+            <body className={`${geistSans.variable} ${geistMono.variable} font-sans antialiased bg-background text-foreground`} suppressHydrationWarning>
+                <PWARegistration />
+                <AppProviders>
+                    {children}
+                </AppProviders>
+            </body>
+        </html>
     )
 }

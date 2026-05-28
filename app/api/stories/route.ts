@@ -16,10 +16,23 @@ import { storyCreateSchema } from '@/lib/api/schemas';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { getPublicUserVisibilityFilter, sanitizePublicAuthor } from '@/lib/utils/anonymization';
 
-const PUBLIC_STORY_AUTHOR_SELECT = 'username displayName avatar clerkUserId moderation role visibility';
+const PUBLIC_STORY_AUTHOR_SELECT = 'username displayName avatar moderation role visibility';
 
 export async function GET(request: NextRequest) {
     try {
+        const rate = await checkRateLimit(request, {
+            key: 'stories:list',
+            limit: 120,
+            windowMs: 60_000,
+        });
+        if (!rate.allowed) {
+            const retryAfter = Math.max(1, Math.ceil((rate.resetAt - Date.now()) / 1000));
+            return NextResponse.json(
+                { error: 'Too many requests. Please slow down.' },
+                { status: 429, headers: { 'Retry-After': String(retryAfter) } }
+            );
+        }
+
         await connectDB();
 
         const { searchParams } = new URL(request.url);
@@ -190,27 +203,33 @@ export async function GET(request: NextRequest) {
 
         const cursorFilter = buildCursorFilter();
 
+        // Merge cursor filter into the base query using $and to avoid clobbering
+        // existing $or clauses (e.g. from text-search fallback).
+        const buildFinalQuery = (base: any) =>
+            cursorFilter ? { $and: [base, cursorFilter] } : base;
+
+        const finalQuery = buildFinalQuery(query);
+
         // PERFORMANCE: Run queries in parallel with field selection
         let [stories, total] = await Promise.all([
-            Story.find(query)
+            Story.find(finalQuery)
                 .select('title slug description genre tags stats createdAt author')
                 .populate('author', PUBLIC_STORY_AUTHOR_SELECT)
                 .sort(sortOrder)
                 .skip(cursorData ? 0 : skip)
-                .find(cursorFilter ? cursorFilter : {})
                 .limit(limit)
                 .lean(),
             Story.countDocuments(query)
         ]);
 
         if (usedTextSearch && stories.length === 0 && fallbackRegexQuery) {
+            const finalFallbackQuery = buildFinalQuery(fallbackRegexQuery);
             [stories, total] = await Promise.all([
-                Story.find(fallbackRegexQuery)
+                Story.find(finalFallbackQuery)
                     .select('title slug description genre tags stats createdAt author')
                     .populate('author', PUBLIC_STORY_AUTHOR_SELECT)
                     .sort(sortOrder)
                     .skip(cursorData ? 0 : skip)
-                    .find(cursorFilter ? cursorFilter : {})
                     .limit(limit)
                     .lean(),
                 Story.countDocuments(fallbackRegexQuery)

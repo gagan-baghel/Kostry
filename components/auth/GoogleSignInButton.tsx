@@ -1,0 +1,125 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import Script from 'next/script';
+import { Loader2 } from 'lucide-react';
+import { useAuth } from '@/lib/contexts/AuthContext';
+
+type GoogleSignInButtonProps = {
+    clientId: string | null;
+    context?: 'signin' | 'signup';
+    buttonText?: 'signin_with' | 'signup_with' | 'continue_with' | 'signin';
+    onSuccess?: (result: { wasCreated: boolean; needsOnboarding: boolean }) => void;
+    onError?: (message: string) => void;
+    showDivider?: boolean;
+};
+
+declare global {
+    interface Window {
+        google?: {
+            accounts?: {
+                id?: {
+                    initialize: (options: {
+                        client_id: string;
+                        callback: (response: { credential?: string }) => void;
+                        ux_mode?: 'popup' | 'redirect';
+                        context?: 'signin' | 'signup';
+                        text?: 'signin_with' | 'signup_with' | 'continue_with' | 'signin';
+                    }) => void;
+                    renderButton: (
+                        parent: HTMLElement,
+                        options: Record<string, string | number>
+                    ) => void;
+                };
+            };
+        };
+    }
+}
+
+export function GoogleSignInButton({
+    clientId,
+    context = 'signin',
+    buttonText = 'continue_with',
+    onSuccess,
+    onError,
+    showDivider = true,
+}: GoogleSignInButtonProps) {
+    const { googleLogin } = useAuth();
+    const buttonRef = useRef<HTMLDivElement | null>(null);
+    const [scriptLoaded, setScriptLoaded] = useState(false);
+    const [submitting, setSubmitting] = useState(false);
+
+    useEffect(() => {
+        if (!clientId || !scriptLoaded || !buttonRef.current || !window.google?.accounts?.id) {
+            return;
+        }
+
+        buttonRef.current.innerHTML = '';
+        window.google.accounts.id.initialize({
+            client_id: clientId,
+            context,
+            ux_mode: 'popup',
+            callback: async (response) => {
+                const credential = response?.credential;
+                if (!credential) {
+                    onError?.('Google did not return a sign-in credential.');
+                    return;
+                }
+
+                setSubmitting(true);
+                try {
+                    const result = await googleLogin(credential);
+                    onSuccess?.({
+                        wasCreated: result.wasCreated,
+                        needsOnboarding: result.needsOnboarding,
+                    });
+                } catch (error: any) {
+                    onError?.(error?.message || 'Failed to sign in with Google.');
+                } finally {
+                    setSubmitting(false);
+                }
+            },
+        });
+        window.google.accounts.id.renderButton(buttonRef.current, {
+            type: 'standard',
+            theme: 'outline',
+            text: buttonText,
+            shape: 'pill',
+            size: 'large',
+            width: 320,
+        });
+    }, [buttonText, clientId, context, googleLogin, onError, onSuccess, scriptLoaded]);
+
+    if (!clientId) {
+        return null;
+    }
+
+    return (
+        <div className="space-y-3">
+            <Script
+                src="https://accounts.google.com/gsi/client"
+                strategy="afterInteractive"
+                onLoad={() => setScriptLoaded(true)}
+            />
+            {showDivider && (
+                <div className="relative py-2">
+                    <div className="absolute inset-0 flex items-center">
+                        <div className="w-full border-t border-border"></div>
+                    </div>
+                    <div className="relative flex justify-center text-xs uppercase">
+                        <span className="bg-card/30 px-2 text-muted-foreground font-bold">OR</span>
+                    </div>
+                </div>
+            )}
+            <div className="flex justify-center">
+                <div ref={buttonRef} className={submitting ? 'opacity-60 pointer-events-none' : ''} />
+            </div>
+            {submitting && (
+                <div className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Connecting to Google...
+                </div>
+            )}
+        </div>
+    );
+}

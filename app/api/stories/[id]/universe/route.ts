@@ -51,7 +51,7 @@ export async function GET(
 
         const visibleChapters = await Chapter.find(chapterQuery)
             .select('chapterNumber baseChapterNumber title slug branchType author parentChapter createdAt anonymization')
-            .populate('author', 'username displayName avatar clerkUserId moderation role visibility')
+            .populate('author', 'username displayName avatar moderation role visibility')
             .sort({ baseChapterNumber: 1, chapterNumber: 1, createdAt: 1 })
             .lean();
 
@@ -69,7 +69,7 @@ export async function GET(
             }
             const archivedChapters = await Chapter.find(archivedQuery)
                 .select('chapterNumber baseChapterNumber title slug branchType author parentChapter createdAt isArchived anonymization')
-                .populate('author', 'username displayName avatar clerkUserId moderation role visibility')
+                .populate('author', 'username displayName avatar moderation role visibility')
                 .sort({ baseChapterNumber: 1, chapterNumber: 1, createdAt: 1 })
                 .lean();
             const seen = new Set(visibleChapters.map(ch => ch._id.toString()));

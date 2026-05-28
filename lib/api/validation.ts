@@ -63,3 +63,27 @@ export function validateStringArray(
 export function escapeRegExp(value: string): string {
     return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
+
+export function normalizeOptionalString(
+    value: unknown,
+    options?: { max?: number; trim?: boolean }
+): string | undefined {
+    if (value === undefined || value === null) {
+        return undefined;
+    }
+
+    if (typeof value !== 'string') {
+        throw new TypeError('Expected an optional string value');
+    }
+
+    const processed = options?.trim === false ? value : value.trim();
+    if (!processed) {
+        return undefined;
+    }
+
+    if (options?.max !== undefined && processed.length > options.max) {
+        throw new RangeError(`Value exceeds max length of ${options.max}`);
+    }
+
+    return processed;
+}

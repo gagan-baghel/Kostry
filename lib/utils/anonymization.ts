@@ -1,4 +1,3 @@
-export const SYSTEM_ANONYMOUS_CLERK_ID = 'system-anonymous';
 export const USER_STATUSES_HIDDEN_FROM_DISCOVERY = new Set(['disabled', 'banned']);
 
 function toAnonymousAuthor(author: any, label?: string) {
@@ -19,7 +18,6 @@ export function shouldHideUserFromPublic(user: any): boolean {
 
 export function isInternalOnlyUser(user: any): boolean {
   if (!user || typeof user !== 'object') return true;
-  if (user.clerkUserId === SYSTEM_ANONYMOUS_CLERK_ID) return true;
   if (user.visibility === 'staff-private' || user.visibility === 'system') return true;
   return user.role === 'admin';
 }
@@ -37,7 +35,6 @@ export function getPublicUserVisibilityFilter() {
   return {
     role: { $ne: 'admin' },
     visibility: { $nin: ['staff-private', 'system'] },
-    clerkUserId: { $ne: SYSTEM_ANONYMOUS_CLERK_ID },
     'moderation.status': { $nin: Array.from(USER_STATUSES_HIDDEN_FROM_DISCOVERY) },
     'moderation.loginBlocked': { $ne: true },
   };

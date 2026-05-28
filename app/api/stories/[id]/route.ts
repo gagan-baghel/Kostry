@@ -18,7 +18,7 @@ import { handleApiError } from '@/lib/api/handle-api-error';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { sanitizePublicAuthor } from '@/lib/utils/anonymization';
 
-const PUBLIC_STORY_AUTHOR_SELECT = 'username displayName avatar clerkUserId moderation role visibility';
+const PUBLIC_STORY_AUTHOR_SELECT = 'username displayName avatar moderation role visibility';
 
 export async function GET(
     request: NextRequest,

@@ -4,104 +4,40 @@
 // Used by: Frontend components that need current user info (e.g., profile page).
 
 import { NextRequest, NextResponse } from 'next/server';
-import { auth, clerkClient } from '@clerk/nextjs/server';
+import { clearAuthCookie } from '@/lib/auth/session';
+import { normalizeDob, serializeAuthUser } from '@/lib/auth/user';
 import { getAuthUser } from '@/lib/middleware/auth';
 import User from '@/lib/models/User';
 import connectDB from '@/lib/mongodb';
 import { handleApiError } from '@/lib/api/handle-api-error';
-import { escapeRegExp } from '@/lib/api/validation';
+import { escapeRegExp, normalizeOptionalString } from '@/lib/api/validation';
 import { checkRateLimit } from '@/lib/rate-limit';
-import { calculateAgeFromDob, formatDobForInput, parseDobInput } from '@/lib/utils/age';
 import { isUserAccessBlocked } from '@/lib/utils/anonymization';
-
-function pickUsername(input: unknown): string | null {
-    if (typeof input !== 'string') return null;
-    const trimmed = input.trim();
-    return trimmed.length >= 3 ? trimmed : null;
-}
-
-async function ensureUniqueUsername(base: string): Promise<string> {
-    let candidate = base;
-    let suffix = 0;
-    while (await User.exists({ username: candidate })) {
-        suffix += 1;
-        candidate = `${base}${suffix}`;
-    }
-    return candidate;
-}
 
 export async function GET(_request: NextRequest) {
     try {
-        const { isAuthenticated, userId } = await auth();
-        if (!isAuthenticated || !userId) {
-            return NextResponse.json(
+        const user = await getAuthUser(_request);
+        if (!user) {
+            const response = NextResponse.json(
                 { error: 'Authentication required' },
                 { status: 401 }
             );
-        }
-
-        await connectDB();
-        let user = await User.findOne({ clerkUserId: userId });
-
-        if (!user) {
-            const client = await clerkClient();
-            const clerkUser = await client.users.getUser(userId);
-            const primaryEmail = clerkUser.emailAddresses.find(
-                (email) => email.id === clerkUser.primaryEmailAddressId
-            )?.emailAddress;
-            const unsafe = (clerkUser.unsafeMetadata || {}) as Record<string, unknown>;
-            const usernameFromMetadata = pickUsername(unsafe.username);
-            const usernameFromClerk = pickUsername(clerkUser.username);
-            const baseUsername =
-                usernameFromMetadata ||
-                usernameFromClerk ||
-                `user${clerkUser.id.slice(-6)}`;
-            const username = await ensureUniqueUsername(baseUsername);
-
-            const displayName =
-                (typeof unsafe.displayName === 'string' && unsafe.displayName.trim()) ||
-                [clerkUser.firstName, clerkUser.lastName].filter(Boolean).join(' ') ||
-                username;
-
-            const dob = parseDobInput(unsafe.dob);
-
-            user = await User.create({
-                clerkUserId: clerkUser.id,
-                username,
-                email: primaryEmail || `${username}@example.com`,
-                displayName,
-                dob: dob || undefined,
-                avatar: clerkUser.imageUrl || undefined,
-                role: 'writer',
-                achievements: [],
-            });
+            clearAuthCookie(response);
+            return response;
         }
 
         if (isUserAccessBlocked(user)) {
-            return NextResponse.json(
+            const response = NextResponse.json(
                 { error: 'Account is unavailable' },
                 { status: 403 }
             );
+            clearAuthCookie(response);
+            return response;
         }
 
-        const response = NextResponse.json({
-            user: {
-                _id: user._id,
-                id: user._id.toString(),
-                username: user.username,
-                email: user.email,
-                displayName: user.displayName,
-                role: user.role,
-                visibility: user.visibility,
-                dob: user.dob ? formatDobForInput(user.dob) : undefined,
-                avatar: user.avatar,
-                bio: user.bio,
-                location: user.location,
-                website: user.website,
-                achievements: user.achievements || [],
-            },
+        return NextResponse.json({
+            user: serializeAuthUser(user),
         });
-        return response;
     } catch (error: any) {
         console.error('Get user error:', error);
         return NextResponse.json(
@@ -139,6 +75,32 @@ export async function PUT(request: NextRequest) {
         const body = await request.json();
         const { displayName, bio, location, website, username, dob } = body;
 
+        if (displayName !== undefined && typeof displayName !== 'string') {
+            return NextResponse.json(
+                { error: 'Display name must be a string' },
+                { status: 400 }
+            );
+        }
+        if (username !== undefined && typeof username !== 'string') {
+            return NextResponse.json(
+                { error: 'Username must be a string' },
+                { status: 400 }
+            );
+        }
+        for (const [field, label] of [
+            ['bio', 'Bio'],
+            ['location', 'Location'],
+            ['website', 'Website'],
+        ] as const) {
+            const value = body[field];
+            if (value !== undefined && value !== null && typeof value !== 'string') {
+                return NextResponse.json(
+                    { error: `${label} must be a string` },
+                    { status: 400 }
+                );
+            }
+        }
+
         // Validation
         if (displayName && displayName.length > 50) {
             return NextResponse.json(
@@ -160,36 +122,14 @@ export async function PUT(request: NextRequest) {
             );
         }
 
-        let normalizedDob: Date | null | undefined;
-        let shouldUpdateDob = false;
-        if (dob !== undefined) {
-            shouldUpdateDob = true;
-            if (dob === null || dob === '') {
-                normalizedDob = null;
-            } else {
-                const parsed = parseDobInput(dob);
-                if (!parsed) {
-                    return NextResponse.json(
-                        { error: 'Date of birth must be a valid date' },
-                        { status: 400 }
-                    );
-                }
-                const calculatedAge = calculateAgeFromDob(parsed);
-                if (calculatedAge === null) {
-                    return NextResponse.json(
-                        { error: 'Date of birth must be a valid date' },
-                        { status: 400 }
-                    );
-                }
-                if (calculatedAge < 13 || calculatedAge > 120) {
-                    return NextResponse.json(
-                        { error: 'You must be between 13 and 120 years old' },
-                        { status: 400 }
-                    );
-                }
-                normalizedDob = parsed;
-            }
+        const normalizedDob = normalizeDob(dob);
+        if (normalizedDob.error) {
+            return NextResponse.json(
+                { error: normalizedDob.error },
+                { status: 400 }
+            );
         }
+        const shouldUpdateDob = dob !== undefined;
 
         // Re-fetch user to get a Mongoose document (getAuthUser returns a lean object or cached object)
         await connectDB();
@@ -204,11 +144,11 @@ export async function PUT(request: NextRequest) {
 
         // Update fields
         if (displayName) userDoc.displayName = displayName;
-        if (bio !== undefined) userDoc.bio = bio;
-        if (location !== undefined) userDoc.location = location;
-        if (website !== undefined) userDoc.website = website;
+        if (bio !== undefined) userDoc.bio = normalizeOptionalString(bio, { max: 500 });
+        if (location !== undefined) userDoc.location = normalizeOptionalString(location, { max: 100 });
+        if (website !== undefined) userDoc.website = normalizeOptionalString(website, { max: 200 });
         if (shouldUpdateDob) {
-            userDoc.dob = normalizedDob ?? undefined;
+            userDoc.dob = normalizedDob.value ?? undefined;
         }
         if (username && username !== userDoc.username) {
             const existing = await User.findOne({
@@ -223,25 +163,14 @@ export async function PUT(request: NextRequest) {
             }
             userDoc.username = username;
         }
+        if (userDoc.onboardingCompletedAt == null) {
+            userDoc.onboardingCompletedAt = new Date();
+        }
 
         await userDoc.save();
 
         return NextResponse.json({
-            user: {
-                _id: userDoc._id,
-                id: userDoc._id.toString(),
-                username: userDoc.username,
-                email: userDoc.email,
-                displayName: userDoc.displayName,
-                role: userDoc.role,
-                visibility: userDoc.visibility,
-                dob: userDoc.dob ? formatDobForInput(userDoc.dob) : undefined,
-                avatar: userDoc.avatar,
-                bio: userDoc.bio,
-                location: userDoc.location,
-                website: userDoc.website,
-                achievements: userDoc.achievements || [],
-            },
+            user: serializeAuthUser(userDoc),
             message: 'Profile updated successfully'
         });
     } catch (error: any) {

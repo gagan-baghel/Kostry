@@ -1,11 +1,11 @@
 import mongoose, { Schema, Document, Model } from 'mongoose';
 
 export interface IUser extends Document {
-    clerkUserId: string;
     username: string;
     email: string;
-    password?: string;
+    googleId?: string;
     displayName: string;
+    onboardingCompletedAt?: Date | null;
     dob?: Date;
     bio?: string;
     avatar?: string;
@@ -23,19 +23,12 @@ export interface IUser extends Document {
         anonymizationPolicy?: 'PERMANENT' | 'REVERSIBLE';
         restoredAt?: Date | null;
     };
-    passwordChangedAt?: Date;
     createdAt: Date;
     updatedAt: Date;
 }
 
 const UserSchema = new Schema<IUser>(
     {
-        clerkUserId: {
-            type: String,
-            required: true,
-            unique: true,
-            index: true,
-        },
         username: {
             type: String,
             required: true,
@@ -49,14 +42,19 @@ const UserSchema = new Schema<IUser>(
             trim: true,
             lowercase: true,
         },
-        password: {
+        googleId: {
             type: String,
-            minlength: 8,
+            sparse: true,
+            unique: true,
+            index: true,
         },
         displayName: {
             type: String,
             required: true,
             trim: true,
+        },
+        onboardingCompletedAt: {
+            type: Date,
         },
         dob: {
             type: Date,
@@ -122,9 +120,6 @@ const UserSchema = new Schema<IUser>(
                 default: null,
             },
         },
-        passwordChangedAt: {
-            type: Date,
-        },
     },
     {
         timestamps: true,
@@ -137,12 +132,9 @@ UserSchema.index({ email: 1 }, { unique: true });
 UserSchema.index({ 'moderation.status': 1 });
 
 
-// Don't return password in JSON responses
 UserSchema.set('toJSON', {
     transform: function (doc, ret) {
-        const obj = ret as any;
-        delete obj.password;
-        return obj;
+        return ret as any;
     },
 });
 

@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { auth } from '@clerk/nextjs/server';
+import { getSessionCookie, readSessionToken } from '@/lib/auth/session';
 import User from '@/lib/models/User';
 import connectDB from '@/lib/mongodb';
 import { isUserAccessBlocked } from '@/lib/utils/anonymization';
@@ -15,14 +15,17 @@ export interface AuthenticatedRequest extends NextRequest {
  * SECURITY: We intentionally fetch current moderation state from DB every time.
  * This guarantees disabled/banned users are blocked immediately.
  */
-export async function getAuthUser(_request: NextRequest) {
-    const { isAuthenticated, userId } = await auth();
-    if (!isAuthenticated || !userId) {
+export async function getAuthUser(request: NextRequest) {
+    const session = await readSessionToken(getSessionCookie(request));
+    if (!session?.sub) {
         return null;
     }
 
     await connectDB();
-    const user = await User.findOne({ clerkUserId: userId }).select('-password').lean();
+    const user = await User.findById(session.sub).lean();
+    if (!user) {
+        return null;
+    }
     if (isUserAccessBlocked(user)) {
         return null;
     }
