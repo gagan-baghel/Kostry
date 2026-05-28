@@ -33,6 +33,10 @@ export async function POST(request: NextRequest) {
         if (!username || !email || !displayName || !runId) {
             return NextResponse.json({ error: 'username, email, displayName, runId are required' }, { status: 400 });
         }
+        const allowedRoles = ['writer', 'reader'];
+        if (!allowedRoles.includes(role)) {
+            return NextResponse.json({ error: `role must be one of: ${allowedRoles.join(', ')}` }, { status: 400 });
+        }
 
         await User.deleteOne({ email });
 
@@ -59,7 +63,8 @@ export async function POST(request: NextRequest) {
         if (!runId) {
             return NextResponse.json({ error: 'runId is required' }, { status: 400 });
         }
-        const pattern = `e2e-${runId}-`;
+        const safeRunId = runId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const pattern = `e2e-${safeRunId}-`;
         await User.deleteMany({ username: { $regex: `^${pattern}` } });
         return NextResponse.json({ cleaned: true });
     }

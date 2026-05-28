@@ -11,7 +11,7 @@ function normalizeNext(searchParams: Record<string, string | string[] | undefine
     const value = searchParams.next;
     const nextUrl = Array.isArray(value) ? value[0] : value;
 
-    if (!nextUrl || !nextUrl.startsWith('/')) {
+    if (!nextUrl || !nextUrl.startsWith('/') || nextUrl.startsWith('//')) {
         return '/';
     }
 
