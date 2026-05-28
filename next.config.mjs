@@ -11,9 +11,12 @@ const nextConfig = {
       "img-src 'self' data: blob: https:",
       "font-src 'self' data: https:",
       "style-src 'self' 'unsafe-inline'",
-      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://*.clerk.accounts.dev https://*.clerk.com https://*.clerk.dev",
-      "connect-src 'self' https://*.clerk.accounts.dev https://*.clerk.com https://*.clerk.dev https://vitals.vercel-insights.com https://*.vercel-insights.com",
-      "frame-src 'self' https://*.clerk.accounts.dev https://*.clerk.com",
+      // unsafe-eval is only needed in development for webpack HMR; drop it in production.
+      isProd
+        ? "script-src 'self' 'unsafe-inline' https://accounts.google.com"
+        : "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://accounts.google.com",
+      "connect-src 'self' https://accounts.google.com https://vitals.vercel-insights.com https://*.vercel-insights.com",
+      "frame-src 'self' https://accounts.google.com",
       "worker-src 'self' blob:",
       ...(isProd ? ["upgrade-insecure-requests"] : []),
     ];

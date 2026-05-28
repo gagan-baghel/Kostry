@@ -1,31 +1,21 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
-import { useClerk, useSignIn, useSignUp, useUser } from '@clerk/nextjs';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, startTransition } from 'react';
+import type { AuthUserResponse } from '@/lib/auth/user';
 
-interface User {
-    id: string;
-    _id: string;
-    username: string;
-    email: string;
-    displayName: string;
-    role: string;
-    visibility?: string;
-    dob?: string;
-    avatar?: string;
-    bio?: string;
-    location?: string;
-    website?: string;
-    achievements?: string[];
-}
+type User = AuthUserResponse;
+type GoogleLoginResult = {
+    user: User | null;
+    wasCreated: boolean;
+    needsOnboarding: boolean;
+};
 
 interface AuthContextType {
     user: User | null;
-    token: string | null;
     loading: boolean;
-    login: (email: string, password: string) => Promise<void>;
-    signup: (username: string, email: string, password: string, displayName: string, dob?: string) => Promise<void>;
-    logout: () => void;
+    googleLogin: (credential: string) => Promise<GoogleLoginResult>;
+    refreshUser: () => Promise<void>;
+    logout: () => Promise<void>;
     isAuthenticated: boolean;
 }
 
@@ -33,28 +23,20 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 const fallbackAuthContext: AuthContextType = {
     user: null,
-    token: null,
     loading: true,
-    login: async () => {
+    googleLogin: async () => {
         throw new Error('AuthProvider is not initialized');
     },
-    signup: async () => {
-        throw new Error('AuthProvider is not initialized');
-    },
-    logout: () => {},
+    refreshUser: async () => {},
+    logout: async () => {},
     isAuthenticated: false,
 };
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
     const [user, setUser] = useState<User | null>(null);
     const [loading, setLoading] = useState(true);
-    const { isLoaded: userLoaded, isSignedIn } = useUser();
-    const { signOut } = useClerk();
-    const { signIn, setActive: setActiveSignIn, isLoaded: signInLoaded } = useSignIn();
-    const { signUp, setActive: setActiveSignUp, isLoaded: signUpLoaded } = useSignUp();
 
-    // PERFORMANCE: Memoize fetchUser to prevent recreation on every render
-    const fetchUser = useCallback(async () => {
+    const refreshUser = useCallback(async () => {
         try {
             const response = await fetch('/api/auth/me', {
                 credentials: 'include',
@@ -62,102 +44,82 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
             if (response.ok) {
                 const data = await response.json();
-                setUser(data.user);
+                startTransition(() => {
+                    setUser(data.user);
+                });
             } else {
-                // Token invalid, clear it
-                setUser(null);
+                startTransition(() => {
+                    setUser(null);
+                });
             }
         } catch (error) {
             console.error('Failed to fetch user:', error);
-            setUser(null);
+            startTransition(() => {
+                setUser(null);
+            });
         } finally {
             setLoading(false);
         }
     }, []);
 
     useEffect(() => {
-        if (!userLoaded) return;
-        if (!isSignedIn) {
-            setUser(null);
-            setLoading(false);
-            return;
-        }
-        // Check session on mount
-        fetchUser();
-    }, [fetchUser, isSignedIn, userLoaded]);
+        refreshUser();
+    }, [refreshUser]);
 
-    // PERFORMANCE: Memoize login to prevent recreation on every render
-    const login = useCallback(async (email: string, password: string) => {
-        if (!signInLoaded || !signIn) {
-            throw new Error('Authentication is not ready yet.');
-        }
-        const result = await signIn.create({
-            identifier: email,
-            password,
-        });
-
-        if (result.status === 'complete' && result.createdSessionId) {
-            await setActiveSignIn({ session: result.createdSessionId });
-            await fetchUser();
-            return;
-        }
-
-        throw new Error('Login requires additional verification.');
-    }, [fetchUser, setActiveSignIn, signIn, signInLoaded]);
-
-    // PERFORMANCE: Memoize signup to prevent recreation on every render
-    const signup = useCallback(async (
-        username: string,
-        email: string,
-        password: string,
-        displayName: string,
-        dob?: string
-    ) => {
-        if (!signUpLoaded || !signUp) {
-            throw new Error('Authentication is not ready yet.');
-        }
-
-        const result = await signUp.create({
-            emailAddress: email,
-            password,
-            unsafeMetadata: {
-                username,
-                displayName,
-                dob,
+    const googleLogin = useCallback(async (credential: string) => {
+        const response = await fetch('/api/auth/google', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
             },
+            credentials: 'include',
+            body: JSON.stringify({
+                credential,
+            }),
         });
 
-        if (result.status === 'complete' && result.createdSessionId) {
-            await setActiveSignUp({ session: result.createdSessionId });
-            await fetchUser();
-            return;
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+            throw new Error(data.error || 'Failed to sign in with Google.');
         }
 
-        throw new Error('Signup requires additional verification.');
-    }, [fetchUser, setActiveSignUp, signUp, signUpLoaded]);
+        const user = data.user || null;
+        const result: GoogleLoginResult = {
+            user,
+            wasCreated: Boolean(data.wasCreated),
+            needsOnboarding: Boolean(data.needsOnboarding),
+        };
 
-    // PERFORMANCE: Memoize logout to prevent recreation on every render
+        startTransition(() => {
+            setUser(user);
+        });
+
+        return result;
+    }, []);
+
     const logout = useCallback(async () => {
         try {
-            await signOut({ redirectUrl: '/login' });
+            await fetch('/api/auth/logout', {
+                method: 'POST',
+                credentials: 'include',
+            });
         } catch {
             // Ignore sign-out errors to avoid blocking UI
         } finally {
-            setUser(null);
+            startTransition(() => {
+                setUser(null);
+            });
         }
-    }, [signOut]);
+    }, []);
 
-    // PERFORMANCE: Memoize context value to prevent all consumers from re-rendering
-    // when the object reference changes but values haven't
     const contextValue = useMemo(() => ({
         user,
-        token: null,
         loading,
-        login,
-        signup,
+        googleLogin,
+        refreshUser,
         logout,
         isAuthenticated: !!user,
-    }), [user, loading, login, signup, logout]);
+    }), [user, loading, googleLogin, refreshUser, logout]);
 
     return (
         <AuthContext.Provider value={contextValue}>

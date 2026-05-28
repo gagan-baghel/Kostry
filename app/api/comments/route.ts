@@ -117,7 +117,7 @@ export async function GET(request: NextRequest) {
         }
 
         const comments = await Comment.find(query)
-            .populate('author', 'username displayName avatar clerkUserId moderation role visibility')
+            .populate('author', 'username displayName avatar moderation role visibility')
             .sort({ createdAt: -1, _id: -1 })
             .limit(limit)
             .lean();
@@ -251,7 +251,7 @@ export async function POST(request: NextRequest) {
         }
 
         const populatedComment = await Comment.findById(comment._id)
-            .populate('author', 'username displayName avatar clerkUserId moderation role visibility');
+            .populate('author', 'username displayName avatar moderation role visibility');
 
         return NextResponse.json(
             {

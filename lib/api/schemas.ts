@@ -31,7 +31,21 @@ export const storyCreateSchema = z.object({
     chapterTitle: requiredTrimmedString('Chapter title', API_LIMITS.story.chapterTitleMax),
     chapterContent: requiredTrimmedString('Chapter content', API_LIMITS.story.chapterContentMax),
     genre: optionalTrimmedString('Genre', API_LIMITS.story.genreMax),
-    coverImage: optionalTrimmedString('Cover image', API_LIMITS.story.coverImageMax),
+    coverImage: z.string()
+        .trim()
+        .max(API_LIMITS.story.coverImageMax, `Cover image is too long (max ${API_LIMITS.story.coverImageMax} characters)`)
+        .refine(
+            (val) => {
+                try {
+                    const url = new URL(val);
+                    return url.protocol === 'https:' || url.protocol === 'http:';
+                } catch {
+                    return false;
+                }
+            },
+            { message: 'Cover image must be a valid http/https URL' }
+        )
+        .optional(),
     tags: z.array(
         z.string()
             .trim()

@@ -15,7 +15,7 @@ export async function GET(
         const params = await context.params;
         const { username } = params;
 
-        const user = await findUserByUsername(username, '_id clerkUserId moderation role visibility');
+        const user = await findUserByUsername(username, '_id moderation role visibility');
 
         if (!user || shouldHideUserFromPublic(user)) {
             return NextResponse.json(
@@ -25,7 +25,7 @@ export async function GET(
         }
 
         const followDocs = await Follow.find({ following: user._id })
-            .populate('follower', 'username displayName avatar bio clerkUserId moderation role visibility')
+            .populate('follower', 'username displayName avatar bio moderation role visibility')
             .lean();
 
         const followerUsers = followDocs

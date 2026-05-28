@@ -65,13 +65,13 @@ export async function GET(
 
         const chapter = await Chapter.findOne(query)
             .select('story author branchOwner parentChapter title slug content chapterNumber baseChapterNumber branchType stats createdAt isArchived anonymization')
-            .populate('author', 'username displayName avatar clerkUserId moderation role visibility')
-            .populate('branchOwner', 'username displayName avatar clerkUserId moderation role visibility')
+            .populate('author', 'username displayName avatar moderation role visibility')
+            .populate('branchOwner', 'username displayName avatar moderation role visibility')
             .populate('parentChapter', 'title slug _id chapterNumber')
             .populate({
                 path: 'story',
                 select: 'title slug author status',
-                populate: { path: 'author', select: '_id username displayName avatar clerkUserId moderation role visibility' }
+                populate: { path: 'author', select: '_id username displayName avatar moderation role visibility' }
             })
             .lean();
 
@@ -155,7 +155,7 @@ export async function GET(
             branchType: { $in: ['canonical', 'fanfiction'] }
         })
             .select('title slug chapterNumber branchType author createdAt isArchived anonymization')
-            .populate('author', 'username displayName avatar clerkUserId moderation role visibility')
+            .populate('author', 'username displayName avatar moderation role visibility')
             .sort({ branchType: 1, branchId: 1 })
             .lean();
 

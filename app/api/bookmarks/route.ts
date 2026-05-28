@@ -270,11 +270,11 @@ export async function GET(request: NextRequest) {
         const [stories, chapters] = await Promise.all([
             Story.find({ _id: { $in: storyIds } })
                 .select('title slug description genre tags stats createdAt author status')
-                .populate('author', 'username displayName avatar clerkUserId moderation role visibility')
+                .populate('author', 'username displayName avatar moderation role visibility')
                 .lean(),
             Chapter.find({ _id: { $in: chapterIds } })
                 .select('title slug chapterNumber author story stats createdAt isArchived anonymization')
-                .populate('author', 'username displayName avatar clerkUserId moderation role visibility')
+                .populate('author', 'username displayName avatar moderation role visibility')
                 .populate('story', 'title slug author status')
                 .lean(),
         ]);

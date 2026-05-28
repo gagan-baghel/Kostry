@@ -58,18 +58,20 @@ describe('sanitizePublicAuthor', () => {
 describe('public user visibility', () => {
   it('flags hidden users correctly', () => {
     expect(shouldHideUserFromPublic({
-      clerkUserId: 'system-anonymous',
+      visibility: 'system',
       moderation: { status: 'active', loginBlocked: false },
     })).toBe(true);
     expect(shouldHideUserFromPublic({
-      clerkUserId: 'user_123',
+      visibility: 'public',
+      role: 'writer',
       moderation: { status: 'active', loginBlocked: false },
     })).toBe(false);
   });
 
   it('builds the public visibility filter used by queries', () => {
     expect(getPublicUserVisibilityFilter()).toEqual({
-      clerkUserId: { $ne: 'system-anonymous' },
+      role: { $ne: 'admin' },
+      visibility: { $nin: ['staff-private', 'system'] },
       'moderation.status': { $nin: ['disabled', 'banned'] },
       'moderation.loginBlocked': { $ne: true },
     });

@@ -70,7 +70,7 @@ export async function GET(
 
         const chaptersQuery = Chapter.find(query)
             .select('chapterNumber baseChapterNumber title slug branchType author createdAt isArchived anonymization')
-            .populate('author', 'username displayName avatar clerkUserId moderation role visibility')
+            .populate('author', 'username displayName avatar moderation role visibility')
             .sort({ baseChapterNumber: 1, chapterNumber: 1, createdAt: 1 });
 
         if (limit) {
