@@ -3,10 +3,9 @@ import { MainLayout } from '@/components/layout/MainLayout';
 import { HomeContent } from '@/components/home/HomeContent';
 import connectDB from '@/lib/mongodb';
 import Story from '@/lib/models/Story';
-import { getSessionCookie, readSessionToken } from '@/lib/auth/session';
+import { readSessionToken } from '@/lib/auth/session';
 import { EngagementService } from '@/lib/services/EngagementService';
 import { sanitizePublicAuthor } from '@/lib/utils/anonymization';
-import { NextRequest } from 'next/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,7 +14,6 @@ async function fetchInitialHomeStories() {
         await connectDB();
 
         const cookieStore = await cookies();
-        const cookieHeader = cookieStore.toString();
 
         // Resolve the authenticated user from the cookie (best-effort — no DB hit needed here).
         let userId: string | null = null;
