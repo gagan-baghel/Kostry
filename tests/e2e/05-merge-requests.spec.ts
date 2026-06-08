@@ -37,7 +37,7 @@ async function setupMergeRequest(request: any, runId: string, suffix: string) {
             parentChapterId: firstChapter._id,
             title: 'Proposed Chapter Two',
             content: 'A contribution.',
-            submissionType: 'merge',
+            submitForMerge: true,
         },
     });
     const mrChapBody = await mrChapRes.json();

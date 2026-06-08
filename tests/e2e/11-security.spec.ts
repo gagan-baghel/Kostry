@@ -35,7 +35,7 @@ test.describe('Auth guards — 401 without session cookie', () => {
 
     test('POST /api/chapters requires auth', async ({ request }) => {
         const res = await request.post('/api/chapters', {
-            data: { storyId: placeholderId, parentChapterId: placeholderId, title: 'T', content: 'C', submissionType: 'fanfiction' },
+            data: { storyId: placeholderId, parentChapterId: placeholderId, title: 'T', content: 'C', branchType: 'fanfiction' },
         });
         expect(res.status()).toBe(401);
     });
@@ -175,7 +175,7 @@ test.describe('Ownership guards — 403 for non-owners', () => {
 
         const ch2Res = await request.post('/api/chapters', {
             headers: authHeaders(author),
-            data: { storyId: story._id, parentChapterId: chapters[0]._id, title: 'C2', content: 'Y', submissionType: 'canonical' },
+            data: { storyId: story._id, parentChapterId: chapters[0]._id, title: 'C2', content: 'Y', branchType: 'canonical' },
         });
         const { chapter } = await ch2Res.json();
 
@@ -197,7 +197,7 @@ test.describe('Ownership guards — 403 for non-owners', () => {
 
         const mrRes = await request.post('/api/chapters', {
             headers: authHeaders(contributor),
-            data: { storyId: story._id, parentChapterId: chapters[0]._id, title: 'MR Chapter', content: 'C', submissionType: 'merge' },
+            data: { storyId: story._id, parentChapterId: chapters[0]._id, title: 'MR Chapter', content: 'C', submitForMerge: true },
         });
         const { mergeRequest } = await mrRes.json();
 
@@ -221,7 +221,7 @@ test.describe('Ownership guards — 403 for non-owners', () => {
 
         const mrRes = await request.post('/api/chapters', {
             headers: authHeaders(contributor),
-            data: { storyId: story._id, parentChapterId: chapters[0]._id, title: 'MR Chapter 2', content: 'C', submissionType: 'merge' },
+            data: { storyId: story._id, parentChapterId: chapters[0]._id, title: 'MR Chapter 2', content: 'C', submitForMerge: true },
         });
         const { mergeRequest } = await mrRes.json();
 
@@ -331,11 +331,11 @@ test.describe('Input validation edge cases', () => {
 
         await request.post('/api/chapters', {
             headers: authHeaders(author),
-            data: { storyId: story._id, parentChapterId: chapters[0]._id, title: 'Same Title', content: 'A', submissionType: 'canonical' },
+            data: { storyId: story._id, parentChapterId: chapters[0]._id, title: 'Same Title', content: 'A', branchType: 'canonical' },
         });
         const res2 = await request.post('/api/chapters', {
             headers: authHeaders(author),
-            data: { storyId: story._id, parentChapterId: chapters[0]._id, title: 'Same Title', content: 'B', submissionType: 'canonical' },
+            data: { storyId: story._id, parentChapterId: chapters[0]._id, title: 'Same Title', content: 'B', branchType: 'canonical' },
         });
         expect(res2.status()).toBe(409);
     });
@@ -429,5 +429,39 @@ test.describe('Rate limit response headers', () => {
         const res = await request.get('/api/notifications', { headers: authHeaders(user) });
         const cc = res.headers()['cache-control'];
         expect(cc).toContain('private');
+    });
+});
+
+// ─── STORED XSS — JSON-LD ESCAPING ────────────────────────────────────────────
+
+test.describe('Stored XSS regression — JSON-LD script breakout', () => {
+    test('story title with </script> payload is escaped in the rendered page', async ({ request }) => {
+        const author = await createTestUser(request, { runId: RUN_ID, suffix: 'xss-jsonld' });
+
+        const payload = '</script><img src=x onerror=alert(1)>';
+        const createRes = await request.post('/api/stories', {
+            headers: authHeaders(author),
+            data: {
+                title: `XSS ${payload}`,
+                description: 'Stored XSS regression probe.',
+                genre: 'Horror',
+                chapterTitle: 'C1',
+                chapterContent: 'Body.',
+            },
+        });
+        expect(createRes.status()).toBe(201);
+        const { story } = await createRes.json();
+
+        // Fetch the server-rendered story page HTML.
+        const pageRes = await request.get(`/stories/${story.slug}`);
+        expect(pageRes.ok()).toBe(true);
+        const html = await pageRes.text();
+
+        // The raw script-breakout sequence must never reach the document: the
+        // JSON-LD serializer unicode-escapes angle brackets (< / >),
+        // and React escapes the same title when rendered in the page body.
+        expect(html).not.toContain(payload);
+        expect(html).not.toContain('<img src=x onerror=alert(1)>');
+        expect(html).toContain('\\u003c');
     });
 });
