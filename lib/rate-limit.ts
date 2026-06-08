@@ -80,6 +80,12 @@ function checkRateLimitMemory(request: NextRequest, config: RateLimitConfig): Ra
 }
 
 export async function checkRateLimit(request: NextRequest, config: RateLimitConfig): Promise<RateLimitResult> {
+    // Escape hatch for automated test runs where many requests share a single
+    // client IP and would otherwise trip per-IP limits. Never enabled in prod.
+    if (process.env.RATE_LIMIT_DISABLED === '1' && process.env.NODE_ENV !== 'production') {
+        return { allowed: true, remaining: config.limit, resetAt: Date.now() + config.windowMs };
+    }
+
     if (process.env.RATE_LIMIT_STORE === 'memory') {
         return checkRateLimitMemory(request, config);
     }

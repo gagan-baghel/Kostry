@@ -44,7 +44,7 @@ test.describe('POST /api/chapters — create continuation', () => {
                 parentChapterId: firstChapter._id,
                 title: 'Chapter Two',
                 content: 'The story continues...',
-                submissionType: 'canonical',
+                branchType: 'canonical',
             },
         });
         expect(res.status()).toBe(201);
@@ -65,7 +65,7 @@ test.describe('POST /api/chapters — create continuation', () => {
                 parentChapterId: firstChapter._id,
                 title: 'Alt Chapter Two',
                 content: 'A different path...',
-                submissionType: 'fanfiction',
+                branchType: 'fanfiction',
             },
         });
         expect(res.status()).toBe(201);
@@ -86,7 +86,7 @@ test.describe('POST /api/chapters — create continuation', () => {
                 parentChapterId: firstChapter._id,
                 title: 'Proposed Chapter Two',
                 content: 'A contribution for review...',
-                submissionType: 'merge',
+                submitForMerge: true,
             },
         });
         expect(res.status()).toBe(201);
@@ -98,7 +98,7 @@ test.describe('POST /api/chapters — create continuation', () => {
 
     test('returns 401 without auth', async ({ request }) => {
         const res = await request.post('/api/chapters', {
-            data: { storyId: '507f1f77bcf86cd799439011', parentChapterId: '507f1f77bcf86cd799439011', title: 'X', content: 'Y', submissionType: 'fanfiction' },
+            data: { storyId: '507f1f77bcf86cd799439011', parentChapterId: '507f1f77bcf86cd799439011', title: 'X', content: 'Y', branchType: 'fanfiction' },
         });
         expect(res.status()).toBe(401);
     });
@@ -113,7 +113,7 @@ test.describe('POST /api/chapters — create continuation', () => {
                 parentChapterId: firstChapter._id,
                 title: '',
                 content: 'Content here.',
-                submissionType: 'canonical',
+                branchType: 'canonical',
             },
         });
         expect(res.status()).toBe(400);
@@ -129,7 +129,7 @@ test.describe('POST /api/chapters — create continuation', () => {
                 parentChapterId: firstChapter._id,
                 title: 'Valid Title',
                 content: '',
-                submissionType: 'canonical',
+                branchType: 'canonical',
             },
         });
         expect(res.status()).toBe(400);
@@ -141,11 +141,11 @@ test.describe('POST /api/chapters — create continuation', () => {
 
         await request.post('/api/chapters', {
             headers: authHeaders(author),
-            data: { storyId: story._id, parentChapterId: firstChapter._id, title: 'Duplicate Title', content: 'First.', submissionType: 'canonical' },
+            data: { storyId: story._id, parentChapterId: firstChapter._id, title: 'Duplicate Title', content: 'First.', branchType: 'canonical' },
         });
         const res2 = await request.post('/api/chapters', {
             headers: authHeaders(author),
-            data: { storyId: story._id, parentChapterId: firstChapter._id, title: 'Duplicate Title', content: 'Second.', submissionType: 'canonical' },
+            data: { storyId: story._id, parentChapterId: firstChapter._id, title: 'Duplicate Title', content: 'Second.', branchType: 'canonical' },
         });
         expect(res2.status()).toBe(409);
     });
@@ -156,11 +156,11 @@ test.describe('POST /api/chapters — create continuation', () => {
 
         const r1 = await request.post('/api/chapters', {
             headers: authHeaders(author),
-            data: { storyId: story._id, parentChapterId: firstChapter._id, title: 'Canon A', content: 'A.', submissionType: 'canonical' },
+            data: { storyId: story._id, parentChapterId: firstChapter._id, title: 'Canon A', content: 'A.', branchType: 'canonical' },
         });
         const r2 = await request.post('/api/chapters', {
             headers: authHeaders(author),
-            data: { storyId: story._id, parentChapterId: firstChapter._id, title: 'Canon B', content: 'B.', submissionType: 'canonical' },
+            data: { storyId: story._id, parentChapterId: firstChapter._id, title: 'Canon B', content: 'B.', branchType: 'canonical' },
         });
         expect(r1.status()).toBe(201);
         expect(r2.status()).toBe(201);
@@ -194,7 +194,7 @@ test.describe('POST /api/chapters/:id/archive', () => {
 
         const chapRes = await request.post('/api/chapters', {
             headers: authHeaders(author),
-            data: { storyId: story._id, parentChapterId: firstChapter._id, title: 'To Archive', content: 'X', submissionType: 'canonical' },
+            data: { storyId: story._id, parentChapterId: firstChapter._id, title: 'To Archive', content: 'X', branchType: 'canonical' },
         });
         const { chapter } = await chapRes.json();
 
@@ -223,7 +223,7 @@ test.describe('POST /api/chapters/:id/archive', () => {
 
         const chapRes = await request.post('/api/chapters', {
             headers: authHeaders(author),
-            data: { storyId: story._id, parentChapterId: firstChapter._id, title: 'Ch2 Forbidden', content: 'X', submissionType: 'canonical' },
+            data: { storyId: story._id, parentChapterId: firstChapter._id, title: 'Ch2 Forbidden', content: 'X', branchType: 'canonical' },
         });
         const { chapter } = await chapRes.json();
 
@@ -246,7 +246,7 @@ test.describe('POST /api/chapters/:id/unarchive', () => {
 
         const chapRes = await request.post('/api/chapters', {
             headers: authHeaders(author),
-            data: { storyId: story._id, parentChapterId: firstChapter._id, title: 'Temp Chapter', content: 'Y', submissionType: 'canonical' },
+            data: { storyId: story._id, parentChapterId: firstChapter._id, title: 'Temp Chapter', content: 'Y', branchType: 'canonical' },
         });
         const { chapter } = await chapRes.json();
 
@@ -257,7 +257,7 @@ test.describe('POST /api/chapters/:id/unarchive', () => {
         });
         expect(res.ok()).toBe(true);
         const body = await res.json();
-        expect(body.archived).toBe(false);
+        expect(body.unarchived).toBe(true);
     });
 });
 
@@ -268,7 +268,7 @@ test.describe('DELETE /api/chapters/:id/delete', () => {
 
         const chapRes = await request.post('/api/chapters', {
             headers: authHeaders(author),
-            data: { storyId: story._id, parentChapterId: firstChapter._id, title: 'Delete Me', content: 'Z', submissionType: 'fanfiction' },
+            data: { storyId: story._id, parentChapterId: firstChapter._id, title: 'Delete Me', content: 'Z', branchType: 'fanfiction' },
         });
         const { chapter } = await chapRes.json();
 
@@ -289,12 +289,34 @@ test.describe('GET /api/chapters/validate-title', () => {
         const author = await createTestUser(request, { runId: RUN_ID, suffix: 'validate-title' });
         const { story, firstChapter } = await createStoryWithFirstChapter(request, author, 'validate-title');
 
-        // Title that doesn't exist yet — should be available
+        // The endpoint requires auth and returns { ok: true } when the title is free.
         const freeRes = await request.get(
-            `/api/chapters/validate-title?storyId=${story._id}&parentChapterId=${firstChapter._id}&title=Free+Title+XYZ`
+            `/api/chapters/validate-title?storyId=${story._id}&parentChapterId=${firstChapter._id}&title=Free+Title+XYZ`,
+            { headers: authHeaders(author) }
         );
         expect(freeRes.ok()).toBe(true);
         const freeBody = await freeRes.json();
-        expect(freeBody.available).toBe(true);
+        expect(freeBody.ok).toBe(true);
+    });
+
+    test('returns 409 for a title already used under the same parent', async ({ request }) => {
+        const author = await createTestUser(request, { runId: RUN_ID, suffix: 'validate-dup' });
+        const { story, firstChapter } = await createStoryWithFirstChapter(request, author, 'validate-dup');
+
+        await request.post('/api/chapters', {
+            headers: authHeaders(author),
+            data: { storyId: story._id, parentChapterId: firstChapter._id, title: 'Taken Title', content: 'X', branchType: 'canonical' },
+        });
+
+        const res = await request.get(
+            `/api/chapters/validate-title?storyId=${story._id}&parentChapterId=${firstChapter._id}&title=Taken+Title`,
+            { headers: authHeaders(author) }
+        );
+        expect(res.status()).toBe(409);
+    });
+
+    test('requires authentication', async ({ request }) => {
+        const res = await request.get('/api/chapters/validate-title?storyId=507f1f77bcf86cd799439011&title=X');
+        expect(res.status()).toBe(401);
     });
 });

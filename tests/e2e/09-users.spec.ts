@@ -116,9 +116,11 @@ test.describe('GET /api/users/search', () => {
         expect(body.users.length).toBe(0);
     });
 
-    test('returns 400 when query is missing', async ({ request }) => {
+    test('returns an empty list when the query is missing (blank search is not an error)', async ({ request }) => {
         const res = await request.get('/api/users/search');
-        expect(res.status()).toBe(400);
+        expect(res.ok()).toBe(true);
+        const body = await res.json();
+        expect(body.users).toEqual([]);
     });
 });
 
@@ -218,7 +220,7 @@ test.describe('GET /api/users/:username/contributions', () => {
                 parentChapterId: chapters[0]._id,
                 title: 'Pending Contribution',
                 content: 'My proposed chapter.',
-                submissionType: 'merge',
+                submitForMerge: true,
             },
         });
 

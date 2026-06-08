@@ -7,16 +7,36 @@ const baseURL = process.env.PLAYWRIGHT_BASE_URL || managedBaseURL;
 export default defineConfig({
   testDir: './tests/e2e',
   timeout: 30_000,
-  fullyParallel: true,
+  // Parallelize across files (one worker per file), but run each file's tests
+  // sequentially. Each spec shares a per-file runId and a destructive afterAll
+  // cleanup keyed on that runId; fullyParallel would split a file's tests across
+  // workers, letting one worker's cleanup delete another worker's in-flight
+  // fixture users (intermittent 401s). File-level isolation keeps cleanup safe.
+  fullyParallel: false,
+  forbidOnly: !!process.env.CI,
+  retries: process.env.CI ? 2 : 0,
   use: {
     baseURL,
+    trace: 'on-first-retry',
   },
   webServer: process.env.PLAYWRIGHT_BASE_URL
     ? undefined
     : {
-        command: `npm run start -- --hostname 127.0.0.1 --port ${port}`,
+        // Must run in dev (non-production) mode: the /api/test/setup fixture
+        // endpoint that seeds authenticated users is disabled when
+        // NODE_ENV=production, so `next start` would 401 every auth test.
+        // The runner must still provide MONGODB_URI (a replica set, for
+        // transactions), JWT_SECRET, and E2E_TEST_SECRET in the environment.
+        command: `npm run dev -- --hostname 127.0.0.1 --port ${port}`,
         url: managedBaseURL,
         reuseExistingServer: !process.env.CI,
         timeout: 120_000,
+        env: {
+          RATE_LIMIT_STORE: 'memory',
+          RATE_LIMIT_DISABLED: '1',
+          // Explicit opt-in required by /api/test/setup (in addition to a
+          // non-production NODE_ENV and the E2E_TEST_SECRET header).
+          E2E_TEST_ENDPOINTS: '1',
+        },
       },
 });

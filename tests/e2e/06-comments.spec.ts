@@ -173,7 +173,7 @@ test.describe('POST /api/comments/vote', () => {
         });
         expect(voteRes.ok()).toBe(true);
         const voteBody = await voteRes.json();
-        expect(voteBody.vote).toBe(1);
+        expect(voteBody.userVote).toBe(1);
     });
 
     test('user can downvote a comment', async ({ request }) => {
@@ -213,7 +213,7 @@ test.describe('POST /api/comments/vote', () => {
         });
         expect(res2.ok()).toBe(true);
         const body = await res2.json();
-        expect(body.vote).toBe(0);
+        expect(body.userVote).toBe(0);
     });
 
     test('returns 401 without auth', async ({ request }) => {
