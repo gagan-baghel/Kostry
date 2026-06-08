@@ -4,6 +4,7 @@ import { MainLayout } from '@/components/layout/MainLayout';
 import { ChapterContentClient } from '@/components/stories/ChapterContentClient';
 import { ChapterSidebarClient } from '@/components/stories/ChapterSidebarClient';
 import { withSiteUrl } from '@/lib/site';
+import { safeJsonLd } from '@/lib/utils/json-ld';
 import { headers } from 'next/headers';
 import { cache } from 'react';
 
@@ -163,7 +164,7 @@ export default async function ChapterPage({
             <div className="container mx-auto px-2 sm:px-4 py-4 sm:py-8">
                 <script
                     type="application/ld+json"
-                    dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+                    dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
                 />
                 <ChapterContentClient
                     chapter={chapter}

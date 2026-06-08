@@ -33,7 +33,11 @@ async function safeDecrement(model: typeof Story | typeof Chapter, id: string, f
                     },
                 },
             },
-        ]
+        ],
+        // Mongoose 9 no longer auto-detects aggregation-pipeline updates; without
+        // this flag it throws "Cannot pass an array to query updates". This path
+        // powers every stat decrement (unlike, un-bookmark, un-read, etc.).
+        { updatePipeline: true }
     );
 }
 

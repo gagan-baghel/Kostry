@@ -36,7 +36,10 @@ export async function GET(request: NextRequest) {
     (u: any) => u.username.toLowerCase() === username.toLowerCase()
   );
 
-  const available = !exact || (currentUserId && exact._id?.toString() === currentUserId);
+  // Boolean(): without coercion, an anonymous caller (currentUserId undefined)
+  // checking a taken name yields `false || undefined` === undefined, leaking a
+  // non-boolean `available` to the client.
+  const available = !exact || Boolean(currentUserId && exact._id?.toString() === currentUserId);
 
   const suggestions = matches
     .filter((u: any) => !currentUserId || u._id?.toString() !== currentUserId)
