@@ -33,6 +33,11 @@ export function HomeContent({ initialStories, initialCursor }: HomeContentProps)
 
     return (
         <>
+            {/* Always-present page heading for assistive tech / SEO. The visual
+                hero below is a dismissible <h2>, so the feed would otherwise have
+                no <h1> at all. */}
+            <h1 className="sr-only">Home — discover and branch stories on Kostry</h1>
+
             {/* Hero Section (Only if not logged in and not dismissed) */}
             {!user && heroVisible && (
                 <section className="p-4 sm:p-6 border-b border-border bg-card/20 relative">

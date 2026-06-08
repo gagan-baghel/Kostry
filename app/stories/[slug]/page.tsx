@@ -6,6 +6,7 @@ import { BookOpen, GitBranch } from 'lucide-react';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { withSiteUrl } from '@/lib/site';
+import { safeJsonLd } from '@/lib/utils/json-ld';
 import { StoryActionsClient } from '@/components/stories/StoryActionsClient';
 import { cache } from 'react';
 import { StoryBackButton } from '@/components/stories/StoryBackButton';
@@ -197,7 +198,7 @@ export default async function StoryPage({
                 <div className="p-2 sm:p-4 space-y-3 sm:space-y-6">
                     <script
                         type="application/ld+json"
-                        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+                        dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
                     />
                     {/* Story Details Card */}
                     <div className="space-y-2 sm:space-y-4">

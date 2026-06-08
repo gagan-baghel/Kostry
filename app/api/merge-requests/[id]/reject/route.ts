@@ -247,10 +247,14 @@ export async function POST(
             .populate('author', 'username displayName avatar')
             .lean();
 
+        // `mergeRequest` was fetched before the transaction updated it; reflect the
+        // committed state in the response instead of returning the stale document.
+        const rejectedMergeRequest = await MergeRequest.findById(id).lean();
+
         return NextResponse.json({
             message: 'Merge request rejected - chapter published as fan-fiction',
             chapter: populatedChapter,
-            mergeRequest,
+            mergeRequest: rejectedMergeRequest ?? mergeRequest,
         });
     } catch (error: unknown) {
         console.error('Reject merge request error:', error);

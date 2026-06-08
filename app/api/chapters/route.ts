@@ -590,6 +590,12 @@ export async function POST(request: NextRequest) {
         if (error instanceof Error && error.message.includes('Parent chapter is archived')) {
             return NextResponse.json({ error: error.message }, { status: 409 });
         }
+        // Duplicate title under the same parent is a client conflict (409), not a
+        // server error. The author/fanfiction paths raise this from inside the
+        // transaction, so it must be mapped here rather than falling through to 500.
+        if (error instanceof Error && error.message.includes('already exists under the same parent')) {
+            return NextResponse.json({ error: error.message }, { status: 409 });
+        }
         return handleApiError(error, 'Failed to create chapter');
     }
 }
