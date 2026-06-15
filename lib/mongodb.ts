@@ -49,9 +49,13 @@ async function connectDB() {
   if (!cached.promise) {
     const opts: ConnectOptions = {
       bufferCommands: false,
-      // Connection pooling configuration
-      maxPoolSize: 10, // Maximum number of connections in the pool
-      minPoolSize: 2, // Minimum number of connections to maintain
+      // Connection pooling configuration.
+      // On serverless (Vercel), each concurrent function instance keeps its own
+      // pool, so total connections = maxPoolSize × live instances. A high value
+      // here can exhaust the Atlas connection limit under load. Keep the default
+      // small and let it be tuned per-environment without a code change.
+      maxPoolSize: parseInt(process.env.MONGODB_MAX_POOL_SIZE || '5', 10),
+      minPoolSize: parseInt(process.env.MONGODB_MIN_POOL_SIZE || '0', 10),
       socketTimeoutMS: 45000, // Close sockets after 45 seconds of inactivity
       serverSelectionTimeoutMS: 5000, // Timeout for selecting a server
       family: 4, // Use IPv4, skip trying IPv6

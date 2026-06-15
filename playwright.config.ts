@@ -30,7 +30,11 @@ export default defineConfig({
         command: `npm run dev -- --hostname 127.0.0.1 --port ${port}`,
         url: managedBaseURL,
         reuseExistingServer: !process.env.CI,
-        timeout: 120_000,
+        // Cold `next dev` compiles the whole app on the first request; under the
+        // parallel E2E load this can exceed 2 minutes on a fresh machine (and CI
+        // is always a cold start). Give startup headroom so the first run isn't
+        // failed by a server-boot timeout rather than a real regression.
+        timeout: 180_000,
         env: {
           RATE_LIMIT_STORE: 'memory',
           RATE_LIMIT_DISABLED: '1',

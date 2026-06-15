@@ -1,0 +1,95 @@
+import { unstable_cache } from 'next/cache';
+import connectDB from '@/lib/mongodb';
+import Story from '@/lib/models/Story';
+import Chapter from '@/lib/models/Chapter';
+// Registers the User schema so .populate('author') works in this module's
+// queries (without it Mongoose throws MissingSchemaError("User")).
+import '@/lib/models/User';
+import { sanitizePublicAuthor } from '@/lib/utils/anonymization';
+
+const PUBLIC_STORY_AUTHOR_SELECT = 'username displayName avatar moderation role visibility';
+const STORY_REVALIDATE_SECONDS = 120;
+
+/**
+ * Public, anonymous read path for the story detail page.
+ *
+ * These mirror `GET /api/stories/[id]` and `GET /api/stories/[id]/chapters` for
+ * the unauthenticated viewer, but are called directly from the Server Component
+ * instead of over an HTTP loopback to our own API. That removes one extra
+ * serverless invocation + network round-trip per render on the most-trafficked
+ * page, while preserving the same 120s time-based cache via `unstable_cache`.
+ *
+ * Results are serialized to plain objects (ObjectId/Date carry `toJSON` and are
+ * not cache- or Client-Component-safe otherwise).
+ */
+function toPlain<T>(value: T): T {
+    return JSON.parse(JSON.stringify(value));
+}
+
+async function loadPublicStory(idOrSlug: string) {
+    await connectDB();
+    const { isValidObjectId } = await import('mongoose');
+
+    let story: any = null;
+    if (isValidObjectId(idOrSlug)) {
+        story = await Story.findById(idOrSlug)
+            .select('title slug description genre tags stats createdAt updatedAt author status')
+            .populate('author', PUBLIC_STORY_AUTHOR_SELECT)
+            .lean();
+    }
+    if (!story) {
+        story = await Story.findOne({ slug: idOrSlug })
+            .select('title slug description genre tags stats createdAt updatedAt author status')
+            .populate('author', PUBLIC_STORY_AUTHOR_SELECT)
+            .lean();
+    }
+
+    // Anonymous viewers only ever see published stories (drafts 404), matching
+    // the API route's visibility rule for an unauthenticated request.
+    if (!story || story.status !== 'published') {
+        return null;
+    }
+
+    return toPlain({ ...story, author: sanitizePublicAuthor(story.author) });
+}
+
+async function loadPublicStoryChapters(storyId: string) {
+    await connectDB();
+
+    // Default 'canonical' view, excluding archived — identical to the chapters
+    // route's behavior for an anonymous request with no `view` param.
+    const chaptersRaw = await Chapter.find({
+        story: storyId,
+        isArchived: { $ne: true },
+        branchType: 'canonical',
+    })
+        .select('chapterNumber baseChapterNumber title slug branchType author createdAt isArchived anonymization')
+        .populate('author', PUBLIC_STORY_AUTHOR_SELECT)
+        .sort({ baseChapterNumber: 1, chapterNumber: 1, createdAt: 1 })
+        .lean();
+
+    return toPlain(
+        chaptersRaw.map((chapter: any) => ({
+            ...chapter,
+            author: sanitizePublicAuthor(chapter.author, chapter.anonymization),
+        }))
+    );
+}
+
+/** Cached public story document, or null if not found / not published. */
+export function getPublicStory(idOrSlug: string) {
+    return unstable_cache(
+        () => loadPublicStory(idOrSlug),
+        ['public-story', idOrSlug],
+        { revalidate: STORY_REVALIDATE_SECONDS, tags: [`story:${idOrSlug}`] }
+    )();
+}
+
+/** Cached canonical chapter list for a story id. Throws on DB failure (not cached). */
+export function getPublicStoryChapters(storyId: string) {
+    return unstable_cache(
+        () => loadPublicStoryChapters(storyId),
+        ['public-story-chapters', storyId],
+        { revalidate: STORY_REVALIDATE_SECONDS, tags: [`story-chapters:${storyId}`] }
+    )();
+}

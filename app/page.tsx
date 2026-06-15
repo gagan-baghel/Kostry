@@ -3,6 +3,10 @@ import { MainLayout } from '@/components/layout/MainLayout';
 import { HomeContent } from '@/components/home/HomeContent';
 import connectDB from '@/lib/mongodb';
 import Story from '@/lib/models/Story';
+// Registers the User schema so Story.populate('author') works. Without this,
+// Mongoose throws MissingSchemaError("User") and the home feed silently renders
+// empty (the populate fails before any story is returned).
+import '@/lib/models/User';
 import { readSessionToken } from '@/lib/auth/session';
 import { EngagementService } from '@/lib/services/EngagementService';
 import { sanitizePublicAuthor } from '@/lib/utils/anonymization';
@@ -31,7 +35,7 @@ async function fetchInitialHomeStories() {
         };
 
         const stories = await Story.find({ status: 'published' })
-            .select('title slug description genre tags stats createdAt author')
+            .select('title slug description genre tags stats createdAt updatedAt author')
             .populate('author', 'username displayName avatar moderation role visibility')
             .sort(sortOrder)
             .limit(6)
@@ -70,8 +74,18 @@ async function fetchInitialHomeStories() {
             })).toString('base64url')
             : null;
 
-        return { stories: normalized, nextCursor };
-    } catch {
+        // Serialize before handing off to the Client Component: `.lean()` still
+        // returns ObjectId `_id`s and `Date` fields (createdAt, author ids), all
+        // of which carry `toJSON` methods that React refuses to pass across the
+        // Server→Client boundary. Convert them to plain strings/numbers here.
+        const serializedStories = JSON.parse(JSON.stringify(normalized));
+
+        return { stories: serializedStories, nextCursor };
+    } catch (error) {
+        // Keep the empty-state fallback (the home page should still render), but
+        // surface the failure instead of masking a broken DB/query as an empty
+        // feed — otherwise regressions here are invisible.
+        console.error('fetchInitialHomeStories failed:', error);
         return { stories: [], nextCursor: null };
     }
 }

@@ -10,6 +10,7 @@ import { safeJsonLd } from '@/lib/utils/json-ld';
 import { StoryActionsClient } from '@/components/stories/StoryActionsClient';
 import { cache } from 'react';
 import { StoryBackButton } from '@/components/stories/StoryBackButton';
+import { getPublicStory, getPublicStoryChapters } from '@/lib/services/StoryQueryService';
 
 export const runtime = 'nodejs';
 export const revalidate = 120;
@@ -31,44 +32,29 @@ interface Chapter {
 
 const getStoryData = cache(async (slug: string) => {
     try {
-        const cacheOptions: RequestInit & { next: { revalidate: number; tags: string[] } } = {
-            next: { revalidate, tags: [`story:${slug}`] },
-        };
-
-        const [storyRes, chaptersRes] = await Promise.all([
-            fetch(withSiteUrl(`/api/stories/${slug}`), cacheOptions),
-            fetch(withSiteUrl(`/api/stories/${slug}/chapters`), cacheOptions),
-        ]);
-
-        if (!storyRes.ok) {
-            return null;
-        }
-        const storyData = await storyRes.json();
-        if (!storyData?.story) {
+        // Read directly from the data layer instead of an HTTP loopback to our
+        // own API. Both reads are cached (unstable_cache, 120s) inside the
+        // service, so this keeps the same cache behavior with one fewer
+        // serverless invocation + network hop per render.
+        const story = await getPublicStory(slug);
+        if (!story) {
             return null;
         }
 
-        let chaptersData = { chapters: [] as Chapter[] };
+        let chapters: Chapter[] = [];
         let chaptersError = false;
-        if (chaptersRes.ok) {
-            chaptersData = await chaptersRes.json();
-        } else {
-            // Retry once to avoid transient empty states
-            try {
-                const retryRes = await fetch(withSiteUrl(`/api/stories/${slug}/chapters`), cacheOptions);
-                if (retryRes.ok) {
-                    chaptersData = await retryRes.json();
-                } else {
-                    chaptersError = true;
-                }
-            } catch {
-                chaptersError = true;
-            }
+        try {
+            chapters = (await getPublicStoryChapters(story._id)) as Chapter[];
+        } catch (error) {
+            // A transient chapters failure must not blank the whole page; it
+            // throws (so it isn't cached) and we render with an error notice.
+            console.error('getPublicStoryChapters failed:', error);
+            chaptersError = true;
         }
 
         return {
-            story: storyData.story,
-            chapters: chaptersData.chapters || [],
+            story,
+            chapters: chapters || [],
             chaptersError,
         };
     } catch (error) {

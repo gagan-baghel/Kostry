@@ -23,6 +23,8 @@ async function fetchInitialExploreStories() {
         });
 
         if (!response.ok) {
+            // Surface a degraded explore feed instead of silently rendering empty.
+            console.error('fetchInitialExploreStories: stories API returned', response.status);
             return { stories: [], nextCursor: null };
         }
 
@@ -31,7 +33,8 @@ async function fetchInitialExploreStories() {
             stories: data.stories || [],
             nextCursor: data.pagination?.nextCursor || null,
         };
-    } catch {
+    } catch (error) {
+        console.error('fetchInitialExploreStories failed:', error);
         return { stories: [], nextCursor: null };
     }
 }

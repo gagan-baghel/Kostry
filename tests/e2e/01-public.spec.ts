@@ -3,6 +3,20 @@
  * Tests every read endpoint that must work for anonymous visitors.
  */
 import { expect, test } from '@playwright/test';
+import { createTestUser, cleanupTestRun } from './helpers/auth';
+
+const RUN_ID = `public-${Date.now()}`;
+
+test.afterAll(async ({ request }) => {
+    await cleanupTestRun(request, RUN_ID);
+});
+
+function flipCase(value: string) {
+    return value
+        .split('')
+        .map((c) => (c >= 'a' && c <= 'z' ? c.toUpperCase() : c >= 'A' && c <= 'Z' ? c.toLowerCase() : c))
+        .join('');
+}
 
 test.describe('public feed', () => {
     test('home page renders', async ({ request }) => {
@@ -95,17 +109,23 @@ test.describe('public feed', () => {
 
 test.describe('public author lookups', () => {
     test('case-insensitive author filter works', async ({ request }) => {
-        const listRes = await request.get('/api/stories?limit=20');
-        const listBody = await listRes.json();
-        const candidate = (listBody.stories || []).find((s: any) =>
-            typeof s.author?.username === 'string' && /[A-Za-z]/.test(s.author.username)
-        );
-        test.skip(!candidate, 'need a story with a visible alpha username');
+        // Seed our own author + story instead of sampling the shared feed, which
+        // other parallel spec files mutate and clean up concurrently (a sampled
+        // candidate can vanish mid-test). This author is isolated to RUN_ID.
+        const author = await createTestUser(request, { runId: RUN_ID, suffix: 'casing' });
+        const created = await request.post('/api/stories', {
+            headers: { Cookie: author.cookie },
+            data: {
+                title: `Casing Filter ${Date.now()}`,
+                description: 'Case-insensitive author filter regression.',
+                genre: 'Horror',
+                chapterTitle: 'C1',
+                chapterContent: 'content',
+            },
+        });
+        expect(created.ok()).toBe(true);
 
-        const flipped = candidate.author.username
-            .split('')
-            .map((c: string) => (c >= 'a' && c <= 'z' ? c.toUpperCase() : c >= 'A' && c <= 'Z' ? c.toLowerCase() : c))
-            .join('');
+        const flipped = flipCase(author.username);
 
         const [filtered, profile] = await Promise.all([
             request.get(`/api/stories?author=${encodeURIComponent(flipped)}&limit=5`),
@@ -117,7 +137,7 @@ test.describe('public author lookups', () => {
 
         const filteredBody = await filtered.json();
         expect(filteredBody.stories.length).toBeGreaterThan(0);
-        expect(filteredBody.stories.every((s: any) => s.author._id === candidate.author._id)).toBe(true);
+        expect(filteredBody.stories.every((s: any) => s.author._id === author.userId)).toBe(true);
     });
 
     test('non-existent user returns 404', async ({ request }) => {

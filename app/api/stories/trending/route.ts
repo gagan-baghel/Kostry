@@ -19,7 +19,7 @@ export async function GET(request: NextRequest) {
     try {
         const user = await getAuthUser(request);
         const cacheKey = CacheKeys.trending();
-        const cached = !user ? trendingCache.get(cacheKey) : null;
+        const cached = !user ? await trendingCache.get(cacheKey) : null;
 
         if (cached) {
             return NextResponse.json(cached, {
@@ -75,7 +75,7 @@ export async function GET(request: NextRequest) {
 
         if (!user) {
             // Cache the response for 60 seconds for anonymous users
-            trendingCache.set(cacheKey, response, 60000);
+            await trendingCache.set(cacheKey, response, 60000);
         }
 
         return NextResponse.json(response, {

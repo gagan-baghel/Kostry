@@ -24,7 +24,7 @@ export async function GET(req: NextRequest) {
         // PERFORMANCE: Check cache first (5 minute TTL)
         if (currentUserId) {
             const cacheKey = CacheKeys.suggestedUsers(currentUserId);
-            const cached = suggestedUsersCache.get(cacheKey);
+            const cached = await suggestedUsersCache.get(cacheKey);
 
             if (cached) {
                 return NextResponse.json(cached, {
@@ -112,7 +112,7 @@ export async function GET(req: NextRequest) {
         // Cache for 5 minutes if user is authenticated
         if (currentUserId) {
             const cacheKey = CacheKeys.suggestedUsers(currentUserId);
-            suggestedUsersCache.set(cacheKey, response, 300000);
+            await suggestedUsersCache.set(cacheKey, response, 300000);
         }
 
         const headers: Record<string, string> = currentUserId
