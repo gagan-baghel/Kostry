@@ -53,8 +53,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
                 })
                 .lean()
         ]);
-    } catch {
-        // Keep sitemap generation resilient; fallback to static routes.
+    } catch (error) {
+        // Keep sitemap generation resilient; fallback to static routes — but log
+        // it, since a silently shrinking sitemap is an invisible SEO regression.
+        console.error('sitemap generation failed, returning static routes only:', error);
         return entries;
     }
 

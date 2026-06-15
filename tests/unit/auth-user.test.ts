@@ -4,7 +4,10 @@ import { needsProfileCompletion, serializeAuthUser } from '@/lib/auth/user';
 describe('auth user serialization', () => {
     it('marks new Google accounts as needing onboarding', () => {
         expect(needsProfileCompletion({ onboardingCompletedAt: null })).toBe(true);
-        expect(needsProfileCompletion({ onboardingCompletedAt: undefined })).toBe(false);
+        // A record missing the field entirely must still be treated as needing
+        // onboarding — otherwise the DOB/age gate collected during onboarding is bypassed.
+        expect(needsProfileCompletion({ onboardingCompletedAt: undefined })).toBe(true);
+        expect(needsProfileCompletion({ onboardingCompletedAt: new Date() })).toBe(false);
     });
 
     it('includes onboarding state in the serialized auth user', () => {

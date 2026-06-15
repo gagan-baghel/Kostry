@@ -1,7 +1,13 @@
 /**
- * Simple in-memory LRU cache utility for API responses
- * Provides fast caching without external dependencies (Redis)
+ * Cache utility for API responses.
+ *
+ * Backed by Upstash Redis when configured (shared across all serverless
+ * instances), with a transparent in-process LRU fallback when Redis isn't set
+ * up. The exported cache instances expose an async get/set/delete API so the
+ * Redis path can be awaited; call sites must `await` them.
  */
+
+import { getRedis } from '@/lib/redis';
 
 interface CacheEntry<T> {
     value: T;
@@ -75,10 +81,71 @@ class LRUCache<T = any> {
     }
 }
 
+/**
+ * Cache backed by Redis when available, otherwise an in-process LRU.
+ *
+ * When Redis is enabled, all instances/regions share the same cache, so hit
+ * rates don't collapse with serverless fan-out and invalidation is global. When
+ * it isn't, behavior matches the previous per-instance LRU. Redis errors never
+ * fail the request — they fall back to the in-memory copy.
+ */
+class HybridCache<T = any> {
+    private lru: LRUCache<T>;
+    private namespace: string;
+
+    constructor(namespace: string, maxSize = 1000) {
+        this.lru = new LRUCache<T>(maxSize);
+        this.namespace = namespace;
+    }
+
+    private redisKey(key: string): string {
+        return `cache:${this.namespace}:${key}`;
+    }
+
+    async get(key: string): Promise<T | null> {
+        const redis = getRedis();
+        if (redis) {
+            try {
+                const value = await redis.get<T>(this.redisKey(key));
+                return value ?? null;
+            } catch (error) {
+                console.error('HybridCache.get redis error, using memory fallback:', error);
+            }
+        }
+        return this.lru.get(key);
+    }
+
+    async set(key: string, value: T, ttlMs = 60000): Promise<void> {
+        const redis = getRedis();
+        if (redis) {
+            try {
+                await redis.set(this.redisKey(key), value as unknown, { px: ttlMs });
+                return;
+            } catch (error) {
+                console.error('HybridCache.set redis error, using memory fallback:', error);
+            }
+        }
+        this.lru.set(key, value, ttlMs);
+    }
+
+    async delete(key: string): Promise<void> {
+        const redis = getRedis();
+        if (redis) {
+            try {
+                await redis.del(this.redisKey(key));
+                return;
+            } catch (error) {
+                console.error('HybridCache.delete redis error, using memory fallback:', error);
+            }
+        }
+        this.lru.delete(key);
+    }
+}
+
 // Global cache instances
-export const userCache = new LRUCache<any>(1000); // Cache up to 1000 users
-export const suggestedUsersCache = new LRUCache<any>(100); // Cache suggested users per user
-export const trendingCache = new LRUCache<any>(10); // Cache trending lists
+export const userCache = new HybridCache<any>('user', 1000); // Cache up to 1000 users
+export const suggestedUsersCache = new HybridCache<any>('suggested', 100); // Cache suggested users per user
+export const trendingCache = new HybridCache<any>('trending', 10); // Cache trending lists
 
 /**
  * Cache helper functions

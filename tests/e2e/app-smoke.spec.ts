@@ -1,4 +1,11 @@
 import { expect, test } from '@playwright/test';
+import { createTestUser, cleanupTestRun } from './helpers/auth';
+
+const RUN_ID = `smoke-${Date.now()}`;
+
+test.afterAll(async ({ request }) => {
+  await cleanupTestRun(request, RUN_ID);
+});
 
 function flipCase(value: string) {
   return value
@@ -27,23 +34,26 @@ test('public home and feed APIs respond successfully', async ({ request }) => {
 });
 
 test('story author filters work with different username casing', async ({ request }) => {
-  const storiesResponse = await request.get('/api/stories?limit=10');
-  expect(storiesResponse.ok()).toBeTruthy();
-
-  const storiesBody = await storiesResponse.json();
-  const candidate = (storiesBody.stories || []).find((story: any) => {
-    const username = story.author?.username;
-    return typeof username === 'string' && /[A-Za-z]/.test(username);
+  // Seed a dedicated author + story rather than sampling the shared feed: the
+  // suite runs many spec files in parallel, each churning e2e- fixtures, so a
+  // candidate picked from the live feed can be deleted by another worker's
+  // cleanup mid-test (intermittent "0 stories" failures). Our own author is
+  // touched by nobody else and torn down in afterAll.
+  const author = await createTestUser(request, { runId: RUN_ID, suffix: 'smoke-casing' });
+  const created = await request.post('/api/stories', {
+    headers: { Cookie: author.cookie },
+    data: {
+      title: `Smoke Casing ${Date.now()}`,
+      description: 'Case-insensitive author filter regression.',
+      genre: 'Horror',
+      chapterTitle: 'C1',
+      chapterContent: 'content',
+    },
   });
+  expect(created.ok()).toBeTruthy();
 
-  if (!candidate) {
-    test.skip(true, 'A visible author with alphabetical characters is required for this regression test.');
-    return;
-  }
-
-  const originalUsername = candidate.author.username as string;
-  const alternateCasing = flipCase(originalUsername);
-  expect(alternateCasing).not.toBe(originalUsername);
+  const alternateCasing = flipCase(author.username);
+  expect(alternateCasing).not.toBe(author.username);
 
   const [filteredStories, profile, followers] = await Promise.all([
     request.get(`/api/stories?author=${encodeURIComponent(alternateCasing)}&limit=10`),
@@ -57,5 +67,5 @@ test('story author filters work with different username casing', async ({ reques
 
   const filteredBody = await filteredStories.json();
   expect(filteredBody.stories.length).toBeGreaterThan(0);
-  expect(filteredBody.stories.every((story: any) => story.author?._id === candidate.author._id)).toBeTruthy();
+  expect(filteredBody.stories.every((story: any) => story.author?._id === author.userId)).toBeTruthy();
 });

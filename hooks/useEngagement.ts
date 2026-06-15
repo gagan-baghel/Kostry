@@ -44,7 +44,7 @@ export function useEngagement(props: UseEngagementProps & { skipInitialFetch?: b
     const initialBookmarked = props.initialBookmarked ?? false;
     const hasEngagementData = props.initialLiked !== undefined && props.initialBookmarked !== undefined;
     const router = useRouter();
-    const { user } = useAuth();
+    const { user, loading: authLoading } = useAuth();
 
     const [likedOverride, setLikedOverride] = useState<boolean | null>(null);
     const [bookmarkedOverride, setBookmarkedOverride] = useState<boolean | null>(null);
@@ -126,8 +126,11 @@ export function useEngagement(props: UseEngagementProps & { skipInitialFetch?: b
     const handleLike = useCallback(async (e?: React.MouseEvent) => {
         e?.stopPropagation();
 
-        // Redirect to login if not authenticated
-        if (!user) {
+        // Only bounce to login once auth state has actually resolved. While it is
+        // still loading, fall through and let the server authorize via the session
+        // cookie — otherwise a fast click on page load redirects an authenticated
+        // user to /login and silently drops the like (a race on mount).
+        if (!user && !authLoading) {
             router.push('/login');
             return;
         }
@@ -161,6 +164,10 @@ export function useEngagement(props: UseEngagementProps & { skipInitialFetch?: b
                 // Rollback on error
                 setLikedOverride(previousLiked);
                 setLikeCountOverride(previousCount);
+                // The cookie wasn't a valid session after all — send them to login.
+                if (response.status === 401) {
+                    router.push('/login');
+                }
             }
         } catch (error) {
             console.error('Failed to toggle like:', error);
@@ -168,14 +175,15 @@ export function useEngagement(props: UseEngagementProps & { skipInitialFetch?: b
             setLikedOverride(previousLiked);
             setLikeCountOverride(previousCount);
         }
-    }, [user, router, liked, likeCount, targetType, targetId]);
+    }, [user, authLoading, router, liked, likeCount, targetType, targetId]);
 
     // Handle bookmark action
     const handleBookmark = useCallback(async (e?: React.MouseEvent) => {
         e?.stopPropagation();
 
-        // Redirect to login if not authenticated
-        if (!user) {
+        // See handleLike: defer the login redirect until auth has resolved so a
+        // fast click on mount isn't misread as an anonymous action.
+        if (!user && !authLoading) {
             router.push('/login');
             return;
         }
@@ -204,13 +212,16 @@ export function useEngagement(props: UseEngagementProps & { skipInitialFetch?: b
             } else {
                 // Rollback on error
                 setBookmarkedOverride(previousBookmarked);
+                if (response.status === 401) {
+                    router.push('/login');
+                }
             }
         } catch (error) {
             console.error('Failed to toggle bookmark:', error);
             // Rollback on error
             setBookmarkedOverride(previousBookmarked);
         }
-    }, [user, router, bookmarked, targetType, targetId]);
+    }, [user, authLoading, router, bookmarked, targetType, targetId]);
 
     // Handle share action
     const handleShare = useCallback(async (e?: React.MouseEvent) => {

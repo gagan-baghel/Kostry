@@ -145,7 +145,7 @@ export async function POST(
 
     if (currentUser?._id) {
         const cacheKey = CacheKeys.suggestedUsers(currentUser._id.toString());
-        suggestedUsersCache.delete(cacheKey);
+        await suggestedUsersCache.delete(cacheKey);
     }
 
     return response || NextResponse.json(

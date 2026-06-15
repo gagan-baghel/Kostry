@@ -3,7 +3,7 @@ import connectDB from '@/lib/mongodb';
 import User from '@/lib/models/User';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { clearAuthCookie, createSessionToken, setAuthCookie } from '@/lib/auth/session';
-import { serializeAuthUser } from '@/lib/auth/user';
+import { serializeAuthUser, needsProfileCompletion } from '@/lib/auth/user';
 import { verifyGoogleCredential, ensureUniqueUsername } from '@/lib/auth/google';
 import { isUserAccessBlocked } from '@/lib/utils/anonymization';
 import { handleApiError } from '@/lib/api/handle-api-error';
@@ -105,7 +105,7 @@ export async function POST(request: NextRequest) {
         const response = NextResponse.json({
             user: serializeAuthUser(user),
             wasCreated,
-            needsOnboarding: user.onboardingCompletedAt === null,
+            needsOnboarding: needsProfileCompletion(user),
         });
         setAuthCookie(response, token);
         return response;
