@@ -33,3 +33,44 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  e2e:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      # The app uses Mongo transactions, which require a replica set.
+      - name: Start MongoDB (replica set)
+        uses: supercharge/mongodb-github-action@1.11.0
+        with:
+          mongodb-version: "7.0"
+          mongodb-replica-set: rs0
+
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+
+      - name: E2E (Playwright)
+        run: npm run test:e2e:playwright
+        env:
+          MONGODB_URI: mongodb://localhost:27017/kostry_e2e?replicaSet=rs0
+          JWT_SECRET: ci-e2e-jwt-secret-not-for-production-000000000000
+          E2E_TEST_SECRET: ci-e2e-test-secret
+          E2E_TEST_ENDPOINTS: "1"
+
+      # Separate server with rate limiting ENABLED. Runs after the main suite
+      # (they share the .next dev lock, so cannot run concurrently).
+      - name: E2E (rate limiting)
+        run: npm run test:e2e:ratelimit
+        env:
+          MONGODB_URI: mongodb://localhost:27017/kostry_e2e?replicaSet=rs0
+          JWT_SECRET: ci-e2e-jwt-secret-not-for-production-000000000000
