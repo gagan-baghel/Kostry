@@ -8,6 +8,7 @@
     "lint": "eslint .",
     "test:e2e": "node scripts/e2e-smoke.mjs",
     "test:e2e:playwright": "playwright test",
+    "test:e2e:ratelimit": "playwright test --config playwright.ratelimit.config.ts",
     "test:unit": "vitest run",
     "typecheck": "tsc --noEmit",
     "start": "next start"

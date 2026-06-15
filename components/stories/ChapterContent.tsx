@@ -5,7 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { CommentThread } from '@/components/comments/CommentThread';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Eye } from 'lucide-react';
+import { ArrowLeft, Eye, GitBranch } from 'lucide-react';
 import Link from 'next/link';
 import { NavigationBottomSheet } from './NavigationBottomSheet';
 import { NavigationFAB } from './NavigationFAB';
@@ -40,6 +40,18 @@ export function ChapterContent({
     const authorUsername = typeof chapter.author?.username === 'string' && chapter.author.username.trim()
         ? chapter.author.username
         : null;
+
+    // Inline branch surfacing: the moment a reader finishes a chapter is the
+    // highest-intent point to show where the story forks (and to convert a
+    // dead-end into a "write the next chapter" prompt). Previously the branches
+    // were only reachable via the mobile FAB / desktop sidebar.
+    const isPending = chapter.branchType === 'pending';
+    const isArchived = !!chapter.isArchived;
+    const canonicalBranches = branches.filter((b: any) => b.branchType === 'canonical');
+    const fanBranches = branches.filter((b: any) => b.branchType === 'fanfiction');
+    const orderedBranches = [...canonicalBranches, ...fanBranches];
+    const hasBranches = orderedBranches.length > 0;
+    const contributeHref = `/stories/${storySlug}/contribute?from=${chapter._id}`;
 
     return (
         <div className="pb-20 sm:pb-32 px-3 sm:px-4 md:px-0">
@@ -170,6 +182,83 @@ export function ChapterContent({
                     <div className="text-white/20">§</div>
                     <div className="h-px bg-gradient-to-r from-transparent via-white/10 to-transparent w-full"></div>
                 </div>
+
+                {/* Where this path goes — inline branch navigation + dead-end CTA */}
+                {!isPending && (
+                    <section aria-label="Where this path goes" className="my-6 sm:my-10">
+                        {hasBranches ? (
+                            <>
+                                <div className="flex items-center gap-2 mb-3 sm:mb-4">
+                                    <GitBranch className="h-4 w-4 text-amber-500" />
+                                    <h3 className="text-base sm:text-lg font-serif text-white/90">Where this path goes</h3>
+                                    <span className="text-[11px] text-white/40">
+                                        {canonicalBranches.length} mainline · {fanBranches.length} alternate
+                                    </span>
+                                </div>
+                                <div className="grid gap-2 sm:gap-3">
+                                    {orderedBranches.map((branch: any) => {
+                                        const isCanonical = branch.branchType === 'canonical';
+                                        return (
+                                            <Link
+                                                key={branch._id}
+                                                href={`/stories/${storySlug}/chapters/${branch.slug || branch._id}`}
+                                                className={`block rounded-xl border bg-white/[0.02] p-3 sm:p-4 transition-all hover:bg-white/[0.05] active:scale-[0.99] ${isCanonical ? 'border-amber-500/25 hover:border-amber-500/60' : 'border-purple-400/20 hover:border-purple-400/50'}`}
+                                            >
+                                                <div className="flex items-center gap-2 flex-wrap">
+                                                    <span className={`text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${isCanonical ? 'bg-amber-500/20 text-amber-300' : 'bg-purple-500/20 text-purple-300'}`}>
+                                                        {isCanonical ? 'Mainline' : 'Alternate'}
+                                                    </span>
+                                                    <span className="text-[10px] text-white/40">Ep {branch.chapterNumber}</span>
+                                                    {branch.isArchived && (
+                                                        <span className="text-[9px] px-2 py-0.5 rounded-full bg-white/10 text-white/50 border border-white/10">Archived</span>
+                                                    )}
+                                                </div>
+                                                <div className="mt-1.5 text-sm sm:text-base font-medium text-white/85 line-clamp-2">{branch.title}</div>
+                                                <div className="mt-0.5 text-[11px] text-white/40 truncate">by {branch.author?.displayName || branch.author?.username || 'Anonymous'}</div>
+                                            </Link>
+                                        );
+                                    })}
+                                </div>
+                                {!isArchived && (
+                                    <div className="mt-4">
+                                        {user ? (
+                                            <Button asChild variant="outline" className="border-amber-500/30 text-amber-300 hover:bg-amber-500/10 hover:text-amber-200">
+                                                <Link href={contributeHref}>
+                                                    <GitBranch className="h-4 w-4 mr-2" />
+                                                    Add your own path
+                                                </Link>
+                                            </Button>
+                                        ) : (
+                                            <Button asChild variant="outline" className="border-white/10 text-white/60 hover:text-white hover:bg-white/5">
+                                                <Link href="/login">Log in to add a path</Link>
+                                            </Button>
+                                        )}
+                                    </div>
+                                )}
+                            </>
+                        ) : (!isArchived && (
+                            <div className="rounded-2xl border border-dashed border-amber-500/30 bg-amber-500/[0.04] p-6 text-center">
+                                <GitBranch className="h-6 w-6 text-amber-500/70 mx-auto mb-3" />
+                                <h3 className="text-base sm:text-lg font-serif text-white/90 mb-1">This path ends here</h3>
+                                <p className="text-xs sm:text-sm text-white/50 mb-4 max-w-sm mx-auto">
+                                    No one has written what happens next. Be the first to continue the story.
+                                </p>
+                                {user ? (
+                                    <Button asChild className="bg-amber-500 hover:bg-amber-600 text-black font-bold">
+                                        <Link href={contributeHref}>
+                                            <GitBranch className="h-4 w-4 mr-2" />
+                                            Write the next episode
+                                        </Link>
+                                    </Button>
+                                ) : (
+                                    <Button asChild variant="outline" className="border-white/10 text-white/70 hover:text-white hover:bg-white/5">
+                                        <Link href="/login">Log in to continue this story</Link>
+                                    </Button>
+                                )}
+                            </div>
+                        ))}
+                    </section>
+                )}
 
                 {/* Mobile Actions (Inline) */}
                 {stats && actions && !chapter.isArchived && (

@@ -121,3 +121,32 @@ test.describe('Commenting works in the browser', () => {
         await expect(page.getByText(text).first()).toBeVisible();
     });
 });
+
+test.describe('Inline branch navigation on the chapter page', () => {
+    test('shows the fork when a chapter has continuations, and a dead-end CTA when it does not', async ({ page, request }) => {
+        const author = await createTestUser(request, { runId: RUN_ID, suffix: 'branch-author' });
+        const { story, firstChapter } = await seedStory(request, author, 'Branch Story');
+
+        // Author writes Episode 2 as a continuation of Episode 1.
+        const ch2Res = await request.post('/api/chapters', {
+            headers: authHeaders(author),
+            data: {
+                storyId: story._id,
+                parentChapterId: firstChapter._id,
+                title: 'The Road Onward',
+                content: 'The journey continues down an unexpected path.',
+            },
+        });
+        expect(ch2Res.status()).toBe(201);
+        const ch2 = (await ch2Res.json()).chapter;
+
+        // Episode 1 forks → the inline "Where this path goes" block lists Episode 2.
+        await page.goto(`/stories/${story.slug}/chapters/${firstChapter.slug}`);
+        await expect(page.getByRole('heading', { name: /where this path goes/i })).toBeVisible();
+        await expect(page.getByText('The Road Onward').first()).toBeVisible();
+
+        // Episode 2 is a dead end → the "be the first to continue" CTA appears.
+        await page.goto(`/stories/${story.slug}/chapters/${ch2.slug}`);
+        await expect(page.getByRole('heading', { name: /this path ends here/i })).toBeVisible();
+    });
+});
