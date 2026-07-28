@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { getSessionCookie, readSessionToken } from '@/lib/auth/session';
+import { getSessionCookie, isSessionGenerationCurrent, readSessionToken } from '@/lib/auth/session';
 import User from '@/lib/models/User';
 import connectDB from '@/lib/mongodb';
 import { isUserAccessBlocked } from '@/lib/utils/anonymization';
@@ -24,6 +24,12 @@ export async function getAuthUser(request: NextRequest) {
     await connectDB();
     const user = await User.findById(session.sub).lean();
     if (!user) {
+        return null;
+    }
+    // Revocation check. This is the single choke point every authenticated API
+    // route already funnels through, so a logout elsewhere kills the session
+    // here on the very next request — no per-route change needed.
+    if (!isSessionGenerationCurrent(session, user)) {
         return null;
     }
     if (isUserAccessBlocked(user)) {

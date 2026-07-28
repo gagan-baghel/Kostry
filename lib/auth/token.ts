@@ -4,6 +4,12 @@ export type AuthTokenPayload = {
     sub: string;
     iat: number;
     exp: number;
+    /**
+     * Session generation (User.tokenVersion) at the time this token was minted.
+     * Optional so tokens issued before revocation existed still parse; they are
+     * treated as generation 0, which the first logout bump invalidates.
+     */
+    v?: number;
 };
 
 const JWT_ALGORITHM = 'HS256';
@@ -148,7 +154,8 @@ export async function verifyAuthToken(token: string): Promise<AuthTokenPayload |
     if (
         typeof payload.sub !== 'string' ||
         typeof payload.iat !== 'number' ||
-        typeof payload.exp !== 'number'
+        typeof payload.exp !== 'number' ||
+        (payload.v !== undefined && typeof payload.v !== 'number')
     ) {
         return null;
     }

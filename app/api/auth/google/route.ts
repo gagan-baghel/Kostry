@@ -101,7 +101,7 @@ export async function POST(request: NextRequest) {
             return response;
         }
 
-        const token = await createSessionToken(user._id.toString());
+        const token = await createSessionToken(user._id.toString(), user.tokenVersion ?? 0);
         const response = NextResponse.json({
             user: serializeAuthUser(user),
             wasCreated,

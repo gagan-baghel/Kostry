@@ -85,16 +85,32 @@ function slugifyBaseUsername(input: string) {
     return 'user';
 }
 
+const MAX_USERNAME_PROBES = 10;
+
+/**
+ * Best-effort unique username. Two callers signing up at the same moment can
+ * both clear the same probe before either inserts, so this is NOT a guarantee —
+ * the unique index on `username` is the real one, and a collision surfaces as
+ * E11000 (handled as 409 by handleApiError). The probe loop only exists to make
+ * that collision rare and to produce a readable name.
+ *
+ * Bounded at MAX_USERNAME_PROBES so a hot base name ("john" from john@…) costs
+ * at most 10 round-trips instead of scanning a sequence unbounded; after that we
+ * jump straight to a random suffix, which effectively cannot collide.
+ */
 export async function ensureUniqueUsername(baseInput: string) {
     const base = slugifyBaseUsername(baseInput);
-    let candidate = base;
-    let suffix = 0;
 
-    while (await User.exists({ username: candidate })) {
-        suffix += 1;
-        const suffixText = String(suffix);
-        candidate = `${base.slice(0, Math.max(3, 30 - suffixText.length))}${suffixText}`;
+    const withSuffix = (suffixText: string) =>
+        `${base.slice(0, Math.max(3, 30 - suffixText.length))}${suffixText}`;
+
+    let candidate = base;
+    for (let suffix = 1; suffix <= MAX_USERNAME_PROBES; suffix += 1) {
+        if (!(await User.exists({ username: candidate }))) {
+            return candidate;
+        }
+        candidate = withSuffix(String(suffix));
     }
 
-    return candidate;
+    return withSuffix(Math.random().toString(36).slice(2, 8));
 }
