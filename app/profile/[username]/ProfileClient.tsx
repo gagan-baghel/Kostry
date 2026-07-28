@@ -23,7 +23,6 @@ import { useFollowActions, useIsFollowing } from '@/lib/contexts/FollowContext';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
-export const dynamic = 'force-dynamic';
 
 interface UserProfile {
     _id: string;
@@ -100,7 +99,7 @@ interface Story {
     createdAt: string;
 }
 
-export default function ProfilePage() {
+export default function ProfileClient() {
     const params = useParams();
     const router = useRouter();
     const username = params.username as string;

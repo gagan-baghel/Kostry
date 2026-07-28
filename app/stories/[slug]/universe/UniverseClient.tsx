@@ -56,7 +56,7 @@ const BRANCH_TYPE_CONFIG = {
     },
 };
 
-export default function StoryUniversePage() {
+export default function UniverseClient() {
     const params = useParams();
     const searchParams = useSearchParams();
     const router = useRouter();
