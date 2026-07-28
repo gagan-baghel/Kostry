@@ -134,7 +134,7 @@ export default function NotificationsPage() {
                     </p>
                     <Button asChild className="rounded-full px-8 bg-primary hover:bg-primary/90 text-primary-foreground font-bold">
                         <Link href="/login">
-                            Sign In
+                            Continue with Google
                         </Link>
                     </Button>
                 </div>
