@@ -46,7 +46,7 @@ export async function getNextCanonicalBranch(
     const updatedParent = await Chapter.findByIdAndUpdate(
         parentChapterId,
         { $inc: { canonicalBranchCounter: 1 } },
-        { new: true, session } // Pass session for transaction support
+        { returnDocument: 'after', session } // Pass session for transaction support
     );
 
     if (!updatedParent) {
@@ -101,7 +101,7 @@ export async function getNextFanfictionBranch(
     const updatedParent = await Chapter.findByIdAndUpdate(
         parentChapterId,
         { $inc: { fanfictionBranchCounter: 1 } },
-        { new: true, session } // Pass session for transaction support
+        { returnDocument: 'after', session } // Pass session for transaction support
     );
 
     if (!updatedParent) {

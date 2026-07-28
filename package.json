@@ -2,6 +2,20 @@
   "name": "my-v0-project",
   "version": "0.1.0",
   "private": true,
+  "//overrides": [
+    "Transitive advisories under next that next itself has not yet bumped.",
+    "sharp <0.35.0: inherited libvips CVEs (GHSA-f88m-g3jw-g9cj).",
+    "brace-expansion <=5.0.7: unbounded-expansion DoS, reached via glob/minimatch.",
+    "postcss is a direct devDependency, so it is pinned there rather than here",
+    "(npm rejects an override that shadows a direct dependency).",
+    "Remove each entry once next ships a release that already depends on a",
+    "patched version, so we stop pinning transitive deps longer than needed."
+  ],
+  "overrides": {
+    "sharp": "^0.35.3",
+    "brace-expansion": "^5.0.8",
+    "postcss": "$postcss"
+  },
   "scripts": {
     "build": "next build",
     "dev": "next dev",
@@ -54,7 +68,7 @@
     "@vitejs/plugin-react": "^5.1.2",
     "eslint": "^9.39.2",
     "eslint-config-next": "^16.2.12",
-    "postcss": "^8.5",
+    "postcss": "^8.5.24",
     "tailwindcss": "^4.1.18",
     "tw-animate-css": "1.4.0",
     "typescript": "^5",
