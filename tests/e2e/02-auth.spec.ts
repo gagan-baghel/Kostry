@@ -150,3 +150,41 @@ test.describe('PUT /api/auth/me — profile update', () => {
         expect(res.status()).toBe(400);
     });
 });
+
+test.describe('session revocation (tokenVersion)', () => {
+    test('logout invalidates the token, not just the cookie', async ({ request }) => {
+        const user = await createTestUser(request, { runId: RUN_ID, suffix: 'revoke' });
+
+        // The token works before logout.
+        const before = await request.get('/api/auth/me', { headers: authHeaders(user) });
+        expect(before.status()).toBe(200);
+
+        // Log out while explicitly replaying the SAME token. This is the attack
+        // being defended against: an attacker holding a captured copy is not
+        // affected by the victim's cookie being cleared, so the server must
+        // invalidate the token itself.
+        const logout = await request.post('/api/auth/logout', { headers: authHeaders(user) });
+        expect(logout.status()).toBe(200);
+
+        // Same token, replayed after logout -> must now be rejected.
+        const after = await request.get('/api/auth/me', { headers: authHeaders(user) });
+        expect(after.status()).toBe(401);
+    });
+
+    test('revocation applies to every route behind getAuthUser, not just /me', async ({ request }) => {
+        const user = await createTestUser(request, { runId: RUN_ID, suffix: 'revoke-wide' });
+        await request.post('/api/auth/logout', { headers: authHeaders(user) });
+
+        // A mutating route must reject the revoked token too.
+        const res = await request.post('/api/likes', {
+            headers: authHeaders(user),
+            data: { targetType: 'story', targetId: '507f1f77bcf86cd799439011' },
+        });
+        expect(res.status()).toBe(401);
+    });
+
+    test('logout without a session still succeeds', async ({ request }) => {
+        const res = await request.post('/api/auth/logout');
+        expect(res.status()).toBe(200);
+    });
+});

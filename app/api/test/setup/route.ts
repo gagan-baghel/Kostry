@@ -112,7 +112,7 @@ async function handle(request: NextRequest) {
             },
         });
 
-        const sessionToken = await createSessionToken(user._id.toString());
+        const sessionToken = await createSessionToken(user._id.toString(), user.tokenVersion ?? 0);
         return NextResponse.json({ userId: user._id.toString(), sessionToken }, { status: 201 });
     }
 

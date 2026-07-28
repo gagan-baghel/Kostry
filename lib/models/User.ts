@@ -6,6 +6,13 @@ export interface IUser extends Document {
     googleId?: string;
     displayName: string;
     onboardingCompletedAt?: Date | null;
+    /**
+     * Session generation counter. Every issued JWT carries the value that was
+     * current when it was minted; `getAuthUser` rejects any token whose value no
+     * longer matches. Incrementing this invalidates every outstanding session
+     * for the user at once (logout, or any security event).
+     */
+    tokenVersion: number;
     dob?: Date;
     bio?: string;
     avatar?: string;
@@ -55,6 +62,11 @@ const UserSchema = new Schema<IUser>(
         },
         onboardingCompletedAt: {
             type: Date,
+        },
+        tokenVersion: {
+            type: Number,
+            default: 0,
+            required: true,
         },
         dob: {
             type: Date,
@@ -131,12 +143,6 @@ UserSchema.index({ username: 1 }, { unique: true });
 UserSchema.index({ email: 1 }, { unique: true });
 UserSchema.index({ 'moderation.status': 1 });
 
-
-UserSchema.set('toJSON', {
-    transform: function (doc, ret) {
-        return ret as any;
-    },
-});
 
 const User: Model<IUser> = mongoose.models.User || mongoose.model<IUser>('User', UserSchema);
 
