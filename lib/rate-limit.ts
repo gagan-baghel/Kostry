@@ -1,4 +1,4 @@
-import { NextRequest } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { isIP } from 'node:net';
 import connectDB from '@/lib/mongodb';
 import RateLimit from '@/lib/models/RateLimit';
@@ -208,4 +208,30 @@ export async function checkRateLimit(request: NextRequest, config: RateLimitConf
     }
 
     return { allowed: false, remaining: 0, resetAt: existing.resetAt.getTime() };
+}
+
+/**
+ * Rate-limit guard: returns a ready 429 response when the caller is over the
+ * limit, or `null` to continue.
+ *
+ * The eight-line "check, compute Retry-After, build the 429" block was already
+ * copy-pasted across ~20 route handlers; new call sites use this instead of
+ * adding a 21st copy. Existing copies behave identically — there is no need to
+ * migrate them, and this is deliberately additive so it changes no live path.
+ */
+export async function rateLimitGuard(
+    request: NextRequest,
+    config: RateLimitConfig,
+    message: string
+): Promise<NextResponse | null> {
+    const rate = await checkRateLimit(request, config);
+    if (rate.allowed) {
+        return null;
+    }
+
+    const retryAfter = Math.max(1, Math.ceil((rate.resetAt - Date.now()) / 1000));
+    return NextResponse.json(
+        { error: message },
+        { status: 429, headers: { 'Retry-After': String(retryAfter) } }
+    );
 }
