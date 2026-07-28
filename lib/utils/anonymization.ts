@@ -1,4 +1,8 @@
-export const USER_STATUSES_HIDDEN_FROM_DISCOVERY = new Set(['disabled', 'banned']);
+// Kept as two shapes deliberately: the tuple preserves the literal types the
+// Mongoose enum filter needs, while the Set stays `Set<string>` so `.has()` can
+// still take an untyped status read off a lean document.
+const HIDDEN_STATUSES = ['disabled', 'banned'] as const;
+export const USER_STATUSES_HIDDEN_FROM_DISCOVERY = new Set<string>(HIDDEN_STATUSES);
 
 function toAnonymousAuthor(author: any, label?: string) {
   return {
@@ -31,11 +35,16 @@ export function isUserAccessBlocked(user: any): boolean {
   return user.moderation?.loginBlocked === true;
 }
 
+/**
+ * `as const` on the enum values is load-bearing, not cosmetic. Mongoose types
+ * the `role`/`visibility` filters against the schema's enum union, so a widened
+ * `string` fails to typecheck at every call site (surfaced by mongoose 9.8).
+ */
 export function getPublicUserVisibilityFilter() {
   return {
-    role: { $ne: 'admin' },
-    visibility: { $nin: ['staff-private', 'system'] },
-    'moderation.status': { $nin: Array.from(USER_STATUSES_HIDDEN_FROM_DISCOVERY) },
+    role: { $ne: 'admin' as const },
+    visibility: { $nin: ['staff-private', 'system'] as const },
+    'moderation.status': { $nin: HIDDEN_STATUSES },
     'moderation.loginBlocked': { $ne: true },
   };
 }
