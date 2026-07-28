@@ -92,7 +92,9 @@ export async function generateMetadata(
             title: story.title,
             description,
             alternates: {
-                canonical: canonicalPath,
+                // Absolute, matching the chapter page. A relative canonical here
+                // rendered as href="/stories/..." in the served HTML.
+                canonical,
             },
             openGraph: {
                 title: story.title,

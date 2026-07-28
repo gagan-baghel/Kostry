@@ -33,13 +33,13 @@ async function loadPublicStory(idOrSlug: string) {
     let story: any = null;
     if (isValidObjectId(idOrSlug)) {
         story = await Story.findById(idOrSlug)
-            .select('title slug description genre tags stats createdAt updatedAt author status')
+            .select('title slug description genre tags stats coverImage createdAt updatedAt author status')
             .populate('author', PUBLIC_STORY_AUTHOR_SELECT)
             .lean();
     }
     if (!story) {
         story = await Story.findOne({ slug: idOrSlug })
-            .select('title slug description genre tags stats createdAt updatedAt author status')
+            .select('title slug description genre tags stats coverImage createdAt updatedAt author status')
             .populate('author', PUBLIC_STORY_AUTHOR_SELECT)
             .lean();
     }

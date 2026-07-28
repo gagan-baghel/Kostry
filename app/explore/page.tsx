@@ -1,8 +1,29 @@
+import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import ExploreClient from '@/components/explore/ExploreClient';
 import { getSiteUrl } from '@/lib/site';
 
 export const dynamic = 'force-dynamic';
+
+export const metadata: Metadata = {
+    title: 'Explore stories — Kostry',
+    description:
+        'Browse collaborative stories on Kostry and follow the branches readers have written. Pick a path, or write the next one yourself.',
+    alternates: { canonical: '/explore' },
+    openGraph: {
+        title: 'Explore stories — Kostry',
+        description:
+            'Browse collaborative stories on Kostry and follow the branches readers have written.',
+        url: '/explore',
+        type: 'website',
+    },
+    twitter: {
+        card: 'summary_large_image',
+        title: 'Explore stories — Kostry',
+        description:
+            'Browse collaborative stories on Kostry and follow the branches readers have written.',
+    },
+};
 
 async function fetchInitialExploreStories() {
     try {

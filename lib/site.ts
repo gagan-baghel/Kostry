@@ -31,14 +31,22 @@ export function getSiteUrl(): string {
             return normalized;
         }
     }
-    const vercelUrl = process.env.VERCEL_URL;
-    if (vercelUrl) {
-        const normalized = ensureAbsoluteUrl(vercelUrl);
-        if (normalized) {
-            return normalized;
+    // VERCEL_URL is the per-deployment hostname (kostry.vercel.app, or a preview
+    // hash). It is correct for previews and WRONG for production: it made every
+    // canonical link, og:url and sitemap entry advertise the vercel.app domain
+    // instead of the branded one, splitting link equity and pointing every
+    // shared social preview at the wrong host. Vercel sets VERCEL_ENV, so only
+    // trust VERCEL_URL when this is not the production deployment.
+    if (process.env.VERCEL_ENV !== 'production') {
+        const vercelUrl = process.env.VERCEL_URL;
+        if (vercelUrl) {
+            const normalized = ensureAbsoluteUrl(vercelUrl);
+            if (normalized) {
+                return normalized;
+            }
         }
     }
-    if (process.env.NODE_ENV === 'production') {
+    if (process.env.NODE_ENV === 'production' || process.env.VERCEL_ENV === 'production') {
         return 'https://www.kostry.in';
     }
     return 'http://localhost:3000';

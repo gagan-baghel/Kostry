@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from 'next/font/google'
 import { AppProviders } from '@/components/providers/AppProviders'
 import { PWARegistration } from '@/components/providers/PWARegistration'
 import { appMetadata, themeMetadata } from '@/lib/theme/branding'
+import { getSiteUrl } from '@/lib/site'
 import './globals.css'
 
 const geistSans = Geist({
@@ -22,6 +23,10 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
+    // Without metadataBase, Next resolves every relative metadata URL against
+    // localhost and warns at build time — which is why the story page's relative
+    // canonical shipped as href="/stories/..." instead of an absolute URL.
+    metadataBase: new URL(getSiteUrl()),
     title: appMetadata.title,
     description: appMetadata.description,
     manifest: '/manifest.webmanifest',
