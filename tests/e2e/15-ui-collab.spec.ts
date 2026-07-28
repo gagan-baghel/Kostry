@@ -140,13 +140,29 @@ test.describe('Inline branch navigation on the chapter page', () => {
         expect(ch2Res.status()).toBe(201);
         const ch2 = (await ch2Res.json()).chapter;
 
-        // Episode 1 forks → the inline "Where this path goes" block lists Episode 2.
+        const inlineForkHeading = page.getByRole('heading', { name: /where this path goes/i });
+
+        // Below lg the inline block is the ONLY route to the branches: there is
+        // no right sidebar, and the FAB is sm:hidden. Playwright's default
+        // viewport is 1280 (>= lg), so this must be asserted at tablet width.
+        await page.setViewportSize({ width: 768, height: 1024 });
         await page.goto(`/stories/${story.slug}/chapters/${firstChapter.slug}`);
-        await expect(page.getByRole('heading', { name: /where this path goes/i })).toBeVisible();
+        await expect(inlineForkHeading).toBeVisible();
+        await expect(page.getByText('The Road Onward').first()).toBeVisible();
+
+        // At lg+ the right sidebar already lists the branches, so the inline
+        // block is hidden -- rendering both duplicated the same list on desktop.
+        // The branch itself must still be reachable, just via the sidebar.
+        await page.setViewportSize({ width: 1280, height: 800 });
+        await expect(inlineForkHeading).toBeHidden();
         await expect(page.getByText('The Road Onward').first()).toBeVisible();
 
         // Episode 2 is a dead end → the "be the first to continue" CTA appears.
+        // Unlike the branch list this is NOT gated: the sidebar has no empty
+        // state, so it is the only dead-end prompt at any width.
         await page.goto(`/stories/${story.slug}/chapters/${ch2.slug}`);
+        await expect(page.getByRole('heading', { name: /this path ends here/i })).toBeVisible();
+        await page.setViewportSize({ width: 768, height: 1024 });
         await expect(page.getByRole('heading', { name: /this path ends here/i })).toBeVisible();
     });
 });
