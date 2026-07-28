@@ -3,9 +3,19 @@ import connectDB from '@/lib/mongodb';
 import Chapter from '@/lib/models/Chapter';
 import { getAuthUser } from '@/lib/middleware/auth';
 import { escapeRegExp, isValidObjectId } from '@/lib/api/validation';
+import { rateLimitGuard } from '@/lib/rate-limit';
 
 export async function GET(request: NextRequest) {
     try {
+        // Called per keystroke by the contribute form; each call is a regex
+        // lookup against the chapter collection.
+        const limited = await rateLimitGuard(
+            request,
+            { key: 'chapters:validate-title', limit: 60, windowMs: 60_000 },
+            'Too many title checks. Please slow down.'
+        );
+        if (limited) return limited;
+
         await connectDB();
 
         const user = await getAuthUser(request);

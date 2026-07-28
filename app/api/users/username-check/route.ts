@@ -3,12 +3,23 @@ import connectDB from '@/lib/mongodb';
 import User from '@/lib/models/User';
 import { getAuthUser } from '@/lib/middleware/auth';
 import { getPublicUserVisibilityFilter } from '@/lib/utils/anonymization';
+import { rateLimitGuard } from '@/lib/rate-limit';
 
 function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 export async function GET(request: NextRequest) {
+  // Unauthenticated prefix-regex lookup that reports whether a username exists —
+  // i.e. a user enumeration oracle, called per keystroke by the signup form.
+  // 60/min keeps type-ahead responsive while bounding bulk enumeration.
+  const limited = await rateLimitGuard(
+    request,
+    { key: 'users:username-check', limit: 60, windowMs: 60_000 },
+    'Too many username checks. Please slow down.'
+  );
+  if (limited) return limited;
+
   const { searchParams } = new URL(request.url);
   const raw = searchParams.get('username') || '';
   const username = raw.trim();

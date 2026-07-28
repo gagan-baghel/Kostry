@@ -4,6 +4,7 @@ import User from '@/lib/models/User';
 import Follow from '@/lib/models/Follow';
 import { getAuthUser } from '@/lib/middleware/auth';
 import { getPublicUserVisibilityFilter } from '@/lib/utils/anonymization';
+import { rateLimitGuard } from '@/lib/rate-limit';
 
 function escapeRegExp(value: string) {
     return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -11,6 +12,17 @@ function escapeRegExp(value: string) {
 
 export async function GET(request: NextRequest) {
     try {
+        // Unauthenticated, and the query below is a leading-wildcard regex over
+        // username + displayName — no index can serve it, so every call is a
+        // collection scan. Without a limit this is a cheap DoS and a user
+        // enumeration oracle. 30/min still covers type-ahead search.
+        const limited = await rateLimitGuard(
+            request,
+            { key: 'users:search', limit: 30, windowMs: 60_000 },
+            'Too many searches. Please slow down.'
+        );
+        if (limited) return limited;
+
         await connectDB();
 
         const { searchParams } = new URL(request.url);

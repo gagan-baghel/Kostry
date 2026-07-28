@@ -7,6 +7,7 @@ import Story from '@/lib/models/Story';
 import Chapter from '@/lib/models/Chapter';
 import { getAuthUser } from '@/lib/middleware/auth';
 import { isValidObjectId } from '@/lib/api/validation';
+import { rateLimitGuard } from '@/lib/rate-limit';
 
 function parseVoteValue(input: unknown): 1 | -1 | null {
     if (input === 1 || input === -1) return input;
@@ -17,6 +18,16 @@ function parseVoteValue(input: unknown): 1 | -1 | null {
 
 export async function POST(request: NextRequest) {
     try {
+        // The only mutating endpoint in the app that had no limit: each call
+        // writes a CommentVote and recounts the parent comment's score, so vote
+        // flipping was an unbounded write loop. Matches likes' 60/min.
+        const limited = await rateLimitGuard(
+            request,
+            { key: 'comments:vote', limit: 60, windowMs: 60_000 },
+            'Too many votes. Please slow down.'
+        );
+        if (limited) return limited;
+
         await connectDB();
 
         const user = await getAuthUser(request);
