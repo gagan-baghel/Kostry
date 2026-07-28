@@ -83,3 +83,5 @@ test-results/
 .agents
 .claude
 
+.vercel
+.env*
