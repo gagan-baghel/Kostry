@@ -151,7 +151,7 @@ export async function checkRateLimit(request: NextRequest, config: RateLimitConf
     const resetDoc = await RateLimit.findOneAndUpdate(
         { key, resetAt: { $lte: now } },
         { $set: { count: 1, resetAt, expiresAt } },
-        { new: true }
+        { returnDocument: 'after' }
     );
 
     if (resetDoc) {
@@ -161,7 +161,7 @@ export async function checkRateLimit(request: NextRequest, config: RateLimitConf
     const incremented = await RateLimit.findOneAndUpdate(
         { key, resetAt: { $gt: now }, count: { $lt: config.limit } },
         { $inc: { count: 1 } },
-        { new: true }
+        { returnDocument: 'after' }
     );
 
     if (incremented) {
@@ -185,7 +185,7 @@ export async function checkRateLimit(request: NextRequest, config: RateLimitConf
             const raced = await RateLimit.findOneAndUpdate(
                 { key, resetAt: { $gt: now }, count: { $lt: config.limit } },
                 { $inc: { count: 1 } },
-                { new: true }
+                { returnDocument: 'after' }
             );
             if (raced) {
                 return {
