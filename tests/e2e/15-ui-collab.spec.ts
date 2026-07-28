@@ -155,7 +155,13 @@ test.describe('Inline branch navigation on the chapter page', () => {
         // The branch itself must still be reachable, just via the sidebar.
         await page.setViewportSize({ width: 1280, height: 800 });
         await expect(inlineForkHeading).toBeHidden();
-        await expect(page.getByText('The Road Onward').first()).toBeVisible();
+        // filter({ visible: true }), not .first(): lg:hidden only sets
+        // display:none, so the inline copy is still in the DOM and precedes the
+        // sidebar in document order. .first() would resolve to that hidden node
+        // and fail even when the sidebar is rendering the branch correctly.
+        await expect(
+            page.getByText('The Road Onward').filter({ visible: true }).first()
+        ).toBeVisible();
 
         // Episode 2 is a dead end → the "be the first to continue" CTA appears.
         // Unlike the branch list this is NOT gated: the sidebar has no empty
