@@ -73,16 +73,10 @@ const StoryCardComponent = ({ story, variant = 'feed', subtitle }: StoryCardProp
                 "group cursor-pointer px-4 sm:px-5 py-2 sm:py-2.5 border-b border-border/60 hover:bg-card/40 transition-colors cv-auto min-h-[142px] sm:min-h-[162px]",
                 story.type === 'chapter' && "bg-purple-500/[0.02]"
             )}
+            // Mouse-only affordance: click anywhere on the card. The real link is
+            // the title anchor below — that is what carries focus, keyboard
+            // activation, middle-click / open-in-new-tab, and a crawlable href.
             onClick={handleCardClick}
-            role="link"
-            tabIndex={0}
-            aria-label={`Open story ${story.title}`}
-            onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    handleCardClick();
-                }
-            }}
         >
             <div className="flex gap-2.5 sm:gap-3">
                 {/* Avatar */}
@@ -107,7 +101,15 @@ const StoryCardComponent = ({ story, variant = 'feed', subtitle }: StoryCardProp
                     <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                             <h3 className="text-[15px] sm:text-[16px] font-semibold text-foreground leading-snug group-hover:text-primary/90 transition-colors truncate">
-                                {story.title}
+                                <Link
+                                    href={`/stories/${story.slug || story._id}`}
+                                    // Same destination as the card click; stop the
+                                    // bubble so we don't also fire router.push.
+                                    onClick={(e) => e.stopPropagation()}
+                                    className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 rounded-sm"
+                                >
+                                    {story.title}
+                                </Link>
                             </h3>
                             {subtitle && (
                                 <div className="text-[11px] sm:text-[12px] text-muted-foreground truncate">

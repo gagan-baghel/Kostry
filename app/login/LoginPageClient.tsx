@@ -58,8 +58,11 @@ export default function LoginPageClient({ googleClientId, nextUrl }: LoginPageCl
                             />
                         </Link>
                         <h1 className="text-3xl font-black tracking-tight text-foreground">Continue with Google</h1>
+                        {/* One door. Deliberately says nothing about "signing in"
+                            vs "signing up" — the user should not have to know
+                            which one they are doing, and the flow resolves it. */}
                         <p className="mt-2 text-sm text-muted-foreground">
-                            Existing accounts sign in immediately. New accounts are created automatically and finish profile setup in the next step.
+                            Kostry recognises your account automatically. We&apos;ll set up your profile the first time.
                         </p>
                     </div>
 
@@ -89,7 +92,7 @@ export default function LoginPageClient({ googleClientId, nextUrl }: LoginPageCl
                     </div>
 
                     <div className="rounded-xl border border-border/50 bg-card/20 p-4 text-center text-sm text-muted-foreground">
-                        One Google flow handles both login and sign-up.
+                        Google is the only way to sign in to Kostry. There is no separate password.
                     </div>
                 </div>
             </div>

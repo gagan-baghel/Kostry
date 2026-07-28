@@ -183,10 +183,16 @@ export function ChapterContent({
                     <div className="h-px bg-gradient-to-r from-transparent via-white/10 to-transparent w-full"></div>
                 </div>
 
-                {/* Where this path goes — inline branch navigation + dead-end CTA */}
-                {!isPending && (
-                    <section aria-label="Where this path goes" className="my-6 sm:my-10">
-                        {hasBranches ? (
+                {/* Inline branch navigation.
+                    `lg:hidden` because the right sidebar (MainLayout renders it at
+                    `hidden lg:flex`) already lists these same branches plus a
+                    "Write Next Episode" CTA — showing both duplicated the list on
+                    desktop. Below `lg` the sidebar is gone and the FAB is `sm:hidden`,
+                    so tablet widths (640–1023px) had NO way to reach the branches at
+                    all; this section is what covers that gap. */}
+                {!isPending && hasBranches && (
+                    <section aria-label="Where this path goes" className="my-6 sm:my-10 lg:hidden">
+                        {(
                             <>
                                 <div className="flex items-center gap-2 mb-3 sm:mb-4">
                                     <GitBranch className="h-4 w-4 text-amber-500" />
@@ -236,7 +242,16 @@ export function ChapterContent({
                                     </div>
                                 )}
                             </>
-                        ) : (!isArchived && (
+                        )}
+                    </section>
+                )}
+
+                {/* Dead-end CTA — kept at ALL widths, unlike the list above. The
+                    sidebar has no empty state; on a leaf chapter it just renders an
+                    empty "Next Paths" block, so this is the only prompt telling a
+                    reader the story stops here and they can continue it. */}
+                {!isPending && !hasBranches && !isArchived && (
+                    <section aria-label="Where this path goes" className="my-6 sm:my-10">
                             <div className="rounded-2xl border border-dashed border-amber-500/30 bg-amber-500/[0.04] p-6 text-center">
                                 <GitBranch className="h-6 w-6 text-amber-500/70 mx-auto mb-3" />
                                 <h3 className="text-base sm:text-lg font-serif text-white/90 mb-1">This path ends here</h3>
@@ -256,7 +271,6 @@ export function ChapterContent({
                                     </Button>
                                 )}
                             </div>
-                        ))}
                     </section>
                 )}
 
