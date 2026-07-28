@@ -32,7 +32,22 @@ export async function POST(request: NextRequest) {
             );
         }
 
-        const googleUser = await verifyGoogleCredential(credential);
+        // A credential Google refuses is a CLIENT error, not a server fault.
+        // Without this it fell through to handleApiError's catch-all 500, which
+        // is both a misleading status and noise in error monitoring: Google ID
+        // tokens expire in about an hour, so any user who leaves the login tab
+        // open and then clicks sign-in lands here on a perfectly normal path.
+        let googleUser;
+        try {
+            googleUser = await verifyGoogleCredential(credential);
+        } catch (error) {
+            console.warn('Google credential rejected:', error instanceof Error ? error.message : error);
+            return NextResponse.json(
+                { error: 'Google sign-in failed or expired. Please try again.' },
+                { status: 401 }
+            );
+        }
+
         if (!googleUser.emailVerified) {
             return NextResponse.json(
                 { error: 'Google account email is not verified' },
