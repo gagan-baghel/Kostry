@@ -119,6 +119,7 @@ export default function ProfileClient() {
     const [modalTitle, setModalTitle] = useState('');
     const [modalUsers, setModalUsers] = useState<any[]>([]);
     const [modalLoading, setModalLoading] = useState(false);
+    const [modalHasMore, setModalHasMore] = useState(false);
 
     const requestIdRef = useRef(0);
 
@@ -273,6 +274,7 @@ export default function ProfileClient() {
         setModalTitle(type === 'followers' ? 'Followers' : 'Following');
         setModalLoading(true);
         setModalUsers([]);
+        setModalHasMore(false);
 
         try {
             const response = await fetch(`/api/users/${username}/${type}`, {
@@ -283,6 +285,7 @@ export default function ProfileClient() {
                 const data = await response.json();
                 const userList = data[type] || [];
                 setModalUsers(userList);
+                setModalHasMore(Boolean(data.hasMore));
 
                 userList.forEach((user: any) => {
                     if (typeof user.isFollowing === 'boolean') {
@@ -516,6 +519,7 @@ export default function ProfileClient() {
                 title={modalTitle}
                 users={modalUsers}
                 loading={modalLoading}
+                hasMore={modalHasMore}
             />
 
         </MainLayout>
