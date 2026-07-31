@@ -121,6 +121,5 @@ npm run test:unit
 - There is no local password login.
 - There is no forgot-password flow.
 - There is no SMTP mail auth flow.
-- There is no Clerk integration.
 
 If you see references to those systems elsewhere, they are stale and should be removed.
