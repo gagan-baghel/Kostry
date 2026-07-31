@@ -13,6 +13,7 @@ import Follow from '@/lib/models/Follow';
 import { escapeRegExp } from '@/lib/api/validation';
 import { handleApiError } from '@/lib/api/handle-api-error';
 import { shouldHideUserFromPublic } from '@/lib/utils/anonymization';
+import { rateLimitGuard } from '@/lib/rate-limit';
 
 // PERFORMANCE: Removed force-dynamic to enable caching optimizations
 
@@ -21,6 +22,13 @@ export async function GET(
     context: { params: Promise<{ username: string }> }
 ) {
     try {
+        const limited = await rateLimitGuard(
+            request,
+            { key: 'users:profile', limit: 120, windowMs: 60_000 },
+            'Too many requests. Please slow down.'
+        );
+        if (limited) return limited;
+
         await connectDB();
 
         const params = await context.params;

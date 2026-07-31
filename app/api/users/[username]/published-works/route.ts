@@ -4,6 +4,7 @@ import Chapter from '@/lib/models/Chapter';
 import Story from '@/lib/models/Story';
 import { shouldHideUserFromPublic } from '@/lib/utils/anonymization';
 import { findUserByUsername } from '@/lib/api/user-lookup';
+import { rateLimitGuard } from '@/lib/rate-limit';
 
 /**
  * GET /api/users/[username]/published-works
@@ -19,6 +20,13 @@ export async function GET(
     context: { params: Promise<{ username: string }> }
 ) {
     try {
+        const limited = await rateLimitGuard(
+            request,
+            { key: 'users:published-works', limit: 60, windowMs: 60_000 },
+            'Too many requests. Please slow down.'
+        );
+        if (limited) return limited;
+
         await connectDB();
 
         const params = await context.params;
