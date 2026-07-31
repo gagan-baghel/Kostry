@@ -48,7 +48,19 @@ const nextConfig = {
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'X-Frame-Options', value: 'DENY' },
-          { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
+          // 'same-origin-allow-popups', NOT 'same-origin'. Google Identity
+          // Services signs in with ux_mode 'popup' (components/auth/
+          // GoogleSignInButton.tsx) and returns the credential by calling
+          // window.opener.postMessage from accounts.google.com. Under plain
+          // 'same-origin' the browser severs window.opener for a cross-origin
+          // popup, so the popup authenticates and then strands on a blank
+          // accounts.google.com/gsi/transform page — sign-in never completes
+          // and no error is surfaced.
+          //
+          // This keeps the protection that matters here: other origins still
+          // cannot get a handle on this window. It only preserves the opener
+          // link for popups this site itself opens.
+          { key: 'Cross-Origin-Opener-Policy', value: 'same-origin-allow-popups' },
           { key: 'Cross-Origin-Resource-Policy', value: 'same-origin' },
           { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=()' },
           ...(isProd
