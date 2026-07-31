@@ -17,9 +17,17 @@ import Bookmark from '@/lib/models/Bookmark';
 import { getAuthUser } from '@/lib/middleware/auth';
 import { isValidObjectId } from '@/lib/api/validation';
 import { EngagementService } from '@/lib/services/EngagementService';
+import { rateLimitGuard } from '@/lib/rate-limit';
 
 export async function GET(request: NextRequest) {
     try {
+        const limited = await rateLimitGuard(
+            request,
+            { key: 'bookmarks:check', limit: 120, windowMs: 60_000 },
+            'Too many requests. Please slow down.'
+        );
+        if (limited) return limited;
+
         await connectDB();
 
         const user = await getAuthUser(request);

@@ -10,12 +10,20 @@ import Story from '@/lib/models/Story';
 import { getAuthUser } from '@/lib/middleware/auth';
 import { canViewArchivedChapter, hasArchivedAncestor } from '@/lib/utils/archive';
 import { sanitizePublicAuthor } from '@/lib/utils/anonymization';
+import { rateLimitGuard } from '@/lib/rate-limit';
 
 export async function GET(
     request: NextRequest,
     context: { params: Promise<{ id: string }> }
 ) {
     try {
+        const limited = await rateLimitGuard(
+            request,
+            { key: 'chapters:read', limit: 120, windowMs: 60_000 },
+            'Too many requests. Please slow down.'
+        );
+        if (limited) return limited;
+
         await connectDB();
         // Ensure Story model is registered before populate('story').
         void Story;
