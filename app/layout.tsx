@@ -55,6 +55,17 @@ export const metadata: Metadata = {
             'application/rss+xml': [{ url: '/feed.xml', title: 'Kostry — new chapters' }],
         },
     },
+    // Site-ownership tokens for the webmaster consoles. Env-driven so the
+    // values are set once per environment rather than committed, and so the
+    // tags simply do not render until a console is actually being set up.
+    // Bing's console is what feeds Copilot, so it is worth claiming alongside
+    // Google's.
+    verification: {
+        google: process.env.GOOGLE_SITE_VERIFICATION || undefined,
+        other: process.env.BING_SITE_VERIFICATION
+            ? { 'msvalidate.01': process.env.BING_SITE_VERIFICATION }
+            : undefined,
+    },
 }
 
 export const viewport: Viewport = {

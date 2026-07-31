@@ -1,5 +1,7 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, type NextFetchEvent } from 'next/server';
 import { clearAuthCookie, getSessionCookie, readSessionToken } from '@/lib/auth/session';
+import { getRedis } from '@/lib/redis';
+import { identifyCrawler, recordCrawlerVisit } from '@/lib/seo/crawler-analytics';
 
 // Next.js 16 renamed the Middleware convention to Proxy. This file replaces the
 // former middleware.ts (same request/response API, same `config` matcher).
@@ -37,7 +39,16 @@ async function ensureAuthenticated(req: NextRequest) {
   return redirect;
 }
 
-export default async function proxy(req: NextRequest) {
+export default async function proxy(req: NextRequest, event: NextFetchEvent) {
+  // Record AI crawler traffic before anything else, so a hit is counted even
+  // when the request ends in a redirect. `waitUntil` keeps the write off the
+  // response path — observability must never add latency to a crawl, since
+  // slow responses are exactly what shrinks crawl budget.
+  const crawler = identifyCrawler(req.headers.get('user-agent'));
+  if (crawler) {
+    event.waitUntil(recordCrawlerVisit(getRedis(), crawler, req.nextUrl.pathname));
+  }
+
   if (isProtectedPage(req.nextUrl.pathname)) {
     const redirect = await ensureAuthenticated(req);
     if (redirect) {
