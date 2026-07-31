@@ -100,8 +100,17 @@ export const SidebarRight = React.memo(function SidebarRight() {
             {/* Only show WhoToFollow when user is logged in */}
             {user && <WhoToFollow />}
 
-            {/* Footer Links */}
-            <div className="px-4 text-[13px] text-muted-foreground leading-relaxed">
+            {/* Footer Links.
+                /about, /how-it-works and /genres are linked here on purpose: a
+                page nothing links to is discoverable only via the sitemap, and
+                these three are the entry points that teach a crawler what the
+                product is and where the catalogue branches out. */}
+            <div className="px-4 text-[13px] text-muted-foreground leading-relaxed space-y-1.5">
+                <div className="flex flex-wrap gap-x-3 gap-y-1">
+                    <Link href="/about" className="hover:underline">About Kostry</Link>
+                    <Link href="/how-it-works" className="hover:underline">How branching works</Link>
+                    <Link href="/genres" className="hover:underline">Browse by genre</Link>
+                </div>
                 <div className="flex flex-wrap gap-x-3 gap-y-1">
                     <Link href="/terms" className="hover:underline">Terms of Service</Link>
                     <Link href="/privacy" className="hover:underline">Privacy Policy</Link>

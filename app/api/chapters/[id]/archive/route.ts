@@ -6,6 +6,7 @@ import MergeRequest from '@/lib/models/MergeRequest';
 import { getAuthUser } from '@/lib/middleware/auth';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { handleApiError } from '@/lib/api/handle-api-error';
+import { revalidateStory } from '@/lib/cache-tags';
 import { archiveSubtree, collectSubtreeIds } from '@/lib/utils/archive';
 import { getNextFanfictionBranch } from '@/lib/utils/branching';
 
@@ -252,6 +253,10 @@ export async function POST(
                 console.error('Failed to notify archived authors (non-blocking):', error);
             }
         }
+
+        // Archiving hides a whole subtree from public reads; purge before
+        // responding so the story page and branch map stop listing it.
+        revalidateStory({ storyId: (archiveStoryId as mongoose.Types.ObjectId | null)?.toString() ?? null });
 
         return NextResponse.json({ success: true, archived: true });
     } catch (error: any) {

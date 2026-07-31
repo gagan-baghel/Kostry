@@ -6,6 +6,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import mongoose from 'mongoose';
 import connectDB from '@/lib/mongodb';
+import { revalidateStory } from '@/lib/cache-tags';
 import Story from '@/lib/models/Story';
 import Chapter from '@/lib/models/Chapter';
 import Like from '@/lib/models/Like';
@@ -173,6 +174,8 @@ export async function PUT(
             .populate('author', PUBLIC_STORY_AUTHOR_SELECT)
             .lean();
 
+        revalidateStory({ storyId: story._id.toString(), storySlug: (updatedStory as any)?.slug });
+
         return NextResponse.json({
             story: updatedStory
                 ? {
@@ -290,6 +293,10 @@ export async function DELETE(
         } finally {
             await session.endSession();
         }
+
+        // Deletion and archival both remove the story from every public
+        // surface — story page, branch map, genre hub, sitemap and feed.
+        revalidateStory({ storyId: String(params.id) });
 
         if (response) {
             return response;

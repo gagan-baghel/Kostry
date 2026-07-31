@@ -56,23 +56,44 @@ const BRANCH_TYPE_CONFIG = {
     },
 };
 
-export default function UniverseClient() {
+interface UniverseClientProps {
+    /**
+     * Publicly visible chapters, resolved on the server.
+     *
+     * When present the component skips its own fetch entirely, which matters
+     * for more than latency: with `loading` starting true, the server-rendered
+     * HTML for this route was a skeleton and nothing else. The branch map is
+     * the one structure that distinguishes Kostry from a linear reader, and it
+     * was invisible to every crawler.
+     *
+     * Left optional because a signed-in author also sees their pending and
+     * archived chapters, which the cached public read deliberately excludes —
+     * that case still fetches.
+     */
+    initialChapters?: Chapter[];
+    initialStats?: UniverseStats;
+}
+
+export default function UniverseClient({ initialChapters, initialStats }: UniverseClientProps = {}) {
     const params = useParams();
     const searchParams = useSearchParams();
     const router = useRouter();
     const storySlug = params.slug as string;
     const focusChapterId = searchParams.get('focus');
 
-    const [chapters, setChapters] = useState<Chapter[]>([]);
-    const [stats, setStats] = useState<UniverseStats | null>(null);
-    const [loading, setLoading] = useState(true);
+    const [chapters, setChapters] = useState<Chapter[]>(initialChapters ?? []);
+    const [stats, setStats] = useState<UniverseStats | null>(initialStats ?? null);
+    const [loading, setLoading] = useState(!initialChapters);
     const [activeFilter, setActiveFilter] = useState<string>('all');
     const [currentNodeId, setCurrentNodeId] = useState<string | null>(null);
     const hasAppliedFocus = useRef(false);
 
     useEffect(() => {
+        // Re-fetch only for the signed-in case, where the server-rendered
+        // public set may be missing the viewer's own pending/archived chapters.
+        if (initialChapters) return;
         fetchUniverseData();
-    }, [storySlug]);
+    }, [storySlug, initialChapters]);
 
     const fetchUniverseData = async () => {
         try {

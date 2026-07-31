@@ -11,6 +11,7 @@ import { getAuthUser } from '@/lib/middleware/auth';
 import { EngagementService } from '@/lib/services/EngagementService';
 import { escapeRegExp } from '@/lib/api/validation';
 import { handleApiError } from '@/lib/api/handle-api-error';
+import { revalidateStory } from '@/lib/cache-tags';
 import { normalizeUnicode } from '@/lib/utils/unicode';
 import { storyCreateSchema } from '@/lib/api/schemas';
 import { checkRateLimit } from '@/lib/rate-limit';
@@ -447,6 +448,13 @@ export async function POST(request: NextRequest) {
         const populatedStory = await Story.findById(createdStoryId)
             .populate('author', 'username displayName avatar')
             .lean();
+
+        // A new published story changes the genre hubs, the sitemap and the
+        // feed, all of which are cached under the catalog tag.
+        revalidateStory({
+            storyId: String(createdStoryId),
+            storySlug: (populatedStory as any)?.slug,
+        });
 
         return NextResponse.json(
             { story: populatedStory },

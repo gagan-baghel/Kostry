@@ -7,6 +7,7 @@ import { getAuthUser } from '@/lib/middleware/auth';
 import { getNextCanonicalBranch, promoteLineageToCanonical } from '@/lib/utils/branching';
 import { handleApiError } from '@/lib/api/handle-api-error';
 import { checkRateLimit } from '@/lib/rate-limit';
+import { revalidateStory } from '@/lib/cache-tags';
 
 export async function POST(
     request: NextRequest,
@@ -38,9 +39,11 @@ export async function POST(
         const { id } = await context.params;
         const session = await mongoose.startSession();
         let response: NextResponse | null = null;
+        let promotedStoryId: string | null = null;
 
         await session.withTransaction(async () => {
             const chapter = await Chapter.findById(id).session(session);
+            promotedStoryId = chapter?.story ? chapter.story.toString() : null;
             if (!chapter) {
                 response = NextResponse.json(
                     { error: 'Chapter not found' },
@@ -150,6 +153,8 @@ export async function POST(
         });
 
         if (response) return response;
+
+        revalidateStory({ storyId: promotedStoryId });
 
         return NextResponse.json({ success: true });
     } catch (error: any) {

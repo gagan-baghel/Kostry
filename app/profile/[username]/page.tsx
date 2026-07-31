@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import ProfileClient from './ProfileClient';
 import { getPublicProfileForMetadata } from '@/lib/services/UserQueryService';
 import { withSiteUrl } from '@/lib/site';
+import { safeJsonLd } from '@/lib/utils/json-ld';
+import { profileGraph } from '@/lib/seo/schema';
 
 export const dynamic = 'force-dynamic';
 
@@ -55,6 +57,29 @@ export async function generateMetadata({ params }: ProfilePageProps): Promise<Me
     };
 }
 
-export default function ProfilePage() {
-    return <ProfileClient />;
+/**
+ * The profile body is a Client Component, so the entity graph is emitted from
+ * this server shell.
+ *
+ * Authors were previously unresolvable across the corpus: bare `Person` objects
+ * with a display name and nothing else, so the same writer across twelve
+ * chapters was twelve unrelated strings that could never accumulate authority.
+ * A `@id`-bearing `Person` here is what those chapter-level author references
+ * resolve to.
+ */
+export default async function ProfilePage({ params }: ProfilePageProps) {
+    const { username } = await params;
+    const profile = await getPublicProfileForMetadata(username).catch(() => null);
+
+    return (
+        <>
+            {profile && (
+                <script
+                    type="application/ld+json"
+                    dangerouslySetInnerHTML={{ __html: safeJsonLd(profileGraph(profile as any)) }}
+                />
+            )}
+            <ProfileClient />
+        </>
+    );
 }

@@ -18,6 +18,7 @@ import { isValidObjectId, validateStringField } from '@/lib/api/validation';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { hasArchivedAncestor } from '@/lib/utils/archive';
 import { buildUniqueSlug } from '@/lib/utils/build-unique-slug';
+import { revalidateChapter } from '@/lib/cache-tags';
 
 async function ensureUniqueTitleUnderParent(params: {
     storyId: string;
@@ -184,6 +185,8 @@ export async function POST(request: NextRequest) {
             const populatedChapter = await Chapter.findById(chapter._id)
                 .populate('author', 'username displayName avatar')
                 .lean();
+
+            revalidateChapter({ storyId, storySlug: story.slug, chapterSlug: (populatedChapter as any)?.slug });
 
             return NextResponse.json(
                 { chapter: populatedChapter },
@@ -376,6 +379,8 @@ export async function POST(request: NextRequest) {
                 .populate('author', 'username displayName avatar')
                 .lean();
 
+            revalidateChapter({ storyId, storySlug: story.slug, chapterSlug: (populatedChapter as any)?.slug });
+
             return NextResponse.json(
                 {
                     chapter: populatedChapter,
@@ -451,6 +456,8 @@ export async function POST(request: NextRequest) {
             const populatedChapter = await Chapter.findById(chapter._id)
                 .populate('author', 'username displayName avatar')
                 .lean();
+
+            revalidateChapter({ storyId, storySlug: story.slug, chapterSlug: (populatedChapter as any)?.slug });
 
             return NextResponse.json(
                 {
@@ -580,6 +587,8 @@ export async function POST(request: NextRequest) {
         const populatedChapter = await Chapter.findById(chapter._id)
             .populate('author', 'username displayName avatar')
             .lean();
+
+        revalidateChapter({ storyId, storySlug: story.slug, chapterSlug: (populatedChapter as any)?.slug });
 
         return NextResponse.json(
             { chapter: populatedChapter },

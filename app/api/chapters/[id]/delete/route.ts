@@ -10,6 +10,7 @@ import { toBase26 } from '@/lib/utils/branching';
 import { getAuthUser } from '@/lib/middleware/auth';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { handleApiError } from '@/lib/api/handle-api-error';
+import { revalidateStory } from '@/lib/cache-tags';
 
 export async function POST(
     request: NextRequest,
@@ -273,6 +274,8 @@ export async function POST(
                 console.error('Failed to create delete notification (non-blocking):', error);
             }
         }
+
+        revalidateStory({ storyId: (notifyStoryId as mongoose.Types.ObjectId | null)?.toString() ?? null });
 
         return NextResponse.json({ success: true, deleted: true });
     } catch (error: any) {
