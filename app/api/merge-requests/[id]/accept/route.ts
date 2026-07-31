@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
+import { revalidateStory } from '@/lib/cache-tags';
 import mongoose from 'mongoose';
 import connectDB from '@/lib/mongodb';
 import MergeRequest from '@/lib/models/MergeRequest';
@@ -210,6 +211,10 @@ export async function POST(
         }
 
         revalidatePath('/dashboard/merge-requests');
+        // Accepting promotes a chapter onto the canonical mainline, which
+        // changes the public story page, the branch map and the parent
+        // chapter's continuation list — not just the dashboard.
+        revalidateStory({ storyId: mergeRequest.story?.toString() });
 
         // Non-blocking notification to submitter
         try {

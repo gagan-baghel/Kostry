@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
+import { revalidateStory } from '@/lib/cache-tags';
 import mongoose from 'mongoose';
 import connectDB from '@/lib/mongodb';
 import MergeRequest from '@/lib/models/MergeRequest';
@@ -217,6 +218,9 @@ export async function POST(
         }
 
         revalidatePath('/dashboard/merge-requests');
+        // Rejecting publishes the chapter as an alternate branch, so it becomes
+        // publicly visible on the branch map and the parent chapter page.
+        revalidateStory({ storyId: mergeRequest.story?.toString() });
 
         // Non-blocking notification to submitter
         try {

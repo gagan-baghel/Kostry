@@ -4,6 +4,8 @@ import { AppProviders } from '@/components/providers/AppProviders'
 import { PWARegistration } from '@/components/providers/PWARegistration'
 import { appMetadata, themeMetadata } from '@/lib/theme/branding'
 import { getSiteUrl } from '@/lib/site'
+import { safeJsonLd } from '@/lib/utils/json-ld'
+import { siteEntityGraph } from '@/lib/seo/schema'
 import './globals.css'
 
 const geistSans = Geist({
@@ -48,6 +50,11 @@ export const metadata: Metadata = {
         statusBarStyle: 'black-translucent',
         title: appMetadata.name,
     },
+    alternates: {
+        types: {
+            'application/rss+xml': [{ url: '/feed.xml', title: 'Kostry — new chapters' }],
+        },
+    },
 }
 
 export const viewport: Viewport = {
@@ -64,6 +71,16 @@ export default function RootLayout({
     return (
         <html lang="en" className="dark" style={{ colorScheme: 'dark' }} suppressHydrationWarning>
             <body className={`${geistSans.variable} ${geistMono.variable} font-sans antialiased bg-background text-foreground`} suppressHydrationWarning>
+                {/* Root entity graph, emitted on every page.
+                    Kostry previously appeared nowhere on its own site as a typed,
+                    named thing — only as a title-tag string. Without a root
+                    Organization/WebSite node there is nothing for stories,
+                    chapters and authors to attach to, and no way to tell the
+                    product apart from the ordinary Polish/Czech word "kostry". */}
+                <script
+                    type="application/ld+json"
+                    dangerouslySetInnerHTML={{ __html: safeJsonLd(siteEntityGraph()) }}
+                />
                 <PWARegistration />
                 <AppProviders>
                     {children}

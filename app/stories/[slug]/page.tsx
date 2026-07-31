@@ -7,10 +7,12 @@ import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { withSiteUrl } from '@/lib/site';
 import { safeJsonLd } from '@/lib/utils/json-ld';
+import { storyGraph } from '@/lib/seo/schema';
 import { StoryActionsClient } from '@/components/stories/StoryActionsClient';
 import { cache } from 'react';
 import { StoryBackButton } from '@/components/stories/StoryBackButton';
 import { getPublicStory, getPublicStoryChapters } from '@/lib/services/StoryQueryService';
+import { getPublicUniverse } from '@/lib/services/ChapterQueryService';
 
 export const runtime = 'nodejs';
 export const revalidate = 120;
@@ -52,9 +54,28 @@ const getStoryData = cache(async (slug: string) => {
             chaptersError = true;
         }
 
+        // The visible episode list is canonical-only, by design. The structured
+        // data must not be: a story's alternate branches are the one fact that
+        // distinguishes it from a chapter list on any linear platform, and
+        // describing the work without them understates it to every machine
+        // reader. This is a second cached read (1h), not a second query per
+        // request.
+        let allChapters: Chapter[] = chapters;
+        try {
+            const universe = await getPublicUniverse(slug);
+            if (universe?.chapters?.length) {
+                allChapters = universe.chapters as unknown as Chapter[];
+            }
+        } catch (error) {
+            // Falls back to the canonical list; the abstract is then merely
+            // incomplete rather than absent.
+            console.error('getPublicUniverse failed for story schema:', error);
+        }
+
         return {
             story,
             chapters: chapters || [],
+            allChapters,
             chaptersError,
         };
     } catch (error) {
@@ -83,14 +104,32 @@ export async function generateMetadata(
             };
         }
 
-        const { story } = data;
-        const description = buildDescription(story.description);
+        const { story, allChapters } = data;
         const canonicalPath = `/stories/${story.slug || story._id}`;
         const canonical = withSiteUrl(canonicalPath);
 
+        // Lead with the shape of the story, not just its blurb. "12 chapters
+        // and 4 reader-written alternate paths" is a retrievable description;
+        // "a story" is not, and the fork count is the only fact here that no
+        // linear story platform can produce.
+        //
+        // Counted from the branch data, NOT from `stats.totalBranches` — that
+        // counter is incremented in lockstep with `totalChapters` on every
+        // chapter write, so the two are always equal and it says nothing about
+        // how often the story actually forks.
+        const canonicalCount = allChapters.filter((chapter) => chapter.branchType === 'canonical').length;
+        const alternateCount = allChapters.filter((chapter) => chapter.branchType === 'fanfiction').length;
+        const genreWord = story.genre?.toLowerCase() || '';
+        const shape = alternateCount > 0
+            ? `A branching ${genreWord} story on Kostry: ${canonicalCount} chapters on the main path and ${alternateCount} alternate ${alternateCount === 1 ? 'path' : 'paths'} written by readers.`.replace(/\s+/g, ' ')
+            : `A branching ${genreWord} story on Kostry with ${canonicalCount} ${canonicalCount === 1 ? 'chapter' : 'chapters'} that any reader can continue.`.replace(/\s+/g, ' ');
+        const description = `${shape} ${buildDescription(story.description)}`.slice(0, 300);
+
         return {
-            title: story.title,
+            title: `${story.title} — branching ${story.genre?.toLowerCase() || 'story'} on Kostry`,
             description,
+            keywords: [story.genre, ...(story.tags || []), 'branching story', 'collaborative fiction'].filter(Boolean) as string[],
+            authors: story.author?.displayName ? [{ name: story.author.displayName }] : undefined,
             alternates: {
                 // Absolute, matching the chapter page. A relative canonical here
                 // rendered as href="/stories/..." in the served HTML.
@@ -101,11 +140,18 @@ export async function generateMetadata(
                 description,
                 url: canonical,
                 type: 'book',
+                siteName: 'Kostry',
             },
             twitter: {
                 card: 'summary_large_image',
                 title: story.title,
                 description,
+            },
+            other: {
+                'twitter:label1': 'Chapters',
+                'twitter:data1': String(canonicalCount),
+                'twitter:label2': 'Paths',
+                'twitter:data2': String(alternateCount),
             },
         };
     } catch (error) {
@@ -151,28 +197,18 @@ export default async function StoryPage({
         notFound();
     }
 
-    const { story, chapters, chaptersError } = data;
+    const { story, chapters, allChapters, chaptersError } = data;
     const groupedEpisodes = groupEpisodes(chapters);
-    const canonicalPath = `/stories/${story.slug || story._id}`;
-    const canonicalUrl = withSiteUrl(canonicalPath);
     const storyAuthorName = story.author?.displayName || story.author?.username || 'Unknown Author';
     const storyAuthorUsername = typeof story.author?.username === 'string' && story.author.username.trim()
         ? story.author.username
         : null;
 
-    const jsonLd = {
-        '@context': 'https://schema.org',
-        '@type': 'CreativeWorkSeries',
-        name: story.title,
-        description: story.description,
-        url: canonicalUrl,
-        author: {
-            '@type': 'Person',
-            name: storyAuthorName,
-        },
-        datePublished: story.createdAt,
-        dateModified: story.updatedAt || story.createdAt,
-    };
+    // `CreativeWorkSeries` with no `@id` produced an isolated assertion: nothing
+    // tied it to the chapter pages, to the author across their other work, or to
+    // Kostry itself. `storyGraph` emits a `Book` with a stable `@id`, its
+    // `hasPart` chapters, a resolvable author, and a breadcrumb trail.
+    const jsonLd = storyGraph(story, allChapters);
 
     return (
         <MainLayout>

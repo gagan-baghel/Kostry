@@ -5,6 +5,7 @@ import Chapter from '@/lib/models/Chapter';
 import { getAuthUser } from '@/lib/middleware/auth';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { handleApiError } from '@/lib/api/handle-api-error';
+import { revalidateStory } from '@/lib/cache-tags';
 import { collectSubtreeIds, unarchiveSubtree } from '@/lib/utils/archive';
 
 export async function POST(
@@ -181,6 +182,8 @@ export async function POST(
                 console.error('Failed to notify unarchived authors (non-blocking):', error);
             }
         }
+
+        revalidateStory({ storyId: (unarchiveStoryId as mongoose.Types.ObjectId | null)?.toString() ?? null });
 
         return NextResponse.json({ success: true, unarchived: true });
     } catch (error: any) {
