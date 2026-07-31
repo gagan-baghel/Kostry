@@ -25,9 +25,11 @@ interface UserListModalProps {
     title: string;
     users: UserPreview[];
     loading?: boolean;
+    /** The server capped the list; say so rather than silently showing a partial one. */
+    hasMore?: boolean;
 }
 
-export function UserListModal({ isOpen, onClose, title, users, loading }: UserListModalProps) {
+export function UserListModal({ isOpen, onClose, title, users, loading, hasMore }: UserListModalProps) {
     const { user: currentUser } = useAuth();
     const { toggleFollow } = useFollowActions();
 
@@ -42,15 +44,22 @@ export function UserListModal({ isOpen, onClose, title, users, loading }: UserLi
                     {loading ? (
                         <p className="text-center text-white/40 text-sm py-8 animate-pulse">Loading users...</p>
                     ) : users.length > 0 ? (
-                        users.map((user) => (
-                            <UserRow
-                                key={user._id}
-                                user={user}
-                                currentUser={currentUser}
-                                onClose={onClose}
-                                toggleFollow={toggleFollow}
-                            />
-                        ))
+                        <>
+                            {users.map((user) => (
+                                <UserRow
+                                    key={user._id}
+                                    user={user}
+                                    currentUser={currentUser}
+                                    onClose={onClose}
+                                    toggleFollow={toggleFollow}
+                                />
+                            ))}
+                            {hasMore && (
+                                <p className="pt-2 text-center text-xs text-white/40">
+                                    Showing the {users.length} most recent.
+                                </p>
+                            )}
+                        </>
                     ) : (
                         <p className="text-center text-white/40 text-sm py-8">No users found.</p>
                     )}

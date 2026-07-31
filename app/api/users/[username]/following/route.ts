@@ -5,6 +5,11 @@ import Follow from '@/lib/models/Follow';
 import { shouldHideUserFromPublic } from '@/lib/utils/anonymization';
 import { findUserByUsername } from '@/lib/api/user-lookup';
 
+// Public endpoint with no paging parameters — see the matching cap in the
+// followers route. Kept as a local constant so the two stay independently
+// tunable rather than coupled through a shared module.
+const FOLLOW_LIST_LIMIT = 100;
+
 export async function GET(
     request: NextRequest,
     context: { params: Promise<{ username: string }> }
@@ -24,11 +29,17 @@ export async function GET(
             );
         }
 
+        // One extra row is the "is there a next page?" probe, and is dropped below.
         const followDocs = await Follow.find({ follower: user._id })
             .populate('following', 'username displayName avatar bio moderation role visibility')
+            .sort({ createdAt: -1 })
+            .limit(FOLLOW_LIST_LIMIT + 1)
             .lean();
 
+        const hasMore = followDocs.length > FOLLOW_LIST_LIMIT;
+
         const followingUsers = followDocs
+            .slice(0, FOLLOW_LIST_LIMIT)
             .map((doc: any) => doc.following)
             .filter((candidate: any) => !shouldHideUserFromPublic(candidate));
 
@@ -56,7 +67,8 @@ export async function GET(
         }));
 
         return NextResponse.json({
-            following
+            following,
+            hasMore
         }, {
             headers: {
                 'Cache-Control': 'private, no-store',
