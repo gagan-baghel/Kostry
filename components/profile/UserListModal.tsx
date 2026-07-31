@@ -25,11 +25,13 @@ interface UserListModalProps {
     title: string;
     users: UserPreview[];
     loading?: boolean;
-    /** The server capped the list; say so rather than silently showing a partial one. */
+    /** More pages exist on the server; onLoadMore fetches the next one. */
     hasMore?: boolean;
+    loadingMore?: boolean;
+    onLoadMore?: () => void;
 }
 
-export function UserListModal({ isOpen, onClose, title, users, loading, hasMore }: UserListModalProps) {
+export function UserListModal({ isOpen, onClose, title, users, loading, hasMore, loadingMore, onLoadMore }: UserListModalProps) {
     const { user: currentUser } = useAuth();
     const { toggleFollow } = useFollowActions();
 
@@ -55,9 +57,17 @@ export function UserListModal({ isOpen, onClose, title, users, loading, hasMore 
                                 />
                             ))}
                             {hasMore && (
-                                <p className="pt-2 text-center text-xs text-white/40">
-                                    Showing the {users.length} most recent.
-                                </p>
+                                <div className="pt-2 text-center">
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={onLoadMore}
+                                        disabled={loadingMore}
+                                        className="h-8 text-xs bg-transparent border-white/10 text-white/60 hover:text-white hover:bg-white/5 rounded-full"
+                                    >
+                                        {loadingMore ? 'Loading…' : 'Load more'}
+                                    </Button>
+                                </div>
                             )}
                         </>
                     ) : (
