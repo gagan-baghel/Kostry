@@ -168,6 +168,7 @@ ChapterSchema.index({ story: 1, chapterNumber: 1 });
 ChapterSchema.index({ story: 1, parentChapter: 1 });
 ChapterSchema.index({ parentChapter: 1 });
 ChapterSchema.index({ author: 1 });
+ChapterSchema.index({ branchOwner: 1 }); // Merge-request dashboard: chapters this user reviews
 ChapterSchema.index({ branchType: 1 });
 
 // New compound indexes for performance
