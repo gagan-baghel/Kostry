@@ -1,3 +1,21 @@
+// Fail the production build when the target database is ambiguous.
+//
+// lib/mongodb.ts also refuses to resolve a name in production, but throwing
+// there is not enough on its own: during `next build` those throws happen
+// inside individual static-generation data fetches, where Next catches them.
+// The build then exits 0 having produced hollow pages — empty genre hubs, an
+// empty sitemap — which is a worse outcome than a warning, because it looks
+// like success. Checking once here aborts before any page is generated, and a
+// failed build on Vercel simply leaves the previous deployment serving.
+if (process.env.NODE_ENV === 'production' && !process.env.MONGODB_DB?.trim()) {
+  throw new Error(
+    'MONGODB_DB must be set for a production build. Without it Mongoose falls ' +
+    "back to the database literally named 'test'. Set it to the database that " +
+    'already holds your data — verify against the cluster first, because a new ' +
+    'name points the deployment at an empty database.'
+  );
+}
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   async headers() {

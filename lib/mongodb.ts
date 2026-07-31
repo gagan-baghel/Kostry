@@ -44,22 +44,55 @@ function getMongoUri(): string {
  * development and production on the same cluster.
  *
  * `MONGODB_DB` makes the target explicit and overrides whatever the URI path
- * says, so the two can never disagree. Returning undefined preserves the
- * previous behaviour exactly when the variable is unset — this must not
- * silently repoint an existing deployment at a different database.
+ * says, so the two can never disagree.
+ *
+ * In production the variable is REQUIRED. A warning was not enough: the
+ * ambiguous case is invisible in a serverless log and the failure it protects
+ * against — a scratch script run against the database named `test` — destroys
+ * real data. Refusing to connect turns a silent hazard into an obvious one.
+ *
+ * Deliberately NOT defaulted to a "nicer" name. Whichever database currently
+ * holds the data is the only correct value, and guessing would point a live
+ * deployment at an empty database, which looks exactly like total data loss.
  */
-function getDbName(): string | undefined {
+export function getDbName(): string | undefined {
   const name = process.env.MONGODB_DB?.trim();
-  return name || undefined;
+  if (name) return name;
+
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error(
+      'MONGODB_DB must be set in production. Without it Mongoose falls back to ' +
+      "the database literally named 'test'. Set it to the database that already " +
+      'holds your data — check the cluster before choosing, because setting it to ' +
+      'a new name points this deployment at an empty database.'
+    );
+  }
+
+  return undefined;
 }
 
 function warnIfDefaultDatabase(connectedDbName: string | undefined) {
   if (connectedDbName !== 'test') return;
+
+  // Production can no longer arrive here by accident — an unset MONGODB_DB
+  // throws — so `test` in production means it was named deliberately, because
+  // that is where the data already lives. The remaining risk is the name
+  // itself, so the nudge is to migrate rather than to set a variable.
+  if (process.env.NODE_ENV === 'production') {
+    console.warn(
+      "⚠️ Production is using the MongoDB database named 'test'. Nothing is " +
+      'broken — this is where the data lives — but the name invites scratch ' +
+      'scripts and tooling defaults. Plan a migration to a named database, ' +
+      'then update MONGODB_DB to match.'
+    );
+    return;
+  }
+
   console.warn(
     "⚠️ Connected to the MongoDB database named 'test'. This is Mongoose's " +
     'fallback when the connection string has no database path, not a ' +
     'deliberate choice. Set MONGODB_DB (or add a database to MONGODB_URI) so ' +
-    'production data is not sharing a name with scratch databases.'
+    'development is not sharing a database with production data.'
   );
 }
 
