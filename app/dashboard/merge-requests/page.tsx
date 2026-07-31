@@ -57,6 +57,8 @@ export default function MergeRequestDashboard() {
     const [processingId, setProcessingId] = useState<string | null>(null);
     const [counts, setCounts] = useState<Record<string, number> | null>(null);
     const [hasMore, setHasMore] = useState(false);
+    const [loadingMore, setLoadingMore] = useState(false);
+    const [cursor, setCursor] = useState<string | null>(null);
     const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
 
     useEffect(() => {
@@ -80,6 +82,7 @@ export default function MergeRequestDashboard() {
                 const data = await response.json();
                 setRequests(data.mergeRequests);
                 setHasMore(Boolean(data.hasMore));
+                setCursor(data.nextCursor ?? null);
                 if (data.counts) {
                     setCounts(data.counts);
                 }
@@ -88,6 +91,30 @@ export default function MergeRequestDashboard() {
             console.error('Failed to fetch merge requests:', error);
         } finally {
             setLoading(false);
+        }
+    };
+
+    const loadMore = async () => {
+        // No cursor means the server reported no further pages.
+        if (!cursor || loadingMore) return;
+
+        setLoadingMore(true);
+        try {
+            const response = await fetch(
+                `/api/merge-requests?status=${activeTab}&cursor=${encodeURIComponent(cursor)}`,
+                { cache: 'no-store', credentials: 'include' }
+            );
+
+            if (response.ok) {
+                const data = await response.json();
+                setRequests(prev => [...prev, ...data.mergeRequests]);
+                setHasMore(Boolean(data.hasMore));
+                setCursor(data.nextCursor ?? null);
+            }
+        } catch (error) {
+            console.error('Failed to load more merge requests:', error);
+        } finally {
+            setLoadingMore(false);
         }
     };
 
@@ -362,9 +389,16 @@ export default function MergeRequestDashboard() {
                                         })
                                 )}
                                 {!loading && hasMore && (
-                                    <p className="pt-2 text-center text-sm text-muted-foreground">
-                                        Showing the 100 most recent. Resolve some to see older ones.
-                                    </p>
+                                    <div className="pt-2 text-center">
+                                        <Button
+                                            onClick={loadMore}
+                                            disabled={loadingMore}
+                                            variant="outline"
+                                            className="rounded-lg h-10 text-sm font-black"
+                                        >
+                                            {loadingMore ? 'Loading…' : 'Load older requests'}
+                                        </Button>
+                                    </div>
                                 )}
                             </TabsContent>
                         </div>

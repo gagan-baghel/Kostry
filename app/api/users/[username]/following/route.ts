@@ -5,11 +5,13 @@ import Follow from '@/lib/models/Follow';
 import { shouldHideUserFromPublic } from '@/lib/utils/anonymization';
 import { findUserByUsername } from '@/lib/api/user-lookup';
 import { rateLimitGuard } from '@/lib/rate-limit';
+import { isValidObjectId } from '@/lib/api/validation';
+import { takePage } from '@/lib/api/paginate';
 
-// Public endpoint with no paging parameters — see the matching cap in the
-// followers route. Kept as a local constant so the two stay independently
-// tunable rather than coupled through a shared module.
-const FOLLOW_LIST_LIMIT = 100;
+// Cursor-paged for the same reason as the followers route. Kept as a local
+// constant so the two stay independently tunable rather than coupled through a
+// shared module.
+const FOLLOW_PAGE_SIZE = 50;
 
 export async function GET(
     request: NextRequest,
@@ -37,17 +39,26 @@ export async function GET(
             );
         }
 
+        // Keyset pagination — see the followers route for why this is a cursor
+        // rather than an offset.
+        const cursor = request.nextUrl.searchParams.get('cursor');
+        if (cursor && !isValidObjectId(cursor)) {
+            return NextResponse.json({ error: 'cursor is invalid' }, { status: 400 });
+        }
+
+        const query: Record<string, unknown> = { follower: user._id };
+        if (cursor) query._id = { $lt: cursor };
+
         // One extra row is the "is there a next page?" probe, and is dropped below.
-        const followDocs = await Follow.find({ follower: user._id })
+        const followDocs = await Follow.find(query)
             .populate('following', 'username displayName avatar bio moderation role visibility')
-            .sort({ createdAt: -1 })
-            .limit(FOLLOW_LIST_LIMIT + 1)
+            .sort({ _id: -1 })
+            .limit(FOLLOW_PAGE_SIZE + 1)
             .lean();
 
-        const hasMore = followDocs.length > FOLLOW_LIST_LIMIT;
+        const { pageDocs, hasMore, nextCursor } = takePage(followDocs, FOLLOW_PAGE_SIZE);
 
-        const followingUsers = followDocs
-            .slice(0, FOLLOW_LIST_LIMIT)
+        const followingUsers = pageDocs
             .map((doc: any) => doc.following)
             .filter((candidate: any) => !shouldHideUserFromPublic(candidate));
 
@@ -76,7 +87,8 @@ export async function GET(
 
         return NextResponse.json({
             following,
-            hasMore
+            hasMore,
+            nextCursor
         }, {
             headers: {
                 'Cache-Control': 'private, no-store',

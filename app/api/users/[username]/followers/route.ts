@@ -5,12 +5,14 @@ import Follow from '@/lib/models/Follow';
 import { shouldHideUserFromPublic } from '@/lib/utils/anonymization';
 import { findUserByUsername } from '@/lib/api/user-lookup';
 import { rateLimitGuard } from '@/lib/rate-limit';
+import { isValidObjectId } from '@/lib/api/validation';
+import { takePage } from '@/lib/api/paginate';
 
-// This endpoint is public and takes no paging parameters, so an unbounded
-// find() hands anyone the entire follower list of the most-followed account in
-// one response — every row populated with its user document. Cap it at a page
-// the modal can actually render and report whether more exist.
-const FOLLOW_LIST_LIMIT = 100;
+// An unbounded find() hands anyone the entire follower list of the most-followed
+// account in one response, every row populated with its user document. A page is
+// the fix for that — but the whole list still has to be reachable, so the page
+// carries a cursor rather than stopping at an arbitrary ceiling.
+const FOLLOW_PAGE_SIZE = 50;
 
 export async function GET(
     request: NextRequest,
@@ -38,17 +40,28 @@ export async function GET(
             );
         }
 
+        // Keyset pagination: everything older than the last row of the previous
+        // page. Unlike an offset, this stays correct while the list grows under
+        // the reader — new followers land at the head and never shift a page
+        // that has already been served.
+        const cursor = request.nextUrl.searchParams.get('cursor');
+        if (cursor && !isValidObjectId(cursor)) {
+            return NextResponse.json({ error: 'cursor is invalid' }, { status: 400 });
+        }
+
+        const query: Record<string, unknown> = { following: user._id };
+        if (cursor) query._id = { $lt: cursor };
+
         // One extra row is the "is there a next page?" probe, and is dropped below.
-        const followDocs = await Follow.find({ following: user._id })
+        const followDocs = await Follow.find(query)
             .populate('follower', 'username displayName avatar bio moderation role visibility')
-            .sort({ createdAt: -1 })
-            .limit(FOLLOW_LIST_LIMIT + 1)
+            .sort({ _id: -1 })
+            .limit(FOLLOW_PAGE_SIZE + 1)
             .lean();
 
-        const hasMore = followDocs.length > FOLLOW_LIST_LIMIT;
+        const { pageDocs, hasMore, nextCursor } = takePage(followDocs, FOLLOW_PAGE_SIZE);
 
-        const followerUsers = followDocs
-            .slice(0, FOLLOW_LIST_LIMIT)
+        const followerUsers = pageDocs
             .map((doc: any) => doc.follower)
             .filter((candidate: any) => !shouldHideUserFromPublic(candidate));
 
@@ -77,7 +90,8 @@ export async function GET(
 
         return NextResponse.json({
             followers,
-            hasMore
+            hasMore,
+            nextCursor
         }, {
             headers: {
                 'Cache-Control': 'private, no-store',

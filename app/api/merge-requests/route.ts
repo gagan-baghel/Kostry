@@ -11,11 +11,13 @@ import Chapter from '@/lib/models/Chapter';
 import { getAuthUser } from '@/lib/middleware/auth';
 import { isValidObjectId } from '@/lib/api/validation';
 import { rateLimitGuard } from '@/lib/rate-limit';
+import { takePage } from '@/lib/api/paginate';
 
-// The dashboard renders a reviewable list, not an archive. Without a cap this
-// handler returns every merge request the user has ever been party to, each one
-// carrying four populated documents.
-const MERGE_REQUEST_PAGE_LIMIT = 100;
+// Without a bound this handler returns every merge request the user has ever
+// been party to, each one carrying four populated documents. A page fixes that,
+// and the cursor keeps the older ones reachable — a reviewer should never have
+// to resolve a request in order to see what is behind it.
+const MERGE_REQUEST_PAGE_SIZE = 100;
 
 export async function GET(request: NextRequest) {
     try {
@@ -41,12 +43,16 @@ export async function GET(request: NextRequest) {
         const status = searchParams.get('status');
         const includeCounts = searchParams.get('includeCounts') === '1';
         const submitter = searchParams.get('submitter');
+        const cursor = searchParams.get('cursor');
 
         if (storyId && !isValidObjectId(storyId)) {
             return NextResponse.json({ error: 'storyId is invalid' }, { status: 400 });
         }
         if (submitter && !isValidObjectId(submitter)) {
             return NextResponse.json({ error: 'submitter is invalid' }, { status: 400 });
+        }
+        if (cursor && !isValidObjectId(cursor)) {
+            return NextResponse.json({ error: 'cursor is invalid' }, { status: 400 });
         }
 
         const query: any = {};
@@ -108,7 +114,12 @@ export async function GET(request: NextRequest) {
             ];
         }
 
-        const mergeRequests = await MergeRequest.find(query)
+        // Applied to the page only, never to `query` itself: the counts aggregation
+        // below reuses `query`, and a cursor folded into it would make the tab
+        // counts shrink with every page the reader loads.
+        const pageQuery = cursor ? { ...query, _id: { $lt: cursor } } : query;
+
+        const mergeRequests = await MergeRequest.find(pageQuery)
             .populate({
                 path: 'chapter',
                 select: 'title slug story content chapterNumber author',
@@ -127,15 +138,17 @@ export async function GET(request: NextRequest) {
                     select: '_id username displayName',
                 },
             })
-            .sort({ createdAt: -1 })
-            .limit(MERGE_REQUEST_PAGE_LIMIT + 1)
+            .sort({ _id: -1 })
+            .limit(MERGE_REQUEST_PAGE_SIZE + 1)
             .lean();
 
-        // The extra row only answers "is there more"; it is never rendered.
-        const hasMore = mergeRequests.length > MERGE_REQUEST_PAGE_LIMIT;
+        // Cursor comes from the raw page, not from filteredRequests below: a page
+        // whose rows are all filtered out still has to yield one, or the list ends
+        // early and the rest becomes unreachable.
+        const { pageDocs, hasMore, nextCursor } = takePage(mergeRequests, MERGE_REQUEST_PAGE_SIZE);
 
         // Transform data to match frontend expectations
-        const formattedRequests = mergeRequests.slice(0, MERGE_REQUEST_PAGE_LIMIT).map((mr: any) => ({
+        const formattedRequests = pageDocs.map((mr: any) => ({
             ...mr,
             contributor: mr.submitter,
             parentChapter: mr.targetParent,
@@ -163,7 +176,7 @@ export async function GET(request: NextRequest) {
             }, {});
         }
 
-        return NextResponse.json({ mergeRequests: filteredRequests, counts, hasMore }, {
+        return NextResponse.json({ mergeRequests: filteredRequests, counts, hasMore, nextCursor }, {
             headers: {
                 'Cache-Control': 'private, no-store',
                 'Vary': 'Cookie',
