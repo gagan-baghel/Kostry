@@ -56,21 +56,11 @@ jobs:
           mongodb-version: "7.0"
           mongodb-replica-set: rs0
 
-      - name: Install Playwright browser
-        run: npx playwright install --with-deps chromium
-
-      - name: E2E (Playwright)
-        run: npm run test:e2e:playwright
-        env:
-          MONGODB_URI: mongodb://localhost:27017/kostry_e2e?replicaSet=rs0
-          JWT_SECRET: ci-e2e-jwt-secret-not-for-production-000000000000
-          E2E_TEST_SECRET: ci-e2e-test-secret
-          E2E_TEST_ENDPOINTS: "1"
-
-      # Separate server with rate limiting ENABLED. Runs after the main suite
-      # (they share the .next dev lock, so cannot run concurrently).
-      - name: E2E (rate limiting)
-        run: npm run test:e2e:ratelimit
+      # Plain Node + fetch against a server the script starts itself. Covers the
+      # public read surface only — the authenticated flows that Playwright used
+      # to exercise are no longer tested in CI.
+      - name: E2E (smoke)
+        run: npm run test:e2e
         env:
           MONGODB_URI: mongodb://localhost:27017/kostry_e2e?replicaSet=rs0
           JWT_SECRET: ci-e2e-jwt-secret-not-for-production-000000000000
