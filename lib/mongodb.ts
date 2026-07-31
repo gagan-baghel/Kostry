@@ -34,6 +34,35 @@ function getMongoUri(): string {
   return uri;
 }
 
+/**
+ * Which database to use inside the cluster.
+ *
+ * A connection string with no path — `mongodb+srv://host/` — silently lands in
+ * Mongoose's default database, which is literally named `test`. That is how
+ * this app's collections ended up there: real data in a database whose name
+ * invites destructive scratch scripts, with no separation between local
+ * development and production on the same cluster.
+ *
+ * `MONGODB_DB` makes the target explicit and overrides whatever the URI path
+ * says, so the two can never disagree. Returning undefined preserves the
+ * previous behaviour exactly when the variable is unset — this must not
+ * silently repoint an existing deployment at a different database.
+ */
+function getDbName(): string | undefined {
+  const name = process.env.MONGODB_DB?.trim();
+  return name || undefined;
+}
+
+function warnIfDefaultDatabase(connectedDbName: string | undefined) {
+  if (connectedDbName !== 'test') return;
+  console.warn(
+    "⚠️ Connected to the MongoDB database named 'test'. This is Mongoose's " +
+    'fallback when the connection string has no database path, not a ' +
+    'deliberate choice. Set MONGODB_DB (or add a database to MONGODB_URI) so ' +
+    'production data is not sharing a name with scratch databases.'
+  );
+}
+
 async function connectDB() {
   const MONGODB_URI = getMongoUri();
 
@@ -59,10 +88,15 @@ async function connectDB() {
       socketTimeoutMS: 45000, // Close sockets after 45 seconds of inactivity
       serverSelectionTimeoutMS: 5000, // Timeout for selecting a server
       family: 4, // Use IPv4, skip trying IPv6
+      // Explicit target database. Undefined when MONGODB_DB is unset, which
+      // leaves resolution to the URI path exactly as before.
+      dbName: getDbName(),
     };
 
     cached.promise = mongoose.connect(MONGODB_URI, opts).then((m) => {
-      console.warn('MongoDB connected successfully');
+      const dbName = m.connection.db?.databaseName;
+      console.warn(`MongoDB connected successfully (database: ${dbName ?? 'unknown'})`);
+      warnIfDefaultDatabase(dbName);
       return m;
     });
   }
