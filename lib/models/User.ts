@@ -42,6 +42,16 @@ const UserSchema = new Schema<IUser>(
             trim: true,
             minlength: 3,
             maxlength: 30,
+            /**
+             * SECURITY: the charset `ensureUniqueUsername` already generates,
+             * enforced on every write path instead of just the signup one.
+             * PUT /api/auth/me accepted any 3-30 character string, and usernames
+             * are interpolated raw into profile hrefs and the canonical URL
+             * (app/profile/[username]/page.tsx), so an unconstrained name could
+             * carry whitespace or `/` `?` `#` to break routing, or homoglyphs
+             * and bidi controls (U+202E) to impersonate another member.
+             */
+            match: [/^[a-zA-Z0-9_-]+$/, 'Username may only contain letters, numbers, underscores and hyphens'],
         },
         email: {
             type: String,
