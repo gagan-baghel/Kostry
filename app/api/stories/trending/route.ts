@@ -10,6 +10,7 @@ import { trendingCache, CacheKeys } from '@/lib/cache';
 import { getAuthUser } from '@/lib/middleware/auth';
 import { EngagementService } from '@/lib/services/EngagementService';
 import { sanitizePublicAuthor } from '@/lib/utils/anonymization';
+import { rateLimitGuard } from '@/lib/rate-limit';
 
 const PUBLIC_STORY_AUTHOR_SELECT = 'username displayName avatar moderation role visibility';
 
@@ -17,6 +18,13 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
     try {
+        const limited = await rateLimitGuard(
+            request,
+            { key: 'stories:trending', limit: 120, windowMs: 60_000 },
+            'Too many requests. Please slow down.'
+        );
+        if (limited) return limited;
+
         const user = await getAuthUser(request);
         const cacheKey = CacheKeys.trending();
         const cached = !user ? await trendingCache.get(cacheKey) : null;

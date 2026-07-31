@@ -3,12 +3,20 @@ import connectDB from '@/lib/mongodb';
 import Chapter from '@/lib/models/Chapter';
 import { getAuthUser } from '@/lib/middleware/auth';
 import { sanitizePublicAuthor } from '@/lib/utils/anonymization';
+import { rateLimitGuard } from '@/lib/rate-limit';
 
 export async function GET(
     request: NextRequest,
     context: { params: Promise<{ id: string }> }
 ) {
     try {
+        const limited = await rateLimitGuard(
+            request,
+            { key: 'stories:chapters', limit: 120, windowMs: 60_000 },
+            'Too many requests. Please slow down.'
+        );
+        if (limited) return limited;
+
         await connectDB();
 
         const params = await context.params;

@@ -4,6 +4,7 @@ import Chapter from '@/lib/models/Chapter';
 import Story from '@/lib/models/Story';
 import { shouldHideUserFromPublic } from '@/lib/utils/anonymization';
 import { findUserByUsername } from '@/lib/api/user-lookup';
+import { rateLimitGuard } from '@/lib/rate-limit';
 
 // Update to match Next.js 15+ dynamic route pattern
 export async function GET(
@@ -11,6 +12,13 @@ export async function GET(
     context: { params: Promise<{ username: string }> }
 ) {
     try {
+        const limited = await rateLimitGuard(
+            request,
+            { key: 'users:contributions', limit: 60, windowMs: 60_000 },
+            'Too many requests. Please slow down.'
+        );
+        if (limited) return limited;
+
         await connectDB();
 
         const params = await context.params;
