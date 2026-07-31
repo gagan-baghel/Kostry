@@ -5,6 +5,12 @@ import Follow from '@/lib/models/Follow';
 import { shouldHideUserFromPublic } from '@/lib/utils/anonymization';
 import { findUserByUsername } from '@/lib/api/user-lookup';
 
+// This endpoint is public and takes no paging parameters, so an unbounded
+// find() hands anyone the entire follower list of the most-followed account in
+// one response — every row populated with its user document. Cap it at a page
+// the modal can actually render and report whether more exist.
+const FOLLOW_LIST_LIMIT = 100;
+
 export async function GET(
     request: NextRequest,
     context: { params: Promise<{ username: string }> }
@@ -24,11 +30,17 @@ export async function GET(
             );
         }
 
+        // One extra row is the "is there a next page?" probe, and is dropped below.
         const followDocs = await Follow.find({ following: user._id })
             .populate('follower', 'username displayName avatar bio moderation role visibility')
+            .sort({ createdAt: -1 })
+            .limit(FOLLOW_LIST_LIMIT + 1)
             .lean();
 
+        const hasMore = followDocs.length > FOLLOW_LIST_LIMIT;
+
         const followerUsers = followDocs
+            .slice(0, FOLLOW_LIST_LIMIT)
             .map((doc: any) => doc.follower)
             .filter((candidate: any) => !shouldHideUserFromPublic(candidate));
 
@@ -56,7 +68,8 @@ export async function GET(
         }));
 
         return NextResponse.json({
-            followers
+            followers,
+            hasMore
         }, {
             headers: {
                 'Cache-Control': 'private, no-store',
