@@ -40,6 +40,12 @@ function startServer() {
       cwd: process.cwd(),
       env: { ...process.env, PORT: port },
       stdio: ['ignore', 'pipe', 'pipe'],
+      // Own process group. `npm run dev|start` execs the real server as a
+      // GRANDCHILD, so signalling `npm` alone leaves it running, still holding
+      // the stdout/stderr pipes this process is reading. Node then keeps those
+      // handles alive and never exits — the script finishes its assertions and
+      // hangs forever, which is exactly how it stalled on CI.
+      detached: true,
     }
   );
 
@@ -62,14 +68,29 @@ function startServer() {
   };
 }
 
+// Signal the whole process group (negative pid) so the real server dies with
+// npm. Falls back to the direct child if the group is already gone.
+function signalTree(child, signal) {
+  try {
+    process.kill(-child.pid, signal);
+  } catch {
+    try { child.kill(signal); } catch { /* already dead */ }
+  }
+}
+
 async function stopServer(child) {
   if (!child || child.exitCode !== null) return;
-  child.kill('SIGTERM');
+  signalTree(child, 'SIGTERM');
   for (let attempt = 0; attempt < 20; attempt += 1) {
-    if (child.exitCode !== null) return;
+    if (child.exitCode !== null) break;
     await delay(250);
   }
-  child.kill('SIGKILL');
+  if (child.exitCode === null) signalTree(child, 'SIGKILL');
+  // Detach the pipes explicitly. Even after the group dies, a lingering open
+  // fd would keep the event loop alive and hold the process open.
+  child.stdout?.destroy();
+  child.stderr?.destroy();
+  child.unref();
 }
 
 async function waitForServer(child, getOutput) {

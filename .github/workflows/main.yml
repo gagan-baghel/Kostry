@@ -9,6 +9,7 @@ on:
 jobs:
   quality:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
       - uses: actions/checkout@v4
@@ -41,6 +42,9 @@ jobs:
 
   e2e:
     runs-on: ubuntu-latest
+    # The smoke script starts a server, so a stuck child must not burn a
+    # six-hour default. It completes in well under a minute when healthy.
+    timeout-minutes: 10
 
     steps:
       - uses: actions/checkout@v4
