@@ -56,6 +56,7 @@ export default function MergeRequestDashboard() {
     const [activeTab, setActiveTab] = useState('pending');
     const [processingId, setProcessingId] = useState<string | null>(null);
     const [counts, setCounts] = useState<Record<string, number> | null>(null);
+    const [hasMore, setHasMore] = useState(false);
     const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
 
     useEffect(() => {
@@ -78,6 +79,7 @@ export default function MergeRequestDashboard() {
             if (response.ok) {
                 const data = await response.json();
                 setRequests(data.mergeRequests);
+                setHasMore(Boolean(data.hasMore));
                 if (data.counts) {
                     setCounts(data.counts);
                 }
@@ -358,6 +360,11 @@ export default function MergeRequestDashboard() {
                                             </div>
                                             );
                                         })
+                                )}
+                                {!loading && hasMore && (
+                                    <p className="pt-2 text-center text-sm text-muted-foreground">
+                                        Showing the 100 most recent. Resolve some to see older ones.
+                                    </p>
                                 )}
                             </TabsContent>
                         </div>

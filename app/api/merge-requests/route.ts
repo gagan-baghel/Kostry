@@ -11,6 +11,11 @@ import Chapter from '@/lib/models/Chapter';
 import { getAuthUser } from '@/lib/middleware/auth';
 import { isValidObjectId } from '@/lib/api/validation';
 
+// The dashboard renders a reviewable list, not an archive. Without a cap this
+// handler returns every merge request the user has ever been party to, each one
+// carrying four populated documents.
+const MERGE_REQUEST_PAGE_LIMIT = 100;
+
 export async function GET(request: NextRequest) {
     try {
         await connectDB();
@@ -77,13 +82,14 @@ export async function GET(request: NextRequest) {
         // matching either stories they own (Incoming) or requests they sent (Outgoing)
         if (!storyId && !submitter) {
             // HYBRID QUERY: Matches both canonical story ownership AND specific branch ownership
+            // distinct() returns the ids directly. find().select('_id') hydrated a full
+            // Mongoose document per row only to read one field back off it, and these two
+            // queries grow with everything the user has ever written.
             // 1. Get all stories where user is author (for legacy/canonical support)
-            const userStories = await Story.find({ author: user._id }).select('_id');
-            const userStoryIds = userStories.map((s: any) => s._id);
+            const userStoryIds = await Story.distinct('_id', { author: user._id });
 
             // 2. Get all chapters where user is explicitly set as branchOwner (for fanfiction support)
-            const userChapters = await Chapter.find({ branchOwner: user._id }).select('_id');
-            const userChapterIds = userChapters.map((c: any) => c._id);
+            const userChapterIds = await Chapter.distinct('_id', { branchOwner: user._id });
 
             // 3. Combine queries:
             // either the MR targets a chapter I explicitly own
@@ -114,10 +120,14 @@ export async function GET(request: NextRequest) {
                 },
             })
             .sort({ createdAt: -1 })
+            .limit(MERGE_REQUEST_PAGE_LIMIT + 1)
             .lean();
 
+        // The extra row only answers "is there more"; it is never rendered.
+        const hasMore = mergeRequests.length > MERGE_REQUEST_PAGE_LIMIT;
+
         // Transform data to match frontend expectations
-        const formattedRequests = mergeRequests.map((mr: any) => ({
+        const formattedRequests = mergeRequests.slice(0, MERGE_REQUEST_PAGE_LIMIT).map((mr: any) => ({
             ...mr,
             contributor: mr.submitter,
             parentChapter: mr.targetParent,
@@ -145,7 +155,7 @@ export async function GET(request: NextRequest) {
             }, {});
         }
 
-        return NextResponse.json({ mergeRequests: filteredRequests, counts }, {
+        return NextResponse.json({ mergeRequests: filteredRequests, counts, hasMore }, {
             headers: {
                 'Cache-Control': 'private, no-store',
                 'Vary': 'Cookie',
