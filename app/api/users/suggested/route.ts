@@ -12,9 +12,17 @@ import { suggestedUsersCache, CacheKeys } from '@/lib/cache';
 import Follow from '@/lib/models/Follow';
 import { handleApiError } from '@/lib/api/handle-api-error';
 import { getPublicUserVisibilityFilter } from '@/lib/utils/anonymization';
+import { rateLimitGuard } from '@/lib/rate-limit';
 
 export async function GET(req: NextRequest) {
     try {
+        const limited = await rateLimitGuard(
+            req,
+            { key: 'users:suggested', limit: 60, windowMs: 60_000 },
+            'Too many requests. Please slow down.'
+        );
+        if (limited) return limited;
+
         await connectDB();
 
         // Get current user if authenticated

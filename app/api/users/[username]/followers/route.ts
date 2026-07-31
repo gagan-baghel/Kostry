@@ -4,6 +4,7 @@ import connectDB from '@/lib/mongodb';
 import Follow from '@/lib/models/Follow';
 import { shouldHideUserFromPublic } from '@/lib/utils/anonymization';
 import { findUserByUsername } from '@/lib/api/user-lookup';
+import { rateLimitGuard } from '@/lib/rate-limit';
 
 // This endpoint is public and takes no paging parameters, so an unbounded
 // find() hands anyone the entire follower list of the most-followed account in
@@ -16,6 +17,13 @@ export async function GET(
     context: { params: Promise<{ username: string }> }
 ) {
     try {
+        const limited = await rateLimitGuard(
+            request,
+            { key: 'users:followers', limit: 60, windowMs: 60_000 },
+            'Too many requests. Please slow down.'
+        );
+        if (limited) return limited;
+
         await connectDB();
         const currentUser = await getAuthUser(request);
         const params = await context.params;

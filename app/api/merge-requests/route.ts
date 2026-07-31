@@ -10,6 +10,7 @@ import Story from '@/lib/models/Story';
 import Chapter from '@/lib/models/Chapter';
 import { getAuthUser } from '@/lib/middleware/auth';
 import { isValidObjectId } from '@/lib/api/validation';
+import { rateLimitGuard } from '@/lib/rate-limit';
 
 // The dashboard renders a reviewable list, not an archive. Without a cap this
 // handler returns every merge request the user has ever been party to, each one
@@ -18,6 +19,13 @@ const MERGE_REQUEST_PAGE_LIMIT = 100;
 
 export async function GET(request: NextRequest) {
     try {
+        const limited = await rateLimitGuard(
+            request,
+            { key: 'merge-requests:list', limit: 60, windowMs: 60_000 },
+            'Too many requests. Please slow down.'
+        );
+        if (limited) return limited;
+
         await connectDB();
 
         const user = await getAuthUser(request);
