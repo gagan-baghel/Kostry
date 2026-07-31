@@ -13,6 +13,8 @@
  */
 
 import { revalidateTag } from 'next/cache';
+import { after } from 'next/server';
+import { pingIndexNow } from '@/lib/seo/indexnow';
 
 export const storyTag = (idOrSlug: string) => `story:${idOrSlug}`;
 export const storyChaptersTag = (storyId: string) => `story-chapters:${storyId}`;
@@ -20,6 +22,25 @@ export const chapterTag = (storyId: string, chapterSlug: string) => `chapter:${s
 export const universeTag = (storyId: string) => `universe:${storyId}`;
 /** Everything that feeds sitemaps, feeds and genre hubs. */
 export const CATALOG_TAG = 'catalog';
+
+/**
+ * Push the changed URLs to IndexNow after the response is sent.
+ *
+ * Scheduled through `after()` so a third-party round trip never lands on the
+ * write's response path. Only canonical slug URLs are announced — a story is
+ * also addressable by id, and advertising that form would ask search engines
+ * to index a non-canonical duplicate.
+ */
+function announce(paths: string[]) {
+    if (paths.length === 0) return;
+    try {
+        after(() => pingIndexNow(paths));
+    } catch (error) {
+        // `after()` throws outside a request scope (scripts, tests). The tag
+        // purge above is the part that matters; announcing is a bonus.
+        console.error('IndexNow scheduling skipped:', error);
+    }
+}
 
 function safeRevalidate(tag: string) {
     try {
@@ -49,6 +70,15 @@ export function revalidateStory(params: { storyId?: string | null; storySlug?: s
         safeRevalidate(universeTag(key));
     }
     safeRevalidate(CATALOG_TAG);
+
+    if (params.storySlug) {
+        announce([
+            `/stories/${params.storySlug}`,
+            `/stories/${params.storySlug}/universe`,
+            '/explore',
+            '/genres',
+        ]);
+    }
 }
 
 /** Call after any write that changes a single chapter's content or visibility. */
@@ -57,11 +87,15 @@ export function revalidateChapter(params: {
     storySlug?: string | null;
     chapterSlug?: string | null;
 }) {
-    const { chapterSlug } = params;
+    const { chapterSlug, storySlug } = params;
     if (chapterSlug) {
-        for (const key of [params.storyId, params.storySlug].filter(Boolean) as string[]) {
+        for (const key of [params.storyId, storySlug].filter(Boolean) as string[]) {
             safeRevalidate(chapterTag(key, chapterSlug));
         }
     }
     revalidateStory(params);
+
+    if (storySlug && chapterSlug) {
+        announce([`/stories/${storySlug}/chapters/${chapterSlug}`]);
+    }
 }
