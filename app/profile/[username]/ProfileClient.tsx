@@ -120,6 +120,9 @@ export default function ProfileClient() {
     const [modalUsers, setModalUsers] = useState<any[]>([]);
     const [modalLoading, setModalLoading] = useState(false);
     const [modalHasMore, setModalHasMore] = useState(false);
+    const [modalLoadingMore, setModalLoadingMore] = useState(false);
+    const [modalCursor, setModalCursor] = useState<string | null>(null);
+    const [modalType, setModalType] = useState<'followers' | 'following'>('followers');
 
     const requestIdRef = useRef(0);
 
@@ -269,34 +272,59 @@ export default function ProfileClient() {
         }
     };
 
+    const fetchFollowPage = async (type: 'followers' | 'following', cursor: string | null) => {
+        const url = cursor
+            ? `/api/users/${username}/${type}?cursor=${encodeURIComponent(cursor)}`
+            : `/api/users/${username}/${type}`;
+
+        const response = await fetch(url, { credentials: 'include' });
+        if (!response.ok) return null;
+
+        const data = await response.json();
+        const userList = data[type] || [];
+
+        userList.forEach((user: any) => {
+            if (typeof user.isFollowing === 'boolean') {
+                setFollowStatus(user._id, user.isFollowing);
+            }
+        });
+
+        setModalHasMore(Boolean(data.hasMore));
+        setModalCursor(data.nextCursor ?? null);
+        return userList;
+    };
+
     const openFollowList = async (type: 'followers' | 'following') => {
         setModalOpen(true);
         setModalTitle(type === 'followers' ? 'Followers' : 'Following');
+        setModalType(type);
         setModalLoading(true);
         setModalUsers([]);
         setModalHasMore(false);
+        setModalCursor(null);
 
         try {
-            const response = await fetch(`/api/users/${username}/${type}`, {
-                credentials: 'include'
-            });
-
-            if (response.ok) {
-                const data = await response.json();
-                const userList = data[type] || [];
-                setModalUsers(userList);
-                setModalHasMore(Boolean(data.hasMore));
-
-                userList.forEach((user: any) => {
-                    if (typeof user.isFollowing === 'boolean') {
-                        setFollowStatus(user._id, user.isFollowing);
-                    }
-                });
-            }
+            const userList = await fetchFollowPage(type, null);
+            if (userList) setModalUsers(userList);
         } catch (error) {
             console.error(`Failed to fetch ${type}:`, error);
         } finally {
             setModalLoading(false);
+        }
+    };
+
+    const loadMoreFollowList = async () => {
+        // No cursor means the server reported no further pages.
+        if (!modalCursor || modalLoadingMore) return;
+
+        setModalLoadingMore(true);
+        try {
+            const userList = await fetchFollowPage(modalType, modalCursor);
+            if (userList) setModalUsers(prev => [...prev, ...userList]);
+        } catch (error) {
+            console.error(`Failed to fetch more ${modalType}:`, error);
+        } finally {
+            setModalLoadingMore(false);
         }
     };
 
@@ -520,6 +548,8 @@ export default function ProfileClient() {
                 users={modalUsers}
                 loading={modalLoading}
                 hasMore={modalHasMore}
+                loadingMore={modalLoadingMore}
+                onLoadMore={loadMoreFollowList}
             />
 
         </MainLayout>
