@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 const insertMany = vi.fn();
 vi.mock('@/lib/models/Notification', () => ({ default: { insertMany } }));
 
-const { notifyBestEffort } = await import('@/lib/api/notify');
+import { notifyBestEffort } from '@/lib/api/notify';
 
 /**
  * A chapter is not un-deleted because a notification insert failed. Every write

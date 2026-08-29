@@ -21,8 +21,8 @@ vi.mock('@/lib/models/Chapter', () => ({
     default: { find: () => chain },
 }));
 
-const { resolveChapterFilter } = await import('@/lib/api/chapter-lookup');
-const { HttpError } = await import('@/lib/api/transaction');
+import { resolveChapterFilter } from '@/lib/api/chapter-lookup';
+import { HttpError } from '@/lib/api/transaction';
 
 const OID = '507f1f77bcf86cd799439011';
 

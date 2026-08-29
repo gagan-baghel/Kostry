@@ -23,7 +23,7 @@ vi.mock('mongoose', () => ({
     default: { startSession: async () => makeSession() },
 }));
 
-const { HttpError, runInTransaction } = await import('@/lib/api/transaction');
+import { HttpError, runInTransaction } from '@/lib/api/transaction';
 
 function duplicateKeyError() {
     return Object.assign(new Error('E11000 duplicate key'), { code: 11000 });
