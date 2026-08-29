@@ -157,11 +157,28 @@ const ChapterSchema = new Schema<IChapter>(
 ChapterSchema.index({ story: 1, branchId: 1 }, { unique: true }); // UNIQUE: Prevents duplicate branchIds
 ChapterSchema.index({ story: 1, slug: 1 }, { unique: true }); // UNIQUE: Prevents duplicate slugs within a story
 // UNIQUE: exactly one root chapter per story. Branching starts at chapter 2, so a
-// story has a single entry point. The route guards check for it too, but they key
-// off branchId '1' and can be raced; this is the constraint that actually holds.
+// story has a single entry point. The route guard checks for it too, but that is
+// a read followed by a write and can be raced; this is the constraint that holds.
+//
+// The explicit name is load-bearing. Mongoose derives an index name from its key
+// pattern, so this would be called `story_1` — and the deployed database still
+// carries a plain `story_1` from an earlier revision of this schema, even though
+// nothing declares it here any more. MongoDB rejects the build with
+// IndexKeySpecsConflict ("An existing index has the same name as the requested
+// index"), and because autoIndex only logs that failure, the constraint would
+// silently not exist while looking like it did. A partial index on the same keys
+// as a non-partial one is legal; colliding on the name is not.
+//
+// Verified against the cluster: under this name the index builds, rejects a
+// second root for a story whether `parentChapter` is explicitly null or absent,
+// and leaves non-root chapters insertable.
 ChapterSchema.index(
     { story: 1 },
-    { unique: true, partialFilterExpression: { parentChapter: null } }
+    {
+        name: 'story_1_root_unique',
+        unique: true,
+        partialFilterExpression: { parentChapter: null },
+    }
 );
 ChapterSchema.index(
     { story: 1, parentChapter: 1, titleNormalized: 1 },
