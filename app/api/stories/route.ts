@@ -9,30 +9,24 @@ import connectDB from '@/lib/mongodb';
 import Story from '@/lib/models/Story';
 import { getAuthUser } from '@/lib/middleware/auth';
 import { EngagementService } from '@/lib/services/EngagementService';
-import { escapeRegExp } from '@/lib/api/validation';
 import { handleApiError } from '@/lib/api/handle-api-error';
+import { buildCaseInsensitiveUsernameRegex } from '@/lib/api/user-lookup';
 import { revalidateStory } from '@/lib/cache-tags';
 import { normalizeUnicode } from '@/lib/utils/unicode';
 import { storyCreateSchema } from '@/lib/api/schemas';
-import { checkRateLimit } from '@/lib/rate-limit';
+import { rateLimitGuard } from '@/lib/rate-limit';
 import { getPublicUserVisibilityFilter, sanitizePublicAuthor } from '@/lib/utils/anonymization';
 
 const PUBLIC_STORY_AUTHOR_SELECT = 'username displayName avatar moderation role visibility';
 
 export async function GET(request: NextRequest) {
     try {
-        const rate = await checkRateLimit(request, {
-            key: 'stories:list',
-            limit: 120,
-            windowMs: 60_000,
-        });
-        if (!rate.allowed) {
-            const retryAfter = Math.max(1, Math.ceil((rate.resetAt - Date.now()) / 1000));
-            return NextResponse.json(
-                { error: 'Too many requests. Please slow down.' },
-                { status: 429, headers: { 'Retry-After': String(retryAfter) } }
-            );
-        }
+        const limited = await rateLimitGuard(
+            request,
+            { key: 'stories:list', limit: 120, windowMs: 60_000 },
+            'Too many requests. Please slow down.'
+        );
+        if (limited) return limited;
 
         await connectDB();
 
@@ -62,7 +56,7 @@ export async function GET(request: NextRequest) {
 
             if (normalizedAuthor) {
                 authorLookups.push({
-                    username: { $regex: new RegExp(`^${escapeRegExp(normalizedAuthor)}$`, 'i') }
+                    username: { $regex: buildCaseInsensitiveUsernameRegex(normalizedAuthor) }
                 });
             }
 
@@ -321,18 +315,12 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
     try {
-        const rate = await checkRateLimit(request, {
-            key: 'stories:create',
-            limit: 10,
-            windowMs: 60_000,
-        });
-        if (!rate.allowed) {
-            const retryAfter = Math.max(1, Math.ceil((rate.resetAt - Date.now()) / 1000));
-            return NextResponse.json(
-                { error: 'Too many story submissions. Please slow down.' },
-                { status: 429, headers: { 'Retry-After': String(retryAfter) } }
-            );
-        }
+        const limited = await rateLimitGuard(
+            request,
+            { key: 'stories:create', limit: 10, windowMs: 60_000 },
+            'Too many story submissions. Please slow down.'
+        );
+        if (limited) return limited;
 
         await connectDB();
 

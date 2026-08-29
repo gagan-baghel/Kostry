@@ -117,29 +117,10 @@ export class EngagementService {
             return { liked: new Set<string>(), bookmarked: new Set<string>() };
         }
 
-        if (targetType === 'story') {
-            const [userLikes, userBookmarks] = await Promise.all([
-                Like.find({ user: userId, targetType: 'story', target: { $in: targetIds } })
-                    .select('target')
-                    .lean(),
-                Bookmark.find({ user: userId, targetType: 'story', target: { $in: targetIds } })
-                    .select('target')
-                    .lean(),
-            ]);
-
-            return {
-                liked: new Set(userLikes.map((like: any) => like.target.toString())),
-                bookmarked: new Set(userBookmarks.map((bookmark: any) => bookmark.target.toString())),
-            };
-        }
-
+        const filter = { user: userId, targetType, target: { $in: targetIds } };
         const [userLikes, userBookmarks] = await Promise.all([
-            Like.find({ user: userId, targetType: 'chapter', target: { $in: targetIds } })
-                .select('target')
-                .lean(),
-            Bookmark.find({ user: userId, targetType: 'chapter', target: { $in: targetIds } })
-                .select('target')
-                .lean(),
+            Like.find(filter).select('target').lean(),
+            Bookmark.find(filter).select('target').lean(),
         ]);
 
         return {

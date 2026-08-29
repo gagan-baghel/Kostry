@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server';
-import mongoose from 'mongoose';
 import { getAuthUser } from '@/lib/middleware/auth';
 import connectDB from '@/lib/mongodb';
 import User from '@/lib/models/User';
@@ -7,7 +6,8 @@ import Follow from '@/lib/models/Follow';
 import Notification from '@/lib/models/Notification';
 import { suggestedUsersCache, CacheKeys } from '@/lib/cache';
 import { handleApiError } from '@/lib/api/handle-api-error';
-import { checkRateLimit } from '@/lib/rate-limit';
+import { rateLimitGuard } from '@/lib/rate-limit';
+import { HttpError, runInTransaction } from '@/lib/api/transaction';
 import { isInternalOnlyUser, shouldHideUserFromPublic } from '@/lib/utils/anonymization';
 import { buildCaseInsensitiveUsernameRegex } from '@/lib/api/user-lookup';
 
@@ -15,18 +15,12 @@ export async function POST(
     request: NextRequest,
     context: { params: Promise<{ username: string }> }
 ) {
-    const rate = await checkRateLimit(request, {
-        key: 'follow:toggle',
-        limit: 60,
-        windowMs: 60_000,
-    });
-    if (!rate.allowed) {
-        const retryAfter = Math.max(1, Math.ceil((rate.resetAt - Date.now()) / 1000));
-        return NextResponse.json(
-            { error: 'Too many follow requests. Please slow down.' },
-            { status: 429, headers: { 'Retry-After': String(retryAfter) } }
-        );
-    }
+    const limited = await rateLimitGuard(
+        request,
+        { key: 'follow:toggle', limit: 60, windowMs: 60_000 },
+        'Too many follow requests. Please slow down.'
+    );
+    if (limited) return limited;
 
     await connectDB();
     const currentUser = await getAuthUser(request);
@@ -48,11 +42,8 @@ export async function POST(
     const params = await context.params;
     const { username: targetUsername } = params;
 
-    const session = await mongoose.startSession();
-    let response: NextResponse | null = null;
-
     try {
-        await session.withTransaction(async () => {
+        const result = await runInTransaction(async (session) => {
             const targetUser = await User.findOne(
                 { username: { $regex: buildCaseInsensitiveUsernameRegex(targetUsername) } },
                 null,
@@ -60,21 +51,11 @@ export async function POST(
             );
 
             if (!targetUser || shouldHideUserFromPublic(targetUser)) {
-                response = NextResponse.json(
-                    { error: 'User not found' },
-                    { status: 404 }
-                );
-                await session.abortTransaction();
-                return;
+                throw new HttpError(404, 'User not found');
             }
 
             if (currentUser._id.equals(targetUser._id)) {
-                response = NextResponse.json(
-                    { error: 'Cannot follow yourself' },
-                    { status: 400 }
-                );
-                await session.abortTransaction();
-                return;
+                throw new HttpError(400, 'Cannot follow yourself');
             }
 
             // Toggle follow using Follow collection only
@@ -115,41 +96,23 @@ export async function POST(
                 }], { session });
             }
 
-            // Fetch updated followers count within the transaction or after?
-            // Inside ensures consistency but might slow down commit? 
-            // Actually, safe to just return data. 
-            // Note: withTransaction auto-commits if successful.
-
+            // Counted inside the transaction so the numbers the client renders
+            // match the write that just happened.
             const [followersCount, followingCount] = await Promise.all([
                 Follow.countDocuments({ following: targetUser._id }).session(session),
                 Follow.countDocuments({ follower: currentUser._id }).session(session),
             ]);
 
-            response = NextResponse.json({
-                isFollowing,
-                followersCount,
-                followingCount,
-            });
+            return { isFollowing, followersCount, followingCount };
         });
 
+        if (currentUser?._id) {
+            await suggestedUsersCache.delete(CacheKeys.suggestedUsers(currentUser._id.toString()));
+        }
+
+        return NextResponse.json(result);
     } catch (error) {
         console.error('Follow error:', error);
-        // If we already set a response (e.g. 404), return that.
-        // If not, it's a real 500.
-        // check if response is set? 
-        // Note: withTransaction generally throws if it fails all retries.
         return handleApiError(error as any, 'Failed to update follow status');
-    } finally {
-        session.endSession();
     }
-
-    if (currentUser?._id) {
-        const cacheKey = CacheKeys.suggestedUsers(currentUser._id.toString());
-        await suggestedUsersCache.delete(cacheKey);
-    }
-
-    return response || NextResponse.json(
-        { error: 'Unexpected error' },
-        { status: 500 }
-    );
 }

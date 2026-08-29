@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server';
-import mongoose from 'mongoose';
 import connectDB from '@/lib/mongodb';
 import Comment from '@/lib/models/Comment';
 import CommentVote from '@/lib/models/CommentVote';
@@ -8,6 +7,7 @@ import Chapter from '@/lib/models/Chapter';
 import { getAuthUser } from '@/lib/middleware/auth';
 import { isValidObjectId } from '@/lib/api/validation';
 import { rateLimitGuard } from '@/lib/rate-limit';
+import { HttpError, runInTransaction } from '@/lib/api/transaction';
 
 function parseVoteValue(input: unknown): 1 | -1 | null {
     if (input === 1 || input === -1) return input;
@@ -56,20 +56,10 @@ export async function POST(request: NextRequest) {
             );
         }
 
-        const session = await mongoose.startSession();
-        let nextVote: number | null = null;
-        let nextLikes = 0;
-
-        try {
-            await session.startTransaction();
-
+        const { nextVote, nextLikes } = await runInTransaction(async (session) => {
             const comment = await Comment.findById(commentId).session(session);
             if (!comment) {
-                await session.abortTransaction();
-                return NextResponse.json(
-                    { error: 'Comment not found.' },
-                    { status: 404 }
-                );
+                throw new HttpError(404, 'Comment not found.');
             }
 
             if (comment.targetType === 'story') {
@@ -79,20 +69,12 @@ export async function POST(request: NextRequest) {
                     targetStory.author.toString() === user._id.toString()
                 );
                 if (!canViewStory) {
-                    await session.abortTransaction();
-                    return NextResponse.json(
-                        { error: 'Comment not found.' },
-                        { status: 404 }
-                    );
+                    throw new HttpError(404, 'Comment not found.');
                 }
             } else if (comment.targetType === 'chapter') {
                 const targetChapter = await Chapter.findById(comment.targetId).select('author story isArchived').session(session);
                 if (!targetChapter || targetChapter.isArchived) {
-                    await session.abortTransaction();
-                    return NextResponse.json(
-                        { error: 'Comment not found.' },
-                        { status: 404 }
-                    );
+                    throw new HttpError(404, 'Comment not found.');
                 }
                 const parentStory = await Story.findById(targetChapter.story).select('author status').session(session);
                 const canViewChapter = !!parentStory && (
@@ -101,11 +83,7 @@ export async function POST(request: NextRequest) {
                     targetChapter.author.toString() === user._id.toString()
                 );
                 if (!canViewChapter) {
-                    await session.abortTransaction();
-                    return NextResponse.json(
-                        { error: 'Comment not found.' },
-                        { status: 404 }
-                    );
+                    throw new HttpError(404, 'Comment not found.');
                 }
             }
 
@@ -114,6 +92,7 @@ export async function POST(request: NextRequest) {
                 comment: comment._id,
             }).session(session);
 
+            let nextVote: number | null;
             if (!existing) {
                 await CommentVote.create([{
                     user: user._id,
@@ -123,6 +102,7 @@ export async function POST(request: NextRequest) {
                 comment.likes += parsedValue;
                 nextVote = parsedValue;
             } else if (existing.value === parsedValue) {
+                // Voting the same way twice retracts the vote.
                 await CommentVote.deleteOne({ _id: existing._id }).session(session);
                 comment.likes -= parsedValue;
                 nextVote = null;
@@ -134,16 +114,10 @@ export async function POST(request: NextRequest) {
                 nextVote = parsedValue;
             }
 
-            nextLikes = comment.likes;
             await comment.save({ session });
 
-            await session.commitTransaction();
-        } catch (error) {
-            await session.abortTransaction();
-            throw error;
-        } finally {
-            await session.endSession();
-        }
+            return { nextVote, nextLikes: comment.likes };
+        });
 
         return NextResponse.json({
             likes: nextLikes,

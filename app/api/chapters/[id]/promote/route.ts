@@ -6,7 +6,7 @@ import Story from '@/lib/models/Story';
 import { getAuthUser } from '@/lib/middleware/auth';
 import { getNextCanonicalBranch, promoteLineageToCanonical } from '@/lib/utils/branching';
 import { handleApiError } from '@/lib/api/handle-api-error';
-import { checkRateLimit } from '@/lib/rate-limit';
+import { rateLimitGuard } from '@/lib/rate-limit';
 import { revalidateStory } from '@/lib/cache-tags';
 
 export async function POST(
@@ -14,18 +14,12 @@ export async function POST(
     context: { params: Promise<{ id: string }> }
 ) {
     try {
-        const rate = await checkRateLimit(request, {
-            key: 'chapters:promote',
-            limit: 20,
-            windowMs: 60_000,
-        });
-        if (!rate.allowed) {
-            const retryAfter = Math.max(1, Math.ceil((rate.resetAt - Date.now()) / 1000));
-            return NextResponse.json(
-                { error: 'Too many promotion requests. Please slow down.' },
-                { status: 429, headers: { 'Retry-After': String(retryAfter) } }
-            );
-        }
+        const limited = await rateLimitGuard(
+            request,
+            { key: 'chapters:promote', limit: 20, windowMs: 60_000 },
+            'Too many promotion requests. Please slow down.'
+        );
+        if (limited) return limited;
 
         await connectDB();
         const user = await getAuthUser(request);

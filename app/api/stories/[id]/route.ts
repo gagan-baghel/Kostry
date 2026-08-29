@@ -4,7 +4,6 @@
 // Used by: Frontend story detail page to display story metadata and initial chapter.
 
 import { NextRequest, NextResponse } from 'next/server';
-import mongoose from 'mongoose';
 import connectDB from '@/lib/mongodb';
 import { revalidateStory } from '@/lib/cache-tags';
 import Story from '@/lib/models/Story';
@@ -16,7 +15,8 @@ import Comment from '@/lib/models/Comment';
 import CommentVote from '@/lib/models/CommentVote';
 import { getAuthUser } from '@/lib/middleware/auth';
 import { handleApiError } from '@/lib/api/handle-api-error';
-import { checkRateLimit } from '@/lib/rate-limit';
+import { rateLimitGuard } from '@/lib/rate-limit';
+import { HttpError, runInTransaction } from '@/lib/api/transaction';
 import { sanitizePublicAuthor } from '@/lib/utils/anonymization';
 
 const PUBLIC_STORY_AUTHOR_SELECT = 'username displayName avatar moderation role visibility';
@@ -117,18 +117,12 @@ export async function PUT(
     context: { params: Promise<{ id: string }> }
 ) {
     try {
-        const rate = await checkRateLimit(request, {
-            key: 'stories:update',
-            limit: 20,
-            windowMs: 60_000,
-        });
-        if (!rate.allowed) {
-            const retryAfter = Math.max(1, Math.ceil((rate.resetAt - Date.now()) / 1000));
-            return NextResponse.json(
-                { error: 'Too many story updates. Please slow down.' },
-                { status: 429, headers: { 'Retry-After': String(retryAfter) } }
-            );
-        }
+        const limited = await rateLimitGuard(
+            request,
+            { key: 'stories:update', limit: 20, windowMs: 60_000 },
+            'Too many story updates. Please slow down.'
+        );
+        if (limited) return limited;
 
         await connectDB();
 
@@ -195,18 +189,12 @@ export async function DELETE(
     context: { params: Promise<{ id: string }> }
 ) {
     try {
-        const rate = await checkRateLimit(request, {
-            key: 'stories:delete',
-            limit: 10,
-            windowMs: 60_000,
-        });
-        if (!rate.allowed) {
-            const retryAfter = Math.max(1, Math.ceil((rate.resetAt - Date.now()) / 1000));
-            return NextResponse.json(
-                { error: 'Too many delete requests. Please slow down.' },
-                { status: 429, headers: { 'Retry-After': String(retryAfter) } }
-            );
-        }
+        const limited = await rateLimitGuard(
+            request,
+            { key: 'stories:delete', limit: 10, windowMs: 60_000 },
+            'Too many delete requests. Please slow down.'
+        );
+        if (limited) return limited;
 
         await connectDB();
 
@@ -219,92 +207,78 @@ export async function DELETE(
             );
         }
 
-        const session = await mongoose.startSession();
-        let response: NextResponse | null = null;
+        const outcome = await runInTransaction(async (session) => {
+            const story = await Story.findById(params.id).session(session);
 
-        try {
-            await session.withTransaction(async () => {
-                const story = await Story.findById(params.id).session(session);
+            if (!story) {
+                throw new HttpError(404, 'Story not found');
+            }
 
-                if (!story) {
-                    response = NextResponse.json(
-                        { error: 'Story not found' },
-                        { status: 404 }
-                    );
-                    return;
-                }
+            if (story.author.toString() !== user._id.toString()) {
+                throw new HttpError(403, 'Only the author can delete this story');
+            }
 
-                if (story.author.toString() !== user._id.toString()) {
-                    response = NextResponse.json(
-                        { error: 'Only the author can delete this story' },
-                        { status: 403 }
-                    );
-                    return;
-                }
+            const chapterCount = await Chapter.countDocuments({ story: story._id }).session(session);
 
-                const chapterCount = await Chapter.countDocuments({ story: story._id }).session(session);
-
-                if (chapterCount > 1) {
-                    story.status = 'archived';
-                    await story.save({ session });
-                    response = NextResponse.json({
+            // A story that has grown branches belongs to its contributors too,
+            // so it is retired rather than destroyed.
+            if (chapterCount > 1) {
+                story.status = 'archived';
+                await story.save({ session });
+                return {
+                    archived: true as const,
+                    body: {
                         message: 'Story archived (cannot delete stories with branches)',
                         story,
-                    });
-                    return;
-                }
-
-                const chapterDocs = await Chapter.find({ story: story._id }).select('_id').session(session).lean();
-                const chapterIds = chapterDocs.map(chapter => chapter._id);
-
-                const commentFilter: any = {
-                    $or: [
-                        { targetType: 'story', targetId: story._id },
-                        { targetType: 'chapter', targetId: { $in: chapterIds } },
-                    ]
+                    },
                 };
-                const commentDocs = await Comment.find(commentFilter).select('_id').session(session).lean();
-                const commentIds = commentDocs.map(comment => comment._id);
+            }
 
-                if (commentIds.length > 0) {
-                    await CommentVote.deleteMany({ comment: { $in: commentIds } }).session(session);
-                }
-                await Comment.deleteMany(commentFilter).session(session);
-                await Like.deleteMany({
-                    $or: [
-                        { targetType: 'story', target: story._id },
-                        { targetType: 'chapter', target: { $in: chapterIds } },
-                    ],
-                }).session(session);
-                await Bookmark.deleteMany({
-                    $or: [
-                        { targetType: 'story', target: story._id },
-                        { targetType: 'chapter', target: { $in: chapterIds } },
-                    ],
-                }).session(session);
-                await MergeRequest.deleteMany({ story: story._id }).session(session);
-                await Chapter.deleteMany({ story: story._id }).session(session);
-                await Story.deleteOne({ _id: story._id }).session(session);
+            const chapterDocs = await Chapter.find({ story: story._id }).select('_id').session(session).lean();
+            const chapterIds = chapterDocs.map(chapter => chapter._id);
 
-                response = NextResponse.json({
-                    message: 'Story deleted successfully',
-                });
-            });
-        } finally {
-            await session.endSession();
-        }
+            const commentFilter: any = {
+                $or: [
+                    { targetType: 'story', targetId: story._id },
+                    { targetType: 'chapter', targetId: { $in: chapterIds } },
+                ]
+            };
+            const commentDocs = await Comment.find(commentFilter).select('_id').session(session).lean();
+            const commentIds = commentDocs.map(comment => comment._id);
+
+            if (commentIds.length > 0) {
+                await CommentVote.deleteMany({ comment: { $in: commentIds } }).session(session);
+            }
+            await Comment.deleteMany(commentFilter).session(session);
+            await Like.deleteMany({
+                $or: [
+                    { targetType: 'story', target: story._id },
+                    { targetType: 'chapter', target: { $in: chapterIds } },
+                ],
+            }).session(session);
+            await Bookmark.deleteMany({
+                $or: [
+                    { targetType: 'story', target: story._id },
+                    { targetType: 'chapter', target: { $in: chapterIds } },
+                ],
+            }).session(session);
+            await MergeRequest.deleteMany({ story: story._id }).session(session);
+            await Chapter.deleteMany({ story: story._id }).session(session);
+            await Story.deleteOne({ _id: story._id }).session(session);
+
+            return {
+                archived: false as const,
+                body: { message: 'Story deleted successfully' },
+            };
+        });
 
         // Deletion and archival both remove the story from every public
         // surface — story page, branch map, genre hub, sitemap and feed.
+        // Only reached on success now: a 404 or 403 no longer purges caches
+        // for a story the caller was not allowed to touch.
         revalidateStory({ storyId: String(params.id) });
 
-        if (response) {
-            return response;
-        }
-        return NextResponse.json(
-            { error: 'Failed to delete story' },
-            { status: 500 }
-        );
+        return NextResponse.json(outcome.body);
     } catch (error: any) {
         console.error('Delete story error:', error);
         return handleApiError(error, 'Failed to delete story');
