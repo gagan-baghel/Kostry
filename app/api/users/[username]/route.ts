@@ -5,12 +5,11 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
-import User from '@/lib/models/User';
 import Story from '@/lib/models/Story';
 import Chapter from '@/lib/models/Chapter';
 import { getAuthUser } from '@/lib/middleware/auth';
 import Follow from '@/lib/models/Follow';
-import { escapeRegExp } from '@/lib/api/validation';
+import { findUserByUsernameOrId } from '@/lib/api/user-lookup';
 import { handleApiError } from '@/lib/api/handle-api-error';
 import { shouldHideUserFromPublic } from '@/lib/utils/anonymization';
 import { rateLimitGuard } from '@/lib/rate-limit';
@@ -35,26 +34,12 @@ export async function GET(
         let { username } = params;
         username = decodeURIComponent(username).trim();
 
-        let user: any = null;
-
-        // 1. Try exact match
-        user = await User.findOne({ username }).lean();
-
-        // 2. Try case-insensitive regex
-        if (!user) {
-            user = await User.findOne({
-                username: { $regex: new RegExp(`^${escapeRegExp(username)}$`, 'i') }
-            }).lean();
-        }
-
-        // 3. Try by ID if input is a valid ObjectId
-        if (!user && username.match(/^[0-9a-fA-F]{24}$/)) {
-            try {
-                user = await User.findById(username).lean();
-            } catch (e) {
-                console.error('Find by ID error', e);
-            }
-        }
+        // One `$or` query instead of the exact-match / case-insensitive / by-id
+        // ladder this used to walk, which cost three round trips on every miss.
+        // The anchored case-insensitive regex subsumes the exact match, and
+        // usernames cannot differ only by case (PUT /api/auth/me rejects that),
+        // so no candidate is lost. Same helper the sibling profile routes use.
+        const user: any = await findUserByUsernameOrId(username);
 
         if (!user) {
             return NextResponse.json(

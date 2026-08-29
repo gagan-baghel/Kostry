@@ -7,7 +7,8 @@ import MergeRequest from '@/lib/models/MergeRequest';
 import Chapter from '@/lib/models/Chapter';
 import { getAuthUser } from '@/lib/middleware/auth';
 import { handleApiError } from '@/lib/api/handle-api-error';
-import { checkRateLimit } from '@/lib/rate-limit';
+import { rateLimitGuard } from '@/lib/rate-limit';
+import { HttpError, runInTransaction } from '@/lib/api/transaction';
 import { buildUniqueSlug } from '@/lib/utils/build-unique-slug';
 
 export async function POST(
@@ -15,18 +16,12 @@ export async function POST(
     context: { params: Promise<{ id: string }> }
 ) {
     try {
-        const rate = await checkRateLimit(request, {
-            key: 'merge-requests:accept',
-            limit: 30,
-            windowMs: 60_000,
-        });
-        if (!rate.allowed) {
-            const retryAfter = Math.max(1, Math.ceil((rate.resetAt - Date.now()) / 1000));
-            return NextResponse.json(
-                { error: 'Too many merge actions. Please slow down.' },
-                { status: 429, headers: { 'Retry-After': String(retryAfter) } }
-            );
-        }
+        const limited = await rateLimitGuard(
+            request,
+            { key: 'merge-requests:accept', limit: 30, windowMs: 60_000 },
+            'Too many merge actions. Please slow down.'
+        );
+        if (limited) return limited;
 
         await connectDB();
         const { id } = await context.params;
@@ -80,134 +75,102 @@ export async function POST(
             );
         }
 
-        // Transaction retry loop for transient failures
-        const MAX_RETRIES = 3;
-        let retries = 0;
-        let updatedChapter = null;
+        await runInTransaction(async (session) => {
+            // STEP 1: Validate branch consistency (MUST be first step in transaction)
+            const { validateBranchConsistency } = await import('@/lib/utils/branching');
+            const { getNextCanonicalBranch } = await import('@/lib/utils/branching');
 
-        while (retries < MAX_RETRIES && !updatedChapter) {
-            const session = await mongoose.startSession();
-
-            try {
-                await session.startTransaction();
-
-                // STEP 1: Validate branch consistency (MUST be first step in transaction)
-                const { validateBranchConsistency } = await import('@/lib/utils/branching');
-                const { getNextCanonicalBranch } = await import('@/lib/utils/branching');
-
-                // Get parent chapter within transaction
-                const parent = await Chapter.findById(mergeRequest.targetParent).session(session);
-                if (!parent) {
-                    throw new Error('Parent chapter not found');
-                }
-                if (parent.isArchived) {
-                    throw new Error('Parent chapter is archived');
-                }
-
-                const baseChapterNumber = (parent.baseChapterNumber || (parseInt(parent.chapterNumber) || 0)) + 1;
-                const isValid = await validateBranchConsistency(chapter.story, baseChapterNumber, 'canonical');
-
-                if (!isValid) {
-                    throw new Error('Branch consistency validation failed: canonical numbering gap detected');
-                }
-
-                // STEP 2: Ensure chapter is still pending inside the transaction
-                const pendingChapter = await Chapter.findById(mergeRequest.chapter).session(session);
-                if (!pendingChapter || pendingChapter.branchType !== 'pending') {
-                    throw new Error('Submission has already been processed');
-                }
-
-                // STEP 3: Get next canonical branch ID (atomic counter increment on parent)
-                // CRITICAL: Do NOT recompute baseChapterNumber - rely ONLY on atomic counter result
-                const branchInfo = await getNextCanonicalBranch(
-                    mergeRequest.targetParent as mongoose.Types.ObjectId,
-                    chapter.story,
-                    session
-                );
-
-                // STEP 4: Update slug to be permanent
-                const { slugify } = await import('@/lib/utils/slugify');
-                const story = await (await import('@/lib/models/Story')).default.findById(chapter.story).session(session);
-                const baseSlug = `${story?.slug || 'story'}-${slugify(chapter.title)}`;
-                const newSlug = await buildUniqueSlug({
-                    storyId: chapter.story.toString(),
-                    baseSlug,
-                    session,
-                });
-
-                // STEP 5: Update chapter to canonical (using ONLY atomic counter result)
-                await Chapter.findByIdAndUpdate(
-                    chapter._id,
-                    {
-                        $set: {
-                            chapterNumber: branchInfo.chapterNumber,
-                            baseChapterNumber: branchInfo.baseChapterNumber, // From atomic counter ONLY
-                            branchId: branchInfo.branchId,
-                            branchType: 'canonical',
-                            branchOwner: parentChapter.branchOwner,
-                            slug: newSlug,
-                        }
-                    },
-                    { session }
-                );
-
-                // STEP 6: Update parent chapter stats
-                await Chapter.findByIdAndUpdate(
-                    mergeRequest.targetParent,
-                    {
-                        $inc: { 'stats.continuations': 1 },
-                        $set: { isLocked: true }
-                    },
-                    { session }
-                );
-
-                // STEP 7: Update merge request status
-                await MergeRequest.findByIdAndUpdate(
-                    mergeRequest._id,
-                    {
-                        $set: {
-                            status: 'accepted',
-                            decidedAt: new Date()
-                        }
-                    },
-                    { session }
-                );
-
-                // STEP 8: Update story stats
-                await (await import('@/lib/models/Story')).default.findByIdAndUpdate(
-                    chapter.story,
-                    { $inc: { 'stats.totalChapters': 1, 'stats.totalBranches': 1 } },
-                    { session }
-                );
-
-                // Commit transaction
-                await session.commitTransaction();
-                updatedChapter = await Chapter.findById(chapter._id);
-
-            } catch (error: unknown) {
-                // Rollback transaction on any error
-                await session.abortTransaction();
-
-                // MongoDB duplicate key error or transient transaction error
-                const mongoError = error as { code?: number; hasErrorLabel?: (label: string) => boolean };
-                if ((mongoError.code === 11000 || mongoError.hasErrorLabel?.('TransientTransactionError')) && retries < MAX_RETRIES - 1) {
-                    retries++;
-                    await session.endSession();
-                    continue;
-                }
-
-                await session.endSession();
-                throw error;
-            } finally {
-                await session.endSession();
+            // Get parent chapter within transaction
+            const parent = await Chapter.findById(mergeRequest.targetParent).session(session);
+            if (!parent) {
+                throw new HttpError(404, 'Parent chapter not found');
             }
-        }
+            if (parent.isArchived) {
+                throw new HttpError(409, 'Parent chapter is archived');
+            }
 
-        if (!updatedChapter) {
-            return NextResponse.json(
-                { error: 'Failed to accept merge request after retries' },
-                { status: 500 }
+            const baseChapterNumber = (parent.baseChapterNumber || (parseInt(parent.chapterNumber) || 0)) + 1;
+            const isValid = await validateBranchConsistency(chapter.story, baseChapterNumber, 'canonical');
+
+            if (!isValid) {
+                throw new Error('Branch consistency validation failed: canonical numbering gap detected');
+            }
+
+            // STEP 2: Ensure chapter is still pending inside the transaction
+            const pendingChapter = await Chapter.findById(mergeRequest.chapter).session(session);
+            if (!pendingChapter || pendingChapter.branchType !== 'pending') {
+                throw new HttpError(409, 'Submission has already been processed');
+            }
+
+            // STEP 3: Get next canonical branch ID (atomic counter increment on parent)
+            // CRITICAL: Do NOT recompute baseChapterNumber - rely ONLY on atomic counter result
+            const branchInfo = await getNextCanonicalBranch(
+                mergeRequest.targetParent as mongoose.Types.ObjectId,
+                chapter.story,
+                session
             );
+
+            // STEP 4: Update slug to be permanent
+            const { slugify } = await import('@/lib/utils/slugify');
+            const story = await (await import('@/lib/models/Story')).default.findById(chapter.story).session(session);
+            const baseSlug = `${story?.slug || 'story'}-${slugify(chapter.title)}`;
+            const newSlug = await buildUniqueSlug({
+                storyId: chapter.story.toString(),
+                baseSlug,
+                session,
+            });
+
+            // STEP 5: Update chapter to canonical (using ONLY atomic counter result)
+            await Chapter.findByIdAndUpdate(
+                chapter._id,
+                {
+                    $set: {
+                        chapterNumber: branchInfo.chapterNumber,
+                        baseChapterNumber: branchInfo.baseChapterNumber, // From atomic counter ONLY
+                        branchId: branchInfo.branchId,
+                        branchType: 'canonical',
+                        branchOwner: parentChapter.branchOwner,
+                        slug: newSlug,
+                    }
+                },
+                { session }
+            );
+
+            // STEP 6: Update parent chapter stats
+            await Chapter.findByIdAndUpdate(
+                mergeRequest.targetParent,
+                {
+                    $inc: { 'stats.continuations': 1 },
+                    $set: { isLocked: true }
+                },
+                { session }
+            );
+
+            // STEP 7: Update merge request status
+            await MergeRequest.findByIdAndUpdate(
+                mergeRequest._id,
+                {
+                    $set: {
+                        status: 'accepted',
+                        decidedAt: new Date()
+                    }
+                },
+                { session }
+            );
+
+            // STEP 8: Update story stats
+            await (await import('@/lib/models/Story')).default.findByIdAndUpdate(
+                chapter.story,
+                { $inc: { 'stats.totalChapters': 1, 'stats.totalBranches': 1 } },
+                { session }
+            );
+
+        });
+
+        // Re-read outside the transaction: this is what the response renders.
+        const updatedChapter = await Chapter.findById(chapter._id);
+        if (!updatedChapter) {
+            throw new HttpError(500, 'Accepted chapter could not be reloaded');
         }
 
         revalidatePath('/dashboard/merge-requests');

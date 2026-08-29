@@ -2,29 +2,34 @@ import { NextRequest, NextResponse } from 'next/server';
 import mongoose from 'mongoose';
 import connectDB from '@/lib/mongodb';
 import Chapter from '@/lib/models/Chapter';
+import Story from '@/lib/models/Story';
 import { getAuthUser } from '@/lib/middleware/auth';
-import { checkRateLimit } from '@/lib/rate-limit';
+import { rateLimitGuard } from '@/lib/rate-limit';
 import { handleApiError } from '@/lib/api/handle-api-error';
+import { resolveChapterFilter } from '@/lib/api/chapter-lookup';
+import { HttpError, runInTransaction } from '@/lib/api/transaction';
+import { notifyBestEffort } from '@/lib/api/notify';
 import { revalidateStory } from '@/lib/cache-tags';
 import { collectSubtreeIds, unarchiveSubtree } from '@/lib/utils/archive';
+
+/** `null` means it was not archived to begin with: idempotent success. */
+type UnarchiveOutcome = {
+    storyId: mongoose.Types.ObjectId;
+    storyTitle: string | null;
+    restoredAuthorIds: string[];
+} | null;
 
 export async function POST(
     request: NextRequest,
     context: { params: Promise<{ id: string }> }
 ) {
     try {
-        const rate = await checkRateLimit(request, {
-            key: 'chapters:unarchive',
-            limit: 20,
-            windowMs: 60_000,
-        });
-        if (!rate.allowed) {
-            const retryAfter = Math.max(1, Math.ceil((rate.resetAt - Date.now()) / 1000));
-            return NextResponse.json(
-                { error: 'Too many unarchive requests. Please slow down.' },
-                { status: 429, headers: { 'Retry-After': String(retryAfter) } }
-            );
-        }
+        const limited = await rateLimitGuard(
+            request,
+            { key: 'chapters:unarchive', limit: 20, windowMs: 60_000 },
+            'Too many unarchive requests. Please slow down.'
+        );
+        if (limited) return limited;
 
         await connectDB();
         const user = await getAuthUser(request);
@@ -36,69 +41,33 @@ export async function POST(
         }
 
         const { id } = await context.params;
-        const { isValidObjectId } = await import('mongoose');
-        const query = isValidObjectId(id) ? { _id: id } : { slug: id };
+        const query = await resolveChapterFilter(id);
 
-        const session = await mongoose.startSession();
-        let response: NextResponse | null = null;
-        let unarchivedAuthorIds: string[] = [];
-        let unarchiveStoryId: mongoose.Types.ObjectId | null = null;
-
-        await session.withTransaction(async () => {
+        const outcome = await runInTransaction<UnarchiveOutcome>(async (session) => {
             const chapter = await Chapter.findOne(query).session(session);
             if (!chapter) {
-                response = NextResponse.json(
-                    { error: 'Chapter not found' },
-                    { status: 404 }
-                );
-                await session.abortTransaction();
-                return;
+                throw new HttpError(404, 'Chapter not found');
             }
-
             if (chapter.branchType === 'pending') {
-                response = NextResponse.json(
-                    { error: 'Pending chapters cannot be unarchived directly' },
-                    { status: 400 }
-                );
-                await session.abortTransaction();
-                return;
+                throw new HttpError(400, 'Pending chapters cannot be unarchived directly');
             }
             if (!chapter.parentChapter) {
-                response = NextResponse.json(
-                    { error: 'Root chapters cannot be unarchived' },
-                    { status: 400 }
-                );
-                await session.abortTransaction();
-                return;
+                throw new HttpError(400, 'Root chapters cannot be unarchived');
             }
-
             if (!chapter.isArchived) {
-                response = NextResponse.json({ success: true, unarchived: true });
-                await session.abortTransaction();
-                return;
+                return null;
             }
 
-            if (chapter.parentChapter) {
-                const parent = await Chapter.findById(chapter.parentChapter).session(session);
-                if (parent?.isArchived) {
-                    response = NextResponse.json(
-                        { error: 'Parent chapter is archived' },
-                        { status: 409 }
-                    );
-                    await session.abortTransaction();
-                    return;
-                }
+            // Restoring under a still-archived parent would produce a chapter
+            // that is visible but unreachable from the story.
+            const parent = await Chapter.findById(chapter.parentChapter).session(session);
+            if (parent?.isArchived) {
+                throw new HttpError(409, 'Parent chapter is archived');
             }
 
-            const Story = (await import('@/lib/models/Story')).default;
-            const story = await Story.findById(chapter.story).select('author').session(session).lean();
+            const story = await Story.findById(chapter.story).select('author title').session(session).lean();
             if (!story) {
-                response = NextResponse.json(
-                    { error: 'Story not found' },
-                    { status: 404 }
-                );
-                await session.abortTransaction();
-                return;
+                throw new HttpError(404, 'Story not found');
             }
 
             const isStoryAuthor = story.author.toString() === user._id.toString();
@@ -108,48 +77,43 @@ export async function POST(
                 (chapter.branchType === 'fanfiction' && isChapterAuthor);
 
             if (!canUnarchive) {
-                response = NextResponse.json(
-                    { error: 'Not authorized to unarchive this chapter' },
-                    { status: 403 }
-                );
-                await session.abortTransaction();
-                return;
+                throw new HttpError(403, 'Not authorized to unarchive this chapter');
             }
 
+            const storyId = chapter.story as mongoose.Types.ObjectId;
             const subtreeIds = await collectSubtreeIds(chapter._id, session);
-            unarchiveStoryId = chapter.story as mongoose.Types.ObjectId;
-            const countToAdd = await Chapter.countDocuments({
+
+            // Descendants archived in their own right stay archived; only the
+            // ones swept up by this chapter's archival come back, plus the
+            // explicitly targeted chapter itself.
+            const restoredFilter = {
                 _id: { $in: subtreeIds },
-                branchType: { $in: ['canonical', 'fanfiction'] },
                 isArchived: true,
                 $or: [
                     { archivedExplicit: { $ne: true } },
                     { _id: chapter._id },
                 ],
+            };
+
+            const countToAdd = await Chapter.countDocuments({
+                ...restoredFilter,
+                branchType: { $in: ['canonical', 'fanfiction'] },
             }).session(session);
 
-            const unarchivedAuthorDocs = await Chapter.find({
-                _id: { $in: subtreeIds },
-                isArchived: true,
-                $or: [
-                    { archivedExplicit: { $ne: true } },
-                    { _id: chapter._id },
-                ],
-            })
+            const restoredAuthorDocs = await Chapter.find(restoredFilter)
                 .select('author')
                 .session(session)
                 .lean();
 
-            unarchivedAuthorIds = Array.from(new Set(
-                unarchivedAuthorDocs
-                    .map((doc: any) => doc.author?.toString())
-                    .filter(Boolean)
-                    .filter((id: string) => id !== user._id.toString())
+            const restoredAuthorIds = Array.from(new Set(
+                restoredAuthorDocs
+                    .map((doc) => doc.author?.toString())
+                    .filter((authorId): authorId is string => Boolean(authorId))
+                    .filter((authorId) => authorId !== user._id.toString())
             ));
 
             if (countToAdd > 0) {
-                const StoryModel = (await import('@/lib/models/Story')).default;
-                await StoryModel.findByIdAndUpdate(
+                await Story.findByIdAndUpdate(
                     chapter.story,
                     { $inc: { 'stats.totalChapters': countToAdd, 'stats.totalBranches': countToAdd } },
                     { session }
@@ -157,33 +121,26 @@ export async function POST(
             }
 
             await unarchiveSubtree(chapter._id, session);
+
+            return { storyId, storyTitle: story.title ?? null, restoredAuthorIds };
         });
 
-        if (response) return response;
-
-        if (unarchivedAuthorIds.length > 0 && unarchiveStoryId) {
-            try {
-                const Notification = (await import('@/lib/models/Notification')).default;
-                const Story = (await import('@/lib/models/Story')).default;
-                const story = await Story.findById(unarchiveStoryId).select('title').lean();
-                await Notification.insertMany(
-                    unarchivedAuthorIds.map(authorId => ({
-                        user: new mongoose.Types.ObjectId(authorId),
-                        type: 'chapter_unarchived',
-                        title: 'Chapter Unarchived',
-                        message: `A chapter branch you contributed to in "${story?.title || 'a story'}" was unarchived and is visible again.`,
-                        read: false,
-                        metadata: {
-                            storyId: unarchiveStoryId,
-                        },
-                    }))
-                );
-            } catch (error) {
-                console.error('Failed to notify unarchived authors (non-blocking):', error);
-            }
+        if (!outcome) {
+            return NextResponse.json({ success: true, unarchived: true });
         }
 
-        revalidateStory({ storyId: (unarchiveStoryId as mongoose.Types.ObjectId | null)?.toString() ?? null });
+        await notifyBestEffort(
+            outcome.restoredAuthorIds.map((authorId) => ({
+                user: new mongoose.Types.ObjectId(authorId),
+                type: 'chapter_unarchived',
+                title: 'Chapter Unarchived',
+                message: `A chapter branch you contributed to in "${outcome.storyTitle || 'a story'}" was unarchived and is visible again.`,
+                metadata: { storyId: outcome.storyId },
+            })),
+            'chapter unarchive: subtree authors'
+        );
+
+        revalidateStory({ storyId: outcome.storyId.toString() });
 
         return NextResponse.json({ success: true, unarchived: true });
     } catch (error: any) {

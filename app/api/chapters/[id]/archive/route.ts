@@ -3,50 +3,43 @@ import mongoose from 'mongoose';
 import connectDB from '@/lib/mongodb';
 import Chapter from '@/lib/models/Chapter';
 import MergeRequest from '@/lib/models/MergeRequest';
+import Story from '@/lib/models/Story';
 import { getAuthUser } from '@/lib/middleware/auth';
-import { checkRateLimit } from '@/lib/rate-limit';
+import { rateLimitGuard } from '@/lib/rate-limit';
 import { handleApiError } from '@/lib/api/handle-api-error';
+import { resolveChapterFilter } from '@/lib/api/chapter-lookup';
+import { HttpError, runInTransaction } from '@/lib/api/transaction';
+import { notifyBestEffort } from '@/lib/api/notify';
 import { revalidateStory } from '@/lib/cache-tags';
 import { archiveSubtree, collectSubtreeIds } from '@/lib/utils/archive';
 import { getNextFanfictionBranch } from '@/lib/utils/branching';
+import { buildUniqueSlug } from '@/lib/utils/build-unique-slug';
+import { slugify } from '@/lib/utils/slugify';
 
-async function buildUniqueSlug(params: {
-    storyId: string;
-    baseSlug: string;
-    session: mongoose.ClientSession;
-}) {
-    let slug = params.baseSlug;
-    for (let attempt = 0; attempt < 5; attempt += 1) {
-        const exists = await Chapter.findOne(
-            { story: params.storyId, slug },
-            undefined,
-            { session: params.session }
-        ).lean();
-        if (!exists) {
-            return slug;
-        }
-        slug = `${params.baseSlug}-${attempt + 1}`;
-    }
-    return `${params.baseSlug}-${Date.now()}`;
-}
+/**
+ * `null` means the chapter was already archived: idempotent success, with no
+ * notifications to send and nothing to purge from cache.
+ */
+type ArchiveOutcome = {
+    storyId: mongoose.Types.ObjectId;
+    storyTitle: string | null;
+    /** Pending submissions republished as standalone fan-fiction. */
+    releasedSubmitters: Array<{ submitter: mongoose.Types.ObjectId; chapterTitle: string }>;
+    /** Everyone else who contributed somewhere in the archived subtree. */
+    archivedAuthorIds: string[];
+} | null;
 
 export async function POST(
     request: NextRequest,
     context: { params: Promise<{ id: string }> }
 ) {
     try {
-        const rate = await checkRateLimit(request, {
-            key: 'chapters:archive',
-            limit: 20,
-            windowMs: 60_000,
-        });
-        if (!rate.allowed) {
-            const retryAfter = Math.max(1, Math.ceil((rate.resetAt - Date.now()) / 1000));
-            return NextResponse.json(
-                { error: 'Too many archive requests. Please slow down.' },
-                { status: 429, headers: { 'Retry-After': String(retryAfter) } }
-            );
-        }
+        const limited = await rateLimitGuard(
+            request,
+            { key: 'chapters:archive', limit: 20, windowMs: 60_000 },
+            'Too many archive requests. Please slow down.'
+        );
+        if (limited) return limited;
 
         await connectDB();
         const user = await getAuthUser(request);
@@ -58,58 +51,26 @@ export async function POST(
         }
 
         const { id } = await context.params;
-        const { isValidObjectId } = await import('mongoose');
-        const query = isValidObjectId(id) ? { _id: id } : { slug: id };
+        const query = await resolveChapterFilter(id);
 
-        const session = await mongoose.startSession();
-        let response: NextResponse | null = null;
-        const pendingNotifications: Array<{ submitter: mongoose.Types.ObjectId; chapterTitle: string; storyId: mongoose.Types.ObjectId }> = [];
-        let archivedAuthorIds: string[] = [];
-        let archiveStoryId: mongoose.Types.ObjectId | null = null;
-
-        await session.withTransaction(async () => {
+        const outcome = await runInTransaction<ArchiveOutcome>(async (session) => {
             const chapter = await Chapter.findOne(query).session(session);
             if (!chapter) {
-                response = NextResponse.json(
-                    { error: 'Chapter not found' },
-                    { status: 404 }
-                );
-                await session.abortTransaction();
-                return;
+                throw new HttpError(404, 'Chapter not found');
             }
-
             if (chapter.branchType === 'pending') {
-                response = NextResponse.json(
-                    { error: 'Pending chapters cannot be archived directly' },
-                    { status: 400 }
-                );
-                await session.abortTransaction();
-                return;
+                throw new HttpError(400, 'Pending chapters cannot be archived directly');
             }
             if (!chapter.parentChapter) {
-                response = NextResponse.json(
-                    { error: 'Root chapters cannot be archived' },
-                    { status: 400 }
-                );
-                await session.abortTransaction();
-                return;
+                throw new HttpError(400, 'Root chapters cannot be archived');
             }
-
             if (chapter.isArchived) {
-                response = NextResponse.json({ success: true, archived: true });
-                await session.abortTransaction();
-                return;
+                return null;
             }
 
-            const Story = (await import('@/lib/models/Story')).default;
-            const story = await Story.findById(chapter.story).select('author slug').session(session).lean();
+            const story = await Story.findById(chapter.story).select('author slug title').session(session).lean();
             if (!story) {
-                response = NextResponse.json(
-                    { error: 'Story not found' },
-                    { status: 404 }
-                );
-                await session.abortTransaction();
-                return;
+                throw new HttpError(404, 'Story not found');
             }
 
             const isStoryAuthor = story.author.toString() === user._id.toString();
@@ -119,53 +80,46 @@ export async function POST(
                 (chapter.branchType === 'fanfiction' && isChapterAuthor);
 
             if (!canArchive) {
-                response = NextResponse.json(
-                    { error: 'Not authorized to archive this chapter' },
-                    { status: 403 }
-                );
-                await session.abortTransaction();
-                return;
+                throw new HttpError(403, 'Not authorized to archive this chapter');
             }
 
+            const storyId = chapter.story as mongoose.Types.ObjectId;
             const subtreeIds = await collectSubtreeIds(chapter._id, session);
-            archiveStoryId = chapter.story as mongoose.Types.ObjectId;
 
-            const StoryModel = (await import('@/lib/models/Story')).default;
             const countToRemove = await Chapter.countDocuments({
                 _id: { $in: subtreeIds },
                 branchType: { $in: ['canonical', 'fanfiction'] },
                 isArchived: { $ne: true },
             }).session(session);
 
-            // Auto-reject any pending chapters under this subtree
+            // Pending submissions under an archived parent can never be merged,
+            // so cut them loose as standalone fan-fiction rather than stranding
+            // them: they keep their author and become independently addressable.
             const pendingChapters = await Chapter.find({
                 _id: { $in: subtreeIds },
                 branchType: 'pending',
             }).session(session);
 
-            const { slugify } = await import('@/lib/utils/slugify');
+            const releasedSubmitters: NonNullable<ArchiveOutcome>['releasedSubmitters'] = [];
             for (const pendingChapter of pendingChapters) {
                 if (!pendingChapter.parentChapter) continue;
 
                 const branchInfo = await getNextFanfictionBranch(
                     pendingChapter.parentChapter as mongoose.Types.ObjectId,
-                    chapter.story as mongoose.Types.ObjectId,
+                    storyId,
                     session
                 );
-
-                const baseSlug = `${story.slug || 'story'}-${slugify(pendingChapter.title)}`;
-                const newSlug = await buildUniqueSlug({
-                    storyId: chapter.story.toString(),
-                    baseSlug,
-                    session,
-                });
 
                 pendingChapter.chapterNumber = branchInfo.chapterNumber;
                 pendingChapter.baseChapterNumber = branchInfo.baseChapterNumber;
                 pendingChapter.branchId = branchInfo.branchId;
                 pendingChapter.branchType = 'fanfiction';
                 pendingChapter.branchOwner = pendingChapter.author;
-                pendingChapter.slug = newSlug;
+                pendingChapter.slug = await buildUniqueSlug({
+                    storyId: storyId.toString(),
+                    baseSlug: `${story.slug || 'story'}-${slugify(pendingChapter.title)}`,
+                    session,
+                });
                 await pendingChapter.save({ session });
 
                 await MergeRequest.findOneAndUpdate(
@@ -174,15 +128,14 @@ export async function POST(
                     { session }
                 );
 
-                pendingNotifications.push({
+                releasedSubmitters.push({
                     submitter: pendingChapter.author as mongoose.Types.ObjectId,
                     chapterTitle: pendingChapter.title,
-                    storyId: chapter.story as mongoose.Types.ObjectId,
                 });
             }
 
             if (countToRemove > 0) {
-                await StoryModel.findByIdAndUpdate(
+                await Story.findByIdAndUpdate(
                     chapter.story,
                     { $inc: { 'stats.totalChapters': -countToRemove, 'stats.totalBranches': -countToRemove } },
                     { session }
@@ -193,70 +146,53 @@ export async function POST(
                 .select('author')
                 .session(session)
                 .lean();
-            archivedAuthorIds = Array.from(new Set(
+            const archivedAuthorIds = Array.from(new Set(
                 authorDocs
-                    .map((doc: any) => doc.author?.toString())
-                    .filter(Boolean)
-                    .filter((id: string) => id !== user._id.toString())
+                    .map((doc) => doc.author?.toString())
+                    .filter((authorId): authorId is string => Boolean(authorId))
+                    .filter((authorId) => authorId !== user._id.toString())
             ));
 
             await archiveSubtree(chapter._id, user._id, session);
+
+            return {
+                storyId,
+                storyTitle: story.title ?? null,
+                releasedSubmitters,
+                archivedAuthorIds,
+            };
         });
 
-        if (response) return response;
-
-        // Non-blocking notifications for auto-rejected pending submissions
-        if (pendingNotifications.length > 0) {
-            try {
-                const Notification = (await import('@/lib/models/Notification')).default;
-                const Story = (await import('@/lib/models/Story')).default;
-                const storyIds = Array.from(new Set(pendingNotifications.map(n => n.storyId.toString())));
-                const stories = await Story.find({ _id: { $in: storyIds } }).select('title').lean();
-                const storyMap = new Map(stories.map((s: any) => [s._id.toString(), s.title]));
-
-                await Notification.insertMany(
-                    pendingNotifications.map(n => ({
-                        user: n.submitter,
-                        type: 'merge_request_rejected',
-                        title: '❌ Your Merge Request Was Rejected',
-                        message: `Your chapter "${n.chapterTitle}" was not accepted because its parent was archived. It is now published as archived fan-fiction.`,
-                        read: false,
-                        metadata: {
-                            storyId: n.storyId,
-                            storyTitle: storyMap.get(n.storyId.toString()),
-                        },
-                    }))
-                );
-            } catch (error) {
-                console.error('Failed to create archive rejection notifications (non-blocking):', error);
-            }
+        // Already archived — idempotent success, nothing changed.
+        if (!outcome) {
+            return NextResponse.json({ success: true, archived: true });
         }
 
-        if (archivedAuthorIds.length > 0 && archiveStoryId) {
-            try {
-                const Notification = (await import('@/lib/models/Notification')).default;
-                const Story = (await import('@/lib/models/Story')).default;
-                const story = await Story.findById(archiveStoryId).select('title').lean();
-                await Notification.insertMany(
-                    archivedAuthorIds.map(authorId => ({
-                        user: new mongoose.Types.ObjectId(authorId),
-                        type: 'merge_request_rejected',
-                        title: 'Chapter Archived',
-                        message: `A chapter branch you contributed to in "${story?.title || 'a story'}" was archived.`,
-                        read: false,
-                        metadata: {
-                            storyId: archiveStoryId,
-                        },
-                    }))
-                );
-            } catch (error) {
-                console.error('Failed to notify archived authors (non-blocking):', error);
-            }
-        }
+        await notifyBestEffort(
+            outcome.releasedSubmitters.map((n) => ({
+                user: n.submitter,
+                type: 'merge_request_rejected',
+                title: '❌ Your Merge Request Was Rejected',
+                message: `Your chapter "${n.chapterTitle}" was not accepted because its parent was archived. It is now published as archived fan-fiction.`,
+                metadata: { storyId: outcome.storyId, storyTitle: outcome.storyTitle },
+            })),
+            'chapter archive: released submissions'
+        );
+
+        await notifyBestEffort(
+            outcome.archivedAuthorIds.map((authorId) => ({
+                user: new mongoose.Types.ObjectId(authorId),
+                type: 'merge_request_rejected',
+                title: 'Chapter Archived',
+                message: `A chapter branch you contributed to in "${outcome.storyTitle || 'a story'}" was archived.`,
+                metadata: { storyId: outcome.storyId },
+            })),
+            'chapter archive: subtree authors'
+        );
 
         // Archiving hides a whole subtree from public reads; purge before
         // responding so the story page and branch map stop listing it.
-        revalidateStory({ storyId: (archiveStoryId as mongoose.Types.ObjectId | null)?.toString() ?? null });
+        revalidateStory({ storyId: outcome.storyId.toString() });
 
         return NextResponse.json({ success: true, archived: true });
     } catch (error: any) {
