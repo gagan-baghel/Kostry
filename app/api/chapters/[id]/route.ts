@@ -11,6 +11,7 @@ import { getAuthUser } from '@/lib/middleware/auth';
 import { canViewArchivedChapter, hasArchivedAncestor } from '@/lib/utils/archive';
 import { sanitizePublicAuthor } from '@/lib/utils/anonymization';
 import { rateLimitGuard } from '@/lib/rate-limit';
+import { resolveChapterFilter } from '@/lib/api/chapter-lookup';
 
 export async function GET(
     request: NextRequest,
@@ -49,27 +50,7 @@ export async function GET(
             }
         }
 
-        let query: any;
-        if (isValidObjectId(params.id)) {
-            query = storyScopeId ? { _id: params.id, story: storyScopeId } : { _id: params.id };
-        } else if (storyScopeId) {
-            query = { slug: params.id, story: storyScopeId };
-        } else {
-            const candidates = await Chapter.find({ slug: params.id }).select('_id').limit(2).lean();
-            if (candidates.length === 0) {
-                return NextResponse.json(
-                    { error: 'Chapter not found' },
-                    { status: 404 }
-                );
-            }
-            if (candidates.length > 1) {
-                return NextResponse.json(
-                    { error: 'Chapter slug is ambiguous. Provide story in query.' },
-                    { status: 400 }
-                );
-            }
-            query = { _id: candidates[0]._id };
-        }
+        const query = await resolveChapterFilter(params.id, { storyId: storyScopeId });
 
         const chapter = await Chapter.findOne(query)
             .select('story author branchOwner parentChapter title slug content chapterNumber baseChapterNumber branchType stats createdAt isArchived anonymization')

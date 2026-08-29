@@ -7,7 +7,7 @@ import Chapter from '@/lib/models/Chapter';
 import Comment from '@/lib/models/Comment';
 import User from '@/lib/models/User';
 import { getAuthUser } from '@/lib/middleware/auth';
-import { checkRateLimit } from '@/lib/rate-limit';
+import { rateLimitGuard } from '@/lib/rate-limit';
 
 const allowedReasonCodes = new Set([
     'spam',
@@ -57,18 +57,12 @@ async function ensureSubjectExists(subjectType: string, subjectId: string) {
 
 export async function POST(request: NextRequest) {
     try {
-        const rate = await checkRateLimit(request, {
-            key: 'reports:create',
-            limit: 20,
-            windowMs: 60_000,
-        });
-        if (!rate.allowed) {
-            const retryAfter = Math.max(1, Math.ceil((rate.resetAt - Date.now()) / 1000));
-            return NextResponse.json(
-                { error: 'Too many reports submitted. Please wait a moment and try again.' },
-                { status: 429, headers: { 'Retry-After': String(retryAfter) } }
-            );
-        }
+        const limited = await rateLimitGuard(
+            request,
+            { key: 'reports:create', limit: 20, windowMs: 60_000 },
+            'Too many reports submitted. Please wait a moment and try again.'
+        );
+        if (limited) return limited;
 
         const reporter = await getAuthUser(request);
         if (!reporter) {

@@ -55,11 +55,28 @@ function getMongoUri(): string {
  * holds the data is the only correct value, and guessing would point a live
  * deployment at an empty database, which looks exactly like total data loss.
  */
+/**
+ * Whether this is a real production deployment.
+ *
+ * NOT `NODE_ENV === 'production'`: Next sets that for every build and every
+ * server runtime, preview deployments included, so it cannot tell a preview
+ * apart from the live site. Vercel's VERCEL_ENV can ('production' | 'preview' |
+ * 'development'). Off Vercel there is no such signal and NODE_ENV is the best
+ * available fallback, which also keeps local builds and tests behaving as
+ * before. next.config.mjs repeats this check because it is evaluated before
+ * this module can be imported.
+ */
+export function isProductionDeployment(): boolean {
+  return process.env.VERCEL_ENV
+    ? process.env.VERCEL_ENV === 'production'
+    : process.env.NODE_ENV === 'production';
+}
+
 export function getDbName(): string | undefined {
   const name = process.env.MONGODB_DB?.trim();
   if (name) return name;
 
-  if (process.env.NODE_ENV === 'production') {
+  if (isProductionDeployment()) {
     throw new Error(
       'MONGODB_DB must be set in production. Without it Mongoose falls back to ' +
       "the database literally named 'test'. Set it to the database that already " +
@@ -78,7 +95,7 @@ function warnIfDefaultDatabase(connectedDbName: string | undefined) {
   // throws — so `test` in production means it was named deliberately, because
   // that is where the data already lives. The remaining risk is the name
   // itself, so the nudge is to migrate rather than to set a variable.
-  if (process.env.NODE_ENV === 'production') {
+  if (isProductionDeployment()) {
     console.warn(
       "⚠️ Production is using the MongoDB database named 'test'. Nothing is " +
       'broken — this is where the data lives — but the name invites scratch ' +

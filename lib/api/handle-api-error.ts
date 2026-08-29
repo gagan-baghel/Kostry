@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { HttpError } from '@/lib/api/transaction';
 
 type ApiError = {
     name?: string;
@@ -8,6 +9,15 @@ type ApiError = {
 };
 
 export function handleApiError(error: ApiError, fallbackMessage: string) {
+    // A guard inside a route (or inside a transaction callback) said exactly
+    // what the caller should see. Honour it rather than flattening it to a 500.
+    if (error instanceof HttpError) {
+        return NextResponse.json(
+            { error: error.message },
+            { status: error.status }
+        );
+    }
+
     if (error instanceof SyntaxError) {
         return NextResponse.json(
             { error: 'Invalid JSON body' },

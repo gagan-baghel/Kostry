@@ -156,6 +156,13 @@ const ChapterSchema = new Schema<IChapter>(
 // Indexes for efficient querying
 ChapterSchema.index({ story: 1, branchId: 1 }, { unique: true }); // UNIQUE: Prevents duplicate branchIds
 ChapterSchema.index({ story: 1, slug: 1 }, { unique: true }); // UNIQUE: Prevents duplicate slugs within a story
+// UNIQUE: exactly one root chapter per story. Branching starts at chapter 2, so a
+// story has a single entry point. The route guards check for it too, but they key
+// off branchId '1' and can be raced; this is the constraint that actually holds.
+ChapterSchema.index(
+    { story: 1 },
+    { unique: true, partialFilterExpression: { parentChapter: null } }
+);
 ChapterSchema.index(
     { story: 1, parentChapter: 1, titleNormalized: 1 },
     {

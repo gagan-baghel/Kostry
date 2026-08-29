@@ -8,7 +8,7 @@ import connectDB from '@/lib/mongodb';
 import Story from '@/lib/models/Story';
 import Chapter from '@/lib/models/Chapter';
 import { EngagementService } from '@/lib/services/EngagementService';
-import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
+import { rateLimitGuard, getClientIp } from '@/lib/rate-limit';
 import { handleApiError } from '@/lib/api/handle-api-error';
 import { getAuthUser } from '@/lib/middleware/auth';
 
@@ -64,18 +64,12 @@ async function getReadableChapter(chapterId: string, viewerId?: string | null) {
 
 export async function POST(request: NextRequest) {
     try {
-        const rate = await checkRateLimit(request, {
-            key: 'reads:track',
-            limit: 120,
-            windowMs: 60_000,
-        });
-        if (!rate.allowed) {
-            const retryAfter = Math.max(1, Math.ceil((rate.resetAt - Date.now()) / 1000));
-            return NextResponse.json(
-                { error: 'Too many read events. Please try again later.' },
-                { status: 429, headers: { 'Retry-After': String(retryAfter) } }
-            );
-        }
+        const limited = await rateLimitGuard(
+            request,
+            { key: 'reads:track', limit: 120, windowMs: 60_000 },
+            'Too many read events. Please try again later.'
+        );
+        if (limited) return limited;
 
         await connectDB();
         const viewer = await getAuthUser(request);
