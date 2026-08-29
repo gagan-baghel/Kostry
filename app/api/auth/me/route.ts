@@ -10,8 +10,9 @@ import { getAuthUser } from '@/lib/middleware/auth';
 import User from '@/lib/models/User';
 import connectDB from '@/lib/mongodb';
 import { handleApiError } from '@/lib/api/handle-api-error';
-import { escapeRegExp, normalizeOptionalString } from '@/lib/api/validation';
-import { checkRateLimit } from '@/lib/rate-limit';
+import { buildCaseInsensitiveUsernameRegex } from '@/lib/api/user-lookup';
+import { normalizeOptionalString } from '@/lib/api/validation';
+import { rateLimitGuard } from '@/lib/rate-limit';
 import { isUserAccessBlocked } from '@/lib/utils/anonymization';
 
 export async function GET(_request: NextRequest) {
@@ -50,18 +51,12 @@ export async function GET(_request: NextRequest) {
 
 export async function PUT(request: NextRequest) {
     try {
-        const rate = await checkRateLimit(request, {
-            key: 'profile:update',
-            limit: 20,
-            windowMs: 60_000,
-        });
-        if (!rate.allowed) {
-            const retryAfter = Math.max(1, Math.ceil((rate.resetAt - Date.now()) / 1000));
-            return NextResponse.json(
-                { error: 'Too many profile updates. Please slow down.' },
-                { status: 429, headers: { 'Retry-After': String(retryAfter) } }
-            );
-        }
+        const limited = await rateLimitGuard(
+            request,
+            { key: 'profile:update', limit: 20, windowMs: 60_000 },
+            'Too many profile updates. Please slow down.'
+        );
+        if (limited) return limited;
 
         const user = await getAuthUser(request);
 
@@ -153,7 +148,7 @@ export async function PUT(request: NextRequest) {
         if (username && username !== userDoc.username) {
             const existing = await User.findOne({
                 _id: { $ne: userDoc._id },
-                username: { $regex: new RegExp(`^${escapeRegExp(username)}$`, 'i') }
+                username: { $regex: buildCaseInsensitiveUsernameRegex(username) }
             }).select('_id').lean();
             if (existing) {
                 return NextResponse.json(

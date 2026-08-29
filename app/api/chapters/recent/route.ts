@@ -5,22 +5,16 @@ import Story from '@/lib/models/Story';
 import { getAuthUser } from '@/lib/middleware/auth';
 import { EngagementService } from '@/lib/services/EngagementService';
 import { sanitizePublicAuthor } from '@/lib/utils/anonymization';
-import { checkRateLimit } from '@/lib/rate-limit';
+import { rateLimitGuard } from '@/lib/rate-limit';
 
 export async function GET(request: NextRequest) {
     try {
-        const rate = await checkRateLimit(request, {
-            key: 'chapters:recent',
-            limit: 120,
-            windowMs: 60_000,
-        });
-        if (!rate.allowed) {
-            const retryAfter = Math.max(1, Math.ceil((rate.resetAt - Date.now()) / 1000));
-            return NextResponse.json(
-                { error: 'Too many requests. Please slow down.' },
-                { status: 429, headers: { 'Retry-After': String(retryAfter) } }
-            );
-        }
+        const limited = await rateLimitGuard(
+            request,
+            { key: 'chapters:recent', limit: 120, windowMs: 60_000 },
+            'Too many requests. Please slow down.'
+        );
+        if (limited) return limited;
 
         await connectDB();
         // Ensure Story model is registered before populate('story').

@@ -214,10 +214,12 @@ export async function checkRateLimit(request: NextRequest, config: RateLimitConf
  * Rate-limit guard: returns a ready 429 response when the caller is over the
  * limit, or `null` to continue.
  *
- * The eight-line "check, compute Retry-After, build the 429" block was already
- * copy-pasted across ~20 route handlers; new call sites use this instead of
- * adding a 21st copy. Existing copies behave identically — there is no need to
- * migrate them, and this is deliberately additive so it changes no live path.
+ * This is now the only way a route rate-limits. The eight-line "check, compute
+ * Retry-After, build the 429" block used to be copy-pasted across every
+ * handler; all of those copies have been folded into this one, so the retry
+ * hint and the response shape are defined once. `checkRateLimit` remains
+ * exported for a caller that needs the raw counters, but a route wanting the
+ * standard behaviour should use this.
  */
 export async function rateLimitGuard(
     request: NextRequest,

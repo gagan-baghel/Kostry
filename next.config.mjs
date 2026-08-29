@@ -7,7 +7,18 @@
 // empty sitemap — which is a worse outcome than a warning, because it looks
 // like success. Checking once here aborts before any page is generated, and a
 // failed build on Vercel simply leaves the previous deployment serving.
-if (process.env.NODE_ENV === 'production' && !process.env.MONGODB_DB?.trim()) {
+// `next build` sets NODE_ENV=production for EVERY build — preview deployments
+// and local `npm run build` included — so NODE_ENV is the wrong question to ask
+// here. On Vercel, VERCEL_ENV is the one that distinguishes a real production
+// deployment from a preview; off Vercel there is no such signal, so NODE_ENV
+// remains the fallback. Same predicate as `isProductionDeployment` in
+// lib/mongodb.ts, duplicated only because this file is loaded before the app
+// bundle exists and cannot import from it.
+const isProductionDeployment = process.env.VERCEL_ENV
+  ? process.env.VERCEL_ENV === 'production'
+  : process.env.NODE_ENV === 'production';
+
+if (isProductionDeployment && !process.env.MONGODB_DB?.trim()) {
   throw new Error(
     'MONGODB_DB must be set for a production build. Without it Mongoose falls ' +
     "back to the database literally named 'test'. Set it to the database that " +

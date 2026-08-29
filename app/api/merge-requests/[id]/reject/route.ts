@@ -8,45 +8,21 @@ import Chapter from '@/lib/models/Chapter';
 import { getAuthUser } from '@/lib/middleware/auth';
 import { handleApiError } from '@/lib/api/handle-api-error';
 import { validateStringField } from '@/lib/api/validation';
-import { checkRateLimit } from '@/lib/rate-limit';
-
-async function buildUniqueSlug(params: {
-    storyId: string;
-    baseSlug: string;
-    session: mongoose.ClientSession;
-}) {
-    let slug = params.baseSlug;
-    for (let attempt = 0; attempt < 5; attempt += 1) {
-        const exists = await Chapter.findOne(
-            { story: params.storyId, slug },
-            undefined,
-            { session: params.session }
-        ).lean();
-        if (!exists) {
-            return slug;
-        }
-        slug = `${params.baseSlug}-${attempt + 1}`;
-    }
-    return `${params.baseSlug}-${Date.now()}`;
-}
+import { rateLimitGuard } from '@/lib/rate-limit';
+import { HttpError, runInTransaction } from '@/lib/api/transaction';
+import { buildUniqueSlug } from '@/lib/utils/build-unique-slug';
 
 export async function POST(
     request: NextRequest,
     context: { params: Promise<{ id: string }> }
 ) {
     try {
-        const rate = await checkRateLimit(request, {
-            key: 'merge-requests:reject',
-            limit: 30,
-            windowMs: 60_000,
-        });
-        if (!rate.allowed) {
-            const retryAfter = Math.max(1, Math.ceil((rate.resetAt - Date.now()) / 1000));
-            return NextResponse.json(
-                { error: 'Too many merge actions. Please slow down.' },
-                { status: 429, headers: { 'Retry-After': String(retryAfter) } }
-            );
-        }
+        const limited = await rateLimitGuard(
+            request,
+            { key: 'merge-requests:reject', limit: 30, windowMs: 60_000 },
+            'Too many merge actions. Please slow down.'
+        );
+        if (limited) return limited;
 
         await connectDB();
         const { id } = await context.params;
@@ -117,105 +93,74 @@ export async function POST(
             );
         }
 
-        // Retry loop to handle race conditions in fan-fiction branch assignment
-        const MAX_RETRIES = 3;
-        let retries = 0;
-        let updatedChapter = null;
-
-        while (retries < MAX_RETRIES && !updatedChapter) {
-            const session = await mongoose.startSession();
-            try {
-                await session.startTransaction();
-
-                // Ensure chapter is still pending inside the transaction
-                const pendingChapter = await Chapter.findById(mergeRequest.chapter).session(session);
-                if (!pendingChapter || pendingChapter.branchType !== 'pending') {
-                    throw new Error('Submission has already been processed');
-                }
-
-                // Get next fan-fiction branch info (recalculated on each retry)
-                const { getNextFanfictionBranch } = await import('@/lib/utils/branching');
-                const branchInfo = await getNextFanfictionBranch(
-                    mergeRequest.targetParent as mongoose.Types.ObjectId,
-                    chapter.story,
-                    session
-                );
-
-                // Update slug to be permanent
-                const { slugify } = await import('@/lib/utils/slugify');
-                const story = await (await import('@/lib/models/Story')).default.findById(chapter.story).session(session);
-                const baseSlug = `${story?.slug || 'story'}-${slugify(chapter.title)}`;
-                const newSlug = await buildUniqueSlug({
-                    storyId: chapter.story.toString(),
-                    baseSlug,
-                    session,
-                });
-
-                // Update chapter to fan-fiction
-                pendingChapter.chapterNumber = branchInfo.chapterNumber;
-                pendingChapter.baseChapterNumber = branchInfo.baseChapterNumber;
-                pendingChapter.branchId = branchInfo.branchId;
-                pendingChapter.branchType = 'fanfiction';
-                pendingChapter.branchOwner = pendingChapter.author; // Contributor owns their fan-fiction branch
-                pendingChapter.slug = newSlug;
-
-                await pendingChapter.save({ session });
-                updatedChapter = pendingChapter;
-
-                // Update parent chapter atomically (lock + increment continuations + backfill)
-                const updateFields: {
-                    $inc: { 'stats.continuations': number };
-                    $set: { isLocked: boolean; baseChapterNumber?: number };
-                } = {
-                    $inc: { 'stats.continuations': 1 },
-                    $set: { isLocked: true }
-                };
-
-                // Backfill baseChapterNumber if missing (legacy data)
-                if (parentChapter.baseChapterNumber === undefined) {
-                    updateFields.$set.baseChapterNumber = parseInt(parentChapter.chapterNumber) || 0;
-                }
-
-                await Chapter.findByIdAndUpdate(mergeRequest.targetParent, updateFields, { session });
-
-                // Update merge request status
-                await MergeRequest.findByIdAndUpdate(id, {
-                    status: 'rejected',
-                    reviewNotes,
-                    decidedAt: new Date()
-                }, { session });
-
-                // Update story stats atomically (increment total chapters and branches)
-                await (await import('@/lib/models/Story')).default.findByIdAndUpdate(chapter.story, {
-                    $inc: {
-                        'stats.totalChapters': 1,
-                        'stats.totalBranches': 1
-                    }
-                }, { session });
-
-                await session.commitTransaction();
-            } catch (error: unknown) {
-                await session.abortTransaction();
-                // MongoDB duplicate key error (race condition)
-                const mongoError = error as { code?: number; hasErrorLabel?: (label: string) => boolean };
-                if ((mongoError.code === 11000 || mongoError.hasErrorLabel?.('TransientTransactionError')) && retries < MAX_RETRIES - 1) {
-                    retries++;
-                    await session.endSession();
-                    continue;
-                }
-                await session.endSession();
-                throw error;
-            } finally {
-                await session.endSession();
+        const updatedChapter = await runInTransaction(async (session) => {
+            // Ensure chapter is still pending inside the transaction
+            const pendingChapter = await Chapter.findById(mergeRequest.chapter).session(session);
+            if (!pendingChapter || pendingChapter.branchType !== 'pending') {
+                throw new HttpError(409, 'Submission has already been processed');
             }
-        }
 
-        if (!updatedChapter) {
-            return NextResponse.json(
-                { error: 'Failed to reject merge request after retries' },
-                { status: 500 }
+            // Get next fan-fiction branch info (recalculated on each retry)
+            const { getNextFanfictionBranch } = await import('@/lib/utils/branching');
+            const branchInfo = await getNextFanfictionBranch(
+                mergeRequest.targetParent as mongoose.Types.ObjectId,
+                chapter.story,
+                session
             );
-        }
+
+            // Update slug to be permanent
+            const { slugify } = await import('@/lib/utils/slugify');
+            const story = await (await import('@/lib/models/Story')).default.findById(chapter.story).session(session);
+            const baseSlug = `${story?.slug || 'story'}-${slugify(chapter.title)}`;
+            const newSlug = await buildUniqueSlug({
+                storyId: chapter.story.toString(),
+                baseSlug,
+                session,
+            });
+
+            // Update chapter to fan-fiction
+            pendingChapter.chapterNumber = branchInfo.chapterNumber;
+            pendingChapter.baseChapterNumber = branchInfo.baseChapterNumber;
+            pendingChapter.branchId = branchInfo.branchId;
+            pendingChapter.branchType = 'fanfiction';
+            pendingChapter.branchOwner = pendingChapter.author; // Contributor owns their fan-fiction branch
+            pendingChapter.slug = newSlug;
+
+            await pendingChapter.save({ session });
+
+            // Update parent chapter atomically (lock + increment continuations + backfill)
+            const updateFields: {
+                $inc: { 'stats.continuations': number };
+                $set: { isLocked: boolean; baseChapterNumber?: number };
+            } = {
+                $inc: { 'stats.continuations': 1 },
+                $set: { isLocked: true }
+            };
+
+            // Backfill baseChapterNumber if missing (legacy data)
+            if (parentChapter.baseChapterNumber === undefined) {
+                updateFields.$set.baseChapterNumber = parseInt(parentChapter.chapterNumber) || 0;
+            }
+
+            await Chapter.findByIdAndUpdate(mergeRequest.targetParent, updateFields, { session });
+
+            // Update merge request status
+            await MergeRequest.findByIdAndUpdate(id, {
+                status: 'rejected',
+                reviewNotes,
+                decidedAt: new Date()
+            }, { session });
+
+            // Update story stats atomically (increment total chapters and branches)
+            await (await import('@/lib/models/Story')).default.findByIdAndUpdate(chapter.story, {
+                $inc: {
+                    'stats.totalChapters': 1,
+                    'stats.totalBranches': 1
+                }
+            }, { session });
+
+            return pendingChapter;
+        });
 
         revalidatePath('/dashboard/merge-requests');
         // Rejecting publishes the chapter as an alternate branch, so it becomes

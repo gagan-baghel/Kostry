@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import User from '@/lib/models/User';
-import { checkRateLimit } from '@/lib/rate-limit';
+import { rateLimitGuard } from '@/lib/rate-limit';
 import { clearAuthCookie, createSessionToken, setAuthCookie } from '@/lib/auth/session';
 import { serializeAuthUser, needsProfileCompletion } from '@/lib/auth/user';
 import { verifyGoogleCredential, ensureUniqueUsername } from '@/lib/auth/google';
@@ -10,18 +10,12 @@ import { handleApiError } from '@/lib/api/handle-api-error';
 
 export async function POST(request: NextRequest) {
     try {
-        const rate = await checkRateLimit(request, {
-            key: 'auth:google',
-            limit: 20,
-            windowMs: 60_000,
-        });
-        if (!rate.allowed) {
-            const retryAfter = Math.max(1, Math.ceil((rate.resetAt - Date.now()) / 1000));
-            return NextResponse.json(
-                { error: 'Too many login attempts. Please slow down.' },
-                { status: 429, headers: { 'Retry-After': String(retryAfter) } }
-            );
-        }
+        const limited = await rateLimitGuard(
+            request,
+            { key: 'auth:google', limit: 20, windowMs: 60_000 },
+            'Too many login attempts. Please slow down.'
+        );
+        if (limited) return limited;
 
         const body = await request.json();
         const credential = typeof body?.credential === 'string' ? body.credential.trim() : '';

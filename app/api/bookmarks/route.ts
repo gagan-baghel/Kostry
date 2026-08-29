@@ -9,23 +9,17 @@ import Bookmark from '@/lib/models/Bookmark';
 import { getAuthUser } from '@/lib/middleware/auth';
 import { EngagementService } from '@/lib/services/EngagementService';
 import { handleApiError } from '@/lib/api/handle-api-error';
-import { checkRateLimit } from '@/lib/rate-limit';
+import { rateLimitGuard } from '@/lib/rate-limit';
 import { sanitizePublicAuthor } from '@/lib/utils/anonymization';
 
 export async function POST(request: NextRequest) {
     try {
-        const rate = await checkRateLimit(request, {
-            key: 'bookmarks:toggle',
-            limit: 60,
-            windowMs: 60_000,
-        });
-        if (!rate.allowed) {
-            const retryAfter = Math.max(1, Math.ceil((rate.resetAt - Date.now()) / 1000));
-            return NextResponse.json(
-                { error: 'Too many bookmark requests. Please slow down.' },
-                { status: 429, headers: { 'Retry-After': String(retryAfter) } }
-            );
-        }
+        const limited = await rateLimitGuard(
+            request,
+            { key: 'bookmarks:toggle', limit: 60, windowMs: 60_000 },
+            'Too many bookmark requests. Please slow down.'
+        );
+        if (limited) return limited;
 
         await connectDB();
 
@@ -112,18 +106,12 @@ export async function POST(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
     try {
-        const rate = await checkRateLimit(request, {
-            key: 'bookmarks:toggle',
-            limit: 60,
-            windowMs: 60_000,
-        });
-        if (!rate.allowed) {
-            const retryAfter = Math.max(1, Math.ceil((rate.resetAt - Date.now()) / 1000));
-            return NextResponse.json(
-                { error: 'Too many bookmark requests. Please slow down.' },
-                { status: 429, headers: { 'Retry-After': String(retryAfter) } }
-            );
-        }
+        const limited = await rateLimitGuard(
+            request,
+            { key: 'bookmarks:toggle', limit: 60, windowMs: 60_000 },
+            'Too many bookmark requests. Please slow down.'
+        );
+        if (limited) return limited;
 
         await connectDB();
 

@@ -18,6 +18,27 @@ const eslintConfig = [
         ],
     },
     {
+        rules: {
+            '@typescript-eslint/no-unused-vars': [
+                'warn',
+                {
+                    argsIgnorePattern: '^_',
+                    varsIgnorePattern: '^_',
+                },
+            ],
+            '@typescript-eslint/no-explicit-any': 'off',
+            'no-console': [
+                'warn',
+                {
+                    allow: ['warn', 'error'],
+                },
+            ],
+        },
+    },
+    // Must stay last: flat config cascades, so an unscoped `rules` block
+    // placed after this one would clobber these opt-outs (which is exactly
+    // what used to happen to `no-console` for CLI scripts).
+    {
         files: ['scripts/**/*.js', 'scripts/**/*.mjs'],
         languageOptions: {
             globals: {
@@ -34,24 +55,6 @@ const eslintConfig = [
         rules: {
             '@typescript-eslint/no-require-imports': 'off',
             'no-console': 'off',
-        },
-    },
-    {
-        rules: {
-            '@typescript-eslint/no-unused-vars': [
-                'warn',
-                {
-                    argsIgnorePattern: '^_',
-                    varsIgnorePattern: '^_',
-                },
-            ],
-            '@typescript-eslint/no-explicit-any': 'off',
-            'no-console': [
-                'warn',
-                {
-                    allow: ['warn', 'error'],
-                },
-            ],
         },
     },
 ];
