@@ -17,6 +17,14 @@ import { getPublicUniverse } from '@/lib/services/ChapterQueryService';
 export const runtime = 'nodejs';
 export const revalidate = 120;
 
+// No paths are built ahead of time; each story is rendered on first visit and
+// then served from cache (ISR) until `revalidate` or a write purges it. Without
+// this the route rendered on every request, which also stopped <Link> from
+// prefetching it — so every click waited on a full server render.
+export async function generateStaticParams() {
+    return [];
+}
+
 interface Chapter {
     _id: string;
     chapterNumber: string;

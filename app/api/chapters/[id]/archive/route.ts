@@ -22,6 +22,7 @@ import { slugify } from '@/lib/utils/slugify';
  */
 type ArchiveOutcome = {
     storyId: mongoose.Types.ObjectId;
+    storySlug: string;
     storyTitle: string | null;
     /** Pending submissions republished as standalone fan-fiction. */
     releasedSubmitters: Array<{ submitter: mongoose.Types.ObjectId; chapterTitle: string }>;
@@ -156,6 +157,7 @@ export async function POST(
 
             return {
                 storyId,
+                storySlug: story.slug,
                 storyTitle: story.title ?? null,
                 releasedSubmitters,
                 archivedAuthorIds,
@@ -191,7 +193,7 @@ export async function POST(
 
         // Archiving hides a whole subtree from public reads; purge before
         // responding so the story page and branch map stop listing it.
-        revalidateStory({ storyId: outcome.storyId.toString() });
+        revalidateStory({ storyId: outcome.storyId.toString(), storySlug: outcome.storySlug });
 
         return NextResponse.json({ success: true, archived: true });
     } catch (error: any) {

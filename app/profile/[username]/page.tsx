@@ -5,7 +5,14 @@ import { withSiteUrl } from '@/lib/site';
 import { safeJsonLd } from '@/lib/utils/json-ld';
 import { profileGraph } from '@/lib/seo/schema';
 
-export const dynamic = 'force-dynamic';
+// Cached (ISR): only the metadata and schema are rendered here, and they change
+// rarely; the profile body loads in the browser. Force-dynamic made every
+// profile click wait on a server render and blocked prefetching.
+export const revalidate = 300;
+
+export async function generateStaticParams() {
+    return [];
+}
 
 type ProfilePageProps = {
     params: Promise<{ username: string }>;

@@ -101,6 +101,14 @@ const nextConfig = {
   }),
 
   experimental: {
+    // Keep pages the reader has already opened in the client router cache, so
+    // back/forward and revisits are instant instead of refetched. Dynamic pages
+    // default to 0s; 30s covers the typical "open a chapter, go back to the
+    // list" loop without holding stale data long.
+    staleTimes: {
+      dynamic: 30,
+      static: 300,
+    },
     optimizePackageImports: [
       'lucide-react',
       '@radix-ui/react-dropdown-menu',

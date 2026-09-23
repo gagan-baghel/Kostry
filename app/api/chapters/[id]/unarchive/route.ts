@@ -15,6 +15,7 @@ import { collectSubtreeIds, unarchiveSubtree } from '@/lib/utils/archive';
 /** `null` means it was not archived to begin with: idempotent success. */
 type UnarchiveOutcome = {
     storyId: mongoose.Types.ObjectId;
+    storySlug: string;
     storyTitle: string | null;
     restoredAuthorIds: string[];
 } | null;
@@ -65,7 +66,7 @@ export async function POST(
                 throw new HttpError(409, 'Parent chapter is archived');
             }
 
-            const story = await Story.findById(chapter.story).select('author title').session(session).lean();
+            const story = await Story.findById(chapter.story).select('author title slug').session(session).lean();
             if (!story) {
                 throw new HttpError(404, 'Story not found');
             }
@@ -122,7 +123,7 @@ export async function POST(
 
             await unarchiveSubtree(chapter._id, session);
 
-            return { storyId, storyTitle: story.title ?? null, restoredAuthorIds };
+            return { storyId, storySlug: story.slug, storyTitle: story.title ?? null, restoredAuthorIds };
         });
 
         if (!outcome) {
@@ -140,7 +141,7 @@ export async function POST(
             'chapter unarchive: subtree authors'
         );
 
-        revalidateStory({ storyId: outcome.storyId.toString() });
+        revalidateStory({ storyId: outcome.storyId.toString(), storySlug: outcome.storySlug });
 
         return NextResponse.json({ success: true, unarchived: true });
     } catch (error: any) {

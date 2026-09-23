@@ -9,6 +9,14 @@ import { breadcrumbNode, storyEntityId, chapterEntityId, WEBSITE_ID } from '@/li
 
 export const revalidate = 900;
 
+// No paths are built ahead of time; each story is rendered on first visit and
+// then served from cache (ISR) until `revalidate` or a write purges it. Without
+// this the route rendered on every request, which also stopped <Link> from
+// prefetching it — so every click waited on a full server render.
+export async function generateStaticParams() {
+    return [];
+}
+
 type UniversePageProps = {
     params: Promise<{ slug: string }>;
 };

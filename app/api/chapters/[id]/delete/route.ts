@@ -20,6 +20,7 @@ import { revalidateStory } from '@/lib/cache-tags';
 /** Everything the transaction learned that the response and notifications need. */
 type DeleteOutcome = {
     storyId: mongoose.Types.ObjectId;
+    storySlug: string;
     /** Submitters whose pending chapters were rejected because the parent went away. */
     rejectedSubmitters: Array<{
         submitter: mongoose.Types.ObjectId;
@@ -115,7 +116,7 @@ export async function POST(
                 throw new HttpError(404, 'Chapter not found');
             }
 
-            const story = await Story.findById(chapter.story).select('author').session(session).lean();
+            const story = await Story.findById(chapter.story).select('author slug').session(session).lean();
             if (!story) {
                 throw new HttpError(404, 'Story not found');
             }
@@ -148,6 +149,7 @@ export async function POST(
 
                 return {
                     storyId,
+                    storySlug: story.slug,
                     rejectedSubmitters: [],
                     deletedAuthor: isChapterAuthor ? null : {
                         author: chapter.author as mongoose.Types.ObjectId,
@@ -209,6 +211,7 @@ export async function POST(
 
             return {
                 storyId,
+                storySlug: story.slug,
                 rejectedSubmitters,
                 deletedAuthor: isChapterAuthor ? null : {
                     author: chapter.author as mongoose.Types.ObjectId,
@@ -244,7 +247,7 @@ export async function POST(
         // This used to be keyed off the notification target, which is only set
         // when the story author deletes someone *else's* chapter — so deleting
         // your own purged nothing and the chapter stayed live in cache.
-        revalidateStory({ storyId: outcome.storyId.toString() });
+        revalidateStory({ storyId: outcome.storyId.toString(), storySlug: outcome.storySlug });
 
         return NextResponse.json({ success: true, deleted: true });
     } catch (error: any) {

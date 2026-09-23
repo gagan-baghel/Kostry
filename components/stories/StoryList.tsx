@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { StoryCard } from './StoryCard';
 import { StoryCardSkeleton } from '@/components/skeletons/StoryCardSkeleton';
+import { useAuth } from '@/lib/contexts/AuthContext';
 
 import { Story } from '@/lib/types';
 
@@ -107,6 +108,32 @@ export function StoryList({
         }
         fetchStories({ append: false });
     }, [fetchStories, hasInitial]);
+
+    // Server-rendered first pages come from a cache shared by every visitor, so
+    // they carry no personal like/bookmark state. Fill it in with one batched
+    // request once we know who is looking. Later pages come from /api/stories,
+    // which already includes it.
+    const { user } = useAuth();
+    const userId = user?._id;
+    useEffect(() => {
+        if (!userId || !hasInitial || !initialStories) return;
+        const ids = initialStories.map((s) => s._id).join(',');
+        const controller = new AbortController();
+        fetch(`/api/engagement/flags?type=story&ids=${ids}`, { credentials: 'include', signal: controller.signal })
+            .then((res) => (res.ok ? res.json() : null))
+            .then((flags: { liked: string[]; bookmarked: string[] } | null) => {
+                if (!flags) return;
+                const liked = new Set(flags.liked);
+                const bookmarked = new Set(flags.bookmarked);
+                setStories((prev) => prev.map((s) => (
+                    initialStories.some((i) => i._id === s._id)
+                        ? { ...s, isLiked: liked.has(s._id), isBookmarked: bookmarked.has(s._id) }
+                        : s
+                )));
+            })
+            .catch(() => { /* flags are a nicety; the feed is already shown */ });
+        return () => controller.abort();
+    }, [userId, hasInitial, initialStories]);
 
     useEffect(() => {
         if (!sentinelRef.current || loading || loadingMore || !hasMore || !cursor) return;

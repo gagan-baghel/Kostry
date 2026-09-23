@@ -93,3 +93,44 @@ export function getPublicStoryChapters(storyId: string) {
         { revalidate: STORY_REVALIDATE_SECONDS, tags: [`story-chapters:${storyId}`] }
     )();
 }
+
+/**
+ * First page of the trending feed (home and explore), for the cached page
+ * render. Public data only: no viewer, so no like/bookmark flags — StoryList
+ * fills those in client-side. Order and cursor match `GET /api/stories?sort=
+ * trending`, so infinite scroll continues from here through the API.
+ */
+export async function getTrendingFeedPage(limit: number) {
+    try {
+        await connectDB();
+        const stories: any[] = await Story.find({ status: 'published' })
+            .select('title slug description genre tags stats createdAt updatedAt author')
+            .populate('author', PUBLIC_STORY_AUTHOR_SELECT)
+            .sort({ 'stats.totalLikes': -1, 'stats.totalReads': -1, createdAt: -1, _id: -1 })
+            .limit(limit)
+            .lean();
+
+        const last = stories[stories.length - 1];
+        const nextCursor = stories.length === limit && last
+            ? Buffer.from(JSON.stringify({
+                values: {
+                    'stats.totalLikes': last.stats?.totalLikes ?? 0,
+                    'stats.totalReads': last.stats?.totalReads ?? 0,
+                    createdAt: new Date(last.createdAt).toISOString(),
+                    _id: last._id.toString(),
+                },
+                _id: last._id.toString(),
+            })).toString('base64url')
+            : null;
+
+        return {
+            stories: toPlain(stories.map((story) => ({ ...story, author: sanitizePublicAuthor(story.author) }))),
+            nextCursor,
+        };
+    } catch (error) {
+        // Render the page with an empty feed rather than failing it; logged so
+        // a broken query is not mistaken for "no stories".
+        console.error('getTrendingFeedPage failed:', error);
+        return { stories: [], nextCursor: null };
+    }
+}

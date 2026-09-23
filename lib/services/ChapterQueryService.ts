@@ -158,7 +158,10 @@ export function getPublicChapter(storySlug: string, chapterSlug: string) {
     return unstable_cache(
         () => loadPublicChapter(storySlug, chapterSlug),
         ['public-chapter', storySlug, chapterSlug],
-        { revalidate: REVALIDATE_SECONDS, tags: [chapterTag(storySlug, chapterSlug)] }
+        // The universe tag too: any write to the story (a new continuation,
+        // an archive, a delete) changes some chapter's continuation list, and
+        // the chapter tag alone only covers the chapter that was written.
+        { revalidate: REVALIDATE_SECONDS, tags: [chapterTag(storySlug, chapterSlug), universeTag(storySlug)] }
     )();
 }
 

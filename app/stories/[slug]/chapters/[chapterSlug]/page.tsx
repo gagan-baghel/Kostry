@@ -1,4 +1,3 @@
-import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { ChapterContentClient } from '@/components/stories/ChapterContentClient';
@@ -8,14 +7,19 @@ import { safeJsonLd } from '@/lib/utils/json-ld';
 import { chapterGraph } from '@/lib/seo/schema';
 import { countWords, readingMinutes } from '@/lib/utils/reading';
 import { getPublicChapter } from '@/lib/services/ChapterQueryService';
-import { headers, cookies } from 'next/headers';
+import { PrivateChapterClient } from '@/components/stories/PrivateChapterClient';
 import { cache } from 'react';
 
 export const runtime = 'nodejs';
-export const dynamic = 'force-dynamic';
+// Cached (ISR) and identical for every visitor, so <Link> can prefetch it and
+// a click renders from cache. It used to be force-dynamic — a full server
+// render on every view of the most-read page in the product — only so that an
+// author could see their own pending or archived chapter. That case is now
+// loaded in the browser by PrivateChapterClient.
+export const revalidate = 3600;
 
-function serialize<T>(value: T): T {
-    return JSON.parse(JSON.stringify(value));
+export async function generateStaticParams() {
+    return [];
 }
 
 function formatDateLabel(dateValue?: string | Date): string {
@@ -29,54 +33,13 @@ function formatDateLabel(dateValue?: string | Date): string {
     }).format(date);
 }
 
-/**
- * Authenticated fallback only.
- *
- * Reserved for what the cached public read deliberately refuses: drafts,
- * pending contributions, and archived chapters, all visible to their author and
- * nobody else. Anonymous traffic — every crawler, every first-time reader —
- * never reaches this path.
- */
-const getPrivateChapterData = cache(async (storySlug: string, chapterSlug: string) => {
-    const headerStore = await headers();
-    const host = headerStore.get('x-forwarded-host') || headerStore.get('host');
-    const proto = headerStore.get('x-forwarded-proto') || 'http';
-    if (!host) return null;
-
-    const response = await fetch(
-        `${proto}://${host}/api/chapters/${encodeURIComponent(chapterSlug)}?story=${encodeURIComponent(storySlug)}`,
-        { cache: 'no-store', headers: { cookie: headerStore.get('cookie') || '' } }
-    );
-    if (!response.ok) return null;
-
-    const data = await response.json();
-    if (!data?.chapter) return null;
-    return { chapter: serialize(data.chapter), branches: serialize(data.children || []) };
-});
-
-/**
- * Cached public read first; authenticated read only when that comes back empty
- * AND a session cookie is actually present.
- *
- * This replaces an unconditional `cache: 'no-store'` HTTP loopback to our own
- * API that ran on every request — two serverless invocations and an internal
- * network hop per chapter view, for text that never changes.
- */
+/** Public chapters only; see PrivateChapterClient for everything else. */
 const getChapterData = cache(async (storySlug: string, chapterSlug: string) => {
     const publicData = await getPublicChapter(storySlug, chapterSlug);
-    if (publicData) {
-        const chapter: any = publicData.chapter;
-        chapter.createdAtLabel = formatDateLabel(chapter.createdAt);
-        return { chapter, branches: publicData.branches as any[] };
-    }
-
-    const cookieStore = await cookies();
-    if (!cookieStore.get('kostry_session')?.value) return null;
-
-    const privateData = await getPrivateChapterData(storySlug, chapterSlug);
-    if (!privateData) return null;
-    privateData.chapter.createdAtLabel = formatDateLabel(privateData.chapter.createdAt);
-    return privateData;
+    if (!publicData) return null;
+    const chapter: any = publicData.chapter;
+    chapter.createdAtLabel = formatDateLabel(chapter.createdAt);
+    return { chapter, branches: publicData.branches as any[] };
 });
 
 function buildDescription(content?: string) {
@@ -163,7 +126,10 @@ export default async function ChapterPage({
     const data = await getChapterData(slug, chapterSlug);
 
     if (!data) {
-        notFound();
+        // Not public: a pending or archived chapter its author may still open,
+        // or a chapter that does not exist. The browser asks as the signed-in
+        // user; metadata above already marks this page noindex.
+        return <PrivateChapterClient storySlug={slug} chapterSlug={chapterSlug} />;
     }
 
     const { chapter, branches } = data;

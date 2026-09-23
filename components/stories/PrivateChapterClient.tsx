@@ -1,0 +1,87 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useAuth } from '@/lib/contexts/AuthContext';
+import { MainLayout } from '@/components/layout/MainLayout';
+import { ChapterContentClient } from './ChapterContentClient';
+import { ChapterSidebarClient } from './ChapterSidebarClient';
+
+type LoadState =
+    | { status: 'loading' }
+    | { status: 'missing' }
+    | { status: 'ready'; chapter: any; branches: any[] };
+
+const dateLabel = (value?: string) =>
+    value
+        ? new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(new Date(value))
+        : '';
+
+/**
+ * The chapter page is cached and identical for everyone, so it can only hold
+ * public chapters. Pending submissions and archived chapters are visible to
+ * their author (and the story author) only; for those the cached page renders
+ * this, which asks the API as the signed-in user.
+ */
+export function PrivateChapterClient({ storySlug, chapterSlug }: { storySlug: string; chapterSlug: string }) {
+    const { user, loading: authLoading } = useAuth();
+    const [state, setState] = useState<LoadState>({ status: 'loading' });
+
+    useEffect(() => {
+        if (authLoading) return;
+        if (!user) {
+            setState({ status: 'missing' });
+            return;
+        }
+
+        let cancelled = false;
+        fetch(`/api/chapters/${encodeURIComponent(chapterSlug)}?story=${encodeURIComponent(storySlug)}`, {
+            credentials: 'include',
+            cache: 'no-store',
+        })
+            .then((res) => (res.ok ? res.json() : null))
+            .then((data) => {
+                if (cancelled) return;
+                if (!data?.chapter) {
+                    setState({ status: 'missing' });
+                    return;
+                }
+                setState({
+                    status: 'ready',
+                    chapter: { ...data.chapter, createdAtLabel: dateLabel(data.chapter.createdAt) },
+                    branches: data.children || [],
+                });
+            })
+            .catch(() => !cancelled && setState({ status: 'missing' }));
+
+        return () => {
+            cancelled = true;
+        };
+    }, [authLoading, user, storySlug, chapterSlug]);
+
+    if (state.status === 'loading') {
+        return <div className="p-8 text-center text-muted-foreground animate-pulse">Loading episode…</div>;
+    }
+
+    if (state.status === 'missing') {
+        return (
+            <div className="flex flex-col items-center justify-center py-24 px-6 text-center space-y-4">
+                <h1 className="text-2xl font-bold text-foreground">Episode not found</h1>
+                <p className="text-muted-foreground">It may have been removed, or it is not published yet.</p>
+                <Link href={`/stories/${storySlug}`} className="text-primary font-semibold hover:underline">
+                    Back to the story
+                </Link>
+            </div>
+        );
+    }
+
+    return (
+        <MainLayout
+            rightSidebar={<ChapterSidebarClient storyId={storySlug} chapter={state.chapter} branches={state.branches} />}
+        >
+            <div className="container mx-auto px-2 sm:px-4 py-4 sm:py-8">
+                <ChapterContentClient chapter={state.chapter} branches={state.branches} storySlug={storySlug} />
+            </div>
+        </MainLayout>
+    );
+}
