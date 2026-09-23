@@ -356,15 +356,19 @@ export async function POST(request: NextRequest) {
         const safeTags = tags ?? [];
 
         const { slugify } = await import('@/lib/utils/slugify');
-        const baseStorySlug = slugify(title);
-        const baseChapterSlug = slugify(chapterTitle);
+        const baseStorySlug = slugify(title, 'story');
+        const baseChapterSlug = slugify(chapterTitle, 'chapter-1');
         const Chapter = (await import('@/lib/models/Chapter')).default;
 
         const MAX_SLUG_ATTEMPTS = 10;
         let createdStoryId: mongoose.Types.ObjectId | null = null;
 
         for (let attempt = 0; attempt < MAX_SLUG_ATTEMPTS; attempt += 1) {
-            const storySlug = attempt === 0 ? baseStorySlug : `${baseStorySlug}-${attempt}`;
+            // A numbered suffix ran out after ten stories with the same title
+            // ("untitled" for every non-Latin title); a random one does not.
+            const storySlug = attempt === 0
+                ? baseStorySlug
+                : `${baseStorySlug}-${crypto.randomUUID().slice(0, 6)}`;
             const session = await mongoose.startSession();
 
             try {

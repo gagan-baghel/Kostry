@@ -2,7 +2,7 @@ import mongoose, { Schema, Document, Model } from 'mongoose';
 
 export interface INotification extends Document {
     user: mongoose.Types.ObjectId;
-    type: 'chapter_promoted' | 'merge_request_accepted' | 'merge_request_rejected' | 'new_follower' | 'chapter_liked' | 'comment_reply';
+    type: 'chapter_promoted' | 'chapter_archived' | 'chapter_unarchived' | 'chapter_deleted' | 'merge_request_accepted' | 'merge_request_rejected' | 'new_follower' | 'chapter_liked' | 'comment_reply';
     title: string;
     message: string;
     read: boolean;
@@ -27,7 +27,7 @@ const NotificationSchema = new Schema<INotification>(
         },
         type: {
             type: String,
-            enum: ['chapter_promoted', 'merge_request_accepted', 'merge_request_rejected', 'new_follower', 'chapter_liked', 'comment_reply'],
+            enum: ['chapter_promoted', 'chapter_archived', 'chapter_unarchived', 'chapter_deleted', 'merge_request_accepted', 'merge_request_rejected', 'new_follower', 'chapter_liked', 'comment_reply'],
             required: true,
         },
         title: {

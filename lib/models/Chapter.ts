@@ -74,6 +74,18 @@ const ChapterSchema = new Schema<IChapter>(
         baseChapterNumber: {
             type: Number, // Stores sequential number: 1, 2, 3
             required: true,
+            min: 1,
+            // Chapter 1 is the story's single entry point: it has no parent, and
+            // nothing with a parent may call itself chapter 1. The unique root
+            // index stops a second parentless chapter; this stops a "1.1" hanging
+            // off the root from posing as another chapter 1.
+            validate: {
+                validator: function (v: number) {
+                    const { parentChapter } = this as { parentChapter?: unknown };
+                    return (parentChapter == null) === (v === 1);
+                },
+                message: 'Only the root chapter can be chapter 1, and it cannot have a parent',
+            },
         },
         branchId: {
             type: String,

@@ -20,6 +20,7 @@ export const revalidate = 120;
 interface Chapter {
     _id: string;
     chapterNumber: string;
+    baseChapterNumber: number;
     title: string;
     slug: string;
     branchType: 'canonical' | 'fanfiction';
@@ -166,7 +167,9 @@ export async function generateMetadata(
 function groupEpisodes(chapters: Chapter[]) {
     const groups: Record<string, Chapter[]> = {};
     chapters.forEach(chapter => {
-        const mainChapterNum = chapter.chapterNumber.split('.')[0];
+        // The stored episode number, not a parse of the display string: "2.1"
+        // is episode 2, and so is a promoted "2.A".
+        const mainChapterNum = String(chapter.baseChapterNumber || chapter.chapterNumber.split('.')[0]);
         if (!groups[mainChapterNum]) {
             groups[mainChapterNum] = [];
         }

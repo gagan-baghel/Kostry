@@ -18,9 +18,18 @@ export async function hasArchivedAncestor(
     return false;
 }
 
+/**
+ * Ids of `rootId` and everything below it.
+ *
+ * With `skipExplicitlyArchived`, a descendant that was archived in its own
+ * right is left out together with its whole subtree. Unarchiving uses that: the
+ * chapters under such a descendant were hidden by its archival, not by this
+ * one, so they must stay hidden (and stay out of the story's counts).
+ */
 export async function collectSubtreeIds(
     rootId: mongoose.Types.ObjectId,
-    session?: mongoose.ClientSession
+    session?: mongoose.ClientSession,
+    options: { skipExplicitlyArchived?: boolean } = {}
 ): Promise<mongoose.Types.ObjectId[]> {
     const ids: mongoose.Types.ObjectId[] = [];
     const queue: mongoose.Types.ObjectId[] = [rootId];
@@ -29,10 +38,11 @@ export async function collectSubtreeIds(
         const batch = queue.splice(0, 100);
         ids.push(...batch);
         const children = await Chapter.find({ parentChapter: { $in: batch } })
-            .select('_id')
+            .select('_id isArchived archivedExplicit')
             .session(session || null)
             .lean();
         for (const child of children) {
+            if (options.skipExplicitlyArchived && child.isArchived && child.archivedExplicit) continue;
             queue.push(new mongoose.Types.ObjectId(child._id));
         }
     }
@@ -63,7 +73,7 @@ export async function unarchiveSubtree(
     rootId: mongoose.Types.ObjectId,
     session?: mongoose.ClientSession
 ): Promise<mongoose.Types.ObjectId[]> {
-    const ids = await collectSubtreeIds(rootId, session);
+    const ids = await collectSubtreeIds(rootId, session, { skipExplicitlyArchived: true });
     await Chapter.updateOne(
         { _id: rootId },
         { $set: { archivedExplicit: false } },

@@ -44,7 +44,9 @@ interface MergeRequest {
         slug?: string;
     };
     status: 'pending' | 'accepted' | 'rejected';
-    reviewerNotes?: string;
+    reviewNotes?: string;
+    /** True when the viewer owns the parent chapter and so decides this pitch. */
+    canReview?: boolean;
     createdAt: string;
 }
 
@@ -60,6 +62,7 @@ export default function MergeRequestDashboard() {
     const [loadingMore, setLoadingMore] = useState(false);
     const [cursor, setCursor] = useState<string | null>(null);
     const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
+    const [actionError, setActionError] = useState<string | null>(null);
 
     useEffect(() => {
         if (user) {
@@ -122,6 +125,7 @@ export default function MergeRequestDashboard() {
         if (!user || processingId) return; // Prevent concurrent actions
 
         setProcessingId(requestId);
+        setActionError(null);
 
         // ✅ CRITICAL: Capture previous state inside setState to avoid stale closure
         let rollbackState: MergeRequest[] = [];
@@ -142,9 +146,8 @@ export default function MergeRequestDashboard() {
             });
 
             if (!response.ok) {
-                // Rollback on error
-                setRequests(rollbackState);
-                throw new Error('Action failed');
+                const data = await response.json().catch(() => null);
+                throw new Error(data?.error || `Could not ${action} this pitch`);
             }
 
             // Refresh list to avoid stale or partial mergeRequest payloads
@@ -153,6 +156,9 @@ export default function MergeRequestDashboard() {
         } catch (error) {
             console.error(`Failed to ${action} merge request:`, error);
             setRequests(rollbackState);
+            setActionError(error instanceof Error ? error.message : `Could not ${action} this pitch`);
+            // The pitch may have been decided elsewhere; show the real state.
+            await fetchMergeRequests();
         } finally {
             setProcessingId(null);
         }
@@ -232,6 +238,11 @@ export default function MergeRequestDashboard() {
 
                         <div className="p-0">
                             <TabsContent value={activeTab} className="m-0 border-none space-y-4">
+                                {actionError && (
+                                    <div role="alert" className="mx-4 mt-4 text-sm text-destructive bg-destructive/10 border border-destructive/20 rounded-md p-3">
+                                        {actionError}
+                                    </div>
+                                )}
                                 {loading ? (
                                     <div className="text-center py-20">
                                         <p className="text-muted-foreground animate-pulse">Loading pitches...</p>
@@ -356,15 +367,19 @@ export default function MergeRequestDashboard() {
                                                         </>
                                                     ) : null}
 
-                                                    {request.reviewerNotes && (
+                                                    {request.reviewNotes && (
                                                         <div className="p-4 rounded-xl border border-dashed border-border bg-card/5">
                                                             <h4 className="text-[11px] font-black text-muted-foreground uppercase mb-2">Reviewer Notes</h4>
-                                                            <p className="text-[14px] text-muted-foreground">{request.reviewerNotes}</p>
+                                                            <p className="text-[14px] text-muted-foreground">{request.reviewNotes}</p>
                                                         </div>
                                                     )}
-                                                    {!request.reviewerNotes && isStale ? null : null}
+                                                    {request.status === 'pending' && !request.canReview && (
+                                                        <p className="text-xs font-bold text-muted-foreground pt-2">
+                                                            Waiting for the story author to review.
+                                                        </p>
+                                                    )}
 
-                                                    {request.status === 'pending' && (
+                                                    {request.status === 'pending' && request.canReview && (
                                                         <div className="flex gap-3 pt-2">
                                                             <Button
                                                                 onClick={() => handleAction(request._id, 'accept')}

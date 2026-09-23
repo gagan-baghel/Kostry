@@ -84,7 +84,16 @@ export async function POST(
                     }
                 }
 
-                await Notification.create([{
+                // Follow / unfollow / follow again must not ping someone every
+                // time: one "new follower" per follower per day.
+                const alreadyNotified = await Notification.exists({
+                    user: targetUser._id,
+                    type: 'new_follower',
+                    'metadata.fromUserId': currentUser._id,
+                    createdAt: { $gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
+                }).session(session);
+
+                if (!alreadyNotified) await Notification.create([{
                     user: targetUser._id,
                     type: 'new_follower',
                     title: 'New follower',

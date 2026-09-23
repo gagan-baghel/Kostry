@@ -55,3 +55,15 @@ export const storyCreateSchema = z.object({
         .optional()
         .transform((items) => items?.map(item => item.trim()).filter(Boolean)),
 });
+
+/**
+ * Editing a story: any subset of its metadata. Same limits as creation, so an
+ * edit cannot store what creation would refuse. An empty coverImage clears it.
+ */
+export const storyUpdateSchema = storyCreateSchema
+    .pick({ title: true, description: true, genre: true, coverImage: true, tags: true })
+    .partial()
+    .extend({
+        coverImage: z.union([storyCreateSchema.shape.coverImage, z.literal('')]).optional(),
+        status: z.enum(['draft', 'published', 'archived']).optional(),
+    });

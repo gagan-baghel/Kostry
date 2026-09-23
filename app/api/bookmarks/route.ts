@@ -69,30 +69,29 @@ export async function POST(request: NextRequest) {
             }
         }
 
-        // Check if already bookmarked
-        const existingBookmark = await Bookmark.findOne({
+        // Toggle off first; see the like route for why this order is race-safe.
+        const removed = await Bookmark.findOneAndDelete({
             user: user._id,
             targetType,
             target: targetId,
         });
-
-        if (existingBookmark) {
-            // If already bookmarked, remove it (toggle behavior)
-            await Bookmark.findByIdAndDelete(existingBookmark._id);
+        if (removed) {
             return NextResponse.json({
                 message: 'Bookmark removed successfully',
                 bookmarked: false,
             });
         }
 
-        // Create bookmark
-        await Bookmark.create({
-            user: user._id,
-            targetType,
-            target: targetId,
-        });
-
-
+        try {
+            await Bookmark.create({
+                user: user._id,
+                targetType,
+                target: targetId,
+            });
+        } catch (error: any) {
+            // A racing request created it first; the outcome is the same.
+            if (error?.code !== 11000) throw error;
+        }
 
         return NextResponse.json({
             message: `${targetLabel} bookmarked successfully`,

@@ -18,7 +18,7 @@ interface Chapter {
     title: string;
     slug?: string;
     content: string;
-    branchType: 'canonical' | 'fanfiction';
+    branchType: 'canonical' | 'fanfiction' | 'pending';
     isArchived?: boolean;
 }
 
@@ -61,6 +61,9 @@ export default function ContributePage() {
     useEffect(() => {
         const init = async () => {
             if (storySlug) {
+                if (!fromChapterId) {
+                    setError('Open an episode and choose "Continue" to write what happens next.');
+                }
                 await Promise.all([fetchStory(), fromChapterId ? fetchParentChapter() : Promise.resolve()]);
             }
             setLoading(false);
@@ -94,21 +97,19 @@ export default function ContributePage() {
 
     const fetchParentChapter = async () => {
         try {
-            const response = await fetch(`/api/chapters/${fromChapterId}`);
+            // Scoped to the story: chapter slugs are only unique within one.
+            const response = await fetch(
+                `/api/chapters/${encodeURIComponent(fromChapterId!)}?story=${encodeURIComponent(storySlug)}`
+            );
             if (response.ok) {
                 const data = await response.json();
                 setParentChapter(data.chapter);
+            } else {
+                setError('The episode you are continuing from could not be found.');
             }
         } catch (error) {
             console.error('Failed to fetch parent chapter:', error);
         }
-    };
-
-    const calculateNextChapterNumber = () => {
-        if (!parentChapter) return '2';
-        const chapterNumStr = String(parentChapter.chapterNumber);
-        const baseNumber = parseInt(chapterNumStr.split('.')[0]) + 1;
-        return baseNumber.toString();
     };
 
     const handleSubmit = async (e: React.FormEvent) => {
@@ -129,8 +130,14 @@ export default function ContributePage() {
             return;
         }
 
-        if (fromChapterId && !parentChapter) {
-            setError('Parent episode details missing');
+        // Every new episode continues an existing one; episode 1 is written
+        // when the story is created.
+        if (!parentChapter) {
+            setError('Open an episode and choose "Continue" to write what happens next.');
+            return;
+        }
+        if (parentChapter.branchType === 'pending') {
+            setError('That episode is still waiting for review and cannot be continued yet.');
             return;
         }
         if (parentChapter?.isArchived) {
@@ -143,9 +150,7 @@ export default function ContributePage() {
                 storyId: story._id,
                 title: formData.title.trim(),
             });
-            if (parentChapter?._id) {
-                params.set('parentChapterId', parentChapter._id);
-            }
+            params.set('parentChapterId', parentChapter._id);
 
             const validationResponse = await fetch(`/api/chapters/validate-title?${params.toString()}`, {
                 credentials: 'include',
@@ -174,10 +179,9 @@ export default function ContributePage() {
                     credentials: 'include',
                     body: JSON.stringify({
                         storyId: story._id,
-                        parentChapterId: parentChapter?._id,
+                        parentChapterId: parentChapter._id,
                         title: formData.title,
                         content: formData.content,
-                        chapterNumber: calculateNextChapterNumber(),
                         submitForMerge: true,
                     }),
                 });
@@ -186,7 +190,12 @@ export default function ContributePage() {
                     const errorData = await response.json();
                     throw new Error(errorData.error || 'Failed to submit pitch');
                 }
-                router.push(`/stories/${story._id}?submitted=true`);
+                const data = await response.json();
+                // The author's episode is published on the spot; a contributor's
+                // pitch waits for review, and the Pitches page is where it shows.
+                router.push(isStoryAuthor
+                    ? `/stories/${storySlug}/chapters/${data.chapter.slug || data.chapter._id}`
+                    : '/dashboard/merge-requests');
             } else {
                 const response = await fetch('/api/chapters', {
                     method: 'POST',
@@ -196,12 +205,10 @@ export default function ContributePage() {
                     credentials: 'include',
                     body: JSON.stringify({
                         storyId: story._id,
-                        parentChapterId: parentChapter?._id,
+                        parentChapterId: parentChapter._id,
                         title: formData.title,
                         content: formData.content,
-                        chapterNumber: calculateNextChapterNumber(),
                         branchType: 'fanfiction',
-                        status: 'published',
                     }),
                 });
 

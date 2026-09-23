@@ -90,9 +90,18 @@ async function loadPublicChapter(storySlug: string, chapterSlug: string) {
         .sort({ branchType: 1, branchId: 1 })
         .lean();
 
+    // The delete control keys off this. Archived continuations count: they
+    // block a delete just like visible ones. Pending submissions do not — the
+    // delete rejects them instead.
+    const hasChildren = !!(await Chapter.exists({
+        parentChapter: chapter._id,
+        branchType: { $in: ['canonical', 'fanfiction'] },
+    }));
+
     return toPlain({
         chapter: {
             ...chapter,
+            hasChildren,
             author: sanitizePublicAuthor(chapter.author, chapter.anonymization),
             story: {
                 _id: story._id,

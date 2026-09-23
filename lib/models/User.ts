@@ -95,6 +95,8 @@ const UserSchema = new Schema<IUser>(
         website: {
             type: String,
             maxlength: 200,
+            // Rendered as a link on the profile, so only web URLs are stored.
+            match: [/^https?:\/\/\S+$/i, 'Website must be an http(s) URL'],
         },
         role: {
             type: String,

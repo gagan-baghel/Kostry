@@ -81,7 +81,7 @@ export async function POST(
             }
 
             const storyId = chapter.story as mongoose.Types.ObjectId;
-            const subtreeIds = await collectSubtreeIds(chapter._id, session);
+            const subtreeIds = await collectSubtreeIds(chapter._id, session, { skipExplicitlyArchived: true });
 
             // Descendants archived in their own right stay archived; only the
             // ones swept up by this chapter's archival come back, plus the

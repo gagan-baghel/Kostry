@@ -106,7 +106,6 @@ export async function POST(
 
                 const branchInfo = await getNextFanfictionBranch(
                     pendingChapter.parentChapter as mongoose.Types.ObjectId,
-                    storyId,
                     session
                 );
 
@@ -182,7 +181,7 @@ export async function POST(
         await notifyBestEffort(
             outcome.archivedAuthorIds.map((authorId) => ({
                 user: new mongoose.Types.ObjectId(authorId),
-                type: 'merge_request_rejected',
+                type: 'chapter_archived',
                 title: 'Chapter Archived',
                 message: `A chapter branch you contributed to in "${outcome.storyTitle || 'a story'}" was archived.`,
                 metadata: { storyId: outcome.storyId },

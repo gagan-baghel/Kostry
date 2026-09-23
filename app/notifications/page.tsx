@@ -16,7 +16,7 @@ export const dynamic = 'force-dynamic';
 
 interface Notification {
     _id: string;
-    type: 'new_follower' | 'chapter_promoted' | 'merge_request_accepted' | 'merge_request_rejected' | 'chapter_liked' | 'comment_reply';
+    type: 'new_follower' | 'chapter_promoted' | 'chapter_archived' | 'chapter_unarchived' | 'chapter_deleted' | 'merge_request_accepted' | 'merge_request_rejected' | 'chapter_liked' | 'comment_reply';
     from?: {
         _id: string;
         username: string;

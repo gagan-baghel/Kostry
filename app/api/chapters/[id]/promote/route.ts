@@ -1,14 +1,27 @@
 import { NextRequest, NextResponse } from 'next/server';
-import mongoose from 'mongoose';
 import connectDB from '@/lib/mongodb';
 import Chapter from '@/lib/models/Chapter';
 import Story from '@/lib/models/Story';
 import { getAuthUser } from '@/lib/middleware/auth';
-import { getNextCanonicalBranch, promoteLineageToCanonical } from '@/lib/utils/branching';
+import { promoteLineageToCanonical, promotionNotifications } from '@/lib/utils/branching';
 import { handleApiError } from '@/lib/api/handle-api-error';
 import { rateLimitGuard } from '@/lib/rate-limit';
+import { resolveChapterFilter } from '@/lib/api/chapter-lookup';
+import { HttpError, runInTransaction } from '@/lib/api/transaction';
+import { hasArchivedAncestor } from '@/lib/utils/archive';
+import { notifyBestEffort } from '@/lib/api/notify';
 import { revalidateStory } from '@/lib/cache-tags';
 
+/**
+ * Story author adopts a fan-fiction chapter (and the fan-fiction path leading
+ * to it) into canon.
+ *
+ * Numbers are left as they are. This route used to re-number the promoted
+ * chapter ("3.A" -> "3.1") while `promoteLineageToCanonical` left its ancestors
+ * and every descendant on their old letter-suffixed numbers, so one promotion
+ * produced a path whose numbers no longer described it. The number is the
+ * chapter's address; canon is its `branchType`.
+ */
 export async function POST(
     request: NextRequest,
     context: { params: Promise<{ id: string }> }
@@ -31,124 +44,42 @@ export async function POST(
         }
 
         const { id } = await context.params;
-        const session = await mongoose.startSession();
-        let response: NextResponse | null = null;
-        let promotedStoryId: string | null = null;
+        const query = await resolveChapterFilter(id);
 
-        await session.withTransaction(async () => {
-            const chapter = await Chapter.findById(id).session(session);
-            promotedStoryId = chapter?.story ? chapter.story.toString() : null;
+        const outcome = await runInTransaction(async (session) => {
+            const chapter = await Chapter.findOne(query).session(session);
             if (!chapter) {
-                response = NextResponse.json(
-                    { error: 'Chapter not found' },
-                    { status: 404 }
-                );
-                await session.abortTransaction();
-                return;
+                throw new HttpError(404, 'Chapter not found');
             }
-
             if (chapter.branchType !== 'fanfiction') {
-                response = NextResponse.json(
-                    { error: 'Only fan-fiction chapters can be promoted to canon' },
-                    { status: 400 }
-                );
-                await session.abortTransaction();
-                return;
+                throw new HttpError(400, 'Only fan-fiction chapters can be promoted to canon');
             }
-            if (chapter.isArchived) {
-                response = NextResponse.json(
-                    { error: 'Archived chapters must be unarchived before promotion' },
-                    { status: 400 }
-                );
-                await session.abortTransaction();
-                return;
+            if (chapter.isArchived || await hasArchivedAncestor(chapter._id, session)) {
+                throw new HttpError(400, 'Archived chapters must be unarchived before promotion');
             }
 
-            if (!chapter.parentChapter) {
-                response = NextResponse.json(
-                    { error: 'Cannot promote a root chapter' },
-                    { status: 400 }
-                );
-                await session.abortTransaction();
-                return;
-            }
-
-            const story = await Story.findById(chapter.story).session(session).select('author');
+            const story = await Story.findById(chapter.story).select('author slug title').session(session);
             if (!story) {
-                response = NextResponse.json(
-                    { error: 'Story not found' },
-                    { status: 404 }
-                );
-                await session.abortTransaction();
-                return;
+                throw new HttpError(404, 'Story not found');
             }
-
             if (story.author.toString() !== user._id.toString()) {
-                response = NextResponse.json(
-                    { error: 'Only the story author can promote to canon' },
-                    { status: 403 }
-                );
-                await session.abortTransaction();
-                return;
+                throw new HttpError(403, 'Only the story author can promote to canon');
             }
 
-            const parent = await Chapter.findById(chapter.parentChapter).session(session);
-            if (!parent) {
-                response = NextResponse.json(
-                    { error: 'Parent chapter not found' },
-                    { status: 404 }
-                );
-                await session.abortTransaction();
-                return;
-            }
-            if (parent.isArchived) {
-                response = NextResponse.json(
-                    { error: 'Parent chapter is archived' },
-                    { status: 409 }
-                );
-                await session.abortTransaction();
-                return;
-            }
-
-            // Promote lineage (includes target chapter + its parents)
-            await promoteLineageToCanonical(
-                chapter._id,
-                new mongoose.Types.ObjectId(story.author.toString()),
-                chapter.story as mongoose.Types.ObjectId,
-                session
-            );
-
-            // Assign canonical numbering based on parent
-            const branchInfo = await getNextCanonicalBranch(
-                parent._id,
-                chapter.story as mongoose.Types.ObjectId,
-                session
-            );
-
-            await Chapter.findByIdAndUpdate(
-                chapter.parentChapter,
-                { $set: { isLocked: true } },
-                { session }
-            );
-
-            await Chapter.findByIdAndUpdate(
-                chapter._id,
-                {
-                    $set: {
-                        branchType: 'canonical',
-                        branchOwner: story.author,
-                        chapterNumber: branchInfo.chapterNumber,
-                        baseChapterNumber: branchInfo.baseChapterNumber,
-                        branchId: branchInfo.branchId,
-                    }
-                },
-                { session }
-            );
+            const promoted = await promoteLineageToCanonical(chapter._id, story.author, session);
+            return { promoted, story };
         });
 
-        if (response) return response;
+        await notifyBestEffort(
+            promotionNotifications(outcome.promoted, {
+                storyId: outcome.story._id,
+                storyTitle: outcome.story.title,
+                promotedBy: user._id,
+            }),
+            'chapter promote'
+        );
 
-        revalidateStory({ storyId: promotedStoryId });
+        revalidateStory({ storyId: outcome.story._id.toString(), storySlug: outcome.story.slug });
 
         return NextResponse.json({ success: true });
     } catch (error: any) {

@@ -108,9 +108,11 @@ export async function GET(request: NextRequest) {
             // 3. Combine queries:
             // either the MR targets a chapter I explicitly own
             // OR the MR targets a story I own (fallback/canonical default)
+            // OR I submitted it (outgoing: my own pitches and how they went)
             query.$or = [
                 { targetParent: { $in: userChapterIds } },
-                { story: { $in: userStoryIds } }
+                { story: { $in: userStoryIds } },
+                { submitter: user._id },
             ];
         }
 
@@ -128,7 +130,7 @@ export async function GET(request: NextRequest) {
                     select: 'username displayName avatar',
                 },
             })
-            .populate('targetParent', 'branchId title chapterNumber slug')
+            .populate('targetParent', 'branchId title chapterNumber slug branchOwner')
             .populate('submitter', 'username displayName avatar')
             .populate({
                 path: 'story',
@@ -152,7 +154,10 @@ export async function GET(request: NextRequest) {
             ...mr,
             contributor: mr.submitter,
             parentChapter: mr.targetParent,
-            proposedChapter: mr.chapter
+            proposedChapter: mr.chapter,
+            // Only the parent's owner decides; the accept/reject routes enforce
+            // the same rule. The UI shows the buttons only when this is true.
+            canReview: mr.status === 'pending' && mr.targetParent?.branchOwner?.toString() === userId,
         }));
 
         const filteredRequests = formattedRequests.filter((mr: any) => {

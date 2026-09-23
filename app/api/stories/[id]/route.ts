@@ -18,6 +18,8 @@ import { handleApiError } from '@/lib/api/handle-api-error';
 import { rateLimitGuard } from '@/lib/rate-limit';
 import { HttpError, runInTransaction } from '@/lib/api/transaction';
 import { sanitizePublicAuthor } from '@/lib/utils/anonymization';
+import { storyUpdateSchema } from '@/lib/api/schemas';
+import { normalizeUnicode } from '@/lib/utils/unicode';
 
 const PUBLIC_STORY_AUTHOR_SELECT = 'username displayName avatar moderation role visibility';
 
@@ -74,10 +76,10 @@ export async function GET(
             author: sanitizePublicAuthor(story.author),
         };
 
-        // Get first chapter
+        // Get first chapter: the root, which the unique index guarantees is one.
         let firstChapter = await Chapter.findOne({
             story: story._id,
-            branchId: '1',
+            parentChapter: null,
         })
             .select('title slug chapterNumber branchType createdAt author isArchived')
             .lean();
@@ -153,13 +155,26 @@ export async function PUT(
         }
 
         const body = await request.json();
-        const { title, description, genre, coverImage, status } = body;
+        const validation = storyUpdateSchema.safeParse({
+            ...body,
+            title: typeof body?.title === 'string' ? normalizeUnicode(body.title) : body?.title,
+            description: typeof body?.description === 'string' ? normalizeUnicode(body.description) : body?.description,
+        });
+        if (!validation.success) {
+            return NextResponse.json(
+                { error: validation.error.issues[0]?.message || 'Invalid request body' },
+                { status: 400 }
+            );
+        }
+        const { title, description, genre, coverImage, tags, status } = validation.data;
 
-        // Update story
+        // The slug is deliberately not re-derived from a new title: it is the
+        // story's public URL, and changing it would break every shared link.
         if (title) story.title = title;
         if (description) story.description = description;
         if (genre) story.genre = genre;
-        if (coverImage !== undefined) story.coverImage = coverImage;
+        if (tags) story.tags = tags;
+        if (coverImage !== undefined) story.coverImage = coverImage || undefined;
         if (status) story.status = status;
 
         await story.save();
@@ -226,6 +241,7 @@ export async function DELETE(
                 story.status = 'archived';
                 await story.save({ session });
                 return {
+                    slug: story.slug,
                     archived: true as const,
                     body: {
                         message: 'Story archived (cannot delete stories with branches)',
@@ -267,6 +283,7 @@ export async function DELETE(
             await Story.deleteOne({ _id: story._id }).session(session);
 
             return {
+                slug: story.slug,
                 archived: false as const,
                 body: { message: 'Story deleted successfully' },
             };
@@ -276,7 +293,7 @@ export async function DELETE(
         // surface — story page, branch map, genre hub, sitemap and feed.
         // Only reached on success now: a 404 or 403 no longer purges caches
         // for a story the caller was not allowed to touch.
-        revalidateStory({ storyId: String(params.id) });
+        revalidateStory({ storyId: String(params.id), storySlug: outcome.slug });
 
         return NextResponse.json(outcome.body);
     } catch (error: any) {

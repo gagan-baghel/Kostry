@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { toBase26 } from '@/lib/utils/branching';
+import { canonicalBranchNumber, fanfictionBranchNumber, toBase26 } from '@/lib/utils/branching';
 
 // toBase26 converts 0-indexed counter to Excel-style column names (A, B, ..., Z, AA, AB, ...)
 describe('toBase26', () => {
@@ -33,36 +33,12 @@ describe('toBase26', () => {
 
 // Branch number derivation rules (pure logic, no DB)
 describe('branch numbering rules', () => {
-    // These tests document the expected output of getNextCanonicalBranch / getNextFanfictionBranch
-    // without requiring a database. They verify the formula used inside those functions.
+    // The same pure functions getNextCanonicalBranch / getNextFanfictionBranch use.
 
-    function canonicalChapterNumber(
-        parentChapterNumber: string,
-        parentBaseChapter: number,
-        branchIndex: number // 1 = first child, 2 = second, etc. (atomic counter value)
-    ): string {
-        const parentNumStr = parentChapterNumber.toString();
-        const firstDotIndex = parentNumStr.indexOf('.');
-        const suffix = firstDotIndex !== -1 ? parentNumStr.substring(firstDotIndex) : '';
-        const base = parentBaseChapter + 1;
-        if (branchIndex === 1) {
-            return `${base}${suffix}`;
-        }
-        return `${base}${suffix}.${branchIndex - 1}`;
-    }
-
-    function fanfictionChapterNumber(
-        parentChapterNumber: string,
-        parentBaseChapter: number,
-        branchIndex: number // 1 = first, 2 = second (atomic counter value)
-    ): string {
-        const parentNumStr = parentChapterNumber.toString();
-        const firstDotIndex = parentNumStr.indexOf('.');
-        const suffix = firstDotIndex !== -1 ? parentNumStr.substring(firstDotIndex) : '';
-        const base = parentBaseChapter + 1;
-        const letter = toBase26(branchIndex - 1);
-        return `${base}${suffix}.${letter}`;
-    }
+    const canonicalChapterNumber = (number: string, base: number, index: number) =>
+        canonicalBranchNumber({ chapterNumber: number, baseChapterNumber: base }, index).chapterNumber;
+    const fanfictionChapterNumber = (number: string, base: number, index: number) =>
+        fanfictionBranchNumber({ chapterNumber: number, baseChapterNumber: base }, index).chapterNumber;
 
     it('first canonical child of chapter 1 becomes chapter 2', () => {
         expect(canonicalChapterNumber('1', 1, 1)).toBe('2');

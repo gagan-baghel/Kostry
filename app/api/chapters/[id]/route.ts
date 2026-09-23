@@ -133,10 +133,10 @@ export async function GET(
             }
         }
 
-        const hasChildren = await Chapter.countDocuments({
+        (chapter as any).hasChildren = !!(await Chapter.exists({
             parentChapter: chapter._id,
-        });
-        (chapter as any).hasChildren = hasChildren > 0;
+            branchType: { $in: ['canonical', 'fanfiction'] },
+        }));
 
         // Get children chapters (exclude pending)
         const children = await Chapter.find({

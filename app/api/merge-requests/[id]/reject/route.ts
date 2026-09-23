@@ -1,17 +1,24 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { revalidateStory } from '@/lib/cache-tags';
-import mongoose from 'mongoose';
 import connectDB from '@/lib/mongodb';
-import MergeRequest from '@/lib/models/MergeRequest';
 import Chapter from '@/lib/models/Chapter';
+import Story from '@/lib/models/Story';
 import { getAuthUser } from '@/lib/middleware/auth';
 import { handleApiError } from '@/lib/api/handle-api-error';
 import { validateStringField } from '@/lib/api/validation';
 import { rateLimitGuard } from '@/lib/rate-limit';
-import { HttpError, runInTransaction } from '@/lib/api/transaction';
+import { runInTransaction } from '@/lib/api/transaction';
 import { buildUniqueSlug } from '@/lib/utils/build-unique-slug';
+import { getNextFanfictionBranch } from '@/lib/utils/branching';
+import { slugify } from '@/lib/utils/slugify';
+import { notifyBestEffort } from '@/lib/api/notify';
+import { loadDecidableMergeRequest } from '@/lib/api/merge-request';
 
+/**
+ * Rejecting does not delete the submission: it is published as the
+ * contributor's own alternate (fan-fiction) branch, which they then own.
+ */
 export async function POST(
     request: NextRequest,
     context: { params: Promise<{ id: string }> }
@@ -36,185 +43,92 @@ export async function POST(
         }
 
         let reviewNotes = '';
-
         try {
             const body = await request.json();
-            reviewNotes = body.reviewNotes;
+            if (body?.reviewNotes !== undefined) {
+                const reviewCheck = validateStringField(body.reviewNotes, { field: 'Review notes', max: 1000, allowEmpty: true });
+                if (!reviewCheck.ok) {
+                    return NextResponse.json({ error: reviewCheck.error }, { status: 400 });
+                }
+                reviewNotes = reviewCheck.value;
+            }
         } catch {
             // Body is optional
         }
 
-        if (reviewNotes) {
-            const reviewCheck = validateStringField(reviewNotes, { field: 'Review notes', max: 1000, allowEmpty: true });
-            if (!reviewCheck.ok) {
-                return NextResponse.json({ error: reviewCheck.error }, { status: 400 });
-            }
-            reviewNotes = reviewCheck.value;
-        }
+        const outcome = await runInTransaction(async (session) => {
+            const { mergeRequest, chapter, parent, story } = await loadDecidableMergeRequest(id, user._id, session);
 
-        const mergeRequest = await MergeRequest.findById(id);
-
-        if (!mergeRequest) {
-            return NextResponse.json(
-                { error: 'Merge request not found' },
-                { status: 404 }
-            );
-        }
-
-        if (mergeRequest.status !== 'pending') {
-            return NextResponse.json(
-                { error: 'Merge request already processed' },
-                { status: 400 }
-            );
-        }
-
-        const chapter = await Chapter.findById(mergeRequest.chapter);
-        const parentChapter = await Chapter.findById(mergeRequest.targetParent);
-
-        if (!chapter || !parentChapter) {
-            return NextResponse.json(
-                { error: 'Chapter not found' },
-                { status: 404 }
-            );
-        }
-
-        if (chapter.branchType !== 'pending') {
-            return NextResponse.json(
-                { error: 'This submission has already been processed.' },
-                { status: 400 }
-            );
-        }
-
-        // Check if user is the branch owner
-        if (parentChapter.branchOwner.toString() !== user._id.toString()) {
-            return NextResponse.json(
-                { error: 'Only the branch owner can reject merge requests' },
-                { status: 403 }
-            );
-        }
-
-        const updatedChapter = await runInTransaction(async (session) => {
-            // Ensure chapter is still pending inside the transaction
-            const pendingChapter = await Chapter.findById(mergeRequest.chapter).session(session);
-            if (!pendingChapter || pendingChapter.branchType !== 'pending') {
-                throw new HttpError(409, 'Submission has already been processed');
-            }
-
-            // Get next fan-fiction branch info (recalculated on each retry)
-            const { getNextFanfictionBranch } = await import('@/lib/utils/branching');
-            const branchInfo = await getNextFanfictionBranch(
-                mergeRequest.targetParent as mongoose.Types.ObjectId,
-                chapter.story,
-                session
-            );
-
-            // Update slug to be permanent
-            const { slugify } = await import('@/lib/utils/slugify');
-            const story = await (await import('@/lib/models/Story')).default.findById(chapter.story).session(session);
-            const baseSlug = `${story?.slug || 'story'}-${slugify(chapter.title)}`;
-            const newSlug = await buildUniqueSlug({
+            const branchInfo = await getNextFanfictionBranch(parent._id, session);
+            const slug = await buildUniqueSlug({
                 storyId: chapter.story.toString(),
-                baseSlug,
+                baseSlug: `${story.slug || 'story'}-${slugify(chapter.title)}`,
                 session,
             });
 
-            // Update chapter to fan-fiction
-            pendingChapter.chapterNumber = branchInfo.chapterNumber;
-            pendingChapter.baseChapterNumber = branchInfo.baseChapterNumber;
-            pendingChapter.branchId = branchInfo.branchId;
-            pendingChapter.branchType = 'fanfiction';
-            pendingChapter.branchOwner = pendingChapter.author; // Contributor owns their fan-fiction branch
-            pendingChapter.slug = newSlug;
+            chapter.set({
+                ...branchInfo,
+                branchType: 'fanfiction',
+                branchOwner: chapter.author, // The contributor owns their alternate branch
+                slug,
+            });
+            await chapter.save({ session });
 
-            await pendingChapter.save({ session });
+            await Chapter.findByIdAndUpdate(
+                parent._id,
+                { $inc: { 'stats.continuations': 1 }, $set: { isLocked: true } },
+                { session }
+            );
+            mergeRequest.set({ status: 'rejected', reviewNotes, decidedAt: new Date() });
+            await mergeRequest.save({ session });
+            await Story.findByIdAndUpdate(
+                chapter.story,
+                { $inc: { 'stats.totalChapters': 1, 'stats.totalBranches': 1 } },
+                { session }
+            );
 
-            // Update parent chapter atomically (lock + increment continuations + backfill)
-            const updateFields: {
-                $inc: { 'stats.continuations': number };
-                $set: { isLocked: boolean; baseChapterNumber?: number };
-            } = {
-                $inc: { 'stats.continuations': 1 },
-                $set: { isLocked: true }
+            return {
+                chapterId: chapter._id,
+                chapterTitle: chapter.title,
+                submitter: mergeRequest.submitter,
+                storyId: story._id,
+                storySlug: story.slug,
+                storyTitle: story.title,
+                mergeRequest: mergeRequest.toObject(),
             };
-
-            // Backfill baseChapterNumber if missing (legacy data)
-            if (parentChapter.baseChapterNumber === undefined) {
-                updateFields.$set.baseChapterNumber = parseInt(parentChapter.chapterNumber) || 0;
-            }
-
-            await Chapter.findByIdAndUpdate(mergeRequest.targetParent, updateFields, { session });
-
-            // Update merge request status
-            await MergeRequest.findByIdAndUpdate(id, {
-                status: 'rejected',
-                reviewNotes,
-                decidedAt: new Date()
-            }, { session });
-
-            // Update story stats atomically (increment total chapters and branches)
-            await (await import('@/lib/models/Story')).default.findByIdAndUpdate(chapter.story, {
-                $inc: {
-                    'stats.totalChapters': 1,
-                    'stats.totalBranches': 1
-                }
-            }, { session });
-
-            return pendingChapter;
         });
 
         revalidatePath('/dashboard/merge-requests');
         // Rejecting publishes the chapter as an alternate branch, so it becomes
         // publicly visible on the branch map and the parent chapter page.
-        revalidateStory({ storyId: mergeRequest.story?.toString() });
+        revalidateStory({ storyId: outcome.storyId.toString(), storySlug: outcome.storySlug });
 
-        // Non-blocking notification to submitter
-        try {
-            if (mergeRequest.submitter.toString() !== user._id.toString()) {
-                const Notification = (await import('@/lib/models/Notification')).default;
-                const Story = (await import('@/lib/models/Story')).default;
-                const story = await Story.findById(mergeRequest.story).select('title slug').lean();
-
-                await Notification.create({
-                    user: mergeRequest.submitter,
-                    type: 'merge_request_rejected',
-                    title: '❌ Your Merge Request Was Rejected',
-                    message: `Your chapter "${updatedChapter.title}" was not accepted into "${story?.title || 'a story'}" and is now published as fan-fiction.`,
-                    read: false,
-                    metadata: {
-                        storyId: mergeRequest.story,
-                        chapterId: updatedChapter._id,
-                        mergeRequestId: mergeRequest._id,
-                        fromUserId: user._id,
-                    },
-                });
-            }
-        } catch (error) {
-            console.error('Failed to create merge rejection notification (non-blocking):', error);
+        if (outcome.submitter.toString() !== user._id.toString()) {
+            await notifyBestEffort([{
+                user: outcome.submitter,
+                type: 'merge_request_rejected',
+                title: 'Your Chapter Was Published as an Alternate',
+                message: `Your chapter "${outcome.chapterTitle}" was not added to the main story of "${outcome.storyTitle || 'a story'}". It is published as your own alternate branch, which you can keep extending.`,
+                metadata: {
+                    storyId: outcome.storyId,
+                    chapterId: outcome.chapterId,
+                    mergeRequestId: outcome.mergeRequest._id,
+                    fromUserId: user._id,
+                },
+            }], 'merge request rejected');
         }
 
-        const populatedChapter = await Chapter.findById(chapter._id)
+        const populatedChapter = await Chapter.findById(outcome.chapterId)
             .populate('author', 'username displayName avatar')
             .lean();
-
-        // `mergeRequest` was fetched before the transaction updated it; reflect the
-        // committed state in the response instead of returning the stale document.
-        const rejectedMergeRequest = await MergeRequest.findById(id).lean();
 
         return NextResponse.json({
             message: 'Merge request rejected - chapter published as fan-fiction',
             chapter: populatedChapter,
-            mergeRequest: rejectedMergeRequest ?? mergeRequest,
+            mergeRequest: outcome.mergeRequest,
         });
     } catch (error: unknown) {
         console.error('Reject merge request error:', error);
-        if (error instanceof Error) {
-            if (error.message.includes('Submission has already been processed')) {
-                return NextResponse.json({ error: error.message }, { status: 400 });
-            }
-            if (error.message.includes('Parent chapter not found')) {
-                return NextResponse.json({ error: error.message }, { status: 404 });
-            }
-        }
         return handleApiError(error as any, 'Failed to reject merge request');
     }
 }

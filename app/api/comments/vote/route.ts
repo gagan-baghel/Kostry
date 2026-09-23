@@ -8,6 +8,7 @@ import { getAuthUser } from '@/lib/middleware/auth';
 import { isValidObjectId } from '@/lib/api/validation';
 import { rateLimitGuard } from '@/lib/rate-limit';
 import { HttpError, runInTransaction } from '@/lib/api/transaction';
+import { handleApiError } from '@/lib/api/handle-api-error';
 
 function parseVoteValue(input: unknown): 1 | -1 | null {
     if (input === 1 || input === -1) return input;
@@ -125,9 +126,7 @@ export async function POST(request: NextRequest) {
         });
     } catch (error: any) {
         console.error('Comment vote error:', error);
-        return NextResponse.json(
-            { error: 'Failed to update vote. Please try again.' },
-            { status: 500 }
-        );
+        // A missing or hidden comment is a 404, not a server fault.
+        return handleApiError(error, 'Failed to update vote. Please try again.');
     }
 }

@@ -68,18 +68,16 @@ export async function POST(request: NextRequest) {
             }
         }
 
-        // Check if already liked
-        const existingLike = await Like.findOne({
+        // Toggle off. Deleting first and branching on what was deleted makes a
+        // double-click safe: only one of two racing requests gets the document,
+        // so the counter is decremented once, not twice.
+        const removed = await Like.findOneAndDelete({
             user: user._id,
             targetType,
             target: targetId,
         });
 
-        if (existingLike) {
-            // Toggle behavior: Unlike if already liked
-            await Like.findByIdAndDelete(existingLike._id);
-
-            // Update stats (prevent negative counts)
+        if (removed) {
             if (targetType === 'chapter') {
                 await EngagementService.incrementChapterLikes(targetId, -1);
             } else {

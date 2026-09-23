@@ -141,7 +141,11 @@ export async function PUT(request: NextRequest) {
         if (displayName) userDoc.displayName = displayName;
         if (bio !== undefined) userDoc.bio = normalizeOptionalString(bio, { max: 500 });
         if (location !== undefined) userDoc.location = normalizeOptionalString(location, { max: 100 });
-        if (website !== undefined) userDoc.website = normalizeOptionalString(website, { max: 200 });
+        if (website !== undefined) {
+            // "example.com" is what people type; store it as a link that works.
+            const site = normalizeOptionalString(website, { max: 200 });
+            userDoc.website = site && !/^https?:\/\//i.test(site) ? `https://${site}` : site;
+        }
         if (shouldUpdateDob) {
             userDoc.dob = normalizedDob.value ?? undefined;
         }

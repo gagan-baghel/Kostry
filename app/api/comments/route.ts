@@ -39,6 +39,13 @@ async function ensureCommentThreadVisible(commentId: string, viewerId?: string |
 // Get comments for a target
 export async function GET(request: NextRequest) {
     try {
+        const limited = await rateLimitGuard(
+            request,
+            { key: 'comments:read', limit: 120, windowMs: 60_000 },
+            'Too many requests. Please slow down.'
+        );
+        if (limited) return limited;
+
         await connectDB();
 
         const { searchParams } = new URL(request.url);

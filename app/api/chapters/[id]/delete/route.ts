@@ -8,7 +8,7 @@ import Bookmark from '@/lib/models/Bookmark';
 import Comment from '@/lib/models/Comment';
 import CommentVote from '@/lib/models/CommentVote';
 import Story from '@/lib/models/Story';
-import { toBase26 } from '@/lib/utils/branching';
+import { canonicalBranchNumber, fanfictionBranchNumber } from '@/lib/utils/branching';
 import { getAuthUser } from '@/lib/middleware/auth';
 import { rateLimitGuard } from '@/lib/rate-limit';
 import { handleApiError } from '@/lib/api/handle-api-error';
@@ -46,38 +46,21 @@ async function rewindParentBranchCounter(chapter: ChapterDoc, session: mongoose.
     const parent = await Chapter.findById(chapter.parentChapter).session(session);
     if (!parent) return;
 
-    const parentNumStr = parent.chapterNumber.toString();
-    const firstDotIndex = parentNumStr.indexOf('.');
-    const suffix = firstDotIndex !== -1 ? parentNumStr.substring(firstDotIndex) : '';
-    const base = chapter.baseChapterNumber || (parseInt(chapter.chapterNumber) || 0);
-    const parentBase = (parent.baseChapterNumber || (parseInt(parent.chapterNumber) || 0)) + 1;
-
-    if (base !== parentBase) return;
-
+    // Only the number the counter handed out last can be given back. Anything
+    // else (including a promoted chapter, whose number is still fan-fiction
+    // shaped) leaves the counter alone: a gap is harmless, a reused id is not.
     if (chapter.branchType === 'canonical' && parent.canonicalBranchCounter > 0) {
-        const expectedLast = parent.canonicalBranchCounter;
-        const expectedChapterNumber = expectedLast === 1
-            ? `${base}${suffix}`
-            : `${base}${suffix}.${expectedLast - 1}`;
-        if (chapter.chapterNumber === expectedChapterNumber) {
-            await Chapter.findByIdAndUpdate(
-                parent._id,
-                { $inc: { canonicalBranchCounter: -1 } },
-                { session }
-            );
+        const last = canonicalBranchNumber(parent, parent.canonicalBranchCounter);
+        if (chapter.chapterNumber === last.chapterNumber) {
+            await Chapter.findByIdAndUpdate(parent._id, { $inc: { canonicalBranchCounter: -1 } }, { session });
         }
         return;
     }
 
     if (chapter.branchType === 'fanfiction' && parent.fanfictionBranchCounter > 0) {
-        const expectedLast = parent.fanfictionBranchCounter;
-        const expectedChapterNumber = `${base}${suffix}.${toBase26(expectedLast - 1)}`;
-        if (chapter.chapterNumber === expectedChapterNumber) {
-            await Chapter.findByIdAndUpdate(
-                parent._id,
-                { $inc: { fanfictionBranchCounter: -1 } },
-                { session }
-            );
+        const last = fanfictionBranchNumber(parent, parent.fanfictionBranchCounter);
+        if (chapter.chapterNumber === last.chapterNumber) {
+            await Chapter.findByIdAndUpdate(parent._id, { $inc: { fanfictionBranchCounter: -1 } }, { session });
         }
     }
 }
@@ -249,7 +232,7 @@ export async function POST(
         await notifyBestEffort(
             outcome.deletedAuthor ? [{
                 user: outcome.deletedAuthor.author,
-                type: 'merge_request_rejected',
+                type: 'chapter_deleted',
                 title: 'Chapter Deleted',
                 message: `${outcome.deletedAuthor.message} "${outcome.deletedAuthor.chapterTitle}".`,
                 metadata: { storyId: outcome.storyId },

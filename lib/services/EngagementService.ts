@@ -55,8 +55,10 @@ export class EngagementService {
     }
 
     static async ensureChapterExists(chapterId: string, viewerId?: string | null) {
-        const chapter: any = await Chapter.findById(chapterId).select('_id story author isArchived').lean();
-        if (!chapter || chapter.isArchived) return null;
+        const chapter: any = await Chapter.findById(chapterId).select('_id story author isArchived branchType').lean();
+        // Pending submissions are unpublished drafts under review: nobody can
+        // like, bookmark or comment on them.
+        if (!chapter || chapter.isArchived || chapter.branchType === 'pending') return null;
         const story: any = await Story.findById(chapter.story).select('_id author status').lean();
         if (!story) return null;
         if (story.status !== 'published') {
