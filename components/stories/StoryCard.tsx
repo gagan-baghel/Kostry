@@ -2,7 +2,7 @@
 
 import {
     GitBranch, Heart, Eye, Bookmark, Share2, Flag, MoreHorizontal, EyeOff, VolumeX,
-    BookOpen, Users, Sparkles, Flame, Feather, TrendingUp,
+    BookOpen, Users, Sparkles, Flame, Feather, TrendingUp, PenLine,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -27,6 +27,7 @@ const REASON_ICONS: Record<FeedReason['kind'], typeof Heart> = {
     rising: Flame,
     new_voice: Feather,
     trending: TrendingUp,
+    own: PenLine,
 };
 
 // PERFORMANCE: Wrap in React.memo to prevent re-renders when props haven't changed
