@@ -138,10 +138,13 @@ export function StoryList({
     useEffect(() => {
         if (hasInitial && !skippedInitialFetchRef.current) {
             skippedInitialFetchRef.current = true;
-            return;
+            // Server-rendered stories are the public list. Keep them only while
+            // nobody is signed in; a reader who arrives signed in (client-side
+            // navigation) must get their own feed, the same as after a refresh.
+            if (!viewerKey) return;
         }
         fetchStories({ append: false });
-    }, [fetchStories, hasInitial]);
+    }, [fetchStories, hasInitial, viewerKey]);
 
     // Server-rendered first pages come from a cache shared by every visitor, so
     // they carry no personal like/bookmark state. Fill it in with one batched
@@ -316,7 +319,7 @@ export function StoryList({
                                 story={story}
                                 variant={variant}
                                 subtitle={subtitle}
-                                onFeedback={feedbackEnabled ? handleFeedback : undefined}
+                                onFeedback={feedbackEnabled && String(story.author?._id) !== String(userId) ? handleFeedback : undefined}
                             />
                         )}
                         {/* The sidebar holds Who to follow on large screens; below that it

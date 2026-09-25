@@ -23,7 +23,8 @@ export interface FeedReason {
         | 'interest'
         | 'rising'
         | 'new_voice'
-        | 'trending';
+        | 'trending'
+        | 'own';
     text: string;
 }
 

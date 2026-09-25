@@ -486,6 +486,7 @@ function present(item: Ranked, sources: Set<Source> | undefined, names: Map<stri
             // "Trending" only for the popular head; in a small catalogue every
             // story comes through the popular source.
             fromPopularSource: (sources?.has('popular') ?? false) && !item.isTail,
+            isOwn: ctx !== null && candidate.signals.authorId === ctx.idStr,
         }),
     };
 }
@@ -523,12 +524,16 @@ export async function getForYouPage(viewer: any | null, opts: { limit: number; c
     // 4. Filters. The cheap id-only ones run before hydration.
     const ids = [...sources.keys()].filter((id) => !ctx.notInterested.has(id) && !ctx.reported.has(id));
     const hydrated = await hydrate(ids, now, ctx);
-    const candidates = hydrated.filter((c) => {
-        if (c.signals.authorId === ctx.idStr) return false;
+    const eligible = hydrated.filter((c) => {
         if (ctx.muted.has(c.signals.authorId)) return false;
         const servedAt = c.interaction?.lastServedAt ? new Date(c.interaction.lastServedAt).getTime() : 0;
         return servedAt < sessionStart;
     });
+    // The viewer's own stories are not recommendations — but on a catalogue
+    // that is mostly theirs, filtering them outright left For You empty for
+    // its most active writer. They backfill, ranked after everyone else's.
+    const candidates = eligible.filter((c) => c.signals.authorId !== ctx.idStr);
+    const ownStories = eligible.filter((c) => c.signals.authorId === ctx.idStr);
 
     // Item-to-item co-engagement, cosine-normalised: co-likes divided by the
     // geometric mean of both sides' like counts, then scaled to the best match.
@@ -558,7 +563,9 @@ export async function getForYouPage(viewer: any | null, opts: { limit: number; c
         };
     };
 
-    const ranked = rank(candidates, viewerFor, now, opts.rng ?? Math.random);
+    const rng = opts.rng ?? Math.random;
+    const ranked = rank(candidates, viewerFor, now, rng);
+    if (candidates.length < opts.limit) ranked.push(...rank(ownStories, viewerFor, now, rng));
     const pageItems = ranked.slice(0, opts.limit);
     if (pageItems.length === 0) return { stories: [], nextCursor: null };
 

@@ -182,6 +182,12 @@ describe('reasons', () => {
         expect(pickReason({ story: s, viewer: viewer(), now: NOW })?.kind).toBe('rising');
     });
 
+    it('labels the reader’s own story instead of recommending it as someone else’s', () => {
+        expect(pickReason({ story: story({ recentChapters: 2 }), viewer: viewer({ followedLikers: 3 }), now: NOW, isOwn: true }))
+            .toEqual({ kind: 'own', text: 'Your story · 2 new chapters this week' });
+        expect(pickReason({ story: story(), viewer: viewer(), now: NOW, isOwn: true })?.text).toBe('Your story');
+    });
+
     it('never names a hidden account', () => {
         expect(pickReason({ story: story(), viewer: viewer({ followedContributors: 1 }), now: NOW, contributorName: null })?.text)
             .toBe('Someone you follow wrote a branch');

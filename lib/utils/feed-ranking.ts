@@ -475,6 +475,8 @@ export interface ReasonInput {
     matchedGenre?: string | null;
     matchedTag?: string | null;
     fromPopularSource?: boolean;
+    /** The viewer wrote it; only shown when there is too little else. */
+    isOwn?: boolean;
 }
 
 function others(count: number) {
@@ -488,6 +490,14 @@ function others(count: number) {
 export function pickReason(input: ReasonInput): FeedReason | null {
     const { story, viewer, now } = input;
 
+    if (input.isOwn) {
+        return {
+            kind: 'own',
+            text: story.recentChapters > 0
+                ? `Your story · ${story.recentChapters} new chapter${story.recentChapters === 1 ? '' : 's'} this week`
+                : 'Your story',
+        };
+    }
     if (viewer.lastSeenAt !== null && story.lastActivityAt > viewer.lastSeenAt) {
         return { kind: 'continue', text: 'New chapters since you last read' };
     }
