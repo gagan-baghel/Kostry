@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, Library } from 'lucide-react';
-import { withSiteUrl } from '@/lib/site';
+import { DEFAULT_OG_IMAGE, withSiteUrl } from '@/lib/site';
 import { safeJsonLd } from '@/lib/utils/json-ld';
 import { breadcrumbNode, WEBSITE_ID } from '@/lib/seo/schema';
 import { getGenres } from '@/lib/services/CatalogQueryService';
@@ -20,6 +20,7 @@ export const metadata: Metadata = {
         description: 'Every genre of collaborative branching fiction on Kostry.',
         url: withSiteUrl('/genres'),
         type: 'website',
+        images: [DEFAULT_OG_IMAGE],
         siteName: 'Kostry',
     },
 };

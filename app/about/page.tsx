@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, GitBranch, Users, BookOpen, Sparkles } from 'lucide-react';
-import { withSiteUrl } from '@/lib/site';
+import { DEFAULT_OG_IMAGE, withSiteUrl } from '@/lib/site';
 import { safeJsonLd } from '@/lib/utils/json-ld';
 import { faqGraph, breadcrumbNode, ORGANIZATION_ID, WEBSITE_ID } from '@/lib/seo/schema';
 import { getCorpusSummary } from '@/lib/services/CatalogQueryService';
@@ -21,6 +21,7 @@ export const metadata: Metadata = {
             'A story is a tree, not a line. Any reader can continue any chapter; the author chooses which continuation becomes canon, and the alternates stay published alongside it.',
         url: withSiteUrl('/about'),
         type: 'website',
+        images: [DEFAULT_OG_IMAGE],
         siteName: 'Kostry',
     },
     twitter: {

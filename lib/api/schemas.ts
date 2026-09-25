@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { Types } from 'mongoose';
 
 export const API_LIMITS = {
     story: {
@@ -67,3 +68,11 @@ export const storyUpdateSchema = storyCreateSchema
         coverImage: z.union([storyCreateSchema.shape.coverImage, z.literal('')]).optional(),
         status: z.enum(['draft', 'published', 'archived']).optional(),
     });
+
+const objectIdString = z.string().refine((value) => Types.ObjectId.isValid(value), { message: 'Invalid id' });
+
+/** Negative feedback on a recommended story: dismiss it, or mute its author. */
+export const feedFeedbackSchema = z.discriminatedUnion('action', [
+    z.object({ action: z.literal('not_interested'), storyId: objectIdString }),
+    z.object({ action: z.literal('mute_author'), authorId: objectIdString }),
+], { error: 'Unknown feedback action' });

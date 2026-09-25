@@ -1,14 +1,37 @@
 'use client';
 
-import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { useState, useEffect, useCallback, useRef, useMemo, Fragment } from 'react';
+import Link from 'next/link';
 import { StoryCard } from './StoryCard';
 import { StoryCardSkeleton } from '@/components/skeletons/StoryCardSkeleton';
+import { WhoToFollow } from '@/components/explore/WhoToFollow';
 import { useAuth } from '@/lib/contexts/AuthContext';
 
-import { Story } from '@/lib/types';
+import type { FeedFeedbackKind, Story, StoryCardData } from '@/lib/types';
+
+/** Where "Who to follow" is blended into the For You feed on small screens. */
+const WHO_TO_FOLLOW_SLOT = 4;
+
+type Dismissal = { kind: FeedFeedbackKind; authorId?: string; label: string };
+
+async function sendFeedback(method: 'POST' | 'DELETE', kind: FeedFeedbackKind, storyId: string, authorId?: string) {
+    const target: Record<string, string> = kind === 'mute_author' ? { authorId: authorId ?? '' } : { storyId };
+    const response = method === 'POST'
+        ? await fetch('/api/feed/feedback', {
+            method,
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            body: JSON.stringify({ action: kind, ...target }),
+        })
+        : await fetch(`/api/feed/feedback?${new URLSearchParams(target)}`, {
+            method,
+            credentials: 'include',
+        });
+    if (!response.ok) throw new Error('Feedback failed');
+}
 
 interface StoryListProps {
-    filter?: 'trending' | 'new' | 'popular' | 'following';
+    filter?: 'foryou' | 'trending' | 'new' | 'popular' | 'following';
     genre?: string;
     authorId?: string;
     search?: string;
@@ -39,6 +62,13 @@ export function StoryList({
     const abortRef = useRef<AbortController | null>(null);
     const requestSeqRef = useRef(0);
     const skippedInitialFetchRef = useRef(false);
+    const { user } = useAuth();
+    const userId = user?._id;
+    // The server-rendered For You page is the public ranking; once we know who
+    // is reading, fetch theirs. Other feeds are right from the first request.
+    const viewerKey = filter === 'foryou' ? userId ?? null : null;
+    const [dismissed, setDismissed] = useState<Record<string, Dismissal>>({});
+    const [mutedAuthors, setMutedAuthors] = useState<Set<string>>(() => new Set());
 
     // PERFORMANCE: Memoize fetchStories to prevent recreation on every render
     const fetchStories = useCallback(async (opts?: { cursor?: string | null; append?: boolean }) => {
@@ -58,15 +88,18 @@ export function StoryList({
                 setHasMore(true);
             }
             const params = new URLSearchParams();
+            const endpoint = filter === 'foryou' ? '/api/feed' : '/api/stories';
 
-            if (filter) params.append('sort', filter);
-            if (genre) params.append('genre', genre);
-            if (authorId) params.append('author', authorId);
-            if (search) params.append('search', search);
+            if (filter !== 'foryou') {
+                if (filter) params.append('sort', filter);
+                if (genre) params.append('genre', genre);
+                if (authorId) params.append('author', authorId);
+                if (search) params.append('search', search);
+            }
             if (opts?.cursor) params.append('cursor', opts.cursor);
             params.append('limit', String(limit));
 
-            const response = await fetch(`/api/stories?${params.toString()}`, {
+            const response = await fetch(`${endpoint}?${params.toString()}`, {
                 credentials: 'include',
                 signal: controller.signal,
             });
@@ -99,7 +132,8 @@ export function StoryList({
                 setLoadingMore(false);
             }
         }
-    }, [filter, genre, authorId, search, limit]);
+        // viewerKey only triggers the refetch; the cookie carries the identity.
+    }, [filter, genre, authorId, search, limit, viewerKey]);
 
     useEffect(() => {
         if (hasInitial && !skippedInitialFetchRef.current) {
@@ -113,8 +147,6 @@ export function StoryList({
     // they carry no personal like/bookmark state. Fill it in with one batched
     // request once we know who is looking. Later pages come from /api/stories,
     // which already includes it.
-    const { user } = useAuth();
-    const userId = user?._id;
     useEffect(() => {
         if (!userId || !hasInitial || !initialStories) return;
         const ids = initialStories.map((s) => s._id).join(',');
@@ -156,6 +188,54 @@ export function StoryList({
         };
     }, []);
 
+    // Negative feedback is optimistic: the card collapses into a notice with
+    // Undo at once, and comes back if the server refuses.
+    const handleFeedback = useCallback((story: StoryCardData, kind: FeedFeedbackKind) => {
+        const authorKey = story.author?._id ? String(story.author._id) : undefined;
+        const label = story.author?.username ? `@${story.author.username}` : 'this author';
+        const undoLocal = () => {
+            setDismissed((prev) => {
+                const next = { ...prev };
+                delete next[story._id];
+                return next;
+            });
+            if (kind === 'mute_author' && authorKey) {
+                setMutedAuthors((prev) => {
+                    const next = new Set(prev);
+                    next.delete(authorKey);
+                    return next;
+                });
+            }
+        };
+        setDismissed((prev) => ({ ...prev, [story._id]: { kind, authorId: authorKey, label } }));
+        if (kind === 'mute_author' && authorKey) setMutedAuthors((prev) => new Set(prev).add(authorKey));
+        sendFeedback('POST', kind, story._id, authorKey).catch(undoLocal);
+    }, []);
+
+    const handleUndo = useCallback((storyId: string, dismissal: Dismissal) => {
+        setDismissed((prev) => {
+            const next = { ...prev };
+            delete next[storyId];
+            return next;
+        });
+        if (dismissal.kind === 'mute_author' && dismissal.authorId) {
+            setMutedAuthors((prev) => {
+                const next = new Set(prev);
+                next.delete(dismissal.authorId!);
+                return next;
+            });
+        }
+        sendFeedback('DELETE', dismissal.kind, storyId, dismissal.authorId).catch(() => {
+            // Still dismissed on the server: show it that way rather than lie.
+            setDismissed((prev) => ({ ...prev, [storyId]: dismissal }));
+            if (dismissal.kind === 'mute_author' && dismissal.authorId) {
+                setMutedAuthors((prev) => new Set(prev).add(dismissal.authorId!));
+            }
+        });
+    }, []);
+
+    const feedbackEnabled = filter === 'foryou' && !!user;
+
     const titleCounts = useMemo(() => {
         return stories.reduce<Record<string, number>>((acc, s) => {
             const key = s.title.trim().toLowerCase();
@@ -182,15 +262,19 @@ export function StoryList({
 
     if (stories.length === 0) {
         return (
-            <div className="text-center py-12">
-                <p className="text-muted-foreground">No stories found</p>
+            <div className="text-center py-12 px-6">
+                <p className="text-muted-foreground">
+                    {filter === 'foryou'
+                        ? 'Nothing to recommend yet. Like a few stories or follow some writers to tune your feed.'
+                        : 'No stories found'}
+                </p>
             </div>
         );
     }
 
     return (
         <div className="space-y-0 relative pt-2">
-            {stories.map((story) => {
+            {stories.map((story, index) => {
                 const isDuplicate = titleCounts[story.title.trim().toLowerCase()] > 1;
                 const dateLabel = new Date(story.createdAt).toLocaleDateString('en-US', {
                     month: 'short',
@@ -206,8 +290,43 @@ export function StoryList({
                             : `by ${story.author?.displayName || 'Anonymous'}`)
                     : undefined;
                 const key = `${story._id}-${storyType || 'story'}-${story.slug || ''}`;
+                const dismissal = dismissed[story._id];
+                const hiddenByMute = !dismissal && !!story.author?._id && mutedAuthors.has(String(story.author._id));
                 return (
-                    <StoryCard key={key} story={story} variant={variant} subtitle={subtitle} />
+                    <Fragment key={key}>
+                        {dismissal ? (
+                            <div
+                                role="status"
+                                className="px-4 sm:px-5 py-4 border-b border-border/60 flex items-center justify-between gap-3 text-sm text-muted-foreground"
+                            >
+                                <span>
+                                    {dismissal.kind === 'mute_author'
+                                        ? `You won’t see stories by ${dismissal.label} in your feeds.`
+                                        : 'Got it. You’ll see fewer stories like this.'}
+                                </span>
+                                <button
+                                    className="shrink-0 font-semibold text-primary hover:underline"
+                                    onClick={() => handleUndo(story._id, dismissal)}
+                                >
+                                    Undo
+                                </button>
+                            </div>
+                        ) : !hiddenByMute && (
+                            <StoryCard
+                                story={story}
+                                variant={variant}
+                                subtitle={subtitle}
+                                onFeedback={feedbackEnabled ? handleFeedback : undefined}
+                            />
+                        )}
+                        {/* The sidebar holds Who to follow on large screens; below that it
+                            is blended into the feed, as X does. */}
+                        {feedbackEnabled && index === WHO_TO_FOLLOW_SLOT - 1 && (
+                            <div className="lg:hidden border-b border-border/60 p-3">
+                                <WhoToFollow />
+                            </div>
+                        )}
+                    </Fragment>
                 );
             })}
             {loading && stories.length > 0 && (
@@ -225,6 +344,15 @@ export function StoryList({
             )}
             {hasMore && (
                 <div ref={sentinelRef} className="h-6" />
+            )}
+            {filter === 'foryou' && !hasMore && !loading && !loadingMore && (
+                <div className="py-10 px-6 text-center space-y-1.5">
+                    <p className="text-sm font-semibold text-foreground">You’re all caught up</p>
+                    <p className="text-xs text-muted-foreground">New chapters land all the time. Check back soon, or keep exploring.</p>
+                    <Link href="/explore" className="inline-block pt-1 text-sm font-medium text-primary hover:underline">
+                        Explore stories
+                    </Link>
+                </div>
             )}
         </div>
     );

@@ -11,6 +11,7 @@ import { storyGraph } from '@/lib/seo/schema';
 import { StoryActionsClient } from '@/components/stories/StoryActionsClient';
 import { cache } from 'react';
 import { StoryBackButton } from '@/components/stories/StoryBackButton';
+import { RelatedStories } from '@/components/stories/RelatedStories';
 import { getPublicStory, getPublicStoryChapters } from '@/lib/services/StoryQueryService';
 import { getPublicUniverse } from '@/lib/services/ChapterQueryService';
 
@@ -454,6 +455,8 @@ export default async function StoryPage({
                             )}
                         </div>
                     </div>
+
+                    <RelatedStories storyId={story._id} />
                 </div>
             </div>
         </MainLayout>

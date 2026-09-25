@@ -9,7 +9,7 @@ import Story from '@/lib/models/Story';
 import { trendingCache, CacheKeys } from '@/lib/cache';
 import { getAuthUser } from '@/lib/middleware/auth';
 import { EngagementService } from '@/lib/services/EngagementService';
-import { sanitizePublicAuthor } from '@/lib/utils/anonymization';
+import { isUserAccessBlocked, sanitizePublicAuthor } from '@/lib/utils/anonymization';
 import { rateLimitGuard } from '@/lib/rate-limit';
 
 const PUBLIC_STORY_AUTHOR_SELECT = 'username displayName avatar moderation role visibility';
@@ -42,7 +42,11 @@ export async function GET(request: NextRequest) {
         await connectDB();
 
         // PERFORMANCE: Use lean() and only select needed fields to reduce data transfer
-        const trendingStories = await Story.find({ status: 'published' })
+        // Over-fetch, then drop stories by banned or disabled authors: a
+        // recommendation surface shouldn't amplify them (the same visibility
+        // rule the For You engine applies). Direct links still work.
+        const TRENDING_COUNT = 4;
+        const fetched = await Story.find({ status: 'published' })
             .select('title stats slug genre author')
             .populate('author', PUBLIC_STORY_AUTHOR_SELECT)
             .sort({
@@ -51,8 +55,11 @@ export async function GET(request: NextRequest) {
                 'stats.totalChapters': -1,
                 'createdAt': -1
             })
-            .limit(4)
+            .limit(TRENDING_COUNT * 3)
             .lean();
+        const trendingStories = fetched
+            .filter((story: any) => story.author && !isUserAccessBlocked(story.author))
+            .slice(0, TRENDING_COUNT);
 
         trendingStories.forEach((story: any) => {
             story.author = sanitizePublicAuthor(story.author);

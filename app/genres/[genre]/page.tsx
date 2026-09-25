@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, GitBranch } from 'lucide-react';
-import { withSiteUrl } from '@/lib/site';
+import { DEFAULT_OG_IMAGE, withSiteUrl } from '@/lib/site';
 import { safeJsonLd } from '@/lib/utils/json-ld';
 import { collectionGraph } from '@/lib/seo/schema';
 import { getGenres, getStoriesByGenre } from '@/lib/services/CatalogQueryService';
@@ -44,7 +44,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
         title,
         description,
         alternates: { canonical },
-        openGraph: { title, description, url: canonical, type: 'website', siteName: 'Kostry' },
+        openGraph: { title, description, url: canonical, type: 'website', siteName: 'Kostry', images: [DEFAULT_OG_IMAGE] },
         twitter: { card: 'summary_large_image', title, description },
     };
 }

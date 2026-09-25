@@ -13,6 +13,23 @@ export interface StoryStats {
     totalLikes: number;
 }
 
+/** Why a recommended story is in the viewer's feed. */
+export interface FeedReason {
+    kind:
+        | 'continue'
+        | 'branched_by_follow'
+        | 'liked_by_follow'
+        | 'similar_readers'
+        | 'interest'
+        | 'rising'
+        | 'new_voice'
+        | 'trending';
+    text: string;
+}
+
+/** Negative feedback a reader can give on a recommended story. */
+export type FeedFeedbackKind = 'not_interested' | 'mute_author';
+
 /** Full story data as returned from API */
 export interface Story {
     _id: string;
@@ -34,6 +51,7 @@ export interface Story {
     updatedAt: string;
     isLiked?: boolean;
     isBookmarked?: boolean;
+    reason?: FeedReason | null;
 }
 
 /** Story data shape for StoryCard component */
@@ -51,6 +69,7 @@ export interface StoryCardData {
     type?: 'story' | 'chapter';
     isLiked?: boolean;
     isBookmarked?: boolean;
+    reason?: FeedReason | null;
 }
 
 /** Props for StoryCard component */
@@ -59,6 +78,8 @@ export interface StoryCardProps {
     compact?: boolean;
     variant?: 'feed' | 'profile' | 'bookmarks';
     subtitle?: string;
+    /** Present on recommended feeds: enables "Not interested" / "Mute". */
+    onFeedback?: (story: StoryCardData, kind: FeedFeedbackKind) => void;
 }
 
 /** Story list item (minimal data for listings) */

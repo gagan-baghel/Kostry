@@ -11,6 +11,7 @@ import { EngagementService } from '@/lib/services/EngagementService';
 import { rateLimitGuard, getClientIp } from '@/lib/rate-limit';
 import { handleApiError } from '@/lib/api/handle-api-error';
 import { getAuthUser } from '@/lib/middleware/auth';
+import { recordReadSignal, type ReadSignal } from '@/lib/services/RecommendationService';
 
 const READ_DEDUPE_WINDOW_MS = 10_000;
 const MAX_DEDUPE_ENTRIES = 10_000;
@@ -31,6 +32,19 @@ function pruneReadDedupeStore(store: ReadDedupeStore, now: number) {
         if (now - ts > READ_DEDUPE_WINDOW_MS) {
             store.delete(key);
         }
+    }
+}
+
+/**
+ * Who read what, for recommendations. The counters above are anonymous
+ * totals; this is the signed-in reader's own history. Never fails the read.
+ */
+async function recordForViewer(viewerId: string | undefined, storyId: unknown, kind: ReadSignal) {
+    if (!viewerId) return;
+    try {
+        await recordReadSignal(viewerId, storyId, kind);
+    } catch (error) {
+        console.error('recordReadSignal failed:', error);
     }
 }
 
@@ -76,7 +90,7 @@ export async function POST(request: NextRequest) {
         const viewerId = viewer?._id?.toString();
 
         const body = await request.json();
-        const { targetType, targetId } = body;
+        const { targetType, targetId, event } = body;
 
         // Validate input
         if (!targetType || !targetId) {
@@ -100,6 +114,21 @@ export async function POST(request: NextRequest) {
                 { error: 'Invalid targetId format' },
                 { status: 400 }
             );
+        }
+
+        // A dwell is sent once a reader has actually spent time in a chapter.
+        // It feeds read-through (readers who kept reading) and touches no
+        // public counter, so it needs a reader to attribute it to.
+        if (event === 'dwell') {
+            if (targetType !== 'chapter') {
+                return NextResponse.json({ error: 'Dwell events are for chapters' }, { status: 400 });
+            }
+            const chapter = await getReadableChapter(targetId, viewerId);
+            if (!chapter) {
+                return NextResponse.json({ error: 'Chapter not found' }, { status: 404 });
+            }
+            await recordForViewer(viewerId, chapter.story, 'dwell');
+            return NextResponse.json({ success: true }, { headers: { 'Cache-Control': 'no-store' } });
         }
 
         const dedupeKey = `${getClientIp(request)}:${targetType}:${targetId}`;
@@ -153,6 +182,7 @@ export async function POST(request: NextRequest) {
                 );
             }
             await EngagementService.incrementStoryReads(targetId, 1);
+            await recordForViewer(viewerId, targetId, 'view');
             const updatedStory = await Story.findById(targetId).select('stats.totalReads');
 
             if (!updatedStory) {
@@ -183,6 +213,7 @@ export async function POST(request: NextRequest) {
 
             // Also increment the parent story's read count
             await EngagementService.incrementStoryReads(chapter.story.toString(), 1);
+            await recordForViewer(viewerId, chapter.story, 'chapter');
 
             const updatedChapter = await Chapter.findById(targetId).select('stats.reads');
             if (!updatedChapter) {

@@ -3,7 +3,7 @@ import Link from 'next/link';
 import UniverseClient from './UniverseClient';
 import { getPublicStory } from '@/lib/services/StoryQueryService';
 import { getPublicUniverse } from '@/lib/services/ChapterQueryService';
-import { withSiteUrl } from '@/lib/site';
+import { storyOgImage, withSiteUrl } from '@/lib/site';
 import { safeJsonLd } from '@/lib/utils/json-ld';
 import { breadcrumbNode, storyEntityId, chapterEntityId, WEBSITE_ID } from '@/lib/seo/schema';
 
@@ -54,7 +54,9 @@ export async function generateMetadata({ params }: UniversePageProps): Promise<M
             url: canonical,
             type: 'article',
             siteName: 'Kostry',
-            images: story.coverImage ? [{ url: story.coverImage }] : undefined,
+            images: story.coverImage
+                ? [{ url: story.coverImage }]
+                : [storyOgImage(story.slug || slug, story.title)],
         },
         twitter: {
             card: 'summary_large_image',

@@ -118,6 +118,7 @@ StorySchema.index({ status: 1, genre: 1, createdAt: -1 }); // For filtered feeds
 StorySchema.index({ 'stats.totalReads': -1 }); // For trending by reads
 StorySchema.index({ 'stats.totalLikes': -1 }); // For trending by likes
 StorySchema.index({ 'stats.totalLikes': -1, 'stats.totalReads': -1, createdAt: -1 }); // For combined trending algorithm
+StorySchema.index({ tags: 1 }); // Recommendation retrieval by the viewer's favourite tags
 
 const Story: Model<IStory> = mongoose.models.Story || mongoose.model<IStory>('Story', StorySchema);
 

@@ -32,6 +32,21 @@ export const metadata: Metadata = {
     metadataBase: new URL(getSiteUrl()),
     title: appMetadata.title,
     description: appMetadata.description,
+    // Defaults for every page that doesn't set its own. The image comes from
+    // app/opengraph-image.tsx. No `url` here on purpose: an inherited og:url
+    // would point every page's preview at the home page.
+    openGraph: {
+        type: 'website',
+        siteName: appMetadata.name,
+        locale: 'en_US',
+        title: appMetadata.title,
+        description: appMetadata.description,
+    },
+    twitter: {
+        card: 'summary_large_image',
+        title: appMetadata.title,
+        description: appMetadata.description,
+    },
     manifest: '/manifest.webmanifest',
     icons: {
         icon: [

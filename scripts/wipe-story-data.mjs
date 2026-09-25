@@ -16,6 +16,7 @@ const targets = [
     ['commentvotes', {}],
     ['likes', {}],
     ['bookmarks', {}],
+    ['storyinteractions', {}],
     ['reports', { subjectType: { $in: ['story', 'chapter', 'comment'] } }],
 ];
 

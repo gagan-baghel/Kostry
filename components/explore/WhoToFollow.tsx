@@ -15,7 +15,12 @@ interface SuggestedUser {
     displayName: string;
     avatar?: string;
     isFollowing: boolean;
+    /** Why they were suggested, e.g. "Followed by @ana". */
+    reason?: string;
 }
+
+/** Rows shown at once; the API sends a few spare to backfill after a follow. */
+const VISIBLE_SUGGESTIONS = 3;
 
 const SUGGESTED_CACHE_TTL_MS = 120000;
 let suggestedCache: { userId: string; ts: number; data: SuggestedUser[] } | null = null;
@@ -146,7 +151,7 @@ export function WhoToFollow() {
                 <CardTitle className="text-lg font-bold text-foreground">Who to follow</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-                {users.map((suggestedUser) => (
+                {users.slice(0, VISIBLE_SUGGESTIONS).map((suggestedUser) => (
                     <SuggestedRow
                         key={suggestedUser._id}
                         user={suggestedUser}
@@ -208,6 +213,11 @@ function SuggestedRow({
                     <p className="text-xs text-muted-foreground truncate">
                         @{user.username}
                     </p>
+                    {user.reason && (
+                        <p className="text-[11px] text-muted-foreground/80 truncate">
+                            {user.reason}
+                        </p>
+                    )}
                 </div>
             </Link>
             <Button

@@ -61,3 +61,29 @@ export function withSiteUrl(path: string): string {
         return new URL(normalizedPath, 'http://localhost:3000').toString();
     }
 }
+
+/**
+ * Social preview cards (og:image), rendered by app/opengraph-image.tsx and
+ * app/stories/[slug]/opengraph-image.tsx.
+ *
+ * A page that sets its own `openGraph` replaces the inherited one wholesale —
+ * image included — so every such page must list a card again. Without one,
+ * LinkedIn, Facebook, WhatsApp, X, Slack, Discord and the rest show a bare
+ * link or no preview at all. Next copies the card into `twitter:image`, and
+ * `metadataBase` makes the URLs absolute.
+ */
+const OG_SIZE = { width: 1200, height: 630, type: 'image/png' };
+
+export const DEFAULT_OG_IMAGE = {
+    url: '/opengraph-image',
+    ...OG_SIZE,
+    alt: 'Kostry — collaborative branching stories',
+};
+
+export function storyOgImage(storySlug: string, storyTitle?: string) {
+    return {
+        url: `/stories/${storySlug}/opengraph-image`,
+        ...OG_SIZE,
+        alt: storyTitle ? `${storyTitle} on Kostry` : 'Story on Kostry',
+    };
+}

@@ -126,12 +126,12 @@ export function HomeContent({ initialStories, initialCursor }: HomeContentProps)
             <div className="flex-1">
                 <div className="px-3 sm:px-4 py-3 border-b border-border bg-card/20">
                     <h2 className="text-sm sm:text-base font-black text-foreground flex items-center gap-2">
-                        {activeTab === 'foryou' ? 'Trending Now' : 'From Authors You Follow'}
+                        {activeTab === 'foryou' ? (user ? 'Picked for you' : 'Popular right now') : 'From Authors You Follow'}
                     </h2>
                 </div>
                 <div className={activeTab === 'foryou' ? 'block' : 'hidden'}>
                     <StoryList
-                        filter="trending"
+                        filter="foryou"
                         limit={6}
                         initialStories={initialStories}
                         initialCursor={initialCursor}

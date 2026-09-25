@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { ChapterContentClient } from '@/components/stories/ChapterContentClient';
 import { ChapterSidebarClient } from '@/components/stories/ChapterSidebarClient';
-import { withSiteUrl } from '@/lib/site';
+import { storyOgImage, withSiteUrl } from '@/lib/site';
 import { safeJsonLd } from '@/lib/utils/json-ld';
 import { chapterGraph } from '@/lib/seo/schema';
 import { countWords, readingMinutes } from '@/lib/utils/reading';
@@ -93,6 +93,7 @@ export async function generateMetadata(
             url: canonical,
             type: 'article',
             siteName: 'Kostry',
+            images: [storyOgImage(slug, storyTitle)],
             authors: chapter.author?.displayName
                 ? [chapter.author.displayName]
                 : chapter.author?.username
