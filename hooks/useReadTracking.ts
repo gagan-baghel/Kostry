@@ -72,3 +72,51 @@ export function useReadTracking(
         return () => clearTimeout(timeoutId);
     }, [targetType, targetId, enabled, onTracked]);
 }
+
+const DWELL_MS = 30_000;
+
+/**
+ * Report a chapter as actually read once it has been on screen for 30s —
+ * Medium's definition of a read, as opposed to an open. Time in a background
+ * tab doesn't count. Once per chapter per session; the server only uses it
+ * for recommendations, so it is only worth sending for signed-in readers.
+ */
+export function useDwellTracking(chapterId: string | null, enabled: boolean = true) {
+    useEffect(() => {
+        if (!enabled || !chapterId || typeof window === 'undefined') return;
+        const sessionKey = `dwell:chapter:${chapterId}`;
+        if (window.sessionStorage.getItem(sessionKey)) return;
+
+        let visibleMs = 0;
+        let visibleSince: number | null = document.visibilityState === 'visible' ? Date.now() : null;
+
+        const onVisibility = () => {
+            if (document.visibilityState === 'visible') {
+                visibleSince = Date.now();
+            } else if (visibleSince !== null) {
+                visibleMs += Date.now() - visibleSince;
+                visibleSince = null;
+            }
+        };
+
+        const timer = setInterval(() => {
+            const total = visibleMs + (visibleSince !== null ? Date.now() - visibleSince : 0);
+            if (total < DWELL_MS) return;
+            clearInterval(timer);
+            window.sessionStorage.setItem(sessionKey, '1');
+            fetch('/api/reads', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
+                keepalive: true,
+                body: JSON.stringify({ targetType: 'chapter', targetId: chapterId, event: 'dwell' }),
+            }).catch(() => window.sessionStorage.removeItem(sessionKey));
+        }, 5_000);
+
+        document.addEventListener('visibilitychange', onVisibility);
+        return () => {
+            clearInterval(timer);
+            document.removeEventListener('visibilitychange', onVisibility);
+        };
+    }, [chapterId, enabled]);
+}

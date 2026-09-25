@@ -18,7 +18,9 @@ export type {
     StoryStats,
     StoryCardData,
     StoryCardProps,
-    StorySummary
+    StorySummary,
+    FeedReason,
+    FeedFeedbackKind
 } from './story';
 
 // Chapter types

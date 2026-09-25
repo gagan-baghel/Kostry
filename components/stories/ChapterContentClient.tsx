@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useAuth } from '@/lib/contexts/AuthContext';
 import { useEngagement } from '@/hooks/useEngagement';
-import { useReadTracking } from '@/hooks/useReadTracking';
+import { useDwellTracking, useReadTracking } from '@/hooks/useReadTracking';
 import { ChapterContent } from './ChapterContent';
 import { useReportDialog } from '@/components/reporting/ReportDialogProvider';
 
@@ -30,6 +30,10 @@ export function ChapterContentClient({
     }, []);
 
     useReadTracking('chapter', chapter?._id || null, !!chapter && !chapter?.isArchived, handleTracked);
+    useDwellTracking(
+        chapter?._id || null,
+        !!user && !!chapter && !chapter.isArchived && chapter.branchType !== 'pending'
+    );
 
     const {
         liked,

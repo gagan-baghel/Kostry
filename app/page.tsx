@@ -1,14 +1,25 @@
 import { MainLayout } from '@/components/layout/MainLayout';
 import { HomeContent } from '@/components/home/HomeContent';
-import { getTrendingFeedPage } from '@/lib/services/StoryQueryService';
+import { getPublicForYouPage } from '@/lib/services/RecommendationService';
 
 // Cached for everyone and refreshed every minute, so the home feed is served
-// instantly and can be prefetched. It used to be rendered per request only to
-// mark the viewer's likes, which StoryList now fetches after the page shows.
+// instantly and can be prefetched. This is the public For You ranking; a
+// signed-in reader's StoryList swaps in their personal feed once it loads.
 export const revalidate = 60;
 
+async function loadFirstPage() {
+    try {
+        return await getPublicForYouPage(6);
+    } catch (error) {
+        // Render with an empty feed and let the client fetch it, rather than
+        // failing the page; logged so a broken ranking isn't mistaken for "no stories".
+        console.error('getPublicForYouPage failed:', error);
+        return { stories: [], nextCursor: null };
+    }
+}
+
 export default async function HomePage() {
-    const { stories, nextCursor } = await getTrendingFeedPage(6);
+    const { stories, nextCursor } = await loadFirstPage();
     return (
         <MainLayout>
             <div className="flex flex-col min-h-screen pb-20 sm:pb-0">

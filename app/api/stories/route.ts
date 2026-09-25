@@ -114,7 +114,11 @@ export async function GET(request: NextRequest) {
             if (user) {
                 const Follow = (await import('@/lib/models/Follow')).default;
                 const followingDocs = await Follow.find({ follower: user._id }).select('following').lean();
-                const followingIds = followingDocs.map((doc: any) => doc.following);
+                // Muting someone you follow hides them here too, as on X.
+                const muted = new Set((user.mutedAuthors || []).map(String));
+                const followingIds = followingDocs
+                    .map((doc: any) => doc.following)
+                    .filter((id: any) => !muted.has(String(id)));
                 if (followingIds.length > 0) {
                     query.author = { $in: followingIds };
                 } else {

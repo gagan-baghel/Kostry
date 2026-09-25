@@ -204,6 +204,8 @@ ChapterSchema.index({ story: 1, chapterNumber: 1 });
 ChapterSchema.index({ story: 1, parentChapter: 1 });
 ChapterSchema.index({ parentChapter: 1 });
 ChapterSchema.index({ author: 1 });
+ChapterSchema.index({ author: 1, createdAt: -1 }); // Recommendations: recent branches by people the viewer follows
+ChapterSchema.index({ createdAt: -1 }); // Recommendations: stories rising this week; the site-wide recent-chapters feed
 ChapterSchema.index({ branchOwner: 1 }); // Merge-request dashboard: chapters this user reviews
 ChapterSchema.index({ branchType: 1 });
 

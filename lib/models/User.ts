@@ -21,6 +21,12 @@ export interface IUser extends Document {
     role: 'reader' | 'writer' | 'moderator' | 'admin';
     visibility?: 'public' | 'staff-private' | 'system';
     achievements: string[];
+    /**
+     * Authors this user muted from their feeds (For You, Following, Who to
+     * follow). Their stories stay reachable by link and on their profile.
+     * Lives on the user because every authenticated request already loads it.
+     */
+    mutedAuthors?: mongoose.Types.ObjectId[];
     moderation?: {
         status: 'active' | 'muted' | 'suspended' | 'disabled' | 'banned';
         loginBlocked: boolean;
@@ -111,6 +117,10 @@ const UserSchema = new Schema<IUser>(
         },
         achievements: [{
             type: String,
+        }],
+        mutedAuthors: [{
+            type: Schema.Types.ObjectId,
+            ref: 'User',
         }],
         moderation: {
             status: {

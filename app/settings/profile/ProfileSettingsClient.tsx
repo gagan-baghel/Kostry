@@ -12,6 +12,7 @@ import Link from 'next/link';
 import { formatDobForInput } from '@/lib/utils/age';
 import { cn } from '@/lib/utils';
 import { MainLayout } from '@/components/layout/MainLayout';
+import { MutedAuthors } from '@/components/settings/MutedAuthors';
 
 type ProfileSettingsClientProps = {
     onboardingMode: boolean;
@@ -458,6 +459,8 @@ export default function ProfileSettingsClient({
                             Your account is authenticated with Google. Sign in with the same Google account whenever you want to access Kostry.
                         </div>
                     </div>
+
+                    {!onboardingMode && <MutedAuthors />}
                 </div>
             </div>
         </MainLayout>
