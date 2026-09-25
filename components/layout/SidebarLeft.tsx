@@ -35,7 +35,7 @@ export const SidebarLeft = React.memo(function SidebarLeft() {
         ? '/settings/profile'
         : user
             ? `/profile/${user.username}`
-            : '/login';
+            : '/settings/profile';
 
     // PERFORMANCE: Memoize navItems to prevent recreation on every render
     const navItems = useMemo(() => [
@@ -48,40 +48,8 @@ export const SidebarLeft = React.memo(function SidebarLeft() {
         { label: 'Login', icon: LogIn, href: '/login', requiresAuth: false, guestOnly: true },
     ], [accountHref]);
 
-    // PERFORMANCE: Memoize visibleNavItems to prevent filtering on every render
-    const visibleNavItems = useMemo(() => navItems.filter(item => {
-        if (item.requiresAuth && !user) return false;
-        if (item.guestOnly && user) return false;
-        return true;
-    }), [navItems, user]);
-
-    // Show skeleton while loading to prevent flash of unauthenticated content
-    if (loading) {
-        return (
-            <aside className="w-full flex flex-col h-screen sticky top-0 py-4 px-2 lg:px-4 border-r border-border overflow-y-auto scrollbar-hide">
-                {/* Logo Skeleton */}
-                <div className="mb-6 px-4">
-                    <div className="flex items-center gap-2">
-                        <div className="h-8 w-8 rounded-full bg-muted/50 animate-pulse" />
-                        <div className="h-6 w-24 rounded bg-muted/50 animate-pulse hidden xl:block" />
-                    </div>
-                </div>
-
-                {/* Nav Items Skeleton */}
-                <nav className="flex-1 space-y-1">
-                    {[1, 2, 3, 4, 5].map((i) => (
-                        <div key={i} className="flex items-center gap-4 px-4 py-3">
-                            <div className="h-6 w-6 rounded-full bg-muted/50 animate-pulse" />
-                            <div className="h-5 w-20 rounded bg-muted/50 animate-pulse hidden xl:block" />
-                        </div>
-                    ))}
-                </nav>
-            </aside>
-        );
-    }
-
-    return (
-        <aside className="w-full flex flex-col h-screen sticky top-0 py-4 px-2 lg:px-4 border-r border-border overflow-y-auto scrollbar-hide">
+    const renderSidebar = (signedIn: boolean, className?: string) => (
+        <aside className={cn("w-full flex flex-col h-screen sticky top-0 py-4 px-2 lg:px-4 border-r border-border overflow-y-auto scrollbar-hide", className)}>
             {/* Logo */}
             <Link href="/" className="mb-6 px-4" aria-label="Kostry home">
                 <div className="flex items-center gap-2 group">
@@ -99,7 +67,7 @@ export const SidebarLeft = React.memo(function SidebarLeft() {
 
             {/* Nav Items */}
             <nav className="flex-1 space-y-1">
-                {visibleNavItems.map((item) => {
+                {navItems.filter((item) => (signedIn ? !item.guestOnly : !item.requiresAuth)).map((item) => {
                     const isActive = pathname === item.href;
                     return (
                         <Link key={item.label} href={item.href} aria-label={item.label}>
@@ -123,7 +91,7 @@ export const SidebarLeft = React.memo(function SidebarLeft() {
                 })}
 
                 {/* Create Button - Only show when logged in */}
-                {user && (
+                {signedIn && (
                     <div className="mt-6 px-2">
                         <Button asChild className="w-full xl:rounded-full rounded-full xl:py-6 h-12 bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-lg shadow-lg shadow-primary/20 group overflow-hidden">
                             <Link href="/create" aria-label="Create story">
@@ -135,8 +103,19 @@ export const SidebarLeft = React.memo(function SidebarLeft() {
                 )}
             </nav>
 
-            {/* User Profile Dropdown */}
-            {user && (
+            {/* User Profile Dropdown (a same-size placeholder until the session check answers) */}
+            {signedIn && !user && (
+                <div className="mt-auto px-2">
+                    <div className="flex items-center gap-3 p-3 w-fit xl:w-full">
+                        <div className="h-10 w-10 rounded-full bg-muted/50 animate-pulse shrink-0" />
+                        <div className="hidden xl:block space-y-1.5">
+                            <div className="h-3.5 w-24 rounded bg-muted/50 animate-pulse" />
+                            <div className="h-3 w-16 rounded bg-muted/50 animate-pulse" />
+                        </div>
+                    </div>
+                </div>
+            )}
+            {signedIn && user && (
                 <div className="mt-auto px-2">
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
@@ -174,4 +153,17 @@ export const SidebarLeft = React.memo(function SidebarLeft() {
             )}
         </aside>
     );
+
+    // Until the session check answers, render both sidebars and let the
+    // pre-paint sign-in hint (globals.css) show the right one. The old
+    // skeleton-for-everyone flashed even for signed-out visitors.
+    if (loading && !user) {
+        return (
+            <>
+                {renderSidebar(false, 'auth-out')}
+                {renderSidebar(true, 'auth-in')}
+            </>
+        );
+    }
+    return renderSidebar(!!user);
 });

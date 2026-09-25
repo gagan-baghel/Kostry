@@ -58,17 +58,22 @@ export function StoryList({
     const [cursor, setCursor] = useState<string | null>(initialCursor || null);
     const [hasMore, setHasMore] = useState(initialCursor ? true : false);
     const [loadingMore, setLoadingMore] = useState(false);
-    const sentinelRef = useRef<HTMLDivElement | null>(null);
+    // State, not a ref: when the list re-renders into a new node the observer
+    // must move to it. A ref kept watching the detached one and scrolling
+    // stopped loading.
+    const [sentinel, setSentinel] = useState<HTMLDivElement | null>(null);
     const abortRef = useRef<AbortController | null>(null);
     const requestSeqRef = useRef(0);
     const skippedInitialFetchRef = useRef(false);
-    const { user } = useAuth();
+    const { user, loading: authLoading } = useAuth();
     const userId = user?._id;
     // The server-rendered For You page is the public ranking; once we know who
     // is reading, fetch theirs. Other feeds are right from the first request.
     const viewerKey = filter === 'foryou' ? userId ?? null : null;
     const [dismissed, setDismissed] = useState<Record<string, Dismissal>>({});
     const [mutedAuthors, setMutedAuthors] = useState<Set<string>>(() => new Set());
+    // Whose feed `stories` holds: null for the public list.
+    const [loadedFor, setLoadedFor] = useState<string | null>(null);
 
     // PERFORMANCE: Memoize fetchStories to prevent recreation on every render
     const fetchStories = useCallback(async (opts?: { cursor?: string | null; append?: boolean }) => {
@@ -120,6 +125,7 @@ export function StoryList({
                     return true;
                 });
             });
+            if (!isAppend) setLoadedFor(viewerKey);
             const next = data.pagination?.nextCursor || null;
             setCursor(next);
             setHasMore(Boolean(next));
@@ -171,19 +177,27 @@ export function StoryList({
     }, [userId, hasInitial, initialStories]);
 
     useEffect(() => {
-        if (!sentinelRef.current || loading || loadingMore || !hasMore || !cursor) return;
-        const el = sentinelRef.current;
+        if (!sentinel || loading || loadingMore || !hasMore || !cursor) return;
+        const el = sentinel;
+        // On desktop the centre column scrolls, not the window. Observing
+        // against the viewport ignored the margin there, so the next page only
+        // started loading once the reader had already hit the bottom. Only
+        // when it really overflows: on mobile the column grows with its content
+        // (its overflow-x makes it a nominal scroll container), and treating it
+        // as the root there made every page look in view and load at once.
+        const scroller = el.closest('main');
+        const root = scroller && scroller.scrollHeight > scroller.clientHeight ? scroller : null;
         const observer = new IntersectionObserver(
             (entries) => {
                 if (entries[0]?.isIntersecting && hasMore && !loadingMore && cursor) {
                     fetchStories({ cursor, append: true });
                 }
             },
-            { rootMargin: '200px' }
+            { root, rootMargin: '200px' }
         );
         observer.observe(el);
         return () => observer.disconnect();
-    }, [cursor, fetchStories, hasMore, loading, loadingMore]);
+    }, [sentinel, cursor, fetchStories, hasMore, loading, loadingMore]);
 
     useEffect(() => {
         return () => {
@@ -247,116 +261,143 @@ export function StoryList({
         }, {});
     }, [stories]);
 
-    if (loading && stories.length === 0) {
-        return (
-            <div className="space-y-0">
-                <StoryCardSkeleton count={3} />
-            </div>
-        );
-    }
-
-    if (error) {
-        return (
-            <div className="text-center py-12">
-                <p className="text-destructive">{error}</p>
-            </div>
-        );
-    }
-
-    if (stories.length === 0) {
-        return (
-            <div className="text-center py-12 px-6">
-                <p className="text-muted-foreground">
-                    {filter === 'foryou'
-                        ? 'Nothing to recommend yet. Like a few stories or follow some writers to tune your feed.'
-                        : 'No stories found'}
-                </p>
-            </div>
-        );
-    }
-
-    return (
-        <div className="space-y-0 relative pt-2">
-            {stories.map((story, index) => {
-                const isDuplicate = titleCounts[story.title.trim().toLowerCase()] > 1;
-                const dateLabel = new Date(story.createdAt).toLocaleDateString('en-US', {
-                    month: 'short',
-                    day: 'numeric',
-                    year: 'numeric'
-                });
-                const storyType = (story as any).type;
-                const subtitle = isDuplicate
-                    ? (storyType === 'chapter'
-                        ? `Published on ${dateLabel}`
-                        : story.author?.username
-                            ? `by @${story.author.username}`
-                            : `by ${story.author?.displayName || 'Anonymous'}`)
-                    : undefined;
-                const key = `${story._id}-${storyType || 'story'}-${story.slug || ''}`;
-                const dismissal = dismissed[story._id];
-                const hiddenByMute = !dismissal && !!story.author?._id && mutedAuthors.has(String(story.author._id));
-                return (
-                    <Fragment key={key}>
-                        {dismissal ? (
-                            <div
-                                role="status"
-                                className="px-4 sm:px-5 py-4 border-b border-border/60 flex items-center justify-between gap-3 text-sm text-muted-foreground"
-                            >
-                                <span>
-                                    {dismissal.kind === 'mute_author'
-                                        ? `You won’t see stories by ${dismissal.label} in your feeds.`
-                                        : 'Got it. You’ll see fewer stories like this.'}
-                                </span>
-                                <button
-                                    className="shrink-0 font-semibold text-primary hover:underline"
-                                    onClick={() => handleUndo(story._id, dismissal)}
-                                >
-                                    Undo
-                                </button>
-                            </div>
-                        ) : !hiddenByMute && (
-                            <StoryCard
-                                story={story}
-                                variant={variant}
-                                subtitle={subtitle}
-                                onFeedback={feedbackEnabled && String(story.author?._id) !== String(userId) ? handleFeedback : undefined}
-                            />
-                        )}
-                        {/* The sidebar holds Who to follow on large screens; below that it
-                            is blended into the feed, as X does. */}
-                        {feedbackEnabled && index === WHO_TO_FOLLOW_SLOT - 1 && (
-                            <div className="lg:hidden border-b border-border/60 p-3">
-                                <WhoToFollow />
-                            </div>
-                        )}
-                    </Fragment>
-                );
-            })}
-            {loading && stories.length > 0 && (
-                <div className="absolute inset-x-0 top-0 flex justify-center pointer-events-none">
-                    <div className="mt-2 flex items-center gap-2 rounded-full bg-card/80 border border-border px-3 py-1 text-xs text-muted-foreground shadow-sm">
-                        <span className="h-3 w-3 rounded-full border-2 border-muted-foreground/40 border-t-muted-foreground animate-spin" />
-                        Loading
-                    </div>
-                </div>
-            )}
-            {loadingMore && (
-                <div className="space-y-0">
-                    <StoryCardSkeleton count={2} />
-                </div>
-            )}
-            {hasMore && (
-                <div ref={sentinelRef} className="h-6" />
-            )}
-            {filter === 'foryou' && !hasMore && !loading && !loadingMore && (
-                <div className="py-10 px-6 text-center space-y-1.5">
-                    <p className="text-sm font-semibold text-foreground">You’re all caught up</p>
-                    <p className="text-xs text-muted-foreground">New chapters land all the time. Check back soon, or keep exploring.</p>
-                    <Link href="/explore" className="inline-block pt-1 text-sm font-medium text-primary hover:underline">
-                        Explore stories
-                    </Link>
-                </div>
-            )}
+    const skeleton = (
+        <div className="space-y-0">
+            <StoryCardSkeleton count={3} />
         </div>
+    );
+
+    // A signed-in reader never sees the public list stand in for their feed:
+    // skeleton until theirs arrives, on refresh and on navigation alike.
+    if (viewerKey && loadedFor !== viewerKey && !error) {
+        return skeleton;
+    }
+
+    const renderList = () => {
+        if (loading && stories.length === 0) {
+            return (
+                <div className="space-y-0">
+                    <StoryCardSkeleton count={3} />
+                </div>
+            );
+        }
+
+        if (error) {
+            return (
+                <div className="text-center py-12">
+                    <p className="text-destructive">{error}</p>
+                </div>
+            );
+        }
+
+        if (stories.length === 0) {
+            return (
+                <div className="text-center py-12 px-6">
+                    <p className="text-muted-foreground">
+                        {filter === 'foryou'
+                            ? 'Nothing to recommend yet. Like a few stories or follow some writers to tune your feed.'
+                            : 'No stories found'}
+                    </p>
+                </div>
+            );
+        }
+
+        return (
+            <div className="space-y-0 relative pt-2">
+                {stories.map((story, index) => {
+                    const isDuplicate = titleCounts[story.title.trim().toLowerCase()] > 1;
+                    const dateLabel = new Date(story.createdAt).toLocaleDateString('en-US', {
+                        month: 'short',
+                        day: 'numeric',
+                        year: 'numeric'
+                    });
+                    const storyType = (story as any).type;
+                    const subtitle = isDuplicate
+                        ? (storyType === 'chapter'
+                            ? `Published on ${dateLabel}`
+                            : story.author?.username
+                                ? `by @${story.author.username}`
+                                : `by ${story.author?.displayName || 'Anonymous'}`)
+                        : undefined;
+                    const key = `${story._id}-${storyType || 'story'}-${story.slug || ''}`;
+                    const dismissal = dismissed[story._id];
+                    const hiddenByMute = !dismissal && !!story.author?._id && mutedAuthors.has(String(story.author._id));
+                    return (
+                        <Fragment key={key}>
+                            {dismissal ? (
+                                <div
+                                    role="status"
+                                    className="px-4 sm:px-5 py-4 border-b border-border/60 flex items-center justify-between gap-3 text-sm text-muted-foreground"
+                                >
+                                    <span>
+                                        {dismissal.kind === 'mute_author'
+                                            ? `You won’t see stories by ${dismissal.label} in your feeds.`
+                                            : 'Got it. You’ll see fewer stories like this.'}
+                                    </span>
+                                    <button
+                                        className="shrink-0 font-semibold text-primary hover:underline"
+                                        onClick={() => handleUndo(story._id, dismissal)}
+                                    >
+                                        Undo
+                                    </button>
+                                </div>
+                            ) : !hiddenByMute && (
+                                <StoryCard
+                                    story={story}
+                                    variant={variant}
+                                    subtitle={subtitle}
+                                    onFeedback={feedbackEnabled && String(story.author?._id) !== String(userId) ? handleFeedback : undefined}
+                                />
+                            )}
+                            {/* The sidebar holds Who to follow on large screens; below that it
+                                is blended into the feed, as X does. */}
+                            {feedbackEnabled && index === WHO_TO_FOLLOW_SLOT - 1 && (
+                                <div className="lg:hidden border-b border-border/60 p-3">
+                                    <WhoToFollow />
+                                </div>
+                            )}
+                        </Fragment>
+                    );
+                })}
+                {loading && stories.length > 0 && (
+                    <div className="absolute inset-x-0 top-0 flex justify-center pointer-events-none">
+                        <div className="mt-2 flex items-center gap-2 rounded-full bg-card/80 border border-border px-3 py-1 text-xs text-muted-foreground shadow-sm">
+                            <span className="h-3 w-3 rounded-full border-2 border-muted-foreground/40 border-t-muted-foreground animate-spin" />
+                            Loading
+                        </div>
+                    </div>
+                )}
+                {loadingMore && (
+                    <div className="space-y-0">
+                        <StoryCardSkeleton count={2} />
+                    </div>
+                )}
+                {hasMore && (
+                    <div ref={setSentinel} className="h-6" />
+                )}
+                {filter === 'foryou' && !hasMore && !loading && !loadingMore && (
+                    <div className="py-10 px-6 text-center space-y-1.5">
+                        <p className="text-sm font-semibold text-foreground">You’re all caught up</p>
+                        <p className="text-xs text-muted-foreground">New chapters land all the time. Check back soon, or keep exploring.</p>
+                        <Link href="/explore" className="inline-block pt-1 text-sm font-medium text-primary hover:underline">
+                            Explore stories
+                        </Link>
+                    </div>
+                )}
+            </div>
+        );
+    };
+
+    // Session check in flight: the public list for signed-out visitors (and
+    // crawlers), a skeleton for signed-in ones; the pre-paint hint picks.
+    // The list stays inside the same wrapper whether or not the check is
+    // pending, so resolving it only drops a class instead of remounting every
+    // card.
+    const authPending = filter === 'foryou' && authLoading && !user;
+    return (
+        <>
+            <div className={authPending ? 'auth-out' : undefined}>{renderList()}</div>
+            {authPending && <div className="auth-in">{skeleton}</div>}
+        </>
     );
 }

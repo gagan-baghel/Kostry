@@ -17,7 +17,7 @@ import { useIsMobile } from '@/hooks/use-is-mobile';
 
 export function MobileBottomNav() {
     const pathname = usePathname();
-    const { user } = useAuth();
+    const { user, loading } = useAuth();
     const [isVisible, setIsVisible] = useState(true);
     const isMobile = useIsMobile();
     const lastScrollY = useRef(0);
@@ -26,7 +26,7 @@ export function MobileBottomNav() {
         ? '/settings/profile'
         : user
             ? `/profile/${user.username}`
-            : '/login';
+            : '/settings/profile';
 
     const navItems = useMemo(() => ([
         { label: 'Home', icon: Home, href: '/', requiresAuth: false },
@@ -36,17 +36,6 @@ export function MobileBottomNav() {
         { label: 'Profile', icon: User, href: accountHref, requiresAuth: true },
     ]), [accountHref]);
 
-    // Filter nav items based on authentication
-    const visibleNavItems = useMemo(() => navItems.filter(item => {
-        if (item.requiresAuth && !user) {
-            // For non-authenticated users, show Login instead of Profile
-            if (item.label === 'Profile') {
-                return true; // Will show as Login
-            }
-            return false;
-        }
-        return true;
-    }), [navItems, user]);
 
     useEffect(() => {
         if (!isMobile) return;
@@ -92,26 +81,30 @@ export function MobileBottomNav() {
         return null;
     }
 
-    return (
+    const renderNav = (signedIn: boolean, className?: string) => (
         <nav
             className={cn(
                 "sm:hidden fixed bottom-0 left-0 right-0 z-[60] bg-background border-t border-border safe-bottom transition-transform duration-300 ease-in-out",
-                !isVisible && "translate-y-full"
+                !isVisible && "translate-y-full",
+                className
             )}
         >
             <div className="flex items-center justify-around h-16 px-2">
-                {visibleNavItems.map((item) => {
+                {/* Signed out: Home, Explore and Login in Profile's place. */}
+                {navItems.filter((item) => signedIn || !item.requiresAuth || item.label === 'Profile').map((item) => {
                     const isActive = pathname === item.href ||
                         (item.href !== '/' && pathname.startsWith(item.href));
 
                     // Special handling for Profile/Login
-                    const Icon = (!user && item.label === 'Profile') ? LogIn : item.icon;
-                    const label = (!user && item.label === 'Profile') ? 'Login' : item.label;
+                    const asLogin = !signedIn && item.label === 'Profile';
+                    const Icon = asLogin ? LogIn : item.icon;
+                    const label = asLogin ? 'Login' : item.label;
+                    const href = asLogin ? '/login' : item.href;
 
                     return (
                         <Link
                             key={item.label}
-                            href={item.href}
+                            href={href}
                             aria-label={label}
                             className={cn(
                                 "flex flex-col items-center justify-center flex-1 h-full transition-colors relative group touch-target",
@@ -148,4 +141,16 @@ export function MobileBottomNav() {
             </div>
         </nav>
     );
+
+    // Until the session check answers, render both bars and let the pre-paint
+    // sign-in hint (globals.css) show the right one: no 3-item bar jumping to 5.
+    if (loading && !user) {
+        return (
+            <>
+                {renderNav(false, 'auth-out')}
+                {renderNav(true, 'auth-in')}
+            </>
+        );
+    }
+    return renderNav(!!user);
 }

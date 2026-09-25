@@ -4,7 +4,7 @@
 // Used by: Frontend components that need current user info (e.g., profile page).
 
 import { NextRequest, NextResponse } from 'next/server';
-import { clearAuthCookie } from '@/lib/auth/session';
+import { AUTH_HINT_COOKIE_NAME, clearAuthCookie, setAuthHint } from '@/lib/auth/session';
 import { normalizeDob, serializeAuthUser } from '@/lib/auth/user';
 import { getAuthUser } from '@/lib/middleware/auth';
 import User from '@/lib/models/User';
@@ -36,9 +36,13 @@ export async function GET(_request: NextRequest) {
             return response;
         }
 
-        return NextResponse.json({
+        const response = NextResponse.json({
             user: serializeAuthUser(user),
         });
+        // Sessions that began before the sign-in hint existed get it here, so
+        // their next page load paints signed-in from the first frame.
+        if (!_request.cookies.get(AUTH_HINT_COOKIE_NAME)) setAuthHint(response, true);
+        return response;
     } catch (error: any) {
         console.error('Get user error:', error);
         return NextResponse.json(

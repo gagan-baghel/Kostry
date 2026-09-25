@@ -2,6 +2,15 @@ import { NextRequest, NextResponse } from 'next/server';
 import { AuthTokenPayload, signAuthToken, verifyAuthToken } from '@/lib/auth/token';
 
 export const AUTH_COOKIE_NAME = 'kostry_session';
+/**
+ * Readable, non-secret mirror of "a session cookie exists". The session cookie
+ * is httpOnly and pages are cached for everyone, so without this the browser
+ * cannot tell signed-in from signed-out until /api/auth/me answers, and every
+ * load painted the signed-out UI first. A script in app/layout.tsx reads it
+ * before first paint. It grants nothing: every request is still authorized by
+ * the session cookie alone.
+ */
+export const AUTH_HINT_COOKIE_NAME = 'kostry_signed_in';
 export const AUTH_SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7;
 
 function isProduction() {
@@ -70,6 +79,19 @@ export function setAuthCookie(response: NextResponse, token: string) {
         path: '/',
         maxAge: AUTH_SESSION_MAX_AGE_SECONDS,
     });
+    setAuthHint(response, true);
+}
+
+export function setAuthHint(response: NextResponse, signedIn: boolean) {
+    response.cookies.set({
+        name: AUTH_HINT_COOKIE_NAME,
+        value: signedIn ? '1' : '',
+        httpOnly: false,
+        sameSite: SAME_SITE,
+        secure: isProduction(),
+        path: '/',
+        maxAge: signedIn ? AUTH_SESSION_MAX_AGE_SECONDS : 0,
+    });
 }
 
 export function clearAuthCookie(response: NextResponse) {
@@ -82,4 +104,5 @@ export function clearAuthCookie(response: NextResponse) {
         path: '/',
         maxAge: 0,
     });
+    setAuthHint(response, false);
 }

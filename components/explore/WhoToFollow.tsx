@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { UserCardSkeleton } from '@/components/skeletons/UserCardSkeleton';
 import Link from 'next/link';
+import { cn } from '@/lib/utils';
 import { useAuth } from '@/lib/contexts/AuthContext';
 import { useFollowActions, useIsFollowing } from '@/lib/contexts/FollowContext';
 
@@ -110,16 +111,7 @@ export function WhoToFollow() {
     };
 
     if (loading) {
-        return (
-            <Card className="bg-card border-border">
-                <CardHeader>
-                    <CardTitle className="text-lg font-bold text-foreground">Who to follow</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                    <UserCardSkeleton count={3} />
-                </CardContent>
-            </Card>
-        );
+        return <WhoToFollowSkeleton />;
     }
 
     if (error) {
@@ -233,5 +225,18 @@ function SuggestedRow({
                 {isFollowing ? 'Following' : 'Follow'}
             </Button>
         </div>
+    );
+}
+
+export function WhoToFollowSkeleton({ className }: { className?: string }) {
+    return (
+        <Card className={cn("bg-card border-border", className)}>
+            <CardHeader>
+                <CardTitle className="text-lg font-bold text-foreground">Who to follow</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+                <UserCardSkeleton count={3} />
+            </CardContent>
+        </Card>
     );
 }
