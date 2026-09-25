@@ -37,30 +37,33 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const [loading, setLoading] = useState(true);
 
     const refreshUser = useCallback(async () => {
+        let next: User | null = null;
         try {
             const response = await fetch('/api/auth/me', {
                 credentials: 'include',
             });
-
             if (response.ok) {
                 const data = await response.json();
-                startTransition(() => {
-                    setUser(data.user);
-                });
-            } else {
-                startTransition(() => {
-                    setUser(null);
-                });
+                next = data.user;
             }
         } catch (error) {
             console.error('Failed to fetch user:', error);
-            startTransition(() => {
-                setUser(null);
-            });
-        } finally {
-            setLoading(false);
         }
+        // One update. `loading` used to flip at normal priority while `user`
+        // waited in a transition, so for one render the app looked finished
+        // loading with nobody signed in and painted the signed-out UI.
+        startTransition(() => {
+            setUser(next);
+            setLoading(false);
+        });
     }, []);
+
+    // Keep the pre-paint hint (app/layout.tsx) true to the real session, e.g.
+    // after sign-in, sign-out, or a hint left behind by an expired session.
+    useEffect(() => {
+        if (loading) return;
+        document.documentElement.dataset.auth = user ? 'in' : 'out';
+    }, [user, loading]);
 
     useEffect(() => {
         refreshUser();

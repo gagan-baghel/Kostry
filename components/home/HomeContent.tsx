@@ -1,24 +1,19 @@
 'use client';
 
 import { useState } from 'react';
-import dynamic from 'next/dynamic';
-import { StoryCardSkeleton } from '@/components/skeletons/StoryCardSkeleton';
 import { useAuth } from '@/lib/contexts/AuthContext';
 import { Sparkles, X, Feather } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Story } from '@/lib/types';
-
-const HomeTabs = dynamic(() => import('./HomeTabs').then(m => ({ default: m.HomeTabs })));
-
-const StoryList = dynamic(() => import('@/components/stories/StoryList').then(m => ({ default: m.StoryList })), {
-    loading: () => (
-        <div className="space-y-0">
-            <StoryCardSkeleton count={3} />
-        </div>
-    )
-});
+import { cn } from '@/lib/utils';
+// Static, not next/dynamic: both are above the fold on the home page, so
+// splitting them out only delayed hydration. While their chunks loaded, any
+// context update (the session check) forced React to throw away the
+// server-rendered page and flash the loading skeleton back over it.
+import { HomeTabs } from './HomeTabs';
+import { StoryList } from '@/components/stories/StoryList';
 
 interface HomeContentProps {
     initialStories?: Story[];
@@ -26,7 +21,11 @@ interface HomeContentProps {
 }
 
 export function HomeContent({ initialStories, initialCursor }: HomeContentProps) {
-    const { user } = useAuth();
+    const { user, loading } = useAuth();
+    // Session check still in flight: render signed-in and signed-out variants
+    // and let the pre-paint hint pick (globals.css), instead of guessing
+    // "signed out" and flashing the hero at a signed-in reader.
+    const authPending = loading && !user;
     const router = useRouter();
     const [activeTab, setActiveTab] = useState<'foryou' | 'following'>('foryou');
     const [heroVisible, setHeroVisible] = useState(true);
@@ -40,7 +39,7 @@ export function HomeContent({ initialStories, initialCursor }: HomeContentProps)
 
             {/* Hero Section (Only if not logged in and not dismissed) */}
             {!user && heroVisible && (
-                <section className="p-4 sm:p-6 border-b border-border bg-card/20 relative">
+                <section className={cn("p-4 sm:p-6 border-b border-border bg-card/20 relative", authPending && 'auth-out')}>
                     {/* Close button */}
                     <button
                         onClick={() => setHeroVisible(false)}
@@ -77,11 +76,11 @@ export function HomeContent({ initialStories, initialCursor }: HomeContentProps)
                 </section>
             )}
 
-            <HomeTabs userLoggedIn={!!user} onTabChange={setActiveTab} />
+            <HomeTabs userLoggedIn={!!user} authPending={authPending} onTabChange={setActiveTab} />
 
             {/* Composer */}
-            {user && (
-                <div className="p-3 sm:p-4 border-b border-border">
+            {(user || authPending) && (
+                <div className={cn("p-3 sm:p-4 border-b border-border", authPending && 'auth-in')}>
                     <div
                         className="rounded-2xl border border-border bg-card/30 p-3 sm:p-4 cursor-pointer transition-colors hover:bg-card/50"
                         role="button"
@@ -98,7 +97,7 @@ export function HomeContent({ initialStories, initialCursor }: HomeContentProps)
                         <div className="flex gap-3">
                             <div className="shrink-0">
                                 <div className="h-10 w-10 rounded-full border border-primary/20 bg-primary/10 flex items-center justify-center text-sm font-black text-primary">
-                                    {user.displayName?.charAt(0) || user.username?.charAt(0) || 'U'}
+                                    {user ? (user.displayName?.charAt(0) || user.username?.charAt(0) || 'U') : ''}
                                 </div>
                             </div>
                             <div className="flex-1">
@@ -126,7 +125,12 @@ export function HomeContent({ initialStories, initialCursor }: HomeContentProps)
             <div className="flex-1">
                 <div className="px-3 sm:px-4 py-3 border-b border-border bg-card/20">
                     <h2 className="text-sm sm:text-base font-black text-foreground flex items-center gap-2">
-                        {activeTab === 'foryou' ? (user ? 'Picked for you' : 'Popular right now') : 'From Authors You Follow'}
+                        {activeTab !== 'foryou' ? 'From Authors You Follow' : authPending ? (
+                            <>
+                                <span className="auth-out">Popular right now</span>
+                                <span className="auth-in">Picked for you</span>
+                            </>
+                        ) : user ? 'Picked for you' : 'Popular right now'}
                     </h2>
                 </div>
                 <div className={activeTab === 'foryou' ? 'block' : 'hidden'}>

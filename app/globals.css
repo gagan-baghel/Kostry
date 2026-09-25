@@ -400,3 +400,12 @@
     /* Firefox */
   }
 }
+
+/* Sign-in hint. While the session check is in flight, auth-dependent UI
+   renders a signed-in and a signed-out variant; this keeps only the one that
+   matches the hint set before first paint in app/layout.tsx. No hint (no JS,
+   crawlers) means signed out. */
+:root[data-auth='in'] .auth-out,
+:root:not([data-auth='in']) .auth-in {
+  display: none !important;
+}

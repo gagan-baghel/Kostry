@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { WhoToFollow } from '@/components/explore/WhoToFollow';
+import { WhoToFollow, WhoToFollowSkeleton } from '@/components/explore/WhoToFollow';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { TrendingUniverseSkeleton } from '@/components/skeletons/TrendingUniverseSkeleton';
 import { TrendingUp, MessageSquare } from 'lucide-react';
@@ -10,7 +10,7 @@ import { useAuth } from '@/lib/contexts/AuthContext';
 
 // PERFORMANCE: Wrap in React.memo to prevent re-renders when props haven't changed
 export const SidebarRight = React.memo(function SidebarRight() {
-    const { user } = useAuth();
+    const { user, loading: authLoading } = useAuth();
     const [trendingUniverses, setTrendingUniverses] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -98,7 +98,7 @@ export const SidebarRight = React.memo(function SidebarRight() {
             </Card>
 
             {/* Only show WhoToFollow when user is logged in */}
-            {user && <WhoToFollow />}
+            {user ? <WhoToFollow /> : authLoading && <WhoToFollowSkeleton className="auth-in" />}
 
             {/* Footer Links.
                 /about, /how-it-works and /genres are linked here on purpose: a

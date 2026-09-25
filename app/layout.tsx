@@ -97,6 +97,18 @@ export default function RootLayout({
 }>) {
     return (
         <html lang="en" className="dark" style={{ colorScheme: 'dark' }} suppressHydrationWarning>
+            <head>
+                {/* Before first paint: signed in or not, from the readable hint
+                    cookie (lib/auth/session.ts). Until the session check
+                    finishes, components render both variants and globals.css
+                    shows the matching one, so a signed-in reader never sees the
+                    signed-out page flash first. */}
+                <script
+                    dangerouslySetInnerHTML={{
+                        __html: "try{document.documentElement.dataset.auth=/(?:^|;\\s*)kostry_signed_in=1(?:;|$)/.test(document.cookie)?'in':'out'}catch(e){}",
+                    }}
+                />
+            </head>
             <body className={`${geistSans.variable} ${geistMono.variable} font-sans antialiased bg-background text-foreground`} suppressHydrationWarning>
                 {/* Root entity graph, emitted on every page.
                     Kostry previously appeared nowhere on its own site as a typed,

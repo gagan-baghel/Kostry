@@ -1,9 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import dynamic from 'next/dynamic';
 import { MainLayout } from '@/components/layout/MainLayout';
-import { StoryCardSkeleton } from '@/components/skeletons/StoryCardSkeleton';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Search, Settings2, X } from 'lucide-react';
@@ -14,19 +12,16 @@ import { useAuth } from '@/lib/contexts/AuthContext';
 import { useFollowActions, useIsFollowing } from '@/lib/contexts/FollowContext';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import Link from 'next/link';
+import { StoryList } from '@/components/stories/StoryList';
 import { Story } from '@/lib/types';
 
 const GENRES = ['All', 'Fantasy', 'Sci-Fi', 'Mystery', 'Romance', 'Horror', 'Adventure', 'Thriller'];
 const SORT_OPTIONS = ['Hot', 'New', 'Top'] as const;
 const SEARCH_TABS = ['Stories', 'People'] as const;
 
-const StoryList = dynamic(() => import('@/components/stories/StoryList').then(m => ({ default: m.StoryList })), {
-    loading: () => (
-        <div className="space-y-0">
-            <StoryCardSkeleton count={3} />
-        </div>
-    )
-});
+// Static, not next/dynamic: the list is the page. Lazy-loading it delayed
+// hydration, and a context update landing first made React replace the
+// server-rendered cards with the loading skeleton, then bring them back.
 
 interface ExploreClientProps {
     initialStories?: Story[];
