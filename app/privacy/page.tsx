@@ -2,10 +2,20 @@ import { MainLayout } from '@/components/layout/MainLayout';
 import { Shield, ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
+import { DEFAULT_OG_IMAGE } from '@/lib/site';
 
 export const metadata = {
     title: 'Privacy Policy | Kostry',
     description: 'Learn how Kostry collects, uses, and protects your information.',
+    alternates: { canonical: '/privacy' },
+    openGraph: {
+        type: 'website',
+        siteName: 'Kostry',
+        url: '/privacy',
+        title: 'Privacy Policy | Kostry',
+        description: 'Learn how Kostry collects, uses, and protects your information.',
+        images: [DEFAULT_OG_IMAGE],
+    },
 };
 
 export default function PrivacyPage() {

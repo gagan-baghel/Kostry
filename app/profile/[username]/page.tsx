@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import ProfileClient from './ProfileClient';
 import { getPublicProfileForMetadata } from '@/lib/services/UserQueryService';
-import { withSiteUrl } from '@/lib/site';
+import { DEFAULT_OG_IMAGE, withSiteUrl } from '@/lib/site';
 import { safeJsonLd } from '@/lib/utils/json-ld';
 import { profileGraph } from '@/lib/seo/schema';
 
@@ -53,7 +53,10 @@ export async function generateMetadata({ params }: ProfilePageProps): Promise<Me
             description,
             url: canonical,
             type: 'profile',
-            images: profile.avatar ? [{ url: profile.avatar }] : undefined,
+            siteName: 'Kostry',
+            // The site card first: sign-in avatars are ~96px, too small for
+            // LinkedIn's preview, which takes the first image it finds.
+            images: profile.avatar ? [DEFAULT_OG_IMAGE, { url: profile.avatar }] : [DEFAULT_OG_IMAGE],
         },
         twitter: {
             card: profile.avatar ? 'summary' : 'summary_large_image',

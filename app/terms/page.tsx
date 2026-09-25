@@ -2,10 +2,20 @@ import { MainLayout } from '@/components/layout/MainLayout';
 import { FileText, ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
+import { DEFAULT_OG_IMAGE } from '@/lib/site';
 
 export const metadata = {
     title: 'Terms of Service | Kostry',
     description: 'Read the terms and conditions for using the Kostry platform.',
+    alternates: { canonical: '/terms' },
+    openGraph: {
+        type: 'website',
+        siteName: 'Kostry',
+        url: '/terms',
+        title: 'Terms of Service | Kostry',
+        description: 'Read the terms and conditions for using the Kostry platform.',
+        images: [DEFAULT_OG_IMAGE],
+    },
 };
 
 export default function TermsPage() {

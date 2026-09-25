@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, GitBranch } from 'lucide-react';
-import { withSiteUrl } from '@/lib/site';
+import { DEFAULT_OG_IMAGE, withSiteUrl } from '@/lib/site';
 import { safeJsonLd } from '@/lib/utils/json-ld';
 import { breadcrumbNode, faqGraph, ORGANIZATION_ID, WEBSITE_ID } from '@/lib/seo/schema';
 
@@ -20,6 +20,7 @@ export const metadata: Metadata = {
             'Chapter addressing, canonical vs alternate branches, merge requests, and branch maps — the complete mechanics of collaborative branching fiction.',
         url: withSiteUrl('/how-it-works'),
         type: 'article',
+        images: [DEFAULT_OG_IMAGE],
         siteName: 'Kostry',
     },
     twitter: {

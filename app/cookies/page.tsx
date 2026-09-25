@@ -2,10 +2,20 @@ import { MainLayout } from '@/components/layout/MainLayout';
 import { Cookie, ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
+import { DEFAULT_OG_IMAGE } from '@/lib/site';
 
 export const metadata = {
     title: 'Cookie Policy | Kostry',
     description: 'Learn how Kostry uses cookies and similar technologies.',
+    alternates: { canonical: '/cookies' },
+    openGraph: {
+        type: 'website',
+        siteName: 'Kostry',
+        url: '/cookies',
+        title: 'Cookie Policy | Kostry',
+        description: 'Learn how Kostry uses cookies and similar technologies.',
+        images: [DEFAULT_OG_IMAGE],
+    },
 };
 
 export default function CookiePolicyPage() {
