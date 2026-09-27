@@ -14,12 +14,13 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { useAuth } from '@/lib/contexts/AuthContext';
+import { SettingsSection } from './SettingsSection';
 
 /**
  * Settings → Delete account. What is erased and what stays (anonymised) is
  * spelled out in /privacy; the server side is DELETE /api/auth/me.
  */
-export function DeleteAccount() {
+export function DeleteAccount({ index }: { index?: number }) {
     const { user } = useAuth();
     const [open, setOpen] = useState(false);
     const [confirmText, setConfirmText] = useState('');
@@ -47,22 +48,24 @@ export function DeleteAccount() {
     };
 
     return (
-        <div className="space-y-3 pb-10 sm:space-y-6">
-            <div className="flex items-center gap-3">
-                <div className="rounded-full border border-destructive/20 bg-destructive/10 p-2">
-                    <Trash2 className="h-4 w-4 text-destructive" />
+        <SettingsSection title="Danger zone" tone="danger" index={index}>
+            <div className="space-y-4 p-4">
+                <div className="flex items-start gap-3">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-destructive/10 text-destructive">
+                        <Trash2 className="h-4 w-4" />
+                    </span>
+                    <div className="min-w-0">
+                        <p className="text-sm font-semibold text-foreground">Delete account</p>
+                        <p className="mt-0.5 text-sm leading-relaxed text-muted-foreground">
+                            Erases your profile, email, bookmarks, reading history and follows, and signs you out everywhere.
+                            Stories, chapters and comments you published stay online as &ldquo;Anonymous&rdquo;.{' '}
+                            <Link href="/privacy" className="text-primary hover:underline">Details</Link>
+                        </p>
+                    </div>
                 </div>
-                <h2 className="text-xl font-bold text-foreground">Delete account</h2>
-            </div>
-            <div className="rounded-2xl border border-border bg-card/30 p-4 text-sm sm:p-6 space-y-3">
-                <p className="text-muted-foreground">
-                    Erases your profile, email, bookmarks, reading history and follows, and signs you out everywhere.
-                    Stories, chapters and comments you published stay online as &ldquo;Anonymous&rdquo;.{' '}
-                    <Link href="/privacy" className="text-primary hover:underline">Details</Link>
-                </p>
                 <Button
                     variant="outline"
-                    className="rounded-full border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                    className="h-10 w-full rounded-full border-destructive/40 font-bold text-destructive hover:bg-destructive/10 hover:text-destructive sm:w-auto"
                     onClick={() => setOpen(true)}
                 >
                     Delete my account
@@ -107,6 +110,6 @@ export function DeleteAccount() {
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
-        </div>
+        </SettingsSection>
     );
 }
