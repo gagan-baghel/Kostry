@@ -13,6 +13,7 @@ import { formatDobForInput } from '@/lib/utils/age';
 import { cn } from '@/lib/utils';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { MutedAuthors } from '@/components/settings/MutedAuthors';
+import { DeleteAccount } from '@/components/settings/DeleteAccount';
 
 type ProfileSettingsClientProps = {
     onboardingMode: boolean;
@@ -461,6 +462,7 @@ export default function ProfileSettingsClient({
                     </div>
 
                     {!onboardingMode && <MutedAuthors />}
+                    {!onboardingMode && <DeleteAccount />}
                 </div>
             </div>
         </MainLayout>
