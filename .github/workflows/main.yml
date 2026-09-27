@@ -17,7 +17,7 @@ jobs:
       - name: Use Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
           cache: "npm"
 
       - name: Install dependencies
@@ -52,7 +52,7 @@ jobs:
       - name: Use Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
           cache: "npm"
 
       - name: Install dependencies
@@ -66,8 +66,8 @@ jobs:
           mongodb-replica-set: rs0
 
       # Plain Node + fetch against a server the script starts itself. Covers the
-      # public read surface only — the authenticated flows that Playwright used
-      # to exercise are no longer tested in CI.
+      # public read surface, then a signed-in session (minted with JWT_SECRET)
+      # that publishes, edits, comments and deletes its account.
       - name: E2E (smoke)
         run: npm run test:e2e
         env:
@@ -77,3 +77,6 @@ jobs:
           # requires this to be set.
           MONGODB_DB: kostry_e2e
           JWT_SECRET: ci-e2e-jwt-secret-not-for-production-000000000000
+          # The signed-in flows write data, so they run only here, against
+          # the throwaway replica set above.
+          E2E_AUTH_FLOWS: "1"

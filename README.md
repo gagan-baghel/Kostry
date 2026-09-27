@@ -114,7 +114,27 @@ npm run build
 npm run lint
 npm run typecheck
 npm run test:unit
+npm run test:e2e
 ```
+
+`test:e2e` checks the public pages against a server it starts. With
+`E2E_AUTH_FLOWS=1` (CI sets it) it also signs in with a session minted from
+`JWT_SECRET` and publishes, edits, comments and deletes an account. Those steps
+write data, so only enable them against a throwaway database.
+
+## Accounts and Moderation
+
+- Users delete their own account in Settings (`DELETE /api/auth/me`). The user
+  record is scrubbed, not removed: personal fields are cleared, sessions are
+  revoked, and it is marked `moderation.status: 'disabled'` with
+  `disabledReason: 'account_deleted'`, so their published work shows as
+  "Anonymous".
+- Comment authors can delete their comments; users with role `moderator` or
+  `admin` can delete any comment. Replies are deleted with their parent.
+- Browser crashes are logged server-side as `[client-error]` lines (search the
+  Vercel runtime logs).
+- Legal pages (`/terms`, `/privacy`, `/cookies`) use the contact address in
+  `lib/site.ts` (`CONTACT_EMAIL`).
 
 ## Notes
 

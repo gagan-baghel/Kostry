@@ -13,6 +13,7 @@ const protectedPagePatterns = [
   /^\/notifications(?:\/.*)?$/,
   /^\/create(?:\/.*)?$/,
   /^\/stories\/[^/]+\/contribute(?:\/.*)?$/,
+  /^\/stories\/[^/]+\/chapters\/[^/]+\/edit(?:\/.*)?$/,
 ];
 
 function isProtectedPage(pathname: string) {

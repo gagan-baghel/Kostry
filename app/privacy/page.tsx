@@ -1,139 +1,167 @@
-import { MainLayout } from '@/components/layout/MainLayout';
-import { Shield, ArrowLeft } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Shield } from 'lucide-react';
 import Link from 'next/link';
 import { DEFAULT_OG_IMAGE } from '@/lib/site';
+import { ContactLink, LegalList, LegalPage, LegalSection } from '@/components/legal/LegalPage';
 
 export const metadata = {
     title: 'Privacy Policy | Kostry',
-    description: 'Learn how Kostry collects, uses, and protects your information.',
+    description: 'What Kostry collects, why, who it is shared with, and how to delete your account.',
     alternates: { canonical: '/privacy' },
     openGraph: {
         type: 'website',
         siteName: 'Kostry',
         url: '/privacy',
         title: 'Privacy Policy | Kostry',
-        description: 'Learn how Kostry collects, uses, and protects your information.',
+        description: 'What Kostry collects, why, who it is shared with, and how to delete your account.',
         images: [DEFAULT_OG_IMAGE],
     },
 };
 
 export default function PrivacyPage() {
     return (
-        <MainLayout>
-            <div className="flex flex-col min-h-screen pb-20 sm:pb-0">
-                {/* Sticky Header */}
-                <header className="sticky top-0 z-[70] bg-background/80 backdrop-blur-md border-b border-border flex items-center px-3 sm:px-4 py-2 gap-4">
-                    <Button asChild variant="ghost" size="icon" className="rounded-full h-8 w-8 sm:h-9 sm:w-9">
-                        <Link href="/" aria-label="Back to home">
-                            <ArrowLeft className="h-4 w-4 sm:h-5 sm:w-5" />
-                        </Link>
-                    </Button>
-                    <div className="flex-1">
-                        <h1 className="text-base sm:text-lg font-bold text-foreground leading-tight">Privacy Policy</h1>
-                        <p className="text-[10px] sm:text-xs text-muted-foreground">Last updated: January 2026</p>
-                    </div>
-                    <Shield className="h-4 w-4 sm:h-5 sm:w-5 text-primary" />
-                </header>
+        <LegalPage
+            title="Privacy Policy"
+            updated="September 27, 2026"
+            icon={Shield}
+            intro={
+                <p>
+                    This policy explains what Kostry collects when you read, write and sign in, why we collect it,
+                    who we share it with, and the choices you have. Kostry is run by the Kostry team (&ldquo;we&rdquo;).
+                    Questions go to <ContactLink />.
+                </p>
+            }
+        >
+            <LegalSection n={1} title="What we collect">
+                <LegalList
+                    items={[
+                        <><strong className="text-foreground">From Google when you sign in:</strong> your name, email address, profile photo and Google account ID. We never see your Google password.</>,
+                        <><strong className="text-foreground">Profile details you add:</strong> username, display name, bio, location, website and, if you choose to give it, your date of birth.</>,
+                        <><strong className="text-foreground">What you publish:</strong> stories, chapters, comments, and pitches (chapters you submit to someone else&rsquo;s story).</>,
+                        <><strong className="text-foreground">Your activity:</strong> likes, bookmarks, follows, comment votes, reports you file, which stories and chapters you open and how long you read, and feed feedback such as &ldquo;not interested&rdquo; or muting an author.</>,
+                        <><strong className="text-foreground">Technical data:</strong> IP address, browser and device type, and request logs. We use IP addresses to stop abuse (rate limiting), and our host keeps short-lived server logs.</>,
+                        <><strong className="text-foreground">Analytics:</strong> aggregate page-view statistics from Vercel Web Analytics, which uses no cookies and does not identify you.</>,
+                    ]}
+                />
+            </LegalSection>
 
-                {/* Content */}
-                <div className="p-3 sm:p-6 space-y-4 sm:space-y-6">
-                    {/* Intro Card */}
-                    <div className="bg-card/30 border border-border p-4 sm:p-6 rounded-2xl">
-                        <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
-                            At Kostry, we believe in minimal data collection and respect your privacy. This policy explains how we collect, use, and protect your information.
-                        </p>
-                    </div>
+            <LegalSection n={2} title="How we use it">
+                <LegalList
+                    items={[
+                        'To run your account and show your work under your name.',
+                        'To recommend stories and writers (For You, More like this, Who to follow) based on what you read, like and follow.',
+                        'To send in-app notifications, such as replies, new followers and decisions on your pitches.',
+                        'To keep Kostry safe: preventing spam and abuse, handling reports, and enforcing our Terms.',
+                        'To understand overall usage so we can fix and improve Kostry.',
+                    ]}
+                />
+                <p>
+                    We do not sell your personal data and we do not show ads. We don&rsquo;t send marketing email; if we
+                    ever need to reach you about your account or a legal matter, we use the email address from your
+                    Google account.
+                </p>
+            </LegalSection>
 
-                    {/* Section 1 */}
-                    <section className="bg-card/20 border border-border/50 p-4 sm:p-6 rounded-2xl space-y-3">
-                        <div className="flex items-center gap-2">
-                            <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center text-xs sm:text-sm font-bold text-primary">1</div>
-                            <h2 className="text-base sm:text-lg font-bold text-foreground">Information We Collect</h2>
-                        </div>
-                        <p className="text-sm text-muted-foreground">
-                            We collect only what is necessary to provide you with a seamless collaborative storytelling experience:
-                        </p>
-                        <ul className="space-y-2 text-sm text-muted-foreground ml-4">
-                            <li className="flex items-start gap-2">
-                                <span className="text-primary mt-1">•</span>
-                                <span>Account information (username, email address)</span>
-                            </li>
-                            <li className="flex items-start gap-2">
-                                <span className="text-primary mt-1">•</span>
-                                <span>Content you create (stories, chapters, comments)</span>
-                            </li>
-                            <li className="flex items-start gap-2">
-                                <span className="text-primary mt-1">•</span>
-                                <span>Usage data (reading history, interaction with stories)</span>
-                            </li>
-                        </ul>
-                    </section>
+            <LegalSection n={3} title="What is public">
+                <p>
+                    Your username, display name, profile photo, bio, location, website, join date, and everything you
+                    publish can be seen by anyone, including search engines and AI search tools that index public
+                    pages. Your email address and date of birth are never shown publicly.
+                </p>
+            </LegalSection>
 
-                    {/* Section 2 */}
-                    <section className="bg-card/20 border border-border/50 p-4 sm:p-6 rounded-2xl space-y-3">
-                        <div className="flex items-center gap-2">
-                            <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center text-xs sm:text-sm font-bold text-primary">2</div>
-                            <h2 className="text-base sm:text-lg font-bold text-foreground">How We Use Your Information</h2>
-                        </div>
-                        <p className="text-sm text-muted-foreground">We use your information to:</p>
-                        <ul className="space-y-2 text-sm text-muted-foreground ml-4">
-                            <li className="flex items-start gap-2">
-                                <span className="text-primary mt-1">•</span>
-                                <span>Provide, maintain, and improve our services</span>
-                            </li>
-                            <li className="flex items-start gap-2">
-                                <span className="text-primary mt-1">•</span>
-                                <span>Personalize your reading and writing experience</span>
-                            </li>
-                            <li className="flex items-start gap-2">
-                                <span className="text-primary mt-1">•</span>
-                                <span>Communicate with you about updates and community announcements</span>
-                            </li>
-                            <li className="flex items-start gap-2">
-                                <span className="text-primary mt-1">•</span>
-                                <span>Detect and prevent abuse or security incidents</span>
-                            </li>
-                        </ul>
-                    </section>
+            <LegalSection n={4} title="Who we share it with">
+                <LegalList
+                    items={[
+                        <><strong className="text-foreground">Service providers</strong> that run Kostry for us and may use the data only to provide their service: Vercel (hosting and analytics), MongoDB Atlas (database), Upstash (caching and rate limiting) and Google (sign-in).</>,
+                        <><strong className="text-foreground">Other people</strong> see what you publish, as described above.</>,
+                        <><strong className="text-foreground">Authorities</strong>, when the law or a valid legal order requires it, or when needed to protect someone&rsquo;s safety.</>,
+                        <><strong className="text-foreground">A new owner</strong>, if Kostry is ever merged or sold. This policy would continue to apply and we would tell you first.</>,
+                    ]}
+                />
+                <p>Our providers may store and process data in countries other than yours.</p>
+            </LegalSection>
 
-                    {/* Section 3 */}
-                    <section className="bg-card/20 border border-border/50 p-4 sm:p-6 rounded-2xl space-y-3">
-                        <div className="flex items-center gap-2">
-                            <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center text-xs sm:text-sm font-bold text-primary">3</div>
-                            <h2 className="text-base sm:text-lg font-bold text-foreground">Content Ownership</h2>
-                        </div>
-                        <p className="text-sm text-muted-foreground leading-relaxed">
-                            As a collaborative platform, content ownership is a core part of our philosophy. When you contribute a chapter or branch to a story, you grant Kostry a license to display and distribute your work as part of the platform. However, you retain moral rights to your original contributions.
-                        </p>
-                    </section>
+            <LegalSection n={5} title="Cookies and storage on your device">
+                <p>
+                    We use two cookies, both needed for signing in, and no advertising or tracking cookies. Unsent
+                    drafts are kept in your browser so a closed tab doesn&rsquo;t lose your writing. Details are in our{' '}
+                    <Link href="/cookies" className="text-primary hover:underline font-medium">Cookie Policy</Link>.
+                </p>
+            </LegalSection>
 
-                    {/* Section 4 */}
-                    <section className="bg-card/20 border border-border/50 p-4 sm:p-6 rounded-2xl space-y-3">
-                        <div className="flex items-center gap-2">
-                            <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center text-xs sm:text-sm font-bold text-primary">4</div>
-                            <h2 className="text-base sm:text-lg font-bold text-foreground">Data Security</h2>
-                        </div>
-                        <p className="text-sm text-muted-foreground leading-relaxed">
-                            We implement appropriate technical and organizational measures to protect your personal data against unauthorized access, alteration, disclosure, or destruction.
-                        </p>
-                    </section>
+            <LegalSection n={6} title="How long we keep it">
+                <LegalList
+                    items={[
+                        'Account and profile data, reading history and feed signals: until you delete your account.',
+                        'Published content: until you delete it. If you delete your account, it stays without your name (see section 7).',
+                        'Rate-limit records: minutes to hours. Server logs: a short period set by our host.',
+                        'Reports: as long as needed to handle them and keep the community safe.',
+                        'Backups: deleted copies disappear as our database backups roll over.',
+                    ]}
+                />
+            </LegalSection>
 
-                    {/* Section 5 */}
-                    <section className="bg-card/20 border border-border/50 p-4 sm:p-6 rounded-2xl space-y-3 mb-6">
-                        <div className="flex items-center gap-2">
-                            <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center text-xs sm:text-sm font-bold text-primary">5</div>
-                            <h2 className="text-base sm:text-lg font-bold text-foreground">Contact Us</h2>
-                        </div>
-                        <p className="text-sm text-muted-foreground leading-relaxed">
-                            If you have any questions about this Privacy Policy, please contact us at{' '}
-                            <a href="mailto:privacy@kostry.com" className="text-primary hover:underline font-medium">
-                                privacy@kostry.com
-                            </a>
-                        </p>
-                    </section>
-                </div>
-            </div>
-        </MainLayout>
+            <LegalSection n={7} title="Deleting your account">
+                <p>
+                    Go to <Link href="/settings/profile" className="text-primary hover:underline font-medium">Settings</Link>{' '}
+                    and choose <strong className="text-foreground">Delete account</strong>. It takes effect immediately:
+                </p>
+                <LegalList
+                    items={[
+                        <><strong className="text-foreground">Erased:</strong> your Google ID, email address, name, photo, bio, location, website and date of birth, plus your bookmarks, reading history, follows and notifications. You are signed out everywhere.</>,
+                        <><strong className="text-foreground">Kept without your name:</strong> stories, chapters and comments you published stay online and are shown as &ldquo;Anonymous&rdquo;, because other writers&rsquo; chapters build on them. Likes and votes you gave remain in the counts but are no longer linked to anything that identifies you.</>,
+                    ]}
+                />
+                <p>
+                    Pages that were cached before you deleted your account refresh within an hour. If you want
+                    something gone for good, delete it before you delete your account (a chapter that others have
+                    continued can be archived instead), or email us. You can sign up again later with the same Google
+                    account; you will start with a fresh profile.
+                </p>
+            </LegalSection>
+
+            <LegalSection n={8} title="Your rights">
+                <LegalList
+                    items={[
+                        'See and correct your profile at any time in Settings.',
+                        'Delete your account as described above.',
+                        <>Ask for a copy of your data, or make any other privacy request, by emailing <ContactLink />. We reply within 30 days.</>,
+                        'Depending on where you live (for example under India’s Digital Personal Data Protection Act, 2023 or the EU/UK GDPR), you may have further rights, including the right to complain to a data protection authority.',
+                    ]}
+                />
+            </LegalSection>
+
+            <LegalSection n={9} title="Children">
+                <p>
+                    Kostry is not for children under 13. If you are under 18, you need a parent or guardian&rsquo;s
+                    permission to use Kostry. If you believe a child under 13 has an account, email us and we will
+                    delete it.
+                </p>
+            </LegalSection>
+
+            <LegalSection n={10} title="Security">
+                <p>
+                    Sign-in is handled by Google, so we never store passwords. Traffic is encrypted with HTTPS, and your
+                    session cookie cannot be read by scripts on the page. No system is perfectly secure; if a breach
+                    affects your data, we will tell you and the relevant authorities as the law requires.
+                </p>
+            </LegalSection>
+
+            <LegalSection n={11} title="Changes to this policy">
+                <p>
+                    When we change this policy we update the date at the top. For significant changes we also show a
+                    notice on the site before they take effect.
+                </p>
+            </LegalSection>
+
+            <LegalSection n={12} title="Contact and Grievance Officer">
+                <p>
+                    For privacy questions, requests and complaints, including complaints under India&rsquo;s
+                    Information Technology (Intermediary Guidelines and Digital Media Ethics Code) Rules, 2021, write to
+                    our Grievance Officer at <ContactLink />. We acknowledge complaints within 24 hours and resolve them
+                    within 15 days.
+                </p>
+            </LegalSection>
+        </LegalPage>
     );
 }

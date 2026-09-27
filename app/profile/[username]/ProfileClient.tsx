@@ -16,10 +16,12 @@ import {
     Calendar,
     MapPin,
     Link as LinkIcon,
-    ArrowLeft
+    ArrowLeft,
+    Flag
 } from 'lucide-react';
 import { useAuth } from '@/lib/contexts/AuthContext';
 import { useFollowActions, useIsFollowing } from '@/lib/contexts/FollowContext';
+import { useReportDialog } from '@/components/reporting/ReportDialogProvider';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
@@ -104,6 +106,7 @@ export default function ProfileClient() {
     const router = useRouter();
     const username = params.username as string;
     const { user: currentUser } = useAuth();
+    const { openReportDialog } = useReportDialog();
     const { toggleFollow, setFollowStatus, subscribeToFollowChanges } = useFollowActions();
 
     const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -434,6 +437,16 @@ export default function ProfileClient() {
                                     </Link>
                                 </Button>
                             ) : (
+                                <div className="flex items-center gap-1">
+                                <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    onClick={() => openReportDialog({ subjectType: 'user', subjectId: profile._id, label: 'profile' })}
+                                    aria-label="Report profile"
+                                    className="rounded-full h-8 w-8 sm:h-9 sm:w-9 text-muted-foreground"
+                                >
+                                    <Flag className="h-4 w-4" />
+                                </Button>
                                 <Button
                                     onClick={handleFollow}
                                     disabled={!currentUser}
@@ -444,6 +457,7 @@ export default function ProfileClient() {
                                 >
                                     {!currentUser ? 'Login' : isFollowingProfile ? 'Following' : 'Follow'}
                                 </Button>
+                                </div>
                             )}
                         </div>
                     </div>

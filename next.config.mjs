@@ -39,11 +39,14 @@ const nextConfig = {
       "form-action 'self'",
       "img-src 'self' data: blob: https:",
       "font-src 'self' data: https:",
-      "style-src 'self' 'unsafe-inline'",
+      // Google's sign-in button loads its own stylesheet (per Google's CSP guidance).
+      "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style",
       // unsafe-eval is only needed in development for webpack HMR; drop it in production.
+      // Vercel Analytics loads a debug script from va.vercel-scripts.com in
+      // development only; in production it is served from /_vercel (same origin).
       isProd
         ? "script-src 'self' 'unsafe-inline' https://accounts.google.com"
-        : "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://accounts.google.com",
+        : "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://accounts.google.com https://va.vercel-scripts.com",
       "connect-src 'self' https://accounts.google.com https://vitals.vercel-insights.com https://*.vercel-insights.com",
       "frame-src 'self' https://accounts.google.com",
       "worker-src 'self' blob:",

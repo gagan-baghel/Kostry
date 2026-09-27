@@ -14,6 +14,11 @@ import { buildCaseInsensitiveUsernameRegex } from '@/lib/api/user-lookup';
 import { normalizeOptionalString } from '@/lib/api/validation';
 import { rateLimitGuard } from '@/lib/rate-limit';
 import { isUserAccessBlocked } from '@/lib/utils/anonymization';
+import { runInTransaction } from '@/lib/api/transaction';
+import Bookmark from '@/lib/models/Bookmark';
+import Follow from '@/lib/models/Follow';
+import Notification from '@/lib/models/Notification';
+import StoryInteraction from '@/lib/models/StoryInteraction';
 
 export async function GET(_request: NextRequest) {
     try {
@@ -179,5 +184,79 @@ export async function PUT(request: NextRequest) {
     } catch (error: any) {
         console.error('Update user error:', error);
         return handleApiError(error, 'Failed to update profile');
+    }
+}
+
+/**
+ * Delete the signed-in account.
+ *
+ * The user document is scrubbed rather than removed: stories, chapters and
+ * comments reference it, other writers' chapters build on those, and every
+ * public read already renders a 'disabled' author as "Anonymous" (lib/utils/
+ * anonymization.ts). So the personal data goes, the work stays, and nothing
+ * that populates `author` ever sees a dangling reference.
+ *
+ * Google ID and email are cleared, so signing in again with the same Google
+ * account creates a fresh account instead of resurrecting this one. Likes and
+ * comment votes stay in the counts; they now point at a record with nothing
+ * identifying left in it.
+ */
+export async function DELETE(request: NextRequest) {
+    try {
+        const limited = await rateLimitGuard(
+            request,
+            { key: 'account:delete', limit: 5, windowMs: 60_000 },
+            'Too many requests. Please slow down.'
+        );
+        if (limited) return limited;
+
+        const user = await getAuthUser(request);
+        if (!user) {
+            return NextResponse.json(
+                { error: 'Authentication required' },
+                { status: 401 }
+            );
+        }
+
+        const id = user._id;
+        await runInTransaction(async (session) => {
+            await User.updateOne(
+                { _id: id },
+                {
+                    $set: {
+                        // Unique and schema-valid, and never shown: hidden
+                        // authors render without a username.
+                        username: `del_${id}`,
+                        email: `${id}@deleted.invalid`,
+                        displayName: 'Deleted user',
+                        mutedAuthors: [],
+                        achievements: [],
+                        'moderation.status': 'disabled',
+                        'moderation.loginBlocked': true,
+                        'moderation.disabledAt': new Date(),
+                        'moderation.disabledReason': 'account_deleted',
+                        'moderation.anonymizationPolicy': 'PERMANENT',
+                    },
+                    $unset: { googleId: 1, dob: 1, bio: 1, avatar: 1, location: 1, website: 1 },
+                    // Revokes every session on every device.
+                    $inc: { tokenVersion: 1 },
+                }
+            ).session(session);
+            await Bookmark.deleteMany({ user: id }).session(session);
+            await StoryInteraction.deleteMany({ user: id }).session(session);
+            await Follow.deleteMany({ $or: [{ follower: id }, { following: id }] }).session(session);
+            // Their own inbox, plus "X started following you" in other people's,
+            // the one notification that carries a name in its text.
+            await Notification.deleteMany({
+                $or: [{ user: id }, { type: 'new_follower', 'metadata.fromUserId': id }],
+            }).session(session);
+        });
+
+        const response = NextResponse.json({ message: 'Account deleted' });
+        clearAuthCookie(response);
+        return response;
+    } catch (error: any) {
+        console.error('Delete account error:', error);
+        return handleApiError(error, 'Failed to delete account');
     }
 }

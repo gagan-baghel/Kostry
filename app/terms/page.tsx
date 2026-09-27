@@ -1,138 +1,172 @@
-import { MainLayout } from '@/components/layout/MainLayout';
-import { FileText, ArrowLeft } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { FileText } from 'lucide-react';
 import Link from 'next/link';
 import { DEFAULT_OG_IMAGE } from '@/lib/site';
+import { ContactLink, LegalList, LegalPage, LegalSection } from '@/components/legal/LegalPage';
 
 export const metadata = {
     title: 'Terms of Service | Kostry',
-    description: 'Read the terms and conditions for using the Kostry platform.',
+    description: 'The rules for using Kostry: who can join, who owns what you write, what is not allowed, and how disputes work.',
     alternates: { canonical: '/terms' },
     openGraph: {
         type: 'website',
         siteName: 'Kostry',
         url: '/terms',
         title: 'Terms of Service | Kostry',
-        description: 'Read the terms and conditions for using the Kostry platform.',
+        description: 'The rules for using Kostry: who can join, who owns what you write, what is not allowed, and how disputes work.',
         images: [DEFAULT_OG_IMAGE],
     },
 };
 
 export default function TermsPage() {
     return (
-        <MainLayout>
-            <div className="flex flex-col min-h-screen pb-20 sm:pb-0">
-                {/* Sticky Header */}
-                <header className="sticky top-0 z-[70] bg-background/80 backdrop-blur-md border-b border-border flex items-center px-3 sm:px-4 py-2 gap-4">
-                    <Button asChild variant="ghost" size="icon" className="rounded-full h-8 w-8 sm:h-9 sm:w-9">
-                        <Link href="/" aria-label="Back to home">
-                            <ArrowLeft className="h-4 w-4 sm:h-5 sm:w-5" />
-                        </Link>
-                    </Button>
-                    <div className="flex-1">
-                        <h1 className="text-base sm:text-lg font-bold text-foreground leading-tight">Terms of Service</h1>
-                        <p className="text-[10px] sm:text-xs text-muted-foreground">Last updated: January 2026</p>
-                    </div>
-                    <FileText className="h-4 w-4 sm:h-5 sm:w-5 text-primary" />
-                </header>
+        <LegalPage
+            title="Terms of Service"
+            updated="September 27, 2026"
+            icon={FileText}
+            intro={
+                <p>
+                    These terms are the agreement between you and Kostry. By signing in or otherwise using Kostry, you
+                    agree to them and to our{' '}
+                    <Link href="/privacy" className="text-primary hover:underline font-medium">Privacy Policy</Link>.
+                    If you don&rsquo;t agree, please don&rsquo;t use Kostry.
+                </p>
+            }
+        >
+            <LegalSection n={1} title="Who can use Kostry">
+                <LegalList
+                    items={[
+                        'You must be at least 13 years old.',
+                        'If you are under 18, a parent or guardian must agree to these terms on your behalf.',
+                        'One person per account. Keep your Google account secure; you are responsible for what happens on your Kostry account.',
+                        'You may not use Kostry if we have banned you before.',
+                    ]}
+                />
+            </LegalSection>
 
-                {/* Content */}
-                <div className="p-3 sm:p-6 space-y-4 sm:space-y-6">
-                    {/* Intro Card */}
-                    <div className="bg-card/30 border border-border p-4 sm:p-6 rounded-2xl">
-                        <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
-                            Welcome to Kostry! By using our platform, you agree to these terms. Please read them carefully.
-                        </p>
-                    </div>
+            <LegalSection n={2} title="Your content">
+                <p>You keep ownership of what you write.</p>
+                <p>
+                    By posting on Kostry you give us a worldwide, non-exclusive, royalty-free license to host, store,
+                    copy, display and distribute your content, and to adapt its format (for example excerpts in link
+                    previews, feeds and search results), in order to run and promote Kostry. You also let other users
+                    read your content on Kostry and write their own chapters that continue from yours.
+                </p>
+                <p>
+                    This license ends when you delete the content, except for copies in backups while they roll over and
+                    content that stays online after you delete your account (see section 3).
+                </p>
+                <p>You promise that you have the right to post what you post and that it follows these terms.</p>
+            </LegalSection>
 
-                    {/* Section 1 */}
-                    <section className="bg-card/20 border border-border/50 p-4 sm:p-6 rounded-2xl space-y-3">
-                        <div className="flex items-center gap-2">
-                            <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center text-xs sm:text-sm font-bold text-primary">1</div>
-                            <h2 className="text-base sm:text-lg font-bold text-foreground">Acceptance of Terms</h2>
-                        </div>
-                        <p className="text-sm text-muted-foreground leading-relaxed">
-                            By accessing or using Kostry, you agree to be bound by these Terms of Service and all applicable laws and regulations. If you do not agree with any of these terms, you are prohibited from using or accessing this site.
-                        </p>
-                    </section>
+            <LegalSection n={3} title="Writing together">
+                <LegalList
+                    items={[
+                        'A story’s creator controls its main storyline: they decide which pitches join it, and can archive chapters in it.',
+                        'Continuing someone’s story gives you no rights in their chapters, characters or world outside Kostry, and they get no rights in your chapters beyond these terms.',
+                        'Once another writer has continued your chapter, you can archive it but not delete it, because later chapters depend on it.',
+                        'If you delete your account, the stories, chapters and comments you published stay online as “Anonymous”.',
+                    ]}
+                />
+            </LegalSection>
 
-                    {/* Section 2 */}
-                    <section className="bg-card/20 border border-border/50 p-4 sm:p-6 rounded-2xl space-y-3">
-                        <div className="flex items-center gap-2">
-                            <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center text-xs sm:text-sm font-bold text-primary">2</div>
-                            <h2 className="text-base sm:text-lg font-bold text-foreground">User Conduct</h2>
-                        </div>
-                        <p className="text-sm text-muted-foreground">
-                            Kostry is a community for collaborative creativity. You agree not to:
-                        </p>
-                        <ul className="space-y-2 text-sm text-muted-foreground ml-4">
-                            <li className="flex items-start gap-2">
-                                <span className="text-primary mt-1">•</span>
-                                <span>Post content that is illegal, harmful, or offensive</span>
-                            </li>
-                            <li className="flex items-start gap-2">
-                                <span className="text-primary mt-1">•</span>
-                                <span>Harass, bully, or intimidate other users</span>
-                            </li>
-                            <li className="flex items-start gap-2">
-                                <span className="text-primary mt-1">•</span>
-                                <span>Impersonate others or misrepresent your affiliation</span>
-                            </li>
-                            <li className="flex items-start gap-2">
-                                <span className="text-primary mt-1">•</span>
-                                <span>Attempt to disrupt or compromise the integrity of the platform</span>
-                            </li>
-                        </ul>
-                    </section>
+            <LegalSection n={4} title="What is not allowed">
+                <p>Fiction can explore dark themes, but these lines apply however a post is framed. Do not post or share:</p>
+                <LegalList
+                    items={[
+                        'Anything you don’t have the rights to, including other people’s writing.',
+                        'Sexual content involving minors, in any form, including fiction.',
+                        'Pornographic or sexually explicit material, or anything that invades someone’s privacy, including their bodily privacy.',
+                        'Harassment, threats, bullying, or content that attacks people for their race, ethnicity, religion, caste, gender, sexual orientation, disability or similar traits.',
+                        'Content that promotes violence or hatred between groups, encourages self-harm, or is otherwise harmful to children.',
+                        'Impersonation of a real person or organisation, or anything that misleads people about where it came from, or presents information you know to be false as fact.',
+                        'Content that promotes gambling or money laundering, or otherwise breaks the law.',
+                        'Content that threatens the unity, integrity, defence, security or sovereignty of India, its friendly relations with other countries, or public order.',
+                        'Spam, malware, scraping or automated access that disrupts Kostry, attempts to get around our security, or ways of evading a ban.',
+                    ]}
+                />
+            </LegalSection>
 
-                    {/* Section 3 */}
-                    <section className="bg-card/20 border border-border/50 p-4 sm:p-6 rounded-2xl space-y-3">
-                        <div className="flex items-center gap-2">
-                            <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center text-xs sm:text-sm font-bold text-primary">3</div>
-                            <h2 className="text-base sm:text-lg font-bold text-foreground">Intellectual Property</h2>
-                        </div>
-                        <p className="text-sm text-muted-foreground mb-3">
-                            Kostry operates on a unique model of collaborative storytelling:
-                        </p>
-                        <div className="space-y-3 pl-3 border-l-2 border-primary/30">
-                            <div>
-                                <h3 className="text-sm font-bold text-foreground">Original Stories</h3>
-                                <p className="text-sm text-muted-foreground">
-                                    The original creator of a story retains ownership of the initial concept and first chapter.
-                                </p>
-                            </div>
-                            <div>
-                                <h3 className="text-sm font-bold text-foreground">Paths and Continuations</h3>
-                                <p className="text-sm text-muted-foreground">
-                                    By submitting an episode or path to an existing story, you grant Kostry and other users a non-exclusive, worldwide, royalty-free license to use, reproduce, modify, adapt, publish, and display such content in connection with the story.
-                                </p>
-                            </div>
-                        </div>
-                    </section>
+            <LegalSection n={5} title="Moderation">
+                <p>
+                    We may remove content, limit features, or suspend or ban accounts that break these terms or the law,
+                    or to protect people. We usually tell you why, but we may act without notice when safety or the law
+                    requires it. To appeal a decision, email <ContactLink />.
+                </p>
+                <p>We don&rsquo;t review everything before it is posted, and we don&rsquo;t endorse what users write.</p>
+            </LegalSection>
 
-                    {/* Section 4 */}
-                    <section className="bg-card/20 border border-border/50 p-4 sm:p-6 rounded-2xl space-y-3">
-                        <div className="flex items-center gap-2">
-                            <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center text-xs sm:text-sm font-bold text-primary">4</div>
-                            <h2 className="text-base sm:text-lg font-bold text-foreground">Disclaimer</h2>
-                        </div>
-                        <p className="text-sm text-muted-foreground leading-relaxed">
-                            The materials on Kostry are provided on an 'as is' basis. Kostry makes no warranties, expressed or implied, and hereby disclaims and negates all other warranties including, without limitation, implied warranties or conditions of merchantability, fitness for a particular purpose, or non-infringement of intellectual property or other violation of rights.
-                        </p>
-                    </section>
+            <LegalSection n={6} title="Reports and grievances">
+                <p>
+                    Use the Report option on any story, chapter, comment or profile, or write to our Grievance Officer at{' '}
+                    <ContactLink />. We acknowledge complaints within 24 hours and resolve them within 15 days. Intimate
+                    images shared without consent, and impersonation of that kind, are removed within 24 hours of a
+                    complaint.
+                </p>
+            </LegalSection>
 
-                    {/* Section 5 */}
-                    <section className="bg-card/20 border border-border/50 p-4 sm:p-6 rounded-2xl space-y-3 mb-6">
-                        <div className="flex items-center gap-2">
-                            <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center text-xs sm:text-sm font-bold text-primary">5</div>
-                            <h2 className="text-base sm:text-lg font-bold text-foreground">Governing Law</h2>
-                        </div>
-                        <p className="text-sm text-muted-foreground leading-relaxed">
-                            These terms and conditions are governed by and construed in accordance with the laws, and you irrevocably submit to the exclusive jurisdiction of the courts in that location.
-                        </p>
-                    </section>
-                </div>
-            </div>
-        </MainLayout>
+            <LegalSection n={7} title="Copyright complaints">
+                <p>If you believe something on Kostry copies your work, email <ContactLink /> with:</p>
+                <LegalList
+                    items={[
+                        'your name and contact details;',
+                        'the work you own;',
+                        'the link to each page on Kostry that copies it;',
+                        'a statement that you believe in good faith the use is not authorised; and',
+                        'a statement that your notice is accurate and that you are the owner or authorised to act for them.',
+                    ]}
+                />
+                <p>
+                    We remove the content and tell the person who posted it, who may reply with a counter-notice.
+                    Accounts that repeatedly infringe are closed.
+                </p>
+            </LegalSection>
+
+            <LegalSection n={8} title="Ending your account">
+                <p>
+                    You can delete your account at any time in{' '}
+                    <Link href="/settings/profile" className="text-primary hover:underline font-medium">Settings</Link>;
+                    the Privacy Policy explains what is erased and what stays. We may suspend or close accounts as
+                    described in section 5. Sections 2 and 3 (for content that stays online) and 9 to 12 continue to
+                    apply after your account ends.
+                </p>
+            </LegalSection>
+
+            <LegalSection n={9} title="Disclaimers">
+                <p>
+                    Kostry is provided &ldquo;as is&rdquo; and &ldquo;as available&rdquo;, without warranties of any kind,
+                    including merchantability, fitness for a particular purpose, non-infringement, or uninterrupted
+                    service. Content is the responsibility of the person who posted it; we don&rsquo;t verify it.
+                </p>
+            </LegalSection>
+
+            <LegalSection n={10} title="Limitation of liability">
+                <p>
+                    To the extent the law allows, Kostry is not liable for indirect, incidental, special, consequential
+                    or punitive damages, or for lost data, profits or goodwill. Because Kostry is free, our total
+                    liability for any claim is limited to ₹1,000. Nothing in these terms limits liability that the law
+                    does not allow to be limited.
+                </p>
+            </LegalSection>
+
+            <LegalSection n={11} title="Changes to these terms">
+                <p>
+                    We may update these terms. The date at the top shows the current version, and for significant
+                    changes we show a notice on the site before they take effect. If you keep using Kostry after that,
+                    you accept the updated terms.
+                </p>
+            </LegalSection>
+
+            <LegalSection n={12} title="Governing law">
+                <p>
+                    These terms are governed by the laws of India, and the courts of India have exclusive jurisdiction
+                    over any dispute about them. If you use Kostry as a consumer elsewhere, you keep any protections of
+                    your local law that cannot be waived.
+                </p>
+            </LegalSection>
+
+            <LegalSection n={13} title="Contact">
+                <p>Questions about these terms: <ContactLink />.</p>
+            </LegalSection>
+        </LegalPage>
     );
 }

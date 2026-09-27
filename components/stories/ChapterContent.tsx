@@ -5,7 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { CommentThread } from '@/components/comments/CommentThread';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Eye, GitBranch } from 'lucide-react';
+import { ArrowLeft, Eye, GitBranch, Pencil } from 'lucide-react';
 import Link from 'next/link';
 import { NavigationBottomSheet } from './NavigationBottomSheet';
 import { NavigationFAB } from './NavigationFAB';
@@ -157,6 +157,16 @@ export function ChapterContent({
                         )}
                     </div>
                 </div>
+
+                {user && chapter.author?._id && String(user._id) === String(chapter.author._id) && (
+                    <Link
+                        href={`/stories/${storySlug}/chapters/${chapter.slug || chapter._id}/edit`}
+                        className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-white/50 hover:text-amber-500 transition-colors"
+                    >
+                        <Pencil className="h-3.5 w-3.5" />
+                        Edit episode
+                    </Link>
+                )}
             </header>
 
             <div className="relative">

@@ -10,8 +10,9 @@ import { Textarea } from '@/components/ui/textarea';
 import { useAuth } from '@/lib/contexts/AuthContext';
 import { ChevronRight, Book, FileText, ArrowLeft } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { GENRES } from '@/lib/genres';
+import { useDraft } from '@/hooks/use-draft';
 
-const GENRES = ['Fantasy', 'Sci-Fi', 'Mystery', 'Romance', 'Horror', 'Adventure', 'Thriller', 'Drama'];
 
 // Force dynamic rendering to prevent build-time prerendering
 export const dynamic = 'force-dynamic';
@@ -31,6 +32,11 @@ export default function CreateStoryPage() {
         chapterTitle: '',
         chapterContent: '',
     });
+    const clearDraft = useDraft(
+        user ? `kostry:draft:${user._id}:new-story` : null,
+        formData,
+        (draft) => setFormData((current) => ({ ...current, ...draft })),
+    );
 
     const handleNext = (e: React.FormEvent) => {
         e.preventDefault();
@@ -74,6 +80,7 @@ export default function CreateStoryPage() {
             }
 
             const { story } = await storyResponse.json();
+            clearDraft();
             router.push(`/stories/${story.slug}`);
         } catch (err: any) {
             setError(err.message);

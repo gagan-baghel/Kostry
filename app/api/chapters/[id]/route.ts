@@ -2,6 +2,7 @@
 // Purpose: Retrieves a specific chapter and its child chapters, including like status.
 // Working: Finds the chapter by ID or slug, populates author and related data, fetches child chapters, and checks if the current user liked it.
 // Used by: Frontend chapter view page to display chapter details and navigation.
+//          PUT lets a chapter's author edit its title and text (the edit page).
 
 import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
@@ -12,6 +13,11 @@ import { canViewArchivedChapter, hasArchivedAncestor } from '@/lib/utils/archive
 import { sanitizePublicAuthor } from '@/lib/utils/anonymization';
 import { rateLimitGuard } from '@/lib/rate-limit';
 import { resolveChapterFilter } from '@/lib/api/chapter-lookup';
+import { handleApiError } from '@/lib/api/handle-api-error';
+import { validateStringField } from '@/lib/api/validation';
+import { normalizeUnicode } from '@/lib/utils/unicode';
+import { normalizeTitle } from '@/lib/utils/normalize-title';
+import { revalidateChapter } from '@/lib/cache-tags';
 
 export async function GET(
     request: NextRequest,
@@ -181,5 +187,92 @@ export async function GET(
             { error: 'Failed to fetch chapter' },
             { status: 500 }
         );
+    }
+}
+
+/**
+ * Edit a chapter's title and text. Only the chapter's own author may, whoever
+ * owns the story. The slug is kept even when the title changes, as with
+ * stories: it is the public URL, and changing it would break shared links.
+ */
+export async function PUT(
+    request: NextRequest,
+    context: { params: Promise<{ id: string }> }
+) {
+    try {
+        const limited = await rateLimitGuard(
+            request,
+            { key: 'chapters:update', limit: 20, windowMs: 60_000 },
+            'Too many edits. Please slow down.'
+        );
+        if (limited) return limited;
+
+        await connectDB();
+
+        const user = await getAuthUser(request);
+        if (!user) {
+            return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
+        }
+
+        const body = await request.json();
+        const titleCheck = validateStringField(
+            typeof body?.title === 'string' ? normalizeUnicode(body.title) : body?.title,
+            { field: 'Title', max: 200 }
+        );
+        if (!titleCheck.ok) {
+            return NextResponse.json({ error: titleCheck.error }, { status: 400 });
+        }
+        const contentCheck = validateStringField(
+            typeof body?.content === 'string' ? normalizeUnicode(body.content) : body?.content,
+            { field: 'Content', max: 20000 }
+        );
+        if (!contentCheck.ok) {
+            return NextResponse.json({ error: contentCheck.error }, { status: 400 });
+        }
+
+        // An invalid id throws a CastError here, which handleApiError maps to 400.
+        const chapter = await Chapter.findById((await context.params).id);
+        if (!chapter) {
+            return NextResponse.json({ error: 'Chapter not found' }, { status: 404 });
+        }
+        if (chapter.author.toString() !== user._id.toString()) {
+            return NextResponse.json({ error: 'Only the author can edit this chapter' }, { status: 403 });
+        }
+
+        // Same rule as creation: sibling chapters need distinct titles.
+        const titleNormalized = normalizeTitle(titleCheck.value);
+        if (titleNormalized !== chapter.titleNormalized) {
+            const clash = await Chapter.exists({
+                _id: { $ne: chapter._id },
+                story: chapter.story,
+                parentChapter: chapter.parentChapter,
+                titleNormalized,
+            });
+            if (clash) {
+                return NextResponse.json(
+                    { error: 'A chapter with this title already exists under the same parent' },
+                    { status: 409 }
+                );
+            }
+        }
+
+        chapter.title = titleCheck.value;
+        chapter.titleNormalized = titleNormalized;
+        chapter.content = contentCheck.value;
+        await chapter.save();
+
+        const story = await Story.findById(chapter.story).select('slug').lean();
+        revalidateChapter({
+            storyId: chapter.story.toString(),
+            storySlug: story?.slug,
+            chapterSlug: chapter.slug,
+        });
+
+        return NextResponse.json({
+            chapter: { _id: chapter._id, title: chapter.title, slug: chapter.slug, content: chapter.content },
+        });
+    } catch (error: any) {
+        console.error('Update chapter error:', error);
+        return handleApiError(error, 'Failed to update chapter');
     }
 }

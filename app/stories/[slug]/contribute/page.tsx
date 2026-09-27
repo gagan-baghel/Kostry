@@ -11,6 +11,7 @@ import { useAuth } from '@/lib/contexts/AuthContext';
 import { ArrowLeft, GitBranch, Send, FileText, CheckCircle2 } from 'lucide-react';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
+import { useDraft } from '@/hooks/use-draft';
 
 interface Chapter {
     _id: string;
@@ -41,6 +42,11 @@ export default function ContributePage() {
         title: '',
         content: '',
     });
+    const clearDraft = useDraft(
+        user && fromChapterId ? `kostry:draft:${user._id}:continue:${storySlug}:${fromChapterId}` : null,
+        formData,
+        (draft) => setFormData((current) => ({ ...current, ...draft })),
+    );
 
     // Determine if user is story author
     const isStoryAuthor = story?.author
@@ -191,6 +197,7 @@ export default function ContributePage() {
                     throw new Error(errorData.error || 'Failed to submit pitch');
                 }
                 const data = await response.json();
+                clearDraft();
                 // The author's episode is published on the spot; a contributor's
                 // pitch waits for review, and the Pitches page is where it shows.
                 router.push(isStoryAuthor
@@ -217,6 +224,7 @@ export default function ContributePage() {
                     throw new Error(errorData.error || 'Failed to publish episode');
                 }
                 const data = await response.json();
+                clearDraft();
                 router.push(`/stories/${storySlug}/chapters/${data.chapter.slug || data.chapter._id}`);
             }
         } catch (err: any) {
