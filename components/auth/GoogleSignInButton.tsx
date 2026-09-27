@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Script from 'next/script';
+import Link from 'next/link';
 import { Loader2 } from 'lucide-react';
 import { useAuth } from '@/lib/contexts/AuthContext';
 
@@ -114,6 +115,13 @@ export function GoogleSignInButton({
             <div className="flex justify-center">
                 <div ref={buttonRef} className={submitting ? 'opacity-60 pointer-events-none' : ''} />
             </div>
+            {/* Sign-in is the only way in, so this is where the Terms are agreed to. */}
+            <p className="mx-auto max-w-xs text-center text-xs text-muted-foreground">
+                By continuing, you agree to our{' '}
+                <Link href="/terms" className="underline hover:text-foreground">Terms</Link> and{' '}
+                <Link href="/privacy" className="underline hover:text-foreground">Privacy Policy</Link>, and confirm
+                you are 13 or older.
+            </p>
             {submitting && (
                 <div className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
                     <Loader2 className="h-4 w-4 animate-spin" />

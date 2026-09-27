@@ -87,3 +87,10 @@ export function storyOgImage(storySlug: string, storyTitle?: string) {
         alt: storyTitle ? `${storyTitle} on Kostry` : 'Story on Kostry',
     };
 }
+
+/**
+ * The inbox that legal notices, privacy requests, copyright complaints and
+ * grievances go to. The site's own domain has no mail (no MX record), so this
+ * is the one address every policy page and in-app contact link uses.
+ */
+export const CONTACT_EMAIL = 'teamkostry@gmail.com';
