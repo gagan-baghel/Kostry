@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { CommentForm } from './CommentForm';
 import { cn } from '@/lib/utils';
+import { RollingNumber } from '@/components/motion/client';
 import type { ThreadedCommentProps } from '@/lib/types';
 import { useReportDialog } from '@/components/reporting/ReportDialogProvider';
 
@@ -164,7 +165,7 @@ export const ThreadedComment = React.memo(function ThreadedComment({
     const hasReplies = comment.replies && comment.replies.length > 0;
 
     return (
-        <div className="relative">
+        <div className="relative animate-rise">
             <div className={cn("flex gap-2 py-2", depth > 0 && "ml-6 sm:ml-8 md:ml-10")}>
                 {/* Left side: Collapse button + Thread line */}
                 <div className="relative flex flex-col items-center shrink-0">
@@ -188,7 +189,7 @@ export const ThreadedComment = React.memo(function ThreadedComment({
 
                     {/* Vertical thread line */}
                     {!collapsed && hasReplies && (
-                        <div className="w-0.5 flex-1 bg-border mt-1" />
+                        <div className="w-0.5 flex-1 bg-border mt-1 origin-top animate-[grow-y_0.6s_var(--ease-out-expo)_backwards]" />
                     )}
                 </div>
 
@@ -205,22 +206,22 @@ export const ThreadedComment = React.memo(function ThreadedComment({
                     >
                         <ChevronUp
                             className={cn(
-                                "h-4 w-4 sm:h-5 sm:w-5 transition-transform duration-200",
+                                "h-4 w-4 sm:h-5 sm:w-5 transition-[scale,translate,color,fill] duration-500 ease-spring",
                                 voted === 'up'
-                                    ? 'text-primary fill-primary scale-110'
+                                    ? 'text-primary fill-primary scale-125 -translate-y-0.5'
                                     : 'text-muted-foreground scale-100'
                             )}
                         />
                     </button>
                     <span
                         className={cn(
-                            "text-[10px] sm:text-xs font-bold tabular-nums transition-transform duration-200",
+                            "text-[10px] sm:text-xs font-bold tabular-nums transition-[scale,color] duration-500 ease-spring",
                             voted === 'up' && "text-primary scale-110",
                             voted === 'down' && "text-muted-foreground scale-95",
                             !voted && "text-foreground"
                         )}
                     >
-                        {score}
+                        <RollingNumber value={score} />
                     </span>
                     <button
                         onClick={handleDownvote}
@@ -233,9 +234,9 @@ export const ThreadedComment = React.memo(function ThreadedComment({
                     >
                         <ChevronDown
                             className={cn(
-                                "h-4 w-4 sm:h-5 sm:w-5 transition-transform duration-200",
+                                "h-4 w-4 sm:h-5 sm:w-5 transition-[scale,translate,fill] duration-500 ease-spring",
                                 voted === 'down'
-                                    ? 'text-muted-foreground fill-muted-foreground scale-110'
+                                    ? 'text-muted-foreground fill-muted-foreground scale-125 translate-y-0.5'
                                     : 'text-muted-foreground scale-100'
                             )}
                         />

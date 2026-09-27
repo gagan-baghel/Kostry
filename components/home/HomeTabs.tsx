@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useCallback } from 'react';
+import { Glide, TAB_UNDERLINE } from '@/components/motion/client';
 
 interface HomeTabsProps {
     userLoggedIn: boolean;
@@ -32,7 +33,7 @@ export function HomeTabs({ userLoggedIn, authPending = false, onTabChange }: Hom
             >
                 <span>For you</span>
                 {activeTab === 'foryou' && (
-                    <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-12 sm:w-14 h-1 bg-primary rounded-full" />
+                    <Glide group="home-tabs" stretch className={TAB_UNDERLINE} />
                 )}
             </button>
             {(userLoggedIn || authPending) && (
@@ -44,7 +45,7 @@ export function HomeTabs({ userLoggedIn, authPending = false, onTabChange }: Hom
                 >
                     Following
                     {activeTab === 'following' && (
-                        <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-12 sm:w-14 h-1 bg-primary rounded-full" />
+                        <Glide group="home-tabs" stretch className={TAB_UNDERLINE} />
                     )}
                 </button>
             )}

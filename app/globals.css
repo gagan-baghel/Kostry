@@ -133,9 +133,288 @@
   --color-sidebar-ring: var(--sidebar-ring);
 }
 
+/* ─── Motion ───────────────────────────────────────────────────────────────
+   One vocabulary for every animation in the app. Kostry's motif is the
+   branch: things grow from where they start, settle with a little spring,
+   and get out of the way quickly. Retune the feel of the whole app here.
+   The springs are real damped-spring curves sampled into linear(). */
+@theme {
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  /* iOS sheet curve: fast start, long soft landing. */
+  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+  /* stiffness 380, damping 26: settles in ~500ms, 6% overshoot. */
+  --ease-spring: linear(0, 0.026, 0.094, 0.189, 0.298, 0.412, 0.524, 0.628, 0.723, 0.805, 0.874, 0.931, 0.975, 1.008, 1.032, 1.047, 1.056, 1.06, 1.059, 1.056, 1.051, 1.045, 1.038, 1.031, 1.025, 1.019, 1.013, 1.009, 1.005, 1.002, 1, 0.999, 0.997, 0.997, 0.996, 0.996, 0.997, 0.997, 0.997, 0.998, 1);
+  /* stiffness 260, damping 14: settles in ~900ms, 22% overshoot. For celebrations. */
+  --ease-bounce: linear(0, 0.059, 0.208, 0.405, 0.615, 0.812, 0.977, 1.099, 1.177, 1.215, 1.218, 1.196, 1.157, 1.112, 1.066, 1.026, 0.993, 0.97, 0.957, 0.952, 0.954, 0.96, 0.969, 0.98, 0.989, 0.998, 1.004, 1.008, 1.01, 1.011, 1.01, 1.008, 1.006, 1.004, 1.002, 1, 0.999, 0.998, 0.998, 0.998, 1);
+
+  --animate-rise: rise 0.6s var(--ease-out-expo) backwards;
+  --animate-fade: fade 0.5s var(--ease-out-expo) backwards;
+  --animate-pop: pop 0.55s var(--ease-spring) backwards;
+  --animate-ripple: ripple 2.4s var(--ease-out-expo) infinite;
+  --animate-boing: boing 0.6s var(--ease-bounce);
+}
+
+@keyframes rise { from { opacity: 0; translate: 0 12px; } }
+@keyframes fade { from { opacity: 0; } }
+@keyframes pop { from { opacity: 0; scale: 0.4; } }
+@keyframes grow-in { from { opacity: 0; translate: -10px 0; } }
+@keyframes word { from { opacity: 0; translate: 0 0.45em; filter: blur(10px); } }
+@keyframes ripple { 75%, 100% { opacity: 0; scale: 2.4; } }
+@keyframes boing { from { scale: 0.86; } }
+@keyframes grow-y { from { scale: 1 0; } }
+@keyframes bell-ring { 0% { rotate: 0; } 15% { rotate: 14deg; } 30% { rotate: -12deg; } 45% { rotate: 8deg; } 60% { rotate: -5deg; } 75% { rotate: 2deg; } 100% { rotate: 0; } }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+@keyframes shimmer { from { background-position: 100% 0; } to { background-position: 0% 0; } }
+@keyframes pan { to { background-position: 300% 50%; } }
+@keyframes drift { to { translate: var(--drift, 6% -4%); } }
+@keyframes grow-x { from { scale: 0 1; } to { scale: 1 1; } }
+@keyframes march { to { stroke-dashoffset: -16; } }
+@keyframes spin-in { from { opacity: 0; scale: 0.3; rotate: -120deg; } }
+@keyframes icon-pop { from { scale: 0.2; } }
+@keyframes roll-up { from { opacity: 0; translate: 0 90%; } }
+@keyframes roll-down { from { opacity: 0; translate: 0 -90%; } }
+@keyframes sheen { 0% { translate: -110% 0; } 30%, 100% { translate: 110% 0; } }
+@keyframes burst-ring {
+  from { scale: 0.1; opacity: 1; border-width: 0.45em; }
+  to { scale: 1; opacity: 0; border-width: 0; }
+}
+/* Eight sparks thrown outward, alternating two colours. */
+@keyframes burst-sparks {
+  0% {
+    opacity: 0;
+    box-shadow:
+      0 -0.3em 0 0 var(--spark-a), 0.21em -0.21em 0 0 var(--spark-b), 0.3em 0 0 0 var(--spark-a), 0.21em 0.21em 0 0 var(--spark-b),
+      0 0.3em 0 0 var(--spark-a), -0.21em 0.21em 0 0 var(--spark-b), -0.3em 0 0 0 var(--spark-a), -0.21em -0.21em 0 0 var(--spark-b);
+  }
+  20% { opacity: 1; }
+  100% {
+    opacity: 0;
+    box-shadow:
+      0 -1.25em 0 -0.12em var(--spark-a), 0.9em -0.9em 0 -0.12em var(--spark-b), 1.25em 0 0 -0.12em var(--spark-a), 0.9em 0.9em 0 -0.12em var(--spark-b),
+      0 1.25em 0 -0.12em var(--spark-a), -0.9em 0.9em 0 -0.12em var(--spark-b), -1.25em 0 0 -0.12em var(--spark-a), -0.9em -0.9em 0 -0.12em var(--spark-b);
+  }
+}
+
+/* Lets `height: auto` and friends transition (Chrome 129+; elsewhere they snap as before). */
+:root {
+  interpolate-size: allow-keywords;
+}
+
+@property --count {
+  syntax: '<integer>';
+  inherits: false;
+  initial-value: 0;
+}
+@keyframes count-up { from { --count: 0; } }
+
+@layer components {
+  /* Branches grow sideways out of their line rather than rising. */
+  .stagger-item.from-left {
+    animation-name: grow-in;
+  }
+
+  /* Bottom sheets: content cascades in behind the sheet as it slides up. */
+  .sheet-open > * {
+    animation: rise 0.6s var(--ease-out-expo) backwards;
+  }
+  .sheet-open > :nth-child(2) { animation-delay: 60ms; }
+  .sheet-open > :nth-child(3) { animation-delay: 120ms; }
+  .sheet-open > :nth-child(n + 4) { animation-delay: 180ms; }
+
+  /* Every page (and a skeleton's replacement) settles into the centre column
+     as it is inserted. `backwards` fill: once finished the element keeps no
+     transform, so fixed-position children are never trapped by it. */
+  .page-stage > * {
+    animation: rise 0.5s var(--ease-out-expo) backwards;
+  }
+
+  /* List items cascade in. Set --i per item; capped so long pages don't wait. */
+  .stagger-item {
+    animation: rise 0.6s var(--ease-out-expo) backwards;
+    animation-delay: calc(min(var(--i, 0), 10) * 45ms + var(--stagger-offset, 0ms));
+  }
+
+  /* One light band sweeps across every skeleton block on screen at once:
+     the gradient is fixed to the viewport, not to each block. */
+  .shimmer {
+    background-image: linear-gradient(100deg, transparent 40%, rgb(255 255 255 / 0.07) 50%, transparent 60%);
+    background-size: 300% 100%;
+    background-attachment: fixed;
+    animation: shimmer 1.8s linear infinite;
+  }
+
+  /* Headline words: each one blurs into focus. Delay via --i. */
+  .word-in {
+    display: inline-block;
+    animation: word 0.9s var(--ease-out-expo) backwards;
+    animation-delay: calc(var(--i, 0) * 60ms + 80ms);
+  }
+
+  .text-shimmer {
+    background: linear-gradient(90deg, var(--primary), #ffb48f, rgb(var(--accent-fan-rgb)), #ff9a62, var(--primary)) 0 50% / 300% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: pan 8s linear infinite;
+  }
+
+  /* A light sweep across a call to action: on hover, and on its own every
+     few seconds for .sheen-idle. */
+  .sheen {
+    position: relative;
+    overflow: hidden;
+  }
+  .sheen::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    translate: -110% 0;
+    background: linear-gradient(105deg, transparent 30%, rgb(255 255 255 / 0.45) 50%, transparent 70%);
+    pointer-events: none;
+  }
+  .sheen:hover::after,
+  .sheen-idle::after {
+    animation: sheen 2.4s var(--ease-out-expo) infinite;
+  }
+  .sheen-idle::after {
+    animation-duration: 5s;
+    animation-delay: 1.6s;
+  }
+
+  /* Like / bookmark celebration. Remount (key) the element to replay it.
+     Size scales with the element's font-size; colours via --spark-a/-b. */
+  .burst {
+    --spark-a: currentColor;
+    --spark-b: var(--primary);
+    position: relative;
+    display: inline-flex;
+  }
+  .burst > svg {
+    animation: icon-pop 0.8s var(--ease-bounce) backwards;
+  }
+  .burst::before,
+  .burst::after {
+    content: '';
+    position: absolute;
+    pointer-events: none;
+    border-radius: 9999px;
+  }
+  .burst::before {
+    inset: -0.55em;
+    border: 0 solid var(--spark-a);
+    animation: burst-ring 0.5s var(--ease-out-expo) forwards;
+  }
+  .burst::after {
+    left: 50%;
+    top: 50%;
+    width: 0.3em;
+    height: 0.3em;
+    margin: -0.15em 0 0 -0.15em;
+    animation: burst-sparks 0.75s var(--ease-out-expo) 0.08s both;
+  }
+
+  .roll-up { animation: roll-up 0.4s var(--ease-out-expo) backwards; }
+  .roll-down { animation: roll-down 0.4s var(--ease-out-expo) backwards; }
+
+  /* Numbers that count up to --to. The real value sits beside it for
+     assistive tech and crawlers (see CountUp). */
+  .count-up {
+    --count: var(--to);
+    counter-reset: count var(--count);
+    animation: count-up 1.6s var(--ease-out-expo) 0.15s backwards;
+  }
+  .count-up::after {
+    content: counter(count);
+  }
+
+  /* Reading progress: driven by scroll, no JS. The window scrolls on
+     phones, the centre column on larger screens. */
+  .reading-progress {
+    transform-origin: 0 50%;
+    animation: grow-x linear both;
+    animation-timeline: scroll(root block);
+  }
+  @media (min-width: 640px) {
+    .reading-progress {
+      animation-timeline: scroll(nearest block);
+    }
+  }
+  @supports not (animation-timeline: scroll()) {
+    .reading-progress {
+      display: none;
+    }
+  }
+
+  /* Rises as it scrolls into view. Without scroll-driven animations it is
+     simply shown. */
+  @supports (animation-timeline: view()) {
+    .reveal {
+      animation: rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 80%;
+    }
+  }
+
+  /* A rule that draws itself outward from its centre as it scrolls into view. */
+  @supports (animation-timeline: view()) {
+    .reveal-grow {
+      animation: grow-x linear both;
+      animation-timeline: view();
+      animation-range: entry 10% cover 40%;
+    }
+  }
+
+  /* Ambient glow behind hero art. */
+  .aurora {
+    position: absolute;
+    inset: -30%;
+    pointer-events: none;
+    background:
+      radial-gradient(closest-side at 70% 35%, rgb(255 107 53 / 0.22), transparent),
+      radial-gradient(closest-side at 85% 75%, rgb(var(--accent-fan-rgb) / 0.18), transparent),
+      radial-gradient(closest-side at 25% 80%, rgb(255 107 53 / 0.08), transparent);
+    animation: drift 16s ease-in-out infinite alternate;
+  }
+
+  /* Branch art (components/motion/BranchArt.tsx): paths draw in, then nodes pop. */
+  .branch-path {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    animation: draw var(--dur, 0.8s) var(--ease-out-expo) var(--at, 0s) forwards;
+  }
+  .branch-node {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: pop 0.6s var(--ease-bounce) var(--at, 0s) backwards;
+  }
+  .branch-ping {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: ripple 2.8s var(--ease-out-expo) var(--at, 0s) infinite backwards;
+  }
+  .march {
+    animation: march 1.1s linear infinite;
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
+  }
+
+  ::selection {
+    background: rgb(255 107 53 / 0.35);
+    color: var(--foreground);
+  }
+
+  /* Opening and closing <details> glides instead of snapping, where supported. */
+  details::details-content {
+    block-size: 0;
+    overflow-y: clip;
+    transition: block-size 0.45s var(--ease-out-expo), content-visibility 0.45s allow-discrete;
+  }
+  details[open]::details-content {
+    block-size: auto;
   }
 
   html {
@@ -145,7 +424,10 @@
 
   body {
     @apply bg-background text-foreground;
-    overflow-x: hidden;
+    /* clip, not hidden: hidden made body a scroll container that never
+       scrolls, so on phones every sticky header scrolled away with the page
+       and scroll-driven animations had nothing to follow. */
+    overflow-x: clip;
     max-width: 100vw;
   }
 
@@ -408,4 +690,42 @@
 :root[data-auth='in'] .auth-out,
 :root:not([data-auth='in']) .auth-in {
   display: none !important;
+}
+
+/* Tactile buttons. Deliberately unlayered so it outranks the per-call-site
+   `transition-colors` / `duration-*` utilities: every button presses and
+   eases the same way. */
+[data-slot='button'] {
+  transition-property: color, background-color, border-color, box-shadow, opacity, scale, translate;
+  transition-duration: 200ms;
+  transition-timing-function: var(--ease-out-expo);
+}
+[data-slot='button']:active:not(:disabled) {
+  scale: 0.96;
+}
+
+/* People who ask for less motion get the end state of every animation at
+   once. Scroll progress is information, not decoration, so it stays. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .reading-progress {
+    animation-duration: auto !important;
+  }
+  /* Scroll-driven, so the duration override above doesn't reach them. */
+  .reveal,
+  .reveal-grow {
+    animation: none !important;
+  }
+  .aurora,
+  .branch-spark {
+    display: none !important;
+  }
 }

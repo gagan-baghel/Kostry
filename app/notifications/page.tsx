@@ -187,7 +187,8 @@ export default function NotificationsPage() {
                         </div>
                     ) : notifications.length > 0 ? (
                         <div className="divide-y divide-border">
-                            {notifications.map((notification) => {
+                            {notifications.map((notification, index) => {
+                                const cascade = { '--i': index % 10 } as React.CSSProperties;
                                 const storyRef = notification.metadata?.storySlug || notification.metadata?.storyId;
                                 const chapterRef = notification.metadata?.chapterSlug || notification.metadata?.chapterId;
                                 const href = notification.type === 'new_follower' && notification.from?.username
@@ -250,7 +251,8 @@ export default function NotificationsPage() {
                                         <Link
                                             key={notification._id}
                                             href={href}
-                                        className="block p-3 sm:p-4 hover:bg-card/50 transition-colors"
+                                            style={cascade}
+                                        className="stagger-item block p-3 sm:p-4 hover:bg-card/50 transition-colors"
                                     >
                                         {content}
                                     </Link>
@@ -260,7 +262,8 @@ export default function NotificationsPage() {
                             return (
                                 <div
                                     key={notification._id}
-                                    className="block p-3 sm:p-4 hover:bg-card/50 transition-colors"
+                                    style={cascade}
+                                    className="stagger-item block p-3 sm:p-4 hover:bg-card/50 transition-colors"
                                 >
                                     {content}
                                 </div>
@@ -275,8 +278,8 @@ export default function NotificationsPage() {
                         </div>
                     ) : (
                         <div className="flex flex-col items-center justify-center p-12 text-center space-y-3">
-                            <div className="h-16 w-16 rounded-full bg-card/50 flex items-center justify-center">
-                                <Bell className="h-8 w-8 text-muted-foreground/50" />
+                            <div className="h-16 w-16 rounded-full bg-card/50 flex items-center justify-center animate-[pop_0.7s_var(--ease-bounce)_backwards]">
+                                <Bell className="h-8 w-8 text-muted-foreground/50 origin-top animate-[bell-ring_1.2s_var(--ease-out-expo)_0.4s_backwards]" />
                             </div>
                             <h3 className="text-lg font-bold text-foreground">No notifications yet</h3>
                             <p className="text-muted-foreground max-w-xs">

@@ -24,6 +24,8 @@ export function ChapterSidebarClient({
         liked,
         bookmarked,
         likeCount,
+        likeBurst,
+        bookmarkBurst,
         handleLike,
         handleBookmark,
         handleShare,
@@ -54,7 +56,9 @@ export function ChapterSidebarClient({
         likes: likeCount,
         liked,
         bookmarked,
-    }), [bookmarked, likeCount, liked]);
+        likeBurst,
+        bookmarkBurst,
+    }), [bookmarkBurst, bookmarked, likeBurst, likeCount, liked]);
 
     return (
         <ChapterSidebar

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { useAuth } from '@/lib/contexts/AuthContext';
 import { Sparkles, X, Feather } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -14,6 +14,9 @@ import { cn } from '@/lib/utils';
 // server-rendered page and flash the loading skeleton back over it.
 import { HomeTabs } from './HomeTabs';
 import { StoryList } from '@/components/stories/StoryList';
+import { BranchArt } from '@/components/motion/BranchArt';
+
+const HERO_WORDS = ['Where', 'Stories', 'Branch', 'Into', 'Infinite', 'Universes'];
 
 interface HomeContentProps {
     initialStories?: Story[];
@@ -28,7 +31,8 @@ export function HomeContent({ initialStories, initialCursor }: HomeContentProps)
     const authPending = loading && !user;
     const router = useRouter();
     const [activeTab, setActiveTab] = useState<'foryou' | 'following'>('foryou');
-    const [heroVisible, setHeroVisible] = useState(true);
+    // 'closing' plays the collapse; the hero unmounts when it finishes.
+    const [hero, setHero] = useState<'shown' | 'closing' | 'gone'>('shown');
 
     return (
         <>
@@ -38,42 +42,65 @@ export function HomeContent({ initialStories, initialCursor }: HomeContentProps)
             <h1 className="sr-only">Home — discover and branch stories on Kostry</h1>
 
             {/* Hero Section (Only if not logged in and not dismissed) */}
-            {!user && heroVisible && (
-                <section className={cn("p-4 sm:p-6 border-b border-border bg-card/20 relative", authPending && 'auth-out')}>
-                    {/* Close button */}
-                    <button
-                        onClick={() => setHeroVisible(false)}
-                        className="absolute top-2 right-2 p-1.5 rounded-full hover:bg-muted/50 transition-colors"
-                        aria-label="Dismiss banner"
-                    >
-                        <X className="h-4 w-4 text-muted-foreground hover:text-foreground" />
-                    </button>
+            {!user && hero !== 'gone' && (
+                <div
+                    className={cn(
+                        "grid transition-[grid-template-rows,opacity] duration-500 ease-out-expo",
+                        hero === 'closing' ? "grid-rows-[0fr] opacity-0" : "grid-rows-[1fr]",
+                        authPending && 'auth-out'
+                    )}
+                    onTransitionEnd={(event) => {
+                        if (event.target === event.currentTarget && hero === 'closing') setHero('gone');
+                    }}
+                >
+                    <div className="min-h-0 overflow-hidden">
+                        <section className="hero-section relative isolate overflow-hidden p-4 sm:p-6 border-b border-border">
+                            <div className="aurora -z-10" aria-hidden="true" />
+                            <BranchArt className="absolute -right-4 top-1/2 -translate-y-1/2 -z-10 h-[115%] w-auto aspect-[480/280] opacity-35 sm:opacity-90 [mask-image:linear-gradient(to_right,transparent,black_45%)]" />
 
-                    <div className="space-y-3 sm:space-y-4">
-                        <div className="inline-flex items-center gap-2 bg-primary/10 border border-primary/20 rounded-full px-2.5 sm:px-3 py-1">
-                            <Sparkles className="h-3 w-3 text-primary" />
-                            <span className="text-[10px] sm:text-xs font-medium text-primary uppercase tracking-wider">Join the Universe</span>
-                        </div>
-                        <h2 className="text-2xl sm:text-3xl font-black text-foreground tracking-tight">
-                            Where Stories Branch Into Infinite Universes
-                        </h2>
-                        <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
-                            Every reader becomes a co-author. Create, branch, and explore stories together.
-                        </p>
-                        <div className="flex gap-2 sm:gap-3 pt-2">
-                            <Button asChild className="bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-full text-sm sm:text-base">
-                                <Link href="/explore">
-                                    Explore Now
-                                </Link>
-                            </Button>
-                            <Button asChild variant="outline" className="border-border rounded-full font-bold text-sm sm:text-base">
-                                <Link href="/create">
-                                    Start Creating
-                                </Link>
-                            </Button>
-                        </div>
+                            {/* Close button */}
+                            <button
+                                onClick={() => setHero('closing')}
+                                className="group absolute top-2 right-2 z-10 p-1.5 rounded-full hover:bg-muted/50 transition-colors"
+                                aria-label="Dismiss banner"
+                            >
+                                <X className="h-4 w-4 text-muted-foreground group-hover:text-foreground transition-[rotate,color] duration-500 ease-spring group-hover:rotate-90" />
+                            </button>
+
+                            <div className="space-y-3 sm:space-y-4 max-w-[27rem]">
+                                <div className="animate-rise inline-flex items-center gap-2 bg-primary/10 border border-primary/20 rounded-full px-2.5 sm:px-3 py-1 backdrop-blur-sm">
+                                    <Sparkles className="h-3 w-3 text-primary animate-[spin-in_1s_var(--ease-bounce)_0.2s_backwards]" />
+                                    <span className="text-[10px] sm:text-xs font-medium text-primary uppercase tracking-wider">Join the Universe</span>
+                                </div>
+                                <h2 className="text-2xl sm:text-3xl font-black text-foreground tracking-tight">
+                                    {HERO_WORDS.map((word, i) => (
+                                        <Fragment key={word}>
+                                            {i > 0 && ' '}
+                                            <span className="word-in" style={{ '--i': i } as React.CSSProperties}>
+                                                {i >= HERO_WORDS.length - 2 ? <span className="text-shimmer">{word}</span> : word}
+                                            </span>
+                                        </Fragment>
+                                    ))}
+                                </h2>
+                                <p className="text-sm sm:text-base text-muted-foreground leading-relaxed animate-rise [animation-delay:450ms] [text-shadow:0_0_10px_var(--background),0_0_20px_var(--background),0_0_30px_var(--background)]">
+                                    Every reader becomes a co-author. Create, branch, and explore stories together.
+                                </p>
+                                <div className="flex gap-2 sm:gap-3 pt-2">
+                                    <Button asChild className="sheen sheen-idle animate-rise [animation-delay:560ms] bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-full text-sm sm:text-base shadow-lg shadow-primary/25 hover:shadow-primary/40">
+                                        <Link href="/explore">
+                                            Explore Now
+                                        </Link>
+                                    </Button>
+                                    <Button asChild variant="outline" className="animate-rise [animation-delay:640ms] border-border rounded-full font-bold text-sm sm:text-base backdrop-blur-sm">
+                                        <Link href="/create">
+                                            Start Creating
+                                        </Link>
+                                    </Button>
+                                </div>
+                            </div>
+                        </section>
                     </div>
-                </section>
+                </div>
             )}
 
             <HomeTabs userLoggedIn={!!user} authPending={authPending} onTabChange={setActiveTab} />
@@ -82,7 +109,7 @@ export function HomeContent({ initialStories, initialCursor }: HomeContentProps)
             {(user || authPending) && (
                 <div className={cn("p-3 sm:p-4 border-b border-border", authPending && 'auth-in')}>
                     <div
-                        className="rounded-2xl border border-border bg-card/30 p-3 sm:p-4 cursor-pointer transition-colors hover:bg-card/50"
+                        className="group rounded-2xl border border-border bg-card/30 p-3 sm:p-4 cursor-pointer transition-[background-color,border-color,box-shadow] duration-300 hover:bg-card/50 hover:border-primary/30 hover:shadow-[0_0_0_4px_rgb(255_107_53/0.06)]"
                         role="button"
                         tabIndex={0}
                         onClick={() => router.push('/create')}
@@ -110,7 +137,7 @@ export function HomeContent({ initialStories, initialCursor }: HomeContentProps)
                                     </div>
                                     <Button asChild className="h-8 sm:h-9 rounded-full font-bold text-xs sm:text-sm px-4">
                                         <Link href="/create">
-                                            <Feather className="h-3.5 w-3.5 mr-1.5" />
+                                            <Feather className="h-3.5 w-3.5 mr-1.5 transition-[rotate] duration-500 ease-spring group-hover:-rotate-12" />
                                             Create
                                         </Link>
                                     </Button>

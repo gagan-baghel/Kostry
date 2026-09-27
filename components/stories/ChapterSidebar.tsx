@@ -35,6 +35,8 @@ interface ChapterSidebarProps {
         likes: number;
         liked: boolean;
         bookmarked: boolean;
+        likeBurst?: number;
+        bookmarkBurst?: number;
     };
 }
 
@@ -219,7 +221,9 @@ export function ChapterSidebar({
                         likes: stats.likes,
                         comments: chapter.stats?.comments || 0,
                         liked: stats.liked,
-                        bookmarked: stats.bookmarked
+                        bookmarked: stats.bookmarked,
+                        likeBurst: stats.likeBurst,
+                        bookmarkBurst: stats.bookmarkBurst,
                     }}
                     actions={actions}
                 />

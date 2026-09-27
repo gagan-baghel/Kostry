@@ -327,7 +327,7 @@ export function StoryList({
                             {dismissal ? (
                                 <div
                                     role="status"
-                                    className="px-4 sm:px-5 py-4 border-b border-border/60 flex items-center justify-between gap-3 text-sm text-muted-foreground"
+                                    className="animate-rise px-4 sm:px-5 py-4 border-b border-border/60 flex items-center justify-between gap-3 text-sm text-muted-foreground"
                                 >
                                     <span>
                                         {dismissal.kind === 'mute_author'
@@ -344,6 +344,7 @@ export function StoryList({
                             ) : !hiddenByMute && (
                                 <StoryCard
                                     story={story}
+                                    index={index % limit}
                                     variant={variant}
                                     subtitle={subtitle}
                                     onFeedback={feedbackEnabled && String(story.author?._id) !== String(userId) ? handleFeedback : undefined}

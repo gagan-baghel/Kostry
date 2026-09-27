@@ -10,6 +10,7 @@ import Link from 'next/link';
 import { NavigationBottomSheet } from './NavigationBottomSheet';
 import { NavigationFAB } from './NavigationFAB';
 import { ChapterActions } from './ChapterActions';
+import { MarchingBorder } from '@/components/motion/BranchArt';
 
 interface ChapterContentProps {
     chapter: any;
@@ -55,6 +56,10 @@ export function ChapterContent({
 
     return (
         <div className="pb-20 sm:pb-32 px-3 sm:px-4 md:px-0">
+            {/* Reading progress, driven by scroll alone (globals.css). */}
+            <div aria-hidden="true" className="fixed inset-x-0 top-0 z-[80] h-[3px] sm:sticky sm:-mx-4 sm:-mb-[3px]">
+                <div className="reading-progress h-full rounded-r-full bg-gradient-to-r from-primary via-amber-400 to-primary shadow-[0_0_12px_rgb(255_107_53/0.7)]" />
+            </div>
             <header className="mb-4 sm:mb-8 pt-2 sm:pt-4">
                 {/* Back Button - Desktop only */}
                 <Link href={`/stories/${storySlug}`} className="hidden sm:block">
@@ -188,9 +193,9 @@ export function ChapterContent({
 
                 {/* Divider */}
                 <div className="my-6 sm:my-12 flex items-center gap-4">
-                    <div className="h-px bg-gradient-to-r from-transparent via-white/10 to-transparent w-full"></div>
-                    <div className="text-white/20">§</div>
-                    <div className="h-px bg-gradient-to-r from-transparent via-white/10 to-transparent w-full"></div>
+                    <div className="reveal-grow origin-right h-px bg-gradient-to-r from-transparent via-white/15 to-transparent w-full"></div>
+                    <div className="reveal text-white/25">§</div>
+                    <div className="reveal-grow origin-left h-px bg-gradient-to-r from-transparent via-white/15 to-transparent w-full"></div>
                 </div>
 
                 {/* Inline branch navigation.
@@ -218,7 +223,7 @@ export function ChapterContent({
                                             <Link
                                                 key={branch._id}
                                                 href={`/stories/${storySlug}/chapters/${branch.slug || branch._id}`}
-                                                className={`block rounded-xl border bg-white/[0.02] p-3 sm:p-4 transition-all hover:bg-white/[0.05] active:scale-[0.99] ${isCanonical ? 'border-amber-500/25 hover:border-amber-500/60' : 'border-purple-400/20 hover:border-purple-400/50'}`}
+                                                className={`reveal block rounded-xl border bg-white/[0.02] p-3 sm:p-4 transition-[background-color,border-color,translate,scale] duration-500 ease-spring hover:bg-white/[0.05] hover:-translate-y-0.5 active:scale-[0.98] ${isCanonical ? 'border-amber-500/25 hover:border-amber-500/60' : 'border-purple-400/20 hover:border-purple-400/50'}`}
                                             >
                                                 <div className="flex items-center gap-2 flex-wrap">
                                                     <span className={`text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${isCanonical ? 'bg-amber-500/20 text-amber-300' : 'bg-purple-500/20 text-purple-300'}`}>
@@ -261,8 +266,10 @@ export function ChapterContent({
                     empty "Next Paths" block, so this is the only prompt telling a
                     reader the story stops here and they can continue it. */}
                 {!isPending && !hasBranches && !isArchived && (
-                    <section aria-label="Where this path goes" className="my-6 sm:my-10">
-                            <div className="rounded-2xl border border-dashed border-amber-500/30 bg-amber-500/[0.04] p-6 text-center">
+                    <section aria-label="Where this path goes" className="reveal my-6 sm:my-10">
+                            {/* The outline keeps marching: a path waiting to be written. */}
+                            <div className="relative rounded-2xl bg-amber-500/[0.04] p-6 text-center text-amber-500/40">
+                                <MarchingBorder />
                                 <GitBranch className="h-6 w-6 text-amber-500/70 mx-auto mb-3" />
                                 <h3 className="text-base sm:text-lg font-serif text-white/90 mb-1">This path ends here</h3>
                                 <p className="text-xs sm:text-sm text-white/50 mb-4 max-w-sm mx-auto">

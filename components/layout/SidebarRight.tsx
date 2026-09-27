@@ -52,7 +52,7 @@ export const SidebarRight = React.memo(function SidebarRight() {
             <Card className="bg-card border-border shadow-none">
                 <CardHeader className="pb-3">
                     <CardTitle className="text-xl font-bold flex items-center gap-2">
-                        <TrendingUp className="h-5 w-5 text-primary" />
+                        <TrendingUp className="h-5 w-5 text-primary animate-[grow-in_0.8s_var(--ease-out-expo)_0.2s_backwards]" />
                         Trending Universes
                     </CardTitle>
                 </CardHeader>
@@ -70,11 +70,11 @@ export const SidebarRight = React.memo(function SidebarRight() {
                             </button>
                         </div>
                     ) : trendingUniverses.length > 0 ? (
-                        trendingUniverses.map((universe) => (
-                            <div key={universe._id} className="group cursor-pointer">
+                        trendingUniverses.map((universe, index) => (
+                            <div key={universe._id} className="stagger-item group cursor-pointer" style={{ '--i': index } as React.CSSProperties}>
                                 <Link href={`/stories/${universe.slug}`}>
                                     <p className="text-xs text-muted-foreground uppercase tracking-wider font-semibold">Story · Trending in {universe.genre}</p>
-                                    <p className="text-base font-bold text-foreground group-hover:text-primary transition-colors line-clamp-2">
+                                    <p className="text-base font-bold text-foreground group-hover:text-primary group-hover:translate-x-0.5 transition-[color,translate] duration-500 ease-spring line-clamp-2">
                                         {universe.title}
                                     </p>
                                     <div className="flex items-center gap-3 mt-1 text-xs text-muted-foreground">
@@ -91,8 +91,9 @@ export const SidebarRight = React.memo(function SidebarRight() {
                     ) : (
                         <p className="text-sm text-muted-foreground py-4 text-center">No universes trending yet</p>
                     )}
-                    <Link href="/explore" className="block text-primary text-sm font-medium hover:underline pt-2">
+                    <Link href="/explore" className="group/more inline-flex items-center gap-1 text-primary text-sm font-medium hover:underline pt-2">
                         Show more
+                        <span aria-hidden="true" className="transition-[translate] duration-500 ease-spring group-hover/more:translate-x-1">→</span>
                     </Link>
                 </CardContent>
             </Card>

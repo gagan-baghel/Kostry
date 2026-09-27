@@ -90,7 +90,7 @@ const FAQ = [
 
 function Section({ id, icon, title, children }: { id: string; icon: React.ReactNode; title: string; children: React.ReactNode }) {
     return (
-        <section id={id} className="bg-card/20 border border-border/50 p-4 sm:p-6 rounded-2xl space-y-3 scroll-mt-20">
+        <section id={id} className="reveal bg-card/20 border border-border/50 p-4 sm:p-6 rounded-2xl space-y-3 scroll-mt-20">
             <div className="flex items-center gap-2">
                 <div className="w-7 h-7 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center text-primary">
                     {icon}

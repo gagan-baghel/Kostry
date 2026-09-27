@@ -167,7 +167,7 @@ export function MobileMenu() {
 
     return (
         <div
-            className="sm:hidden fixed top-0 left-0 right-0 bottom-0 bg-background z-[9999] overflow-y-auto"
+            className="sm:hidden fixed top-0 left-0 right-0 bottom-0 bg-background z-[9999] overflow-y-auto animate-in fade-in-0 slide-in-from-bottom-8 duration-500 ease-sheet"
             style={{ pointerEvents: 'auto' }}
         >
             {/* Header */}
@@ -208,8 +208,8 @@ export function MobileMenu() {
                         No results found
                     </div>
                 )}
-                {filteredSections.map((section) => (
-                    <div key={section.title}>
+                {filteredSections.map((section, sectionIndex) => (
+                    <div key={section.title} className="stagger-item" style={{ '--i': sectionIndex + 1 } as React.CSSProperties}>
                         <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3 px-0">
                             {section.title}
                         </h3>
@@ -227,7 +227,7 @@ export function MobileMenu() {
                                             if (isActive) closeMenu();
                                         }}
                                         className={cn(
-                                            "flex items-center justify-between py-3 transition-colors",
+                                            "group flex items-center justify-between py-3 transition-colors active:bg-card/60",
                                             !isLast && "border-b border-border/50",
                                             isActive && "text-primary"
                                         )}
@@ -247,7 +247,7 @@ export function MobileMenu() {
                                                 )}
                                             </div>
                                         </div>
-                                        <ChevronRight className="h-5 w-5 text-muted-foreground" />
+                                        <ChevronRight className="h-5 w-5 text-muted-foreground transition-[translate] duration-300 ease-spring group-active:translate-x-1" />
                                     </Link>
                                 );
                             })}

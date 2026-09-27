@@ -153,8 +153,8 @@ export default function BookmarksPage() {
                 <div className="flex-1">
                     {bookmarks.length > 0 ? (
                         <>
-                            {bookmarks.map((b) => (
-                                b.target && <StoryCard key={b._id} story={b.target} variant="bookmarks" />
+                            {bookmarks.map((b, i) => (
+                                b.target && <StoryCard key={b._id} story={b.target} variant="bookmarks" index={i % 10} />
                             ))}
                             {loadingMore && <StoryCardSkeleton count={2} />}
                             {hasMore && <div ref={sentinelRef} className="h-6" />}

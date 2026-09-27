@@ -114,7 +114,7 @@ export function ContributionCard({ contribution }: { contribution: Contribution 
                     <div className="flex items-center gap-3 text-[11px] sm:text-xs text-muted-foreground">
                         <span className="flex items-center gap-1">
                             <Calendar className="h-3 w-3" />
-                            {new Date(contribution.createdAt).toLocaleDateString()}
+                            {new Date(contribution.createdAt).toLocaleDateString('en-US')}
                         </span>
                         <span className="px-2 py-0.5 rounded-full bg-primary/10 border border-primary/20 text-primary text-[10px] uppercase tracking-wider font-bold">
                             {contribution.story.genre}

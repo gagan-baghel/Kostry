@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Glide, TAB_UNDERLINE } from '@/components/motion/client';
 import { useAuth } from '@/lib/contexts/AuthContext';
 import {
     Clock,
@@ -221,7 +222,7 @@ export default function MergeRequestDashboard() {
                                 <TabsTrigger
                                     key={tab}
                                     value={tab}
-                                    className="flex-1 px-4 py-4 text-[15px] font-bold capitalize transition-colors relative group data-[state=active]:bg-transparent data-[state=active]:text-foreground text-muted-foreground hover:bg-card/50"
+                                    className="flex-1 px-4 py-4 text-[15px] font-bold capitalize transition-colors relative group data-[state=active]:bg-transparent dark:data-[state=active]:bg-transparent dark:data-[state=active]:border-transparent data-[state=active]:shadow-none data-[state=active]:text-foreground text-muted-foreground hover:bg-card/50"
                                 >
                                     <span>{tab}</span>
                                     {tab === 'pending' && pendingCount > 0 && (
@@ -230,7 +231,7 @@ export default function MergeRequestDashboard() {
                                         </span>
                                     )}
                                     {activeTab === tab && (
-                                        <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-14 h-1 bg-primary rounded-full" />
+                                        <Glide group="pitch-tabs" stretch className={TAB_UNDERLINE} />
                                     )}
                                 </TabsTrigger>
                             ))}

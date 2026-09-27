@@ -9,6 +9,7 @@ import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import React, { useCallback, useMemo } from 'react';
 import { useEngagement } from '@/hooks/useEngagement';
+import { Burst, RollingNumber } from '@/components/motion/client';
 import type { FeedReason, StoryCardProps } from '@/lib/types';
 import { useReportDialog } from '@/components/reporting/ReportDialogProvider';
 import {
@@ -32,7 +33,7 @@ const REASON_ICONS: Record<FeedReason['kind'], typeof Heart> = {
 
 // PERFORMANCE: Wrap in React.memo to prevent re-renders when props haven't changed
 // This is critical for list performance - prevents all cards from re-rendering when one changes
-const StoryCardComponent = ({ story, variant = 'feed', subtitle, onFeedback }: StoryCardProps) => {
+const StoryCardComponent = ({ story, variant = 'feed', subtitle, onFeedback, index = 0 }: StoryCardProps) => {
     const router = useRouter();
     const { openReportDialog } = useReportDialog();
     const authorName = story.author?.displayName || story.author?.username || 'Anonymous';
@@ -49,6 +50,8 @@ const StoryCardComponent = ({ story, variant = 'feed', subtitle, onFeedback }: S
         liked,
         bookmarked,
         likeCount,
+        likeBurst,
+        bookmarkBurst,
         handleLike,
         handleBookmark,
         handleShare,
@@ -93,9 +96,12 @@ const StoryCardComponent = ({ story, variant = 'feed', subtitle, onFeedback }: S
     return (
         <div
             className={cn(
-                "group cursor-pointer px-4 sm:px-5 py-2 sm:py-2.5 border-b border-border/60 hover:bg-card/40 transition-colors cv-auto min-h-[142px] sm:min-h-[162px]",
-                story.type === 'chapter' && "bg-purple-500/[0.02]"
+                "stagger-item group relative cursor-pointer px-4 sm:px-5 py-2 sm:py-2.5 border-b border-border/60 hover:bg-card/40 transition-colors duration-300 cv-auto min-h-[142px] sm:min-h-[162px]",
+                // A branch line grows along the left edge of the card you're on.
+                "before:absolute before:left-0 before:inset-y-4 before:w-[2px] before:rounded-full before:bg-primary before:scale-y-0 before:transition-[scale] before:duration-500 before:ease-spring hover:before:scale-y-100",
+                story.type === 'chapter' && "bg-purple-500/[0.02] before:bg-[rgb(var(--accent-fan-rgb))]"
             )}
+            style={{ '--i': index } as React.CSSProperties}
             // Mouse-only affordance: click anywhere on the card. The real link is
             // the title anchor below — that is what carries focus, keyboard
             // activation, middle-click / open-in-new-tab, and a crawlable href.
@@ -105,7 +111,7 @@ const StoryCardComponent = ({ story, variant = 'feed', subtitle, onFeedback }: S
                 {/* Avatar */}
                 <div className="shrink-0 pt-0.5">
                     <div className={cn(
-                        "h-8 w-8 sm:h-9 sm:w-9 rounded-full border flex items-center justify-center",
+                        "h-8 w-8 sm:h-9 sm:w-9 rounded-full border flex items-center justify-center transition-[scale] duration-500 ease-spring group-hover:scale-110",
                         story.type === 'chapter'
                             ? "bg-purple-500/10 border-purple-500/20"
                             : "bg-primary/10 border-primary/20"
@@ -181,8 +187,10 @@ const StoryCardComponent = ({ story, variant = 'feed', subtitle, onFeedback }: S
                                     onClick={handleLike}
                                     aria-label={liked ? "Unlike story" : "Like story"}
                                 >
-                                    <Heart className={cn("h-3.5 w-3.5", liked && "fill-current")} />
-                                    <span>{likeCount}</span>
+                                    <Burst count={likeBurst} active={liked} className="text-[11px] [--spark-b:#ff9a62]">
+                                        <Heart className={cn("h-3.5 w-3.5", liked && "fill-current")} />
+                                    </Burst>
+                                    <RollingNumber value={likeCount} />
                                 </button>
                             )}
 
@@ -213,7 +221,9 @@ const StoryCardComponent = ({ story, variant = 'feed', subtitle, onFeedback }: S
                                     onClick={handleBookmark}
                                     aria-label={bookmarked ? "Remove bookmark" : "Bookmark story"}
                                 >
-                                    <Bookmark className={cn("h-3.5 w-3.5", bookmarked && "fill-current")} />
+                                    <Burst count={bookmarkBurst} active={bookmarked} className="text-[11px] [--spark-b:#fde68a]">
+                                        <Bookmark className={cn("h-3.5 w-3.5", bookmarked && "fill-current")} />
+                                    </Burst>
                                 </button>
                             )}
 

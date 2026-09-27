@@ -7,6 +7,7 @@ import { MobileMenuButton } from '@/components/layout/MobileMenu';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Glide, TAB_UNDERLINE } from '@/components/motion/client';
 import { StoryCard } from '@/components/stories/StoryCard';
 import { ContributionCard } from '@/components/profile/ContributionCard';
 import { UserListModal } from '@/components/profile/UserListModal';
@@ -333,8 +334,8 @@ export default function ProfileClient() {
 
     const storyCards = useMemo(() => {
         if (stories.length === 0) return null;
-        return stories.map((story) => (
-            <StoryCard key={story._id} story={story} variant="profile" />
+        return stories.map((story, i) => (
+            <StoryCard key={story._id} story={story} variant="profile" index={i % 10} />
         ));
     }, [stories]);
 
@@ -418,7 +419,7 @@ export default function ProfileClient() {
                 <div className="px-3 sm:px-4 pt-2.5 sm:pt-4 pb-2 sm:pb-3">
                     <div className="flex items-start justify-between gap-2">
                         <div className="flex items-start gap-3 min-w-0">
-                            <Avatar className="h-11 w-11 sm:h-16 sm:w-16 border border-border shrink-0">
+                            <Avatar className="h-11 w-11 sm:h-16 sm:w-16 border border-border shrink-0 animate-[pop_0.7s_var(--ease-bounce)_backwards]">
                                 <AvatarImage src={profile.avatar} />
                                 <AvatarFallback className="bg-primary/10 text-primary font-black text-base sm:text-2xl">
                                     {(profile.displayName || profile.username || '?').charAt(0).toUpperCase()}
@@ -452,7 +453,7 @@ export default function ProfileClient() {
                                     disabled={!currentUser}
                                     className={cn(
                                         "rounded-full font-bold px-3 h-8 text-xs sm:h-9 sm:px-4 sm:text-sm",
-                                        isFollowingProfile ? "bg-background border border-border text-foreground hover:border-destructive hover:text-destructive hover:bg-destructive/5" : "bg-foreground text-background hover:bg-foreground/90"
+                                        isFollowingProfile ? "animate-boing bg-background border border-border text-foreground hover:border-destructive hover:text-destructive hover:bg-destructive/5" : "bg-foreground text-background hover:bg-foreground/90"
                                     )}
                                 >
                                     {!currentUser ? 'Login' : isFollowingProfile ? 'Following' : 'Follow'}
@@ -509,11 +510,11 @@ export default function ProfileClient() {
                             <TabsTrigger
                                 key={tab}
                                 value={tab}
-                                className="flex-1 px-3 py-3 text-[13px] sm:text-[15px] font-bold capitalize transition-colors relative group data-[state=active]:bg-transparent data-[state=active]:text-foreground text-muted-foreground hover:bg-card/50"
+                                className="flex-1 px-3 py-3 text-[13px] sm:text-[15px] font-bold capitalize transition-colors relative group data-[state=active]:bg-transparent dark:data-[state=active]:bg-transparent dark:data-[state=active]:border-transparent data-[state=active]:shadow-none data-[state=active]:text-foreground text-muted-foreground hover:bg-card/50"
                             >
                                 <span>{tab === 'published' ? 'Published Works' : tab}</span>
                                 {activeTab === tab && (
-                                    <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-12 h-0.5 bg-primary rounded-full" />
+                                    <Glide group="profile-tabs" stretch className={TAB_UNDERLINE} />
                                 )}
                             </TabsTrigger>
                         ))}
