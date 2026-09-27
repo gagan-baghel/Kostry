@@ -1,6 +1,7 @@
 'use client';
 
 import React, { Component, ErrorInfo, ReactNode } from 'react';
+import { reportClientError } from '@/lib/client-errors';
 
 interface Props {
     children: ReactNode;
@@ -26,6 +27,7 @@ export class ErrorBoundary extends Component<Props, State> {
     componentDidCatch(error: Error, errorInfo: ErrorInfo) {
         // Log error to console in development
         console.error('ErrorBoundary caught an error:', error, errorInfo);
+        reportClientError(error);
 
         // Call custom error handler if provided
         if (this.props.onError) {

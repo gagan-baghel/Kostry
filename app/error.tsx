@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import Link from 'next/link';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { Button } from '@/components/ui/button';
+import { reportClientError } from '@/lib/client-errors';
 
 export default function GlobalError({
     error,
@@ -14,6 +15,7 @@ export default function GlobalError({
 }) {
     useEffect(() => {
         console.error('Global error boundary:', error);
+        reportClientError(error);
     }, [error]);
 
     return (

@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from 'next/font/google'
 import { AppProviders } from '@/components/providers/AppProviders'
 import { PWARegistration } from '@/components/providers/PWARegistration'
 import { AppShell } from '@/components/layout/AppShell'
+import { Analytics } from '@vercel/analytics/next'
 import { appMetadata, themeMetadata } from '@/lib/theme/branding'
 import { getSiteUrl } from '@/lib/site'
 import { safeJsonLd } from '@/lib/utils/json-ld'
@@ -124,6 +125,9 @@ export default function RootLayout({
                 <AppProviders>
                     <AppShell>{children}</AppShell>
                 </AppProviders>
+                {/* Cookieless page-view counts; enable Web Analytics in the
+                    Vercel project for data to appear. */}
+                <Analytics />
             </body>
         </html>
     )
