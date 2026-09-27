@@ -94,6 +94,7 @@ export default function PrivacyPage() {
                     items={[
                         'Account and profile data, reading history and feed signals: until you delete your account.',
                         'Published content: until you delete it. If you delete your account, it stays without your name (see section 7).',
+                        'Notifications: 180 days after they were sent or last read.',
                         'Rate-limit records: minutes to hours. Server logs: a short period set by our host.',
                         'Reports: as long as needed to handle them and keep the community safe.',
                         'Backups: deleted copies disappear as our database backups roll over.',

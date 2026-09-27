@@ -128,62 +128,10 @@ const nextConfig = {
       '@radix-ui/react-switch',
       '@radix-ui/react-toast',
     ],
-    // PERFORMANCE: Additional optimizations for CSS and build performance
     optimizeCss: false,
-    webpackBuildWorker: true,
     // PERFORMANCE: Aggressive optimizations for Speed Index
     optimizeServerReact: true,
   },
-
-  // PERFORMANCE: Webpack optimizations for better code splitting
-  webpack: (config, { isServer }) => {
-    if (!isServer) {
-      config.optimization = {
-        ...config.optimization,
-        splitChunks: {
-          chunks: 'all',
-          cacheGroups: {
-            default: false,
-            vendors: false,
-            // Group React-related packages
-            react: {
-              name: 'react-vendor',
-              test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/,
-              priority: 40,
-            },
-            // Group Radix UI components
-            radix: {
-              name: 'radix-vendor',
-              test: /[\\/]node_modules[\\/]@radix-ui[\\/]/,
-              priority: 30,
-            },
-            // Group other common libraries
-            lib: {
-              test: /[\\/]node_modules[\\/]/,
-              name(module) {
-                const packageName = module.context.match(
-                  /[\\/]node_modules[\\/](.*?)([\\/]|$)/
-                )?.[1];
-                return packageName ? `npm.${packageName.replace('@', '')}` : 'vendor';
-              },
-              priority: 20,
-            },
-            // Commons chunk for shared code
-            commons: {
-              name: 'commons',
-              minChunks: 2,
-              priority: 10,
-            },
-          },
-        },
-      };
-    }
-    return config;
-  },
-
-  // PERFORMANCE: Turbopack configuration (required for Next.js 16+)
-  // Empty config allows webpack config to work while satisfying Turbopack requirement
-  turbopack: {},
 }
 
 export default nextConfig

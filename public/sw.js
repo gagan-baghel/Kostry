@@ -1,5 +1,10 @@
 /* global self, caches, fetch, URL */
-const CACHE_NAME = 'kostry-pwa-v2';
+// v3: v2 cached Next.js navigation data (?_rsc=) and served it cache-first,
+// so readers saw their previous visit's version of a page. Bumping the name
+// makes `activate` delete that cache.
+const STATIC_CACHE = 'kostry-static-v3';
+const PAGES_CACHE = 'kostry-pages-v3';
+const MAX_PAGES = 50;
 const OFFLINE_URL = '/offline.html';
 const PRECACHE_URLS = [
   OFFLINE_URL,
@@ -18,7 +23,7 @@ const PRECACHE_URLS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_URLS))
+    caches.open(STATIC_CACHE).then((cache) => cache.addAll(PRECACHE_URLS))
   );
   self.skipWaiting();
 });
@@ -28,7 +33,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((keys) =>
       Promise.all(
         keys
-          .filter((key) => key !== CACHE_NAME)
+          .filter((key) => key !== STATIC_CACHE && key !== PAGES_CACHE)
           .map((key) => caches.delete(key))
       )
     )
@@ -36,48 +41,61 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
+// Keep only the most recently visited pages (Cache keys are insertion-ordered).
+async function trimPages() {
+  const cache = await caches.open(PAGES_CACHE);
+  const keys = await cache.keys();
+  await Promise.all(keys.slice(0, Math.max(0, keys.length - MAX_PAGES)).map((key) => cache.delete(key)));
+}
+
 self.addEventListener('fetch', (event) => {
   const { request } = event;
-  const url = new URL(request.url);
-
   if (request.method !== 'GET') {
     return;
   }
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) {
+    return;
+  }
 
+  // Full page loads: always the network, so readers get the current page.
+  // A copy is kept only as the offline fallback.
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          if (response.ok) {
+            const copy = response.clone();
+            event.waitUntil(
+              caches.open(PAGES_CACHE)
+                .then((cache) => cache.delete(request).then(() => cache.put(request, copy)))
+                .then(trimPages)
+            );
+          }
           return response;
         })
-        .catch(async () => {
-          const cachedPage = await caches.match(request);
-          if (cachedPage) return cachedPage;
-          return caches.match(OFFLINE_URL);
-        })
+        .catch(async () => (await caches.match(request)) || caches.match(OFFLINE_URL))
     );
     return;
   }
 
-  if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) {
+  // Build output is content-hashed and never changes, and the icons are
+  // precached, so these are safe to serve from cache. Everything else — API
+  // calls and Next.js navigation data (?_rsc=) — goes to the network untouched.
+  const cacheable = url.pathname.startsWith('/_next/static/') || PRECACHE_URLS.includes(url.pathname);
+  if (!cacheable) {
     return;
   }
-
   event.respondWith(
-    caches.match(request).then((cached) => {
-      const networkFetch = fetch(request)
-        .then((response) => {
-          if (response && response.status === 200) {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-          }
-          return response;
-        })
-        .catch(() => cached);
-
-      return cached || networkFetch;
-    })
+    caches.match(request).then((cached) =>
+      cached ||
+      fetch(request).then((response) => {
+        if (response.ok) {
+          const copy = response.clone();
+          event.waitUntil(caches.open(STATIC_CACHE).then((cache) => cache.put(request, copy)));
+        }
+        return response;
+      })
+    )
   );
 });

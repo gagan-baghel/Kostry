@@ -1,0 +1,23 @@
+name: Uptime
+
+# Hourly check that production answers, including one API call that needs the
+# database. A failed scheduled run emails the repository owner (GitHub's
+# default), which makes this a free outage alert. Hourly keeps it well inside
+# the private-repo Actions minutes.
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Home page and API respond
+        run: |
+          for url in "https://www.kostry.in/" "https://www.kostry.in/api/stories?limit=1"; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 --retry 2 --retry-delay 10 "$url")
+            echo "$url -> $code"
+            [ "$code" = "200" ] || exit 1
+          done

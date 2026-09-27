@@ -233,6 +233,18 @@ async function globalSources(now: number, sizes = { popular: 40, fresh: 40, risi
 }
 
 /**
+ * The personalised feed's copy of the global pools. They are the same for
+ * every viewer, so one computation serves every signed-in feed request for a
+ * minute instead of re-running the rising-stories aggregation on every page of
+ * every scroll. Ids come back as strings on a cache hit; `str()` takes both.
+ */
+const cachedGlobalSources = unstable_cache(
+    () => globalSources(Date.now()),
+    ['for-you-global-sources'],
+    { revalidate: 60, tags: [CATALOG_TAG] }
+);
+
+/**
  * "Readers who liked what you liked also liked": the people who liked the
  * viewer's seeds, and what else they liked, counted per story. Normalised by
  * popularity later, so a story everyone likes doesn't win by default.
@@ -279,7 +291,7 @@ async function retrieveCandidates(ctx: ViewerContext, now: number) {
             ? Story.find({ ...published, $or: interestFilter }).sort({ createdAt: -1 }).limit(40).select('_id').lean()
             : [],
         coEngagedStories(ctx.seeds, ctx.id),
-        globalSources(now),
+        cachedGlobalSources(),
     ]);
 
     const sources: Sources = new Map();
