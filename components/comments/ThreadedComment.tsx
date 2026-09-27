@@ -126,6 +126,36 @@ export const ThreadedComment = React.memo(function ThreadedComment({
         }
     }, [comment._id, openReportDialog, reporting]);
 
+    const canDelete = !!user && (
+        user.role === 'moderator' ||
+        user.role === 'admin' ||
+        String(user._id) === String(comment.author._id)
+    );
+    const [deleting, setDeleting] = useState(false);
+
+    const handleDelete = useCallback(async () => {
+        const replies = comment.replies?.length ? ' and its replies' : '';
+        if (deleting || !window.confirm(`Delete this comment${replies}? This can't be undone.`)) {
+            return;
+        }
+        setDeleting(true);
+        setVoteError('');
+        try {
+            const response = await fetch(`/api/comments?id=${encodeURIComponent(comment._id)}`, {
+                method: 'DELETE',
+                credentials: 'include',
+            });
+            if (!response.ok) {
+                const data = await response.json().catch(() => ({}));
+                throw new Error(data.error || 'Unable to delete this comment.');
+            }
+            onReplyAdded?.();
+        } catch (error: any) {
+            setVoteError(error.message || 'Unable to delete this comment.');
+            setDeleting(false);
+        }
+    }, [comment._id, comment.replies?.length, deleting, onReplyAdded]);
+
     const toggleCollapse = useCallback(() => {
         setCollapsed((current) => !current);
     }, []);
@@ -279,6 +309,11 @@ export const ThreadedComment = React.memo(function ThreadedComment({
                                         <DropdownMenuItem className="text-xs" onClick={handleReport} disabled={reporting}>
                                             {reporting ? 'Reporting...' : 'Report'}
                                         </DropdownMenuItem>
+                                        {canDelete && (
+                                            <DropdownMenuItem className="text-xs text-destructive" onClick={handleDelete} disabled={deleting}>
+                                                {deleting ? 'Deleting...' : 'Delete'}
+                                            </DropdownMenuItem>
+                                        )}
                                     </DropdownMenuContent>
                                 </DropdownMenu>
                             </div>

@@ -1,5 +1,5 @@
 // File: app/api/comments/route.ts
-// Purpose: Provides GET to fetch comments for a target and POST to create a new comment.
+// Purpose: GET fetches comments for a target, POST creates one, DELETE removes one with its replies.
 // Working: Retrieves query parameters, validates, fetches comments with author info, or creates a comment after auth.
 // Used by: Frontend comment sections on stories and chapters.
 
@@ -14,6 +14,7 @@ import { handleApiError } from '@/lib/api/handle-api-error';
 import { normalizeUnicode } from '@/lib/utils/unicode';
 import { isValidObjectId, validateStringField } from '@/lib/api/validation';
 import { sanitizePublicAuthor } from '@/lib/utils/anonymization';
+import { HttpError, runInTransaction } from '@/lib/api/transaction';
 
 async function ensureCommentThreadVisible(commentId: string, viewerId?: string | null) {
     let cursorId: string | null = commentId;
@@ -268,5 +269,80 @@ export async function POST(request: NextRequest) {
     } catch (error: any) {
         console.error('Create comment error:', error);
         return handleApiError(error, 'Failed to create comment');
+    }
+}
+
+// Delete a comment and every reply under it. Authors can delete their own;
+// moderators and admins can delete any.
+export async function DELETE(request: NextRequest) {
+    try {
+        const limited = await rateLimitGuard(
+            request,
+            { key: 'comments:delete', limit: 30, windowMs: 60_000 },
+            'Too many requests. Please slow down.'
+        );
+        if (limited) return limited;
+
+        await connectDB();
+
+        const user = await getAuthUser(request);
+        if (!user) {
+            return NextResponse.json(
+                { error: 'Authentication required' },
+                { status: 401 }
+            );
+        }
+
+        const id = new URL(request.url).searchParams.get('id');
+        if (!isValidObjectId(id)) {
+            return NextResponse.json({ error: 'Comment id is invalid' }, { status: 400 });
+        }
+
+        const outcome = await runInTransaction(async (session) => {
+            const root = await Comment.findById(id).select('author targetType targetId').session(session).lean();
+            if (!root) {
+                throw new HttpError(404, 'Comment not found');
+            }
+            const isStaff = user.role === 'moderator' || user.role === 'admin';
+            if (!isStaff && root.author.toString() !== user._id.toString()) {
+                throw new HttpError(403, 'You can only delete your own comments');
+            }
+
+            // Replies go with it: a reply to nothing has no context, and a
+            // moderator removing abuse should not leave the pile-on behind.
+            // Both reply shapes the API accepts are followed.
+            const doomed = [root];
+            let frontier = [root._id];
+            while (frontier.length > 0) {
+                const children = await Comment.find({
+                    $or: [
+                        { parentComment: { $in: frontier } },
+                        { targetType: 'comment', targetId: { $in: frontier } },
+                    ],
+                }).select('targetType targetId').session(session).lean();
+                doomed.push(...children);
+                frontier = children.map((child) => child._id);
+            }
+
+            const ids = doomed.map((doc) => doc._id);
+            await CommentVote.deleteMany({ comment: { $in: ids } }).session(session);
+            await Comment.deleteMany({ _id: { $in: ids } }).session(session);
+
+            return {
+                count: ids.length,
+                // Only chapter-targeted comments were counted into the chapter's stats.
+                chapterId: root.targetType === 'chapter' ? root.targetId.toString() : null,
+                chapterComments: doomed.filter((doc) => doc.targetType === 'chapter').length,
+            };
+        });
+
+        if (outcome.chapterId) {
+            await EngagementService.incrementChapterComments(outcome.chapterId, -outcome.chapterComments);
+        }
+
+        return NextResponse.json({ message: 'Comment deleted', deleted: outcome.count });
+    } catch (error: any) {
+        console.error('Delete comment error:', error);
+        return handleApiError(error, 'Failed to delete comment');
     }
 }
