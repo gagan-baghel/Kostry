@@ -9,6 +9,7 @@ import { withSiteUrl } from '@/lib/site';
 import { safeJsonLd } from '@/lib/utils/json-ld';
 import { storyGraph } from '@/lib/seo/schema';
 import { StoryActionsClient } from '@/components/stories/StoryActionsClient';
+import { StoryOwnerMenu } from '@/components/stories/StoryOwnerMenu';
 import { cache } from 'react';
 import { StoryBackButton } from '@/components/stories/StoryBackButton';
 import { RelatedStories } from '@/components/stories/RelatedStories';
@@ -282,11 +283,23 @@ export default async function StoryPage({
                                 </div>
                             )}
 
-                            <StoryActionsClient
-                                storyId={story._id}
-                                title={story.title}
-                                initialLikeCount={story.stats?.totalLikes || 0}
-                            />
+                            <div className="flex items-center gap-1 sm:gap-2 flex-shrink-0">
+                                <StoryActionsClient
+                                    storyId={story._id}
+                                    title={story.title}
+                                    initialLikeCount={story.stats?.totalLikes || 0}
+                                />
+                                <StoryOwnerMenu
+                                    story={{
+                                        _id: String(story._id),
+                                        title: story.title,
+                                        description: story.description,
+                                        genre: story.genre,
+                                        tags: story.tags,
+                                        authorId: story.author?._id ? String(story.author._id) : undefined,
+                                    }}
+                                />
+                            </div>
                         </div>
 
                         <div className="flex gap-4 sm:gap-6 text-xs sm:text-[14px]">
