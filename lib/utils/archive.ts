@@ -1,21 +1,32 @@
 import mongoose from 'mongoose';
 import Chapter from '@/lib/models/Chapter';
 
+/**
+ * Is this chapter, or anything above it, archived?
+ *
+ * One round trip: `$graphLookup` walks the parent chain inside MongoDB. It used
+ * to be one query per level of the tree, run sequentially, on every chapter
+ * read and write that checks it, so cost grew with how deep a story went.
+ */
 export async function hasArchivedAncestor(
     chapterId: mongoose.Types.ObjectId,
     session?: mongoose.ClientSession
 ): Promise<boolean> {
-    let currentId: mongoose.Types.ObjectId | null = chapterId;
-    while (currentId) {
-        const chapter: { isArchived?: boolean; parentChapter?: mongoose.Types.ObjectId | string | null } | null = await Chapter.findById(currentId)
-            .select('isArchived parentChapter')
-            .session(session || null)
-            .lean() as any;
-        if (!chapter) return false;
-        if (chapter.isArchived) return true;
-        currentId = chapter.parentChapter ? new mongoose.Types.ObjectId(chapter.parentChapter) : null;
-    }
-    return false;
+    const [result] = await Chapter.aggregate<{ archived: boolean }>([
+        // Aggregation does not cast, so the id must already be an ObjectId.
+        { $match: { _id: new mongoose.Types.ObjectId(String(chapterId)) } },
+        {
+            $graphLookup: {
+                from: Chapter.collection.name,
+                startWith: '$parentChapter',
+                connectFromField: 'parentChapter',
+                connectToField: '_id',
+                as: 'ancestors',
+            },
+        },
+        { $project: { archived: { $or: ['$isArchived', { $in: [true, '$ancestors.isArchived'] }] } } },
+    ]).session(session || null);
+    return result?.archived === true;
 }
 
 /**

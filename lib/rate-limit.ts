@@ -142,72 +142,34 @@ export async function checkRateLimit(request: NextRequest, config: RateLimitConf
 
     await connectDB();
 
-    const ip = getClientIp(request);
     const now = new Date();
-    const resetAt = new Date(now.getTime() + config.windowMs);
-    const expiresAt = new Date(resetAt.getTime());
-    const key = `${config.key}:${ip}`;
+    const windowEnd = new Date(now.getTime() + config.windowMs);
+    const key = `${config.key}:${getClientIp(request)}`;
 
-    const resetDoc = await RateLimit.findOneAndUpdate(
-        { key, resetAt: { $lte: now } },
-        { $set: { count: 1, resetAt, expiresAt } },
-        { returnDocument: 'after' }
+    // One atomic round trip (it used to be up to four): open a new window when
+    // there is none or the last one has ended, otherwise count this request in
+    // the current one. Every $cond reads the document as it was before this
+    // update. If two first requests race on the unique `key`, the server
+    // retries the losing upsert as an update.
+    const inWindow = { $gt: ['$resetAt', now] };
+    const doc = await RateLimit.collection.findOneAndUpdate(
+        { key },
+        [{
+            $set: {
+                count: { $cond: [inWindow, { $add: ['$count', 1] }, 1] },
+                resetAt: { $cond: [inWindow, '$resetAt', windowEnd] },
+                expiresAt: { $cond: [inWindow, '$expiresAt', windowEnd] },
+            },
+        }],
+        { upsert: true, returnDocument: 'after' }
     );
 
-    if (resetDoc) {
-        return { allowed: true, remaining: config.limit - 1, resetAt: resetAt.getTime() };
+    const count: number = doc?.count ?? 1;
+    const resetAt = doc?.resetAt instanceof Date ? doc.resetAt.getTime() : windowEnd.getTime();
+    if (count > config.limit) {
+        return { allowed: false, remaining: 0, resetAt };
     }
-
-    const incremented = await RateLimit.findOneAndUpdate(
-        { key, resetAt: { $gt: now }, count: { $lt: config.limit } },
-        { $inc: { count: 1 } },
-        { returnDocument: 'after' }
-    );
-
-    if (incremented) {
-        return {
-            allowed: true,
-            remaining: Math.max(0, config.limit - incremented.count),
-            resetAt: incremented.resetAt.getTime(),
-        };
-    }
-
-    let existing = await RateLimit.findOne({ key }).lean();
-    if (!existing) {
-        try {
-            await RateLimit.create({ key, count: 1, resetAt, expiresAt });
-            return { allowed: true, remaining: config.limit - 1, resetAt: resetAt.getTime() };
-        } catch (error: any) {
-            if (error?.code !== 11000) {
-                throw error;
-            }
-            // Another request created the record; increment if still within window/limit.
-            const raced = await RateLimit.findOneAndUpdate(
-                { key, resetAt: { $gt: now }, count: { $lt: config.limit } },
-                { $inc: { count: 1 } },
-                { returnDocument: 'after' }
-            );
-            if (raced) {
-                return {
-                    allowed: true,
-                    remaining: Math.max(0, config.limit - raced.count),
-                    resetAt: raced.resetAt.getTime(),
-                };
-            }
-            existing = await RateLimit.findOne({ key }).lean();
-        }
-    }
-
-    if (!existing) {
-        try {
-            await RateLimit.create({ key, count: 1, resetAt, expiresAt });
-        } catch {
-            // Best effort: avoid failing the request if another race occurs.
-        }
-        return { allowed: true, remaining: config.limit - 1, resetAt: resetAt.getTime() };
-    }
-
-    return { allowed: false, remaining: 0, resetAt: existing.resetAt.getTime() };
+    return { allowed: true, remaining: Math.max(0, config.limit - count), resetAt };
 }
 
 /**
