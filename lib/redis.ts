@@ -16,8 +16,10 @@ export function getRedis(): Redis | null {
         return client;
     }
 
-    const url = process.env.UPSTASH_REDIS_REST_URL;
-    const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+    // The Vercel Marketplace integration (Upstash for Redis) injects the KV_*
+    // names; a manually created Upstash database gives the UPSTASH_* ones.
+    const url = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
+    const token = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
 
     if (!url || !token) {
         client = null;
