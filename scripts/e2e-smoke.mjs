@@ -1,7 +1,10 @@
+import { Buffer } from 'node:buffer';
 import { spawn } from 'node:child_process';
+import { createHmac } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
+import mongoose from 'mongoose';
 
 const port = process.env.E2E_PORT || '3100';
 const baseURL = `http://localhost:${port}`;
@@ -23,8 +26,8 @@ function assert(condition, message) {
   }
 }
 
-async function fetchWithTimeout(url, init = {}) {
-  const signal = AbortSignal.timeout(5000);
+async function fetchWithTimeout(url, init = {}, timeoutMs = 5000) {
+  const signal = AbortSignal.timeout(timeoutMs);
   return fetch(url, { ...init, signal });
 }
 
@@ -178,9 +181,120 @@ async function run() {
       console.warn('Skipping case-insensitive author smoke check because no visible author username with letters was available.');
     }
 
+    await runAuthenticatedFlows();
+
     process.stdout.write('E2E smoke checks passed.\n');
   } finally {
     await stopServer(child);
+  }
+}
+
+// Same token lib/auth/token.ts issues: HS256 over the raw JWT_SECRET string.
+function mintSessionToken(userId, secret) {
+  const encode = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
+  const now = Math.floor(Date.now() / 1000);
+  const unsigned = `${encode({ alg: 'HS256', typ: 'JWT' })}.${encode({ sub: userId, iat: now, exp: now + 3600, v: 0 })}`;
+  return `${unsigned}.${createHmac('sha256', secret).update(unsigned).digest('base64url')}`;
+}
+
+/**
+ * Signed-in flows: publish, edit, comment, delete a comment thread, delete the
+ * account. These WRITE, so they only run when E2E_AUTH_FLOWS=1 (CI sets it,
+ * against its throwaway replica set). Never point that at a real database.
+ */
+async function runAuthenticatedFlows() {
+  if (process.env.E2E_AUTH_FLOWS !== '1') {
+    console.warn('Skipping authenticated flows: set E2E_AUTH_FLOWS=1 against a throwaway database to run them.');
+    return;
+  }
+  const secret = process.env.JWT_SECRET?.trim();
+  assert(secret, 'E2E_AUTH_FLOWS=1 needs JWT_SECRET');
+
+  await mongoose.connect(process.env.MONGODB_URI, { dbName: process.env.MONGODB_DB || undefined });
+  try {
+    const db = mongoose.connection.db;
+    const username = `e2e_${Date.now()}`;
+    const now = new Date();
+    const { insertedId: userId } = await db.collection('users').insertOne({
+      username,
+      email: `${username}@example.com`,
+      googleId: `google-${username}`,
+      displayName: 'E2E Writer',
+      tokenVersion: 0,
+      role: 'writer',
+      visibility: 'public',
+      achievements: [],
+      mutedAuthors: [],
+      moderation: { status: 'active', loginBlocked: false },
+      onboardingCompletedAt: now,
+      createdAt: now,
+      updatedAt: now,
+    });
+    const cookie = `kostry_session=${mintSessionToken(userId.toString(), secret)}`;
+
+    // First hits compile routes when the server is `next dev`, hence 30s.
+    const api = async (method, pathname, body) => {
+      const response = await fetchWithTimeout(`${baseURL}${pathname}`, {
+        method,
+        headers: { cookie, ...(body ? { 'content-type': 'application/json' } : {}) },
+        body: body ? JSON.stringify(body) : undefined,
+      }, 30000);
+      return { status: response.status, body: await response.json().catch(() => null) };
+    };
+    const expectStatus = (result, status, label) =>
+      assert(result.status === status, `${label} returned ${result.status}, expected ${status}: ${JSON.stringify(result.body)}`);
+
+    const me = await api('GET', '/api/auth/me');
+    expectStatus(me, 200, 'GET /api/auth/me');
+    assert(me.body?.user?.username === username, 'GET /api/auth/me returned the wrong user');
+
+    const created = await api('POST', '/api/stories', {
+      title: 'E2E story',
+      description: 'Written by the smoke test.',
+      genre: 'Fantasy',
+      tags: [],
+      chapterTitle: 'Opening',
+      chapterContent: 'Once upon a time. '.repeat(10),
+    });
+    expectStatus(created, 201, 'POST /api/stories');
+    const storyId = created.body.story._id;
+
+    const renamed = await api('PUT', `/api/stories/${storyId}`, { title: 'E2E story, renamed' });
+    expectStatus(renamed, 200, 'PUT /api/stories/:id');
+    assert(renamed.body?.story?.title === 'E2E story, renamed', 'Story title was not updated');
+
+    const root = await db.collection('chapters').findOne({ story: new mongoose.Types.ObjectId(storyId), parentChapter: null });
+    assert(root, 'Story was created without its first chapter');
+    const rootId = root._id.toString();
+
+    const revised = 'A revised opening. '.repeat(10).trim();
+    expectStatus(await api('PUT', `/api/chapters/${rootId}`, { title: 'Opening, revised', content: revised }), 200, 'PUT /api/chapters/:id');
+    const reread = await api('GET', `/api/chapters/${rootId}`);
+    expectStatus(reread, 200, 'GET /api/chapters/:id');
+    assert(reread.body?.chapter?.content === revised, 'Chapter edit did not persist');
+    assert(reread.body?.chapter?.slug === root.slug, 'Chapter edit changed the slug');
+
+    const comment = await api('POST', '/api/comments', { targetType: 'chapter', targetId: rootId, content: 'First!' });
+    expectStatus(comment, 201, 'POST /api/comments');
+    const reply = await api('POST', '/api/comments', {
+      targetType: 'chapter', targetId: rootId, content: 'A reply', parentComment: comment.body.comment._id,
+    });
+    expectStatus(reply, 201, 'POST /api/comments (reply)');
+    const removed = await api('DELETE', `/api/comments?id=${comment.body.comment._id}`);
+    expectStatus(removed, 200, 'DELETE /api/comments');
+    assert(removed.body?.deleted === 2, `Deleting a comment removed ${removed.body?.deleted} comments, expected it and its reply`);
+    const remaining = await api('GET', `/api/comments?targetType=chapter&targetId=${rootId}`);
+    assert(remaining.body?.comments?.length === 0, 'Deleted comments are still listed');
+
+    expectStatus(await api('DELETE', '/api/auth/me'), 200, 'DELETE /api/auth/me');
+    expectStatus(await api('GET', '/api/auth/me'), 401, 'GET /api/auth/me after deletion');
+    const scrubbed = await db.collection('users').findOne({ _id: userId });
+    assert(!scrubbed.googleId && scrubbed.email.endsWith('@deleted.invalid'), 'Deleted account still holds personal data');
+    const orphan = await api('GET', `/api/stories/${storyId}`);
+    expectStatus(orphan, 200, 'GET /api/stories/:id after account deletion');
+    assert(orphan.body?.story?.author?.username === null, 'A deleted author is still named on their story');
+  } finally {
+    await mongoose.disconnect();
   }
 }
 
