@@ -274,6 +274,13 @@ async function runAuthenticatedFlows() {
     assert(reread.body?.chapter?.content === revised, 'Chapter edit did not persist');
     assert(reread.body?.chapter?.slug === root.slug, 'Chapter edit changed the slug');
 
+    // Continuing a chapter runs the archived-ancestor check inside a transaction.
+    const continued = await api('POST', '/api/chapters', {
+      storyId, parentChapterId: rootId, title: 'Chapter two', content: 'And then. '.repeat(15), submitForMerge: true,
+    });
+    expectStatus(continued, 201, 'POST /api/chapters (continue)');
+    assert(continued.body?.chapter?.parentChapter === rootId, 'Continuation was not attached to the first chapter');
+
     const comment = await api('POST', '/api/comments', { targetType: 'chapter', targetId: rootId, content: 'First!' });
     expectStatus(comment, 201, 'POST /api/comments');
     const reply = await api('POST', '/api/comments', {
@@ -285,6 +292,13 @@ async function runAuthenticatedFlows() {
     assert(removed.body?.deleted === 2, `Deleting a comment removed ${removed.body?.deleted} comments, expected it and its reply`);
     const remaining = await api('GET', `/api/comments?targetType=chapter&targetId=${rootId}`);
     assert(remaining.body?.comments?.length === 0, 'Deleted comments are still listed');
+
+    // The Mongo rate limiter (CI has no Redis) must block past the limit: 20/min here.
+    let lastStatus = 0;
+    for (let i = 0; i < 21; i += 1) {
+      lastStatus = (await api('POST', '/api/client-errors', { message: `e2e rate-limit probe ${i}` })).status;
+    }
+    assert(lastStatus === 429, `21st request inside a minute returned ${lastStatus}, expected 429`);
 
     expectStatus(await api('DELETE', '/api/auth/me'), 200, 'DELETE /api/auth/me');
     expectStatus(await api('GET', '/api/auth/me'), 401, 'GET /api/auth/me after deletion');
