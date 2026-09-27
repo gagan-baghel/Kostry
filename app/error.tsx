@@ -22,10 +22,10 @@ export default function GlobalError({
         <MainLayout>
             <div className="min-h-[70vh] flex items-center justify-center px-4">
                 <div className="max-w-md w-full text-center space-y-4 bg-card/30 border border-border rounded-2xl p-6 sm:p-8">
-                    <div className="mx-auto h-12 w-12 rounded-full bg-destructive/10 border border-destructive/20 flex items-center justify-center text-destructive text-xl font-black">
+                    <div className="mx-auto h-12 w-12 rounded-full bg-destructive/10 border border-destructive/20 flex items-center justify-center text-destructive text-xl font-black animate-[pop_0.7s_var(--ease-bounce)_backwards]">
                         !
                     </div>
-                    <h1 className="text-2xl font-black text-foreground">Something went wrong</h1>
+                    <h1 className="text-2xl font-black text-foreground animate-rise [animation-delay:120ms]">Something went wrong</h1>
                     <p className="text-sm text-muted-foreground">
                         An unexpected error occurred. You can try again or go back home.
                     </p>

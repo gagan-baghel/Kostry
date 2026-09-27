@@ -39,6 +39,8 @@ export function ChapterContentClient({
         liked,
         bookmarked,
         likeCount,
+        likeBurst,
+        bookmarkBurst,
         handleLike,
         handleBookmark,
         handleShare,
@@ -64,7 +66,9 @@ export function ChapterContentClient({
         reads: chapter.stats?.reads || 0,
         liked,
         bookmarked,
-    }), [bookmarked, chapter.stats?.comments, chapter.stats?.reads, likeCount, liked]);
+        likeBurst,
+        bookmarkBurst,
+    }), [bookmarkBurst, bookmarked, chapter.stats?.comments, chapter.stats?.reads, likeBurst, likeCount, liked]);
 
     const chapterActions = useMemo(() => ({
         handleLike,

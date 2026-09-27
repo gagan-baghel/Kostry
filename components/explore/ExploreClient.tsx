@@ -14,6 +14,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import Link from 'next/link';
 import { StoryList } from '@/components/stories/StoryList';
 import { Story } from '@/lib/types';
+import { Glide, TAB_UNDERLINE } from '@/components/motion/client';
 
 const GENRES = ['All', 'Fantasy', 'Sci-Fi', 'Mystery', 'Romance', 'Horror', 'Adventure', 'Thriller'];
 const SORT_OPTIONS = ['Hot', 'New', 'Top'] as const;
@@ -192,7 +193,7 @@ export default function ExploreClient({ initialStories, initialCursor }: Explore
                                         {option}
                                     </span>
                                     {selectedSort === option && (
-                                        <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-12 sm:w-14 h-1 bg-primary rounded-full" />
+                                        <Glide group="explore-sort" stretch className={TAB_UNDERLINE} />
                                     )}
                                 </button>
                             ))}
@@ -211,7 +212,7 @@ export default function ExploreClient({ initialStories, initialCursor }: Explore
                                         {option}
                                     </span>
                                     {searchTab === option && (
-                                        <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-12 sm:w-14 h-1 bg-primary rounded-full" />
+                                        <Glide group="explore-search" stretch className={TAB_UNDERLINE} />
                                     )}
                                 </button>
                             ))}
@@ -229,7 +230,7 @@ export default function ExploreClient({ initialStories, initialCursor }: Explore
                                     onClick={() => setSelectedGenre(genre)}
                                     className={
                                         selectedGenre === genre
-                                            ? 'bg-foreground text-background hover:bg-foreground/90 rounded-full border-none text-xs sm:text-sm h-7 sm:h-8 px-3 sm:px-4 whitespace-nowrap'
+                                            ? 'animate-boing bg-foreground text-background hover:bg-foreground/90 rounded-full border-none text-xs sm:text-sm h-7 sm:h-8 px-3 sm:px-4 whitespace-nowrap'
                                             : 'bg-transparent text-foreground border-border hover:!bg-white hover:!text-black hover:!border-white rounded-full text-xs sm:text-sm h-7 sm:h-8 px-3 sm:px-4 whitespace-nowrap transition-colors'
                                     }
                                 >

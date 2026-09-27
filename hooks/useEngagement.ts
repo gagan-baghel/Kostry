@@ -23,6 +23,9 @@ export interface UseEngagementReturn {
     liked: boolean;
     bookmarked: boolean;
     likeCount: number;
+    /** Bumped each time the reader likes / bookmarks (never on load), to replay the celebration. */
+    likeBurst: number;
+    bookmarkBurst: number;
     loading: boolean;
     handleLike: (e?: React.MouseEvent) => Promise<void>;
     handleBookmark: (e?: React.MouseEvent) => Promise<void>;
@@ -49,6 +52,8 @@ export function useEngagement(props: UseEngagementProps & { skipInitialFetch?: b
     const [likedOverride, setLikedOverride] = useState<boolean | null>(null);
     const [bookmarkedOverride, setBookmarkedOverride] = useState<boolean | null>(null);
     const [likeCountOverride, setLikeCountOverride] = useState<number | null>(null);
+    const [likeBurst, setLikeBurst] = useState(0);
+    const [bookmarkBurst, setBookmarkBurst] = useState(0);
     const [loading, setLoading] = useState(!skipInitialFetch);
     const liked = likedOverride ?? initialLiked;
     const bookmarked = bookmarkedOverride ?? initialBookmarked;
@@ -141,6 +146,7 @@ export function useEngagement(props: UseEngagementProps & { skipInitialFetch?: b
 
         setLikedOverride(!previousLiked);
         setLikeCountOverride(Math.max(0, previousLiked ? likeCount - 1 : likeCount + 1));
+        if (!previousLiked) setLikeBurst((n) => n + 1);
 
         try {
             const body = targetType === 'story'
@@ -191,6 +197,7 @@ export function useEngagement(props: UseEngagementProps & { skipInitialFetch?: b
         // Optimistic update
         const previousBookmarked = bookmarked;
         setBookmarkedOverride(!previousBookmarked);
+        if (!previousBookmarked) setBookmarkBurst((n) => n + 1);
 
         try {
             const body = targetType === 'story'
@@ -265,6 +272,8 @@ export function useEngagement(props: UseEngagementProps & { skipInitialFetch?: b
         liked,
         bookmarked,
         likeCount,
+        likeBurst,
+        bookmarkBurst,
         loading,
         handleLike,
         handleBookmark,

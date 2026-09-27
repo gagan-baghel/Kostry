@@ -4,14 +4,16 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { VolumeX } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
 import type { Author } from '@/lib/types';
+import { SettingsSection } from './SettingsSection';
 
 /**
  * Authors muted from the reader's feeds via "Mute @user in your feed", with a
  * way back. Muting only shapes For You, Following and Who to follow; their
  * stories stay reachable by link and on their profile.
  */
-export function MutedAuthors() {
+export function MutedAuthors({ index }: { index?: number }) {
     const [authors, setAuthors] = useState<Author[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -56,30 +58,41 @@ export function MutedAuthors() {
     };
 
     return (
-        <div className="space-y-3 pb-10 sm:space-y-6">
-            <div className="flex items-center gap-3">
-                <div className="rounded-full border border-primary/20 bg-primary/10 p-2">
-                    <VolumeX className="h-4 w-4 text-primary" />
+        <SettingsSection title="Muted in your feed" index={index}>
+            {loading ? (
+                <div className="space-y-2.5 p-4">
+                    <Skeleton className="h-4 w-2/3" />
+                    <Skeleton className="h-4 w-1/2" />
                 </div>
-                <h2 className="text-xl font-bold text-foreground">Muted in your feed</h2>
-            </div>
-            <div className="rounded-2xl border border-border bg-card/30 p-4 text-sm sm:p-6 space-y-3">
-                {loading ? (
-                    <p className="text-muted-foreground">Loading…</p>
-                ) : authors.length === 0 && !error ? (
-                    <p className="text-muted-foreground">
+            ) : authors.length === 0 && !error ? (
+                <div className="flex items-start gap-3 p-4">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-muted/40 text-muted-foreground">
+                        <VolumeX className="h-4 w-4" />
+                    </span>
+                    <p className="text-sm leading-relaxed text-muted-foreground">
                         You haven’t muted anyone. Use the ··· menu on a story in For You to see less of an author.
                     </p>
-                ) : (
-                    authors.map((author) => (
-                        <div key={author._id} className="flex items-center justify-between gap-3">
-                            <div className="min-w-0">
-                                <p className="font-semibold text-foreground truncate">{author.displayName}</p>
-                                {author.username ? (
-                                    <Link href={`/profile/${author.username}`} className="text-xs text-muted-foreground hover:underline">
-                                        @{author.username}
-                                    </Link>
-                                ) : null}
+                </div>
+            ) : (
+                <ul className="divide-y divide-border/60">
+                    {authors.map((author, i) => (
+                        <li
+                            key={author._id}
+                            className="stagger-item flex items-center justify-between gap-3 px-4 py-3"
+                            style={{ '--i': i } as React.CSSProperties}
+                        >
+                            <div className="flex min-w-0 items-center gap-3">
+                                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-bold text-primary">
+                                    {(author.displayName || author.username || '?').charAt(0).toUpperCase()}
+                                </span>
+                                <div className="min-w-0">
+                                    <p className="truncate text-sm font-semibold text-foreground">{author.displayName}</p>
+                                    {author.username ? (
+                                        <Link href={`/profile/${author.username}`} className="text-xs text-muted-foreground hover:underline">
+                                            @{author.username}
+                                        </Link>
+                                    ) : null}
+                                </div>
                             </div>
                             <Button
                                 size="sm"
@@ -90,18 +103,18 @@ export function MutedAuthors() {
                             >
                                 Unmute
                             </Button>
-                        </div>
-                    ))
-                )}
-                {error && (
-                    <div className="flex items-center justify-between gap-3 text-destructive">
-                        <span>{error}</span>
-                        <button className="text-primary text-sm font-medium hover:underline" onClick={() => load()}>
-                            Try again
-                        </button>
-                    </div>
-                )}
-            </div>
-        </div>
+                        </li>
+                    ))}
+                </ul>
+            )}
+            {error && (
+                <div className="flex items-center justify-between gap-3 border-t border-border/60 px-4 py-3 text-sm text-destructive">
+                    <span>{error}</span>
+                    <button className="text-primary text-sm font-medium hover:underline" onClick={() => load()}>
+                        Try again
+                    </button>
+                </div>
+            )}
+        </SettingsSection>
     );
 }

@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Bookmark, Flag, Heart, Share2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useEngagement } from '@/hooks/useEngagement';
+import { Burst } from '@/components/motion/client';
 import { useReadTracking } from '@/hooks/useReadTracking';
 import { useState } from 'react';
 import { useReportDialog } from '@/components/reporting/ReportDialogProvider';
@@ -27,6 +28,8 @@ export function StoryActionsClient({
         liked,
         bookmarked,
         likeCount,
+        likeBurst,
+        bookmarkBurst,
         handleLike,
         handleBookmark,
         handleShare,
@@ -81,7 +84,9 @@ export function StoryActionsClient({
                 onClick={handleLike}
                 aria-label={liked ? 'Unlike story' : 'Like story'}
             >
-                <Heart className={cn("h-4 w-4 sm:h-5 sm:w-5", liked && "fill-current")} />
+                <Burst count={likeBurst} active={liked} className="text-[13px] sm:text-[15px] [--spark-b:#ff9a62]">
+                    <Heart className={cn("h-4 w-4 sm:h-5 sm:w-5", liked && "fill-current")} />
+                </Burst>
             </Button>
             <Button
                 variant="ghost"
@@ -93,16 +98,18 @@ export function StoryActionsClient({
                 onClick={handleBookmark}
                 aria-label={bookmarked ? 'Remove bookmark' : 'Bookmark story'}
             >
-                <Bookmark className={cn("h-4 w-4 sm:h-5 sm:w-5", bookmarked && "fill-current")} />
+                <Burst count={bookmarkBurst} active={bookmarked} className="text-[13px] sm:text-[15px] [--spark-b:#fde68a]">
+                    <Bookmark className={cn("h-4 w-4 sm:h-5 sm:w-5", bookmarked && "fill-current")} />
+                </Burst>
             </Button>
             <Button
                 variant="ghost"
                 size="icon"
-                className="rounded-full h-7 w-7 sm:h-9 sm:w-9 text-muted-foreground hover:text-primary hover:bg-primary/10"
+                className="group/share rounded-full h-7 w-7 sm:h-9 sm:w-9 text-muted-foreground hover:text-primary hover:bg-primary/10"
                 onClick={onShare}
                 aria-label="Share story"
             >
-                <Share2 className="h-4 w-4 sm:h-5 sm:w-5" />
+                <Share2 className="h-4 w-4 sm:h-5 sm:w-5 transition-[rotate,scale] duration-500 ease-spring group-hover/share:-rotate-12 group-hover/share:scale-110" />
             </Button>
             <Button
                 variant="ghost"

@@ -168,7 +168,7 @@ export default function HowItWorksPage() {
                         </p>
                     </div>
 
-                    <section className="bg-card/20 border border-border/50 p-4 sm:p-6 rounded-2xl space-y-4">
+                    <section className="reveal bg-card/20 border border-border/50 p-4 sm:p-6 rounded-2xl space-y-4">
                         <h2 className="text-base sm:text-xl font-bold text-foreground">Reading a branching story</h2>
                         <p className="text-sm text-muted-foreground leading-relaxed">
                             You read a Kostry story the way you read any other — start at chapter one and continue. The
@@ -184,7 +184,7 @@ export default function HowItWorksPage() {
                         </p>
                     </section>
 
-                    <section className="bg-card/20 border border-border/50 p-4 sm:p-6 rounded-2xl space-y-4">
+                    <section className="reveal bg-card/20 border border-border/50 p-4 sm:p-6 rounded-2xl space-y-4">
                         <h2 className="text-base sm:text-xl font-bold text-foreground">Writing a continuation</h2>
                         <ol className="space-y-3 text-sm text-muted-foreground list-none">
                             {[
@@ -204,7 +204,7 @@ export default function HowItWorksPage() {
                         </ol>
                     </section>
 
-                    <section className="bg-card/20 border border-border/50 p-4 sm:p-6 rounded-2xl space-y-4">
+                    <section className="reveal bg-card/20 border border-border/50 p-4 sm:p-6 rounded-2xl space-y-4">
                         <h2 className="text-base sm:text-xl font-bold text-foreground">Glossary</h2>
                         <dl className="space-y-4">
                             {GLOSSARY.map((entry) => (
@@ -216,7 +216,7 @@ export default function HowItWorksPage() {
                         </dl>
                     </section>
 
-                    <section className="bg-card/20 border border-border/50 p-4 sm:p-6 rounded-2xl space-y-4">
+                    <section className="reveal bg-card/20 border border-border/50 p-4 sm:p-6 rounded-2xl space-y-4">
                         <h2 className="text-base sm:text-xl font-bold text-foreground">Common questions</h2>
                         <div className="space-y-4">
                             {FAQ.map((item) => (

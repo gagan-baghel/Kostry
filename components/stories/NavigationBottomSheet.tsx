@@ -219,7 +219,7 @@ export function NavigationBottomSheet({
             {/* Backdrop */}
             <div
                 className={`
-          sm:hidden fixed inset-0 bg-black/60 backdrop-blur-sm transition-opacity duration-200 z-[90]
+          sm:hidden fixed inset-0 bg-black/60 backdrop-blur-sm transition-opacity duration-300 z-[90]
           ${isOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'}
         `}
                 onClick={onClose}
@@ -229,7 +229,7 @@ export function NavigationBottomSheet({
             <div
                 className={`
           sm:hidden fixed left-0 right-0 bottom-0 bg-background border-t border-white/10 
-          rounded-t-3xl shadow-2xl transition-transform duration-300 ease-out z-[100]
+          rounded-t-3xl shadow-2xl transition-transform duration-500 ease-sheet z-[100]
           max-h-[80vh] flex flex-col
           ${isOpen ? 'translate-y-0' : 'translate-y-full'}
         `}
@@ -253,7 +253,7 @@ export function NavigationBottomSheet({
                 </div>
 
                 {/* Content */}
-                <div className="p-6 space-y-4 overflow-y-auto overscroll-contain flex-1">
+                <div className={`p-6 space-y-4 overflow-y-auto overscroll-contain flex-1 ${isOpen ? 'sheet-open' : ''}`}>
                     {(canPromoteToCanon || promoted) && (
                         <div className="bg-white/[0.03] border border-amber-500/20 rounded-2xl p-4">
                             <div className="text-[10px] font-bold text-white/40 uppercase tracking-wider mb-2">

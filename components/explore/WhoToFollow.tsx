@@ -143,9 +143,10 @@ export function WhoToFollow() {
                 <CardTitle className="text-lg font-bold text-foreground">Who to follow</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-                {users.slice(0, VISIBLE_SUGGESTIONS).map((suggestedUser) => (
+                {users.slice(0, VISIBLE_SUGGESTIONS).map((suggestedUser, index) => (
                     <SuggestedRow
                         key={suggestedUser._id}
+                        index={index}
                         user={suggestedUser}
                         onToggle={toggleFollow}
                         getInitials={getInitials}
@@ -167,63 +168,80 @@ export function WhoToFollow() {
 }
 
 function SuggestedRow({
+    index,
     user,
     onToggle,
     getInitials,
     removeSuggestion,
 }: {
+    index: number;
     user: SuggestedUser;
     onToggle: (userId: string, username: string) => Promise<boolean>;
     getInitials: (name: string) => string;
     removeSuggestion: (userId: string) => void;
 }) {
     const isFollowing = useIsFollowing(user._id);
+    // Followed: slide the row away and close the gap, then drop it.
+    const [leaving, setLeaving] = useState(false);
 
     const handleFollow = async () => {
         const wasFollowing = isFollowing;
         await onToggle(user._id, user.username);
         if (!wasFollowing) {
-            removeSuggestion(user._id);
+            setLeaving(true);
         }
     };
 
     return (
-        <div className="flex items-center justify-between">
-            <Link
-                href={`/profile/${user.username}`}
-                className="flex items-center gap-3 flex-1 min-w-0 group"
-            >
-                <Avatar className="h-10 w-10 bg-primary/20 flex-shrink-0">
-                    <AvatarFallback className="bg-primary/20 text-primary font-semibold">
-                        {getInitials(user.displayName || user.username)}
-                    </AvatarFallback>
-                </Avatar>
-                <div className="flex-1 min-w-0">
-                    <p className="text-sm font-semibold text-foreground group-hover:text-primary transition-colors truncate">
-                        {user.displayName}
-                    </p>
-                    <p className="text-xs text-muted-foreground truncate">
-                        @{user.username}
-                    </p>
-                    {user.reason && (
-                        <p className="text-[11px] text-muted-foreground/80 truncate">
-                            {user.reason}
-                        </p>
-                    )}
-                </div>
-            </Link>
-            <Button
-                size="sm"
-                variant={isFollowing ? 'outline' : 'default'}
-                onClick={handleFollow}
-                className={
-                    isFollowing
-                        ? 'text-foreground border-border hover:bg-card/80 hover:text-foreground'
-                        : 'bg-primary text-primary-foreground hover:bg-primary/90'
+        <div
+            className={cn(
+                "stagger-item grid transition-[grid-template-rows,opacity,translate] duration-500 ease-out-expo",
+                leaving ? "grid-rows-[0fr] opacity-0 translate-x-6" : "grid-rows-[1fr]"
+            )}
+            style={{ '--i': index } as React.CSSProperties}
+            onTransitionEnd={(event) => {
+                if (leaving && event.target === event.currentTarget && event.propertyName === 'grid-template-rows') {
+                    removeSuggestion(user._id);
                 }
-            >
-                {isFollowing ? 'Following' : 'Follow'}
-            </Button>
+            }}
+        >
+            <div className="min-h-0 overflow-hidden -m-1 p-1 flex items-center justify-between">
+                <Link
+                    href={`/profile/${user.username}`}
+                    className="flex items-center gap-3 flex-1 min-w-0 group"
+                >
+                    <Avatar className="h-10 w-10 bg-primary/20 flex-shrink-0 transition-[scale] duration-500 ease-spring group-hover:scale-110">
+                        <AvatarFallback className="bg-primary/20 text-primary font-semibold">
+                            {getInitials(user.displayName || user.username)}
+                        </AvatarFallback>
+                    </Avatar>
+                    <div className="flex-1 min-w-0">
+                        <p className="text-sm font-semibold text-foreground group-hover:text-primary transition-colors truncate">
+                            {user.displayName}
+                        </p>
+                        <p className="text-xs text-muted-foreground truncate">
+                            @{user.username}
+                        </p>
+                        {user.reason && (
+                            <p className="text-[11px] text-muted-foreground/80 truncate">
+                                {user.reason}
+                            </p>
+                        )}
+                    </div>
+                </Link>
+                <Button
+                    size="sm"
+                    variant={isFollowing ? 'outline' : 'default'}
+                    onClick={handleFollow}
+                    className={
+                        isFollowing
+                            ? 'text-foreground border-border hover:bg-card/80 hover:text-foreground'
+                            : 'bg-primary text-primary-foreground hover:bg-primary/90'
+                    }
+                >
+                    {isFollowing ? 'Following' : 'Follow'}
+                </Button>
+            </div>
         </div>
     );
 }

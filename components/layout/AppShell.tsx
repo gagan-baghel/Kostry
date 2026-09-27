@@ -59,10 +59,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         <SidebarLeft />
                     </div>
 
-                    {/* Center column - the only part that changes between pages */}
+                    {/* Center column - the only part that changes between pages.
+                        page-stage: each page settles in as it is inserted. */}
                     <main
                         ref={mainRef}
-                        className="flex-1 w-full min-w-0 sm:max-w-[600px] sm:border-r border-border min-h-screen sm:h-screen sm:overflow-y-auto overflow-x-hidden custom-scrollbar pb-20 sm:pb-0"
+                        className="page-stage flex-1 w-full min-w-0 sm:max-w-[600px] sm:border-r border-border min-h-screen sm:h-screen sm:overflow-y-auto overflow-x-clip custom-scrollbar pb-20 sm:pb-0"
                     >
                         {children}
                     </main>

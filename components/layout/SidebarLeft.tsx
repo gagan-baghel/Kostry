@@ -26,6 +26,7 @@ import {
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from '@/lib/utils';
+import { Glide } from '@/components/motion/client';
 
 // PERFORMANCE: Wrap in React.memo to prevent re-renders when auth/pathname haven't changed
 export const SidebarLeft = React.memo(function SidebarLeft() {
@@ -58,7 +59,7 @@ export const SidebarLeft = React.memo(function SidebarLeft() {
                         alt="Kostry logo"
                         width={32}
                         height={32}
-                        className="h-8 w-8 object-contain group-hover:scale-110 transition-transform"
+                        className="h-8 w-8 object-contain animate-[spin-in_0.9s_var(--ease-bounce)_backwards] transition-[scale,rotate] duration-700 ease-spring group-hover:scale-110 group-hover:rotate-[60deg] group-active:scale-95"
                         priority
                     />
                     <span className="text-2xl font-black logo-text hidden xl:block tracking-tighter">KOSTRY</span>
@@ -72,11 +73,15 @@ export const SidebarLeft = React.memo(function SidebarLeft() {
                     return (
                         <Link key={item.label} href={item.href} aria-label={item.label}>
                             <div className={cn(
-                                "flex items-center gap-4 px-4 py-3 rounded-full transition-colors group",
-                                isActive ? "bg-accent/10 border-accent/20" : "hover:bg-card/80"
+                                "relative isolate flex items-center gap-4 px-4 py-3 rounded-full transition-colors duration-300 group",
+                                !isActive && "hover:bg-card/80"
                             )}>
+                                {/* Glides from the previous page's item to this one. */}
+                                {isActive && (
+                                    <Glide group="sidebar-nav" className="absolute inset-0 -z-10 rounded-full bg-primary/10 ring-1 ring-inset ring-primary/20" />
+                                )}
                                 <item.icon className={cn(
-                                    "h-6 w-6 transition-colors",
+                                    "h-6 w-6 transition-[color,scale,rotate] duration-500 ease-spring group-hover:scale-110 group-active:scale-90",
                                     isActive ? "text-primary fill-primary/10" : "text-foreground group-hover:text-primary"
                                 )} />
                                 <span className={cn(
@@ -93,9 +98,9 @@ export const SidebarLeft = React.memo(function SidebarLeft() {
                 {/* Create Button - Only show when logged in */}
                 {signedIn && (
                     <div className="mt-6 px-2">
-                        <Button asChild className="w-full xl:rounded-full rounded-full xl:py-6 h-12 bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-lg shadow-lg shadow-primary/20 group overflow-hidden">
+                        <Button asChild className="sheen w-full xl:rounded-full rounded-full xl:py-6 h-12 bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-lg shadow-lg shadow-primary/20 hover:shadow-primary/40 group overflow-hidden">
                             <Link href="/create" aria-label="Create story">
-                                <PlusCircle className="h-6 w-6 xl:hidden" />
+                                <PlusCircle className="h-6 w-6 xl:hidden transition-[rotate] duration-500 ease-spring group-hover:rotate-90" />
                                 <span className="hidden xl:block">Create</span>
                             </Link>
                         </Button>
@@ -107,10 +112,10 @@ export const SidebarLeft = React.memo(function SidebarLeft() {
             {signedIn && !user && (
                 <div className="mt-auto px-2">
                     <div className="flex items-center gap-3 p-3 w-fit xl:w-full">
-                        <div className="h-10 w-10 rounded-full bg-muted/50 animate-pulse shrink-0" />
+                        <div className="h-10 w-10 rounded-full bg-muted/50 shimmer shrink-0" />
                         <div className="hidden xl:block space-y-1.5">
-                            <div className="h-3.5 w-24 rounded bg-muted/50 animate-pulse" />
-                            <div className="h-3 w-16 rounded bg-muted/50 animate-pulse" />
+                            <div className="h-3.5 w-24 rounded bg-muted/50 shimmer" />
+                            <div className="h-3 w-16 rounded bg-muted/50 shimmer" />
                         </div>
                     </div>
                 </div>

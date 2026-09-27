@@ -17,6 +17,8 @@ interface ChapterActionsProps {
         comments: number;
         liked: boolean;
         bookmarked: boolean;
+        likeBurst?: number;
+        bookmarkBurst?: number;
     };
     actions: {
         handleLike: () => void;
@@ -40,6 +42,7 @@ export const ChapterActions = React.memo(function ChapterActions({ variant = 'de
                         icon={Heart}
                         label={stats.likes.toString()}
                         active={stats.liked}
+                        burst={stats.likeBurst}
                         onClick={actions.handleLike}
                         ariaLabel={stats.liked ? `Unlike (${stats.likes})` : `Like (${stats.likes})`}
                     />
@@ -54,6 +57,7 @@ export const ChapterActions = React.memo(function ChapterActions({ variant = 'de
                     <ActionButton
                         icon={Bookmark}
                         active={stats.bookmarked}
+                        burst={stats.bookmarkBurst}
                         onClick={actions.handleBookmark}
                         ariaLabel={stats.bookmarked ? 'Remove bookmark' : 'Bookmark'}
                     />
@@ -74,6 +78,7 @@ export const ChapterActions = React.memo(function ChapterActions({ variant = 'de
                         icon={Heart}
                         label={stats.likes.toString()}
                         active={stats.liked}
+                        burst={stats.likeBurst}
                         onClick={actions.handleLike}
                         ariaLabel={stats.liked ? `Unlike (${stats.likes})` : `Like (${stats.likes})`}
                     />
@@ -86,6 +91,7 @@ export const ChapterActions = React.memo(function ChapterActions({ variant = 'de
                     <ActionButton
                         icon={Bookmark}
                         active={stats.bookmarked}
+                        burst={stats.bookmarkBurst}
                         onClick={actions.handleBookmark}
                         ariaLabel={stats.bookmarked ? 'Remove bookmark' : 'Bookmark'}
                     />

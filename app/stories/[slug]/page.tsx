@@ -13,6 +13,7 @@ import { StoryOwnerMenu } from '@/components/stories/StoryOwnerMenu';
 import { cache } from 'react';
 import { StoryBackButton } from '@/components/stories/StoryBackButton';
 import { RelatedStories } from '@/components/stories/RelatedStories';
+import { CountUp, MarchingBorder } from '@/components/motion/BranchArt';
 import { getPublicStory, getPublicStoryChapters } from '@/lib/services/StoryQueryService';
 import { getPublicUniverse } from '@/lib/services/ChapterQueryService';
 
@@ -222,6 +223,8 @@ export default async function StoryPage({
     // Kostry itself. `storyGraph` emits a `Book` with a stable `@id`, its
     // `hasPart` chapters, a resolvable author, and a breadcrumb trail.
     const jsonLd = storyGraph(story, allChapters);
+    // Episode cards cascade in reading order, across the collapsible groups.
+    let episodeIndex = 1;
 
     return (
         <MainLayout>
@@ -240,21 +243,21 @@ export default async function StoryPage({
                     {/* Story Details Card */}
                     <div className="space-y-2 sm:space-y-4">
                         <div className="flex items-center gap-1 sm:gap-2 flex-wrap">
-                            <span className="px-1.5 py-0.5 rounded-full bg-primary/10 border border-primary/20 text-primary text-[8px] sm:text-[10px] uppercase tracking-wider font-black">
+                            <span className="animate-pop px-1.5 py-0.5 rounded-full bg-primary/10 border border-primary/20 text-primary text-[8px] sm:text-[10px] uppercase tracking-wider font-black">
                                 {story.genre}
                             </span>
-                            {(story.tags || []).slice(0, 3).map((tag: string) => (
-                                <span key={tag} className="px-1.5 py-0.5 rounded-full bg-card border border-border text-muted-foreground text-[8px] sm:text-[10px] uppercase tracking-wider font-bold">
+                            {(story.tags || []).slice(0, 3).map((tag: string, i: number) => (
+                                <span key={tag} className="animate-pop px-1.5 py-0.5 rounded-full bg-card border border-border text-muted-foreground text-[8px] sm:text-[10px] uppercase tracking-wider font-bold" style={{ animationDelay: `${(i + 1) * 70}ms` }}>
                                     #{tag}
                                 </span>
                             ))}
                         </div>
 
-                        <h1 className="text-xl sm:text-3xl font-black text-foreground tracking-tight leading-tight">
+                        <h1 className="animate-rise [animation-delay:80ms] text-xl sm:text-3xl font-black text-foreground tracking-tight leading-tight">
                             {story.title}
                         </h1>
 
-                        <p className="text-xs sm:text-[17px] text-foreground/80 leading-relaxed font-sans font-light line-clamp-3 sm:line-clamp-none">
+                        <p className="animate-rise [animation-delay:160ms] text-xs sm:text-[17px] text-foreground/80 leading-relaxed font-sans font-light line-clamp-3 sm:line-clamp-none">
                             {story.description}
                         </p>
 
@@ -304,15 +307,15 @@ export default async function StoryPage({
 
                         <div className="flex gap-4 sm:gap-6 text-xs sm:text-[14px]">
                             <div className="flex gap-1 sm:gap-1.5 items-center">
-                                <span className="font-black text-foreground">{story.stats.totalReads}</span>
+                                <CountUp value={story.stats.totalReads} className="font-black text-foreground" />
                                 <span className="text-muted-foreground tracking-tight">Reads</span>
                             </div>
                             <div className="flex gap-1 sm:gap-1.5 items-center">
-                                <span className="font-black text-foreground">{story.stats.totalLikes}</span>
+                                <CountUp value={story.stats.totalLikes} className="font-black text-foreground" />
                                 <span className="text-muted-foreground tracking-tight">Likes</span>
                             </div>
                             <div className="flex gap-1 sm:gap-1.5 items-center">
-                                <span className="font-black text-foreground">{story.stats.totalBranches}</span>
+                                <CountUp value={story.stats.totalBranches} className="font-black text-foreground" />
                                 <span className="text-muted-foreground tracking-tight">Paths</span>
                             </div>
                         </div>
@@ -327,8 +330,8 @@ export default async function StoryPage({
                             </h2>
                             <div className="flex gap-1 sm:gap-2">
                                 <Button asChild variant="ghost" size="sm" className="text-primary hover:bg-primary/10 gap-1 sm:gap-1.5 font-bold h-7 sm:h-8 rounded-full px-2 sm:px-4 text-[10px] sm:text-xs">
-                                    <Link href={`/stories/${story.slug || story._id}/universe`}>
-                                        <GitBranch className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                                    <Link href={`/stories/${story.slug || story._id}/universe`} className="group/universe">
+                                        <GitBranch className="h-3 w-3 sm:h-3.5 sm:w-3.5 transition-[rotate,scale] duration-500 ease-spring group-hover/universe:rotate-12 group-hover/universe:scale-125" />
                                         <span className="hidden sm:inline">View Universe</span>
                                         <span className="sm:hidden">Universe</span>
                                     </Link>
@@ -353,7 +356,7 @@ export default async function StoryPage({
                                             <details open className="group">
                                                 <summary className="list-none w-full flex items-center justify-between p-3 sm:p-4 rounded-xl border border-border bg-card/50 hover:bg-card transition-all cursor-pointer">
                                                     <span className="flex items-center gap-2 sm:gap-3">
-                                                        <span className="h-6 w-6 sm:h-7 sm:w-7 rounded-full border-2 border-primary/30 flex items-center justify-center transition-transform group-open:rotate-90">
+                                                        <span className="h-6 w-6 sm:h-7 sm:w-7 rounded-full border-2 border-primary/30 flex items-center justify-center transition-[rotate] duration-500 ease-spring group-open:rotate-90">
                                                             <ChevronRight className="h-3 w-3 sm:h-4 sm:w-4 text-primary" />
                                                         </span>
                                                         <span className="text-sm sm:text-base font-black text-foreground">
@@ -367,7 +370,7 @@ export default async function StoryPage({
                                                 <div className="space-y-2 sm:space-y-3 pt-2 sm:pt-3">
                                                     {groupEpisodes.map((chapter) => (
                                                         <Link key={chapter._id} href={`/stories/${story.slug || story._id}/chapters/${chapter.slug || chapter._id}`}>
-                                                            <div className="group relative rounded-xl sm:rounded-2xl border border-border bg-card/30 hover:bg-card/50 transition-all duration-300 p-3 sm:p-5">
+                                                            <div className="stagger-item group relative rounded-xl sm:rounded-2xl border border-border bg-card/30 hover:bg-card/60 hover:border-primary/30 hover:-translate-y-0.5 hover:shadow-[0_8px_30px_-12px_rgb(255_107_53/0.35)] transition-[background-color,border-color,translate,box-shadow] duration-500 ease-spring p-3 sm:p-5" style={{ '--i': episodeIndex++ } as React.CSSProperties}>
                                                                 <div className="flex items-center justify-between gap-2 sm:gap-4">
                                                                     <div className="space-y-1 sm:space-y-2 flex-1 min-w-0">
                                                                         <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
@@ -400,7 +403,7 @@ export default async function StoryPage({
                                                                             <span className="text-[10px] sm:text-xs text-foreground font-bold truncate">{chapter.author.displayName}</span>
                                                                         </div>
                                                                     </div>
-                                                                    <div className="h-6 w-6 sm:h-8 sm:w-8 rounded-full border border-border flex items-center justify-center text-muted-foreground group-hover:border-primary group-hover:text-primary transition-all flex-shrink-0">
+                                                                    <div className="h-6 w-6 sm:h-8 sm:w-8 rounded-full border border-border flex items-center justify-center text-muted-foreground group-hover:border-primary group-hover:text-primary group-hover:bg-primary/10 group-hover:translate-x-0.5 transition-[color,border-color,background-color,translate] duration-500 ease-spring flex-shrink-0">
                                                                         <ChevronRight className="h-3 w-3 sm:h-4 sm:w-4" />
                                                                     </div>
                                                                 </div>
@@ -414,7 +417,7 @@ export default async function StoryPage({
                                             <div className="space-y-2 sm:space-y-3">
                                                 {groupEpisodes.map((chapter) => (
                                                     <Link key={chapter._id} href={`/stories/${story.slug || story._id}/chapters/${chapter.slug || chapter._id}`}>
-                                                        <div className="group relative rounded-xl sm:rounded-2xl border border-border bg-card/30 hover:bg-card/50 transition-all duration-300 p-3 sm:p-5">
+                                                        <div className="stagger-item group relative rounded-xl sm:rounded-2xl border border-border bg-card/30 hover:bg-card/60 hover:border-primary/30 hover:-translate-y-0.5 hover:shadow-[0_8px_30px_-12px_rgb(255_107_53/0.35)] transition-[background-color,border-color,translate,box-shadow] duration-500 ease-spring p-3 sm:p-5" style={{ '--i': episodeIndex++ } as React.CSSProperties}>
                                                             <div className="flex items-center justify-between gap-2 sm:gap-4">
                                                                 <div className="space-y-1 sm:space-y-2 flex-1 min-w-0">
                                                                     <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
@@ -447,7 +450,7 @@ export default async function StoryPage({
                                                                         <span className="text-[10px] sm:text-xs text-foreground font-bold truncate">{chapter.author.displayName}</span>
                                                                     </div>
                                                                 </div>
-                                                                <div className="h-6 w-6 sm:h-8 sm:w-8 rounded-full border border-border flex items-center justify-center text-muted-foreground group-hover:border-primary group-hover:text-primary transition-all flex-shrink-0">
+                                                                <div className="h-6 w-6 sm:h-8 sm:w-8 rounded-full border border-border flex items-center justify-center text-muted-foreground group-hover:border-primary group-hover:text-primary group-hover:bg-primary/10 group-hover:translate-x-0.5 transition-[color,border-color,background-color,translate] duration-500 ease-spring flex-shrink-0">
                                                                     <ChevronRight className="h-3 w-3 sm:h-4 sm:w-4" />
                                                                 </div>
                                                             </div>
@@ -461,8 +464,9 @@ export default async function StoryPage({
                             })}
 
                             {chapters.length === 0 && (
-                                <div className="flex flex-col items-center justify-center py-12 sm:py-20 border border-dashed border-border rounded-xl sm:rounded-2xl bg-card/10">
-                                    <BookOpen className="h-8 w-8 sm:h-10 sm:w-10 text-muted-foreground/20 mb-3 sm:mb-4" />
+                                <div className="relative flex flex-col items-center justify-center py-12 sm:py-20 rounded-xl sm:rounded-2xl bg-card/10 text-border">
+                                    <MarchingBorder />
+                                    <BookOpen className="h-8 w-8 sm:h-10 sm:w-10 text-muted-foreground/20 mb-3 sm:mb-4 animate-pop" />
                                     <p className="text-muted-foreground text-xs sm:text-[15px]">The first page is yet to be written.</p>
                                 </div>
                             )}

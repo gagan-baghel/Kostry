@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import Script from 'next/script';
 import Link from 'next/link';
 import { Loader2 } from 'lucide-react';
@@ -50,6 +50,30 @@ export function GoogleSignInButton({
     const [scriptLoaded, setScriptLoaded] = useState(false);
     const [submitting, setSubmitting] = useState(false);
 
+    // An effect event, so the latest callbacks are used without re-running the
+    // effect: callers pass inline handlers, and re-running it on every render
+    // re-initialized Google and redrew (flickered) the button each time.
+    const handleCredential = useEffectEvent(async (response: { credential?: string }) => {
+        const credential = response?.credential;
+        if (!credential) {
+            onError?.('Google did not return a sign-in credential.');
+            return;
+        }
+
+        setSubmitting(true);
+        try {
+            const result = await googleLogin(credential);
+            onSuccess?.({
+                wasCreated: result.wasCreated,
+                needsOnboarding: result.needsOnboarding,
+            });
+        } catch (error: any) {
+            onError?.(error?.message || 'Failed to sign in with Google.');
+        } finally {
+            setSubmitting(false);
+        }
+    });
+
     useEffect(() => {
         if (!clientId || !scriptLoaded || !buttonRef.current || !window.google?.accounts?.id) {
             return;
@@ -60,26 +84,7 @@ export function GoogleSignInButton({
             client_id: clientId,
             context,
             ux_mode: 'popup',
-            callback: async (response) => {
-                const credential = response?.credential;
-                if (!credential) {
-                    onError?.('Google did not return a sign-in credential.');
-                    return;
-                }
-
-                setSubmitting(true);
-                try {
-                    const result = await googleLogin(credential);
-                    onSuccess?.({
-                        wasCreated: result.wasCreated,
-                        needsOnboarding: result.needsOnboarding,
-                    });
-                } catch (error: any) {
-                    onError?.(error?.message || 'Failed to sign in with Google.');
-                } finally {
-                    setSubmitting(false);
-                }
-            },
+            callback: (response) => handleCredential(response),
         });
         window.google.accounts.id.renderButton(buttonRef.current, {
             type: 'standard',
@@ -89,7 +94,7 @@ export function GoogleSignInButton({
             size: 'large',
             width: 320,
         });
-    }, [buttonText, clientId, context, googleLogin, onError, onSuccess, scriptLoaded]);
+    }, [buttonText, clientId, context, scriptLoaded]);
 
     if (!clientId) {
         return null;
@@ -97,10 +102,13 @@ export function GoogleSignInButton({
 
     return (
         <div className="space-y-3">
+            {/* onReady, not onLoad: onLoad fires only the first time the script
+                loads, so coming back to this page in the same session (log out,
+                then Login) never rendered the button. onReady fires on every mount. */}
             <Script
                 src="https://accounts.google.com/gsi/client"
                 strategy="afterInteractive"
-                onLoad={() => setScriptLoaded(true)}
+                onReady={() => setScriptLoaded(true)}
             />
             {showDivider && (
                 <div className="relative py-2">
@@ -112,7 +120,11 @@ export function GoogleSignInButton({
                     </div>
                 </div>
             )}
-            <div className="flex justify-center">
+            <div className="relative flex min-h-11 justify-center">
+                {/* Holds the button's place while Google's script loads. */}
+                {!scriptLoaded && (
+                    <div aria-hidden="true" className="absolute inset-y-0 left-1/2 w-[320px] max-w-full -translate-x-1/2 rounded-full bg-muted shimmer" />
+                )}
                 <div ref={buttonRef} className={submitting ? 'opacity-60 pointer-events-none' : ''} />
             </div>
             {/* Sign-in is the only way in, so this is where the Terms are agreed to. */}

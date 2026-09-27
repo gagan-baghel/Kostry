@@ -81,6 +81,8 @@ export interface StoryCardProps {
     subtitle?: string;
     /** Present on recommended feeds: enables "Not interested" / "Mute". */
     onFeedback?: (story: StoryCardData, kind: FeedFeedbackKind) => void;
+    /** Position within the batch it arrived in; staggers the entrance. */
+    index?: number;
 }
 
 /** Story list item (minimal data for listings) */

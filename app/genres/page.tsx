@@ -106,11 +106,12 @@ export default async function GenresPage() {
                         </div>
                     ) : (
                         <div className="grid gap-2 sm:gap-3 sm:grid-cols-2">
-                            {genres.map((genre) => (
+                            {genres.map((genre, index) => (
                                 <Link
                                     key={genre.slug}
                                     href={`/genres/${genre.slug}`}
-                                    className="group rounded-xl border border-border bg-card/30 hover:bg-card/60 hover:border-primary/40 transition-all p-4"
+                                    style={{ '--i': index } as React.CSSProperties}
+                                    className="stagger-item group rounded-xl border border-border bg-card/30 hover:bg-card/60 hover:border-primary/40 hover:-translate-y-0.5 transition-[background-color,border-color,translate] duration-500 ease-spring p-4"
                                 >
                                     <div className="flex items-center justify-between gap-3">
                                         <div className="min-w-0">
@@ -122,7 +123,7 @@ export default async function GenresPage() {
                                                 {genre.totalReads > 0 && ` · ${genre.totalReads} reads`}
                                             </p>
                                         </div>
-                                        <span className="text-muted-foreground group-hover:text-primary transition-colors flex-shrink-0">→</span>
+                                        <span className="text-muted-foreground group-hover:text-primary group-hover:translate-x-1 transition-[color,translate] duration-500 ease-spring flex-shrink-0">→</span>
                                     </div>
                                 </Link>
                             ))}
