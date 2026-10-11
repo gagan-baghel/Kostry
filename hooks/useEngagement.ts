@@ -125,7 +125,7 @@ export function useEngagement(props: UseEngagementProps & { skipInitialFetch?: b
         setLikedOverride(null);
         setBookmarkedOverride(null);
         setLikeCountOverride(null);
-    }, [targetId, targetType]);
+    }, [targetId, targetType, user?._id]);
 
     // Handle like action with optimistic update
     const handleLike = useCallback(async (e?: React.MouseEvent) => {
@@ -159,7 +159,7 @@ export function useEngagement(props: UseEngagementProps & { skipInitialFetch?: b
                     'Content-Type': 'application/json',
                 },
                 credentials: 'include',
-                body: JSON.stringify(body),
+                body: JSON.stringify({ ...body, liked: !previousLiked }),
             });
 
             if (response.ok) {

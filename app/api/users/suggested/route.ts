@@ -6,7 +6,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import { getAuthUser } from '@/lib/middleware/auth';
-import { suggestedUsersCache, CacheKeys } from '@/lib/cache';
+import { unstable_cache } from 'next/cache';
+import { PUBLIC_IDENTITY_TAG, suggestionsTag } from '@/lib/cache-tags';
 import { handleApiError } from '@/lib/api/handle-api-error';
 import { rateLimitGuard } from '@/lib/rate-limit';
 import { suggestFollows } from '@/lib/services/RecommendationService';
@@ -27,29 +28,18 @@ export async function GET(req: NextRequest) {
         const currentUser = await getAuthUser(req);
         const currentUserId = currentUser?._id?.toString();
 
-        // PERFORMANCE: per-user cache (5 minute TTL), cleared on follow and mute.
-        if (currentUserId) {
-            const cached = await suggestedUsersCache.get(CacheKeys.suggestedUsers(currentUserId));
-            if (cached) {
-                return NextResponse.json(cached, {
-                    headers: { 'X-Cache': 'HIT', 'Cache-Control': 'private, no-store', 'Vary': 'Cookie' },
-                });
-            }
-        }
-
-        const response = {
+        const response = await unstable_cache(async () => ({
             success: true,
             users: await suggestFollows(currentUser, SUGGESTION_COUNT),
-        };
-
-        if (currentUserId) {
-            await suggestedUsersCache.set(CacheKeys.suggestedUsers(currentUserId), response, 300000);
-        }
+        }), ['suggested-users-v2', currentUserId || 'anonymous'], {
+            revalidate: 300,
+            tags: [PUBLIC_IDENTITY_TAG, suggestionsTag(currentUserId || 'anonymous')],
+        })();
 
         return NextResponse.json(response, {
             headers: currentUserId
-                ? { 'X-Cache': 'MISS', 'Cache-Control': 'private, no-store', 'Vary': 'Cookie' }
-                : { 'X-Cache': 'MISS', 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600' },
+                ? { 'Cache-Control': 'private, no-store', 'Vary': 'Cookie' }
+                : { 'Cache-Control': 'private, no-store' },
         });
     } catch (error: unknown) {
         console.error('Error fetching suggested users:', error);

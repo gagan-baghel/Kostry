@@ -104,7 +104,7 @@ export async function GET(
         }, {
             headers: {
                 // PERFORMANCE: Public CDN caching (this endpoint is user-agnostic)
-                'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',
+                'Cache-Control': 'private, no-store',
                 // SECURITY: Prevent CDN cache poisoning across compression variants
                 'Vary': 'Accept-Encoding',
             },

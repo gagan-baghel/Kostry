@@ -1,3 +1,4 @@
+import { readJsonObject } from '@/lib/api/read-json';
 // File: app/api/reads/route.ts
 // Purpose: Tracks reads for stories or chapters, incrementing read counters.
 // Working: Validates input, updates read count on the target (story or chapter) and returns the new count.
@@ -48,34 +49,6 @@ async function recordForViewer(viewerId: string | undefined, storyId: unknown, k
     }
 }
 
-async function getReadableStory(storyId: string, viewerId?: string | null) {
-    const story = await Story.findById(storyId).select('stats.totalReads author status');
-    if (!story) return null;
-    if (story.status !== 'published') {
-        if (!viewerId || story.author.toString() !== viewerId) {
-            return null;
-        }
-    }
-    return story;
-}
-
-async function getReadableChapter(chapterId: string, viewerId?: string | null) {
-    const chapter = await Chapter.findById(chapterId).select('stats.reads story author isArchived');
-    if (!chapter || chapter.isArchived) return null;
-    const story = await Story.findById(chapter.story).select('author status');
-    if (!story) return null;
-    if (story.status !== 'published') {
-        const canView = !!viewerId && (
-            story.author.toString() === viewerId ||
-            chapter.author.toString() === viewerId
-        );
-        if (!canView) {
-            return null;
-        }
-    }
-    return chapter;
-}
-
 export async function POST(request: NextRequest) {
     try {
         const limited = await rateLimitGuard(
@@ -89,7 +62,7 @@ export async function POST(request: NextRequest) {
         const viewer = await getAuthUser(request);
         const viewerId = viewer?._id?.toString();
 
-        const body = await request.json();
+        const body = await readJsonObject(request);
         const { targetType, targetId, event } = body;
 
         // Validate input
@@ -123,7 +96,7 @@ export async function POST(request: NextRequest) {
             if (targetType !== 'chapter') {
                 return NextResponse.json({ error: 'Dwell events are for chapters' }, { status: 400 });
             }
-            const chapter = await getReadableChapter(targetId, viewerId);
+            const chapter = await EngagementService.ensureChapterExists(targetId, viewerId);
             if (!chapter) {
                 return NextResponse.json({ error: 'Chapter not found' }, { status: 404 });
             }
@@ -138,7 +111,7 @@ export async function POST(request: NextRequest) {
         const lastSeen = store.get(dedupeKey);
         if (lastSeen && now - lastSeen < READ_DEDUPE_WINDOW_MS) {
             if (targetType === 'story') {
-                const story = await getReadableStory(targetId, viewerId);
+                const story = await EngagementService.ensureStoryExists(targetId, viewerId);
                 if (!story) {
                     return NextResponse.json(
                         { error: 'Story not found' },
@@ -154,7 +127,7 @@ export async function POST(request: NextRequest) {
                 });
             }
 
-            const chapter = await getReadableChapter(targetId, viewerId);
+            const chapter = await EngagementService.ensureChapterExists(targetId, viewerId);
             if (!chapter) {
                 return NextResponse.json(
                     { error: 'Chapter not found' },
@@ -174,7 +147,7 @@ export async function POST(request: NextRequest) {
 
         // Atomically increment the appropriate counter
         if (targetType === 'story') {
-            const story = await getReadableStory(targetId, viewerId);
+            const story = await EngagementService.ensureStoryExists(targetId, viewerId);
             if (!story) {
                 return NextResponse.json(
                     { error: 'Story not found' },
@@ -200,7 +173,7 @@ export async function POST(request: NextRequest) {
             });
         } else {
             // targetType === 'chapter'
-            const chapter = await getReadableChapter(targetId, viewerId);
+            const chapter = await EngagementService.ensureChapterExists(targetId, viewerId);
 
             if (!chapter) {
                 return NextResponse.json(

@@ -1,3 +1,4 @@
+import { readJsonObject } from '@/lib/api/read-json';
 import { NextRequest, NextResponse } from 'next/server';
 import { isValidObjectId } from 'mongoose';
 import connectDB from '@/lib/mongodb';
@@ -8,6 +9,7 @@ import Comment from '@/lib/models/Comment';
 import User from '@/lib/models/User';
 import { getAuthUser } from '@/lib/middleware/auth';
 import { rateLimitGuard } from '@/lib/rate-limit';
+import { handleApiError } from '@/lib/api/handle-api-error';
 
 const allowedReasonCodes = new Set([
     'spam',
@@ -70,16 +72,17 @@ export async function POST(request: NextRequest) {
         }
 
         await connectDB();
-        const payload = await request.json();
+        const payload = await readJsonObject(request);
 
-        const subjectType = typeof payload.subjectType === 'string' ? payload.subjectType.trim().toLowerCase() : '';
+        const subjectTypeRaw = typeof payload.subjectType === 'string' ? payload.subjectType.trim().toLowerCase() : '';
         const subjectId = typeof payload.subjectId === 'string' ? payload.subjectId.trim() : '';
         const reasonCodeRaw = typeof payload.reasonCode === 'string' ? payload.reasonCode.trim().toLowerCase() : '';
         const details = typeof payload.details === 'string' ? payload.details.trim().slice(0, 1500) : '';
 
-        if (!['user', 'story', 'chapter', 'comment'].includes(subjectType)) {
+        if (!['user', 'story', 'chapter', 'comment'].includes(subjectTypeRaw)) {
             return NextResponse.json({ error: 'Invalid report subject type' }, { status: 400 });
         }
+        const subjectType = subjectTypeRaw as 'user' | 'story' | 'chapter' | 'comment';
         if (!isValidObjectId(subjectId)) {
             return NextResponse.json({ error: 'Invalid report subject id' }, { status: 400 });
         }
@@ -117,7 +120,7 @@ export async function POST(request: NextRequest) {
             subjectType,
             subjectId,
             reasonCode,
-            details: details || null,
+            details: details || undefined,
             severity,
             state: 'open',
             slaDueAt,
@@ -134,6 +137,6 @@ export async function POST(request: NextRequest) {
         }, { status: 201 });
     } catch (error: any) {
         console.error('Create report error:', error);
-        return NextResponse.json({ error: 'Failed to submit report' }, { status: 500 });
+        return handleApiError(error, 'Failed to submit report');
     }
 }

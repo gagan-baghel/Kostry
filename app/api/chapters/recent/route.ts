@@ -1,3 +1,5 @@
+import { handleApiError } from '@/lib/api/handle-api-error';
+import { parseDateCursor } from '@/lib/api/cursor';
 import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import Chapter from '@/lib/models/Chapter';
@@ -53,17 +55,7 @@ export async function GET(request: NextRequest) {
             }
         }
 
-        const parseCursor = (raw: string | null) => {
-            if (!raw) return null;
-            try {
-                const decoded = Buffer.from(raw, 'base64url').toString('utf8');
-                return JSON.parse(decoded) as { createdAt: string; _id: string };
-            } catch {
-                return null;
-            }
-        };
-
-        const cursorData = parseCursor(cursor);
+        const cursorData = parseDateCursor(cursor);
         if (cursorData?.createdAt) {
             const cursorDate = new Date(cursorData.createdAt);
             query.$or = [
@@ -147,9 +139,6 @@ export async function GET(request: NextRequest) {
         });
     } catch (error) {
         console.error('Get recent chapters error:', error);
-        return NextResponse.json(
-            { error: 'Failed to fetch recent chapters' },
-            { status: 500 }
-        );
+        return handleApiError(error, 'Failed to fetch recent chapters');
     }
 }

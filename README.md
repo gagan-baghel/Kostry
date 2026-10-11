@@ -32,6 +32,7 @@ Create `.env.local` with:
 
 ```env
 MONGODB_URI=
+MONGODB_DB=kostry_dev
 JWT_SECRET_ENCRYPTED=
 AUTH_ENCRYPTION_KEY=
 
@@ -97,7 +98,7 @@ http://localhost:3000
 
 - `app/api/auth/google/route.ts`: verifies Google credentials, creates or links users, issues session cookie
 - `app/api/auth/me/route.ts`: returns current user and updates profile fields
-- `app/api/auth/logout/route.ts`: clears the session cookie
+- `app/api/auth/logout/route.ts`: revokes the session generation and clears the session cookie
 - `components/auth/GoogleSignInButton.tsx`: renders Google Identity Services button
 - `lib/auth/google.ts`: Google token verification helpers
 - `lib/auth/session.ts`: session cookie helpers
@@ -143,3 +144,12 @@ write data, so only enable them against a throwaway database.
 - There is no SMTP mail auth flow.
 
 If you see references to those systems elsewhere, they are stale and should be removed.
+
+## Budget-conscious operation
+
+- No Redis, Upstash, hosted analytics SDK, paid cache, or paid AI API is required. Rate limits reuse MongoDB; public read caching uses Next.js tagged caches.
+- MongoDB must support transactions (a replica set). Preserve the database name that already holds your production data. Default connection pool: maximum 5, minimum 0.
+- Optional CRAWLER_LOGGING=1 writes events to existing server logs; it is off by default. Persistent crawler counters are disabled.
+- Existing hosting/database usage can still incur provider charges. Keep provider spending controls enabled; these changes do not guarantee unlimited free hosting.
+- Use Node 24 (.nvmrc). E2E accepts only local MongoDB and a disposable database named kostry_e2e or kostry_e2e_*. E2E_REQUIRE_BUILD=1 requires production-build testing.
+- See ENGINEERING_REVIEW.md for validation, deployment checks, and limitations.

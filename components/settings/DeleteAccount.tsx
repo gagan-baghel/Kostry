@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/dialog';
 import { useAuth } from '@/lib/contexts/AuthContext';
 import { SettingsSection } from './SettingsSection';
+import { clearLocalAccountData } from '@/lib/auth/client-cleanup';
 
 /**
  * Settings → Delete account. What is erased and what stays (anonymised) is
@@ -40,6 +41,7 @@ export function DeleteAccount({ index }: { index?: number }) {
             }
             // A full reload, not a client navigation: nothing of the deleted
             // account should survive in memory.
+            await clearLocalAccountData(user._id);
             window.location.assign('/');
         } catch (err) {
             setError(err instanceof Error ? err.message : 'Failed to delete account');

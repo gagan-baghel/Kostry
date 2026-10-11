@@ -38,7 +38,7 @@ export const ThreadedComment = React.memo(function ThreadedComment({
         ? comment.author.username
         : null;
     const remoteVote = comment.userVote === 1 ? 'up' : comment.userVote === -1 ? 'down' : null;
-    const voted = localVoted ?? remoteVote;
+    const voted = localVoted === undefined ? remoteVote : localVoted;
     const score = localScore ?? (comment.likes || 0);
 
     // PERFORMANCE: Memoize timeAgo computation
@@ -54,7 +54,7 @@ export const ThreadedComment = React.memo(function ThreadedComment({
     useEffect(() => {
         setLocalVoted(undefined);
         setLocalScore(undefined);
-    }, [comment._id]);
+    }, [comment._id, comment.userVote, comment.likes, user?._id]);
 
     const submitVote = useCallback(async (value: 1 | -1) => {
         if (!user || voteLoading) return;

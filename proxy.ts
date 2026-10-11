@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse, type NextFetchEvent } from 'next/server';
 import { clearAuthCookie, getSessionCookie, readSessionToken } from '@/lib/auth/session';
-import { getRedis } from '@/lib/redis';
 import { identifyCrawler, recordCrawlerVisit } from '@/lib/seo/crawler-analytics';
+import { mutationGuard } from '@/lib/api/request-security';
 
 // Next.js 16 renamed the Middleware convention to Proxy. This file replaces the
 // former middleware.ts (same request/response API, same `config` matcher).
@@ -41,13 +41,16 @@ async function ensureAuthenticated(req: NextRequest) {
 }
 
 export default async function proxy(req: NextRequest, event: NextFetchEvent) {
+  if (req.nextUrl.pathname.startsWith('/api/')) {
+    return mutationGuard(req) ?? NextResponse.next();
+  }
   // Record AI crawler traffic before anything else, so a hit is counted even
   // when the request ends in a redirect. `waitUntil` keeps the write off the
   // response path — observability must never add latency to a crawl, since
   // slow responses are exactly what shrinks crawl budget.
   const crawler = identifyCrawler(req.headers.get('user-agent'));
   if (crawler) {
-    event.waitUntil(recordCrawlerVisit(getRedis(), crawler, req.nextUrl.pathname));
+    event.waitUntil(recordCrawlerVisit(crawler, req.nextUrl.pathname));
   }
 
   if (isProtectedPage(req.nextUrl.pathname)) {
@@ -80,10 +83,7 @@ export default async function proxy(req: NextRequest, event: NextFetchEvent) {
 
 export const config = {
   matcher: [
-    // Pages only: skip Next.js internals, static files and API routes. API
-    // routes authenticate themselves and get HSTS from next.config headers, so
-    // running the proxy there cost a function invocation on every like, read
-    // and feed page for nothing. Crawlers are still counted on every page.
+    '/api/:path*',
     "/((?!_next|api/|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)",
   ],
 };

@@ -2,10 +2,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import User from '@/lib/models/User';
 import { clearAuthCookie, getSessionCookie, readSessionToken } from '@/lib/auth/session';
+import { mutationGuard } from '@/lib/api/request-security';
 
 export async function POST(request: NextRequest) {
+    const rejected = mutationGuard(request);
+    if (rejected) return rejected;
     const response = NextResponse.json({ message: 'Logged out successfully' });
-    clearAuthCookie(response);
 
     // Clearing the cookie only disarms THIS browser. Bumping the generation is
     // what actually revokes the token, so a copy captured before logout (or a
@@ -15,13 +17,19 @@ export async function POST(request: NextRequest) {
         const session = await readSessionToken(getSessionCookie(request));
         if (session?.sub) {
             await connectDB();
-            await User.updateOne({ _id: session.sub }, { $inc: { tokenVersion: 1 } });
+            const version = session.v ?? 0;
+            await User.updateOne({
+                _id: session.sub,
+                ...(version === 0
+                    ? { $or: [{ tokenVersion: 0 }, { tokenVersion: { $exists: false } }] }
+                    : { tokenVersion: version }),
+            }, { $inc: { tokenVersion: 1 } });
         }
     } catch (error) {
-        // Never fail the logout itself — the cookie is already cleared on the
-        // response above, so this browser is signed out regardless.
         console.error('Failed to bump tokenVersion on logout:', error);
+        return NextResponse.json({ error: 'Unable to revoke your session. Please retry.' }, { status: 503 });
     }
 
+    clearAuthCookie(response);
     return response;
 }

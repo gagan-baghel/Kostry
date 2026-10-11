@@ -2,8 +2,6 @@ import { NextRequest, NextResponse } from 'next/server';
 import { isIP } from 'node:net';
 import connectDB from '@/lib/mongodb';
 import RateLimit from '@/lib/models/RateLimit';
-import { getRedis } from '@/lib/redis';
-import type { Redis } from '@upstash/redis';
 
 type RateLimitConfig = {
     key: string;
@@ -39,7 +37,11 @@ export function getClientIp(request: NextRequest): string {
         return isIP(ip) ? ip : null;
     };
 
-    // Prefer provider-set headers before generic proxy headers.
+    if (process.env.VERCEL === '1') {
+        return normalizeIp(request.headers.get('x-vercel-forwarded-for')) || 'unknown';
+    }
+    if (process.env.TRUST_PROXY !== '1') return 'unknown';
+
     const providerIp =
         normalizeIp(request.headers.get('x-vercel-forwarded-for')) ||
         normalizeIp(request.headers.get('cf-connecting-ip')) ||
@@ -65,6 +67,14 @@ function checkRateLimitMemory(request: NextRequest, config: RateLimitConfig): Ra
     const now = Date.now();
     const key = `${config.key}:${ip}`;
 
+    if (store.size >= 10_000) {
+        for (const [storedKey, state] of store) {
+            if (now >= state.resetAt) store.delete(storedKey);
+        }
+        if (!store.has(key) && store.size >= 10_000) {
+            return { allowed: false, remaining: 0, resetAt: now + config.windowMs };
+        }
+    }
     const existing = store.get(key);
     if (!existing || now >= existing.resetAt) {
         const resetAt = now + config.windowMs;
@@ -81,42 +91,6 @@ function checkRateLimitMemory(request: NextRequest, config: RateLimitConfig): Ra
     return { allowed: true, remaining: Math.max(0, config.limit - existing.count), resetAt: existing.resetAt };
 }
 
-async function checkRateLimitRedis(
-    redis: Redis,
-    request: NextRequest,
-    config: RateLimitConfig
-): Promise<RateLimitResult> {
-    const ip = getClientIp(request);
-    const key = `ratelimit:${config.key}:${ip}`;
-    const now = Date.now();
-
-    // Fixed-window counter shared across all serverless instances. INCR is
-    // atomic, so concurrent requests can't race past the limit; the TTL is set
-    // only when the window is created (count === 1) so it expires windowMs after
-    // its first hit — matching the Mongo path's resetAt semantics.
-    const count = await redis.incr(key);
-
-    let ttlMs = config.windowMs;
-    if (count === 1) {
-        await redis.pexpire(key, config.windowMs);
-    } else {
-        const pttl = await redis.pttl(key);
-        if (pttl > 0) {
-            ttlMs = pttl;
-        } else {
-            // Counter exists without a TTL (e.g. an interrupted first request);
-            // repair it so the window can't get stuck.
-            await redis.pexpire(key, config.windowMs);
-        }
-    }
-
-    const resetAt = now + ttlMs;
-    if (count > config.limit) {
-        return { allowed: false, remaining: 0, resetAt };
-    }
-    return { allowed: true, remaining: Math.max(0, config.limit - count), resetAt };
-}
-
 export async function checkRateLimit(request: NextRequest, config: RateLimitConfig): Promise<RateLimitResult> {
     // Escape hatch for automated test runs where many requests share a single
     // client IP and would otherwise trip per-IP limits. Never enabled in prod.
@@ -124,20 +98,8 @@ export async function checkRateLimit(request: NextRequest, config: RateLimitConf
         return { allowed: true, remaining: config.limit, resetAt: Date.now() + config.windowMs };
     }
 
-    if (process.env.RATE_LIMIT_STORE === 'memory') {
+    if (process.env.RATE_LIMIT_STORE === 'memory' && process.env.NODE_ENV !== 'production') {
         return checkRateLimitMemory(request, config);
-    }
-
-    // Prefer Redis when configured: a single shared counter across all
-    // serverless instances (the in-memory Map is per-instance, and the Mongo
-    // path writes on every request). Fall back to Mongo if Redis errors.
-    const redis = getRedis();
-    if (redis) {
-        try {
-            return await checkRateLimitRedis(redis, request, config);
-        } catch (error) {
-            console.error('Redis rate limit failed, falling back to Mongo:', error);
-        }
     }
 
     await connectDB();

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useCallback, useRef, useMemo, useSyncExternalStore } from 'react';
+import React, { createContext, useContext, useCallback, useMemo, useSyncExternalStore } from 'react';
 import { useAuth } from './AuthContext';
 
 interface FollowChangeData {
@@ -50,13 +50,9 @@ function createFollowStore(): FollowStore {
 
 export function FollowProvider({ children }: { children: React.ReactNode }) {
     const { user } = useAuth();
-    const storeRef = useRef<FollowStore | undefined>(undefined);
-    if (!storeRef.current) {
-        storeRef.current = createFollowStore();
-    }
-    const store = storeRef.current;
-    const inFlightRequests = useRef<Set<string>>(new Set());
-    const changeListeners = useRef<Set<(data: FollowChangeData) => void>>(new Set());
+    const store = useMemo(() => createFollowStore(), [user?._id]);
+    const inFlightRequests = useMemo(() => ({ current: new Set<string>() }), [store]);
+    const changeListeners = useMemo(() => ({ current: new Set<(data: FollowChangeData) => void>() }), [store]);
 
     const setFollowStatus = useCallback((userId: string, status: boolean, force = false) => {
         store.setState(prev => {
@@ -75,7 +71,7 @@ export function FollowProvider({ children }: { children: React.ReactNode }) {
                 }
             };
         });
-    }, [store]);
+    }, [store, inFlightRequests]);
 
     const notifyListeners = useCallback((data: FollowChangeData) => {
         changeListeners.current.forEach(listener => {
@@ -85,7 +81,7 @@ export function FollowProvider({ children }: { children: React.ReactNode }) {
                 console.error('Error in follow change listener:', error);
             }
         });
-    }, []);
+    }, [changeListeners]);
 
     const toggleFollow = useCallback(async (userId: string, username: string): Promise<boolean> => {
         if (!user) {
@@ -161,14 +157,14 @@ export function FollowProvider({ children }: { children: React.ReactNode }) {
         } finally {
             inFlightRequests.current.delete(userId);
         }
-    }, [user, notifyListeners, store]);
+    }, [user, notifyListeners, store, inFlightRequests]);
 
     const subscribeToFollowChanges = useCallback((callback: (data: FollowChangeData) => void) => {
         changeListeners.current.add(callback);
         return () => {
             changeListeners.current.delete(callback);
         };
-    }, []);
+    }, [changeListeners]);
 
     const clearFollowState = useCallback(() => {
         store.setState(() => ({ followingMap: {} }));

@@ -1,24 +1,3 @@
-/**
- * Observability for AI crawler traffic.
- *
- * Vercel Analytics is client-side and instruments human sessions; crawlers do
- * not execute it. That left no way to answer the questions that decide whether
- * any of the AI-discoverability work is paying off: has GPTBot ever fetched
- * this domain? Does ClaudeBot come back? Which URLs do retrieval agents ask
- * for, and do they get a 200?
- *
- * Runs from the proxy (edge runtime), so the store has to be reachable over
- * HTTP — Upstash fits, and it's already provisioned for caching and rate
- * limiting. When Redis isn't configured this degrades to a structured log line
- * rather than failing, so local dev and un-provisioned environments still see
- * the signal.
- *
- * Counters, not rows: the question is "how often and when", not "every
- * individual hit", and aggregate counters cost a fraction of the writes.
- */
-
-import type { Redis } from '@upstash/redis';
-
 /** Retrieval agents fetch at query time and cite; training crawlers ingest for weights. */
 const CRAWLERS: Array<{ pattern: RegExp; name: string; kind: 'retrieval' | 'training' | 'search' }> = [
     // Retrieval — these send referral traffic and are the ones worth optimising for.
@@ -85,80 +64,7 @@ export function normalizePath(pathname: string): string {
     return `/${segments.join('/')}`;
 }
 
-const KEYS = {
-    totals: 'crawler:totals',
-    lastSeen: 'crawler:lastseen',
-    paths: (bot: string) => `crawler:paths:${bot}`,
-    daily: (day: string) => `crawler:daily:${day}`,
-};
-
-const NINETY_DAYS_SECONDS = 60 * 60 * 24 * 90;
-
-/**
- * Record one crawler hit. Never throws — observability must not be able to
- * break a page render, and a dropped data point is cheaper than a 500.
- */
-export async function recordCrawlerVisit(
-    redis: Redis | null,
-    hit: CrawlerHit,
-    pathname: string
-): Promise<void> {
-    const route = normalizePath(pathname);
-    const now = new Date();
-    const day = now.toISOString().slice(0, 10);
-
-    if (!redis) {
-        // Still emit something greppable in the platform logs so the signal is
-        // not lost entirely. Logged at warn level because this is a degraded
-        // mode — the hit is visible but not counted, and nothing aggregates it.
-        console.warn(`[crawler] ${hit.kind} ${hit.name} ${route} (not counted: Redis unconfigured)`);
-        return;
-    }
-
-    try {
-        await Promise.all([
-            redis.hincrby(KEYS.totals, hit.name, 1),
-            redis.hset(KEYS.lastSeen, { [hit.name]: now.toISOString() }),
-            redis.hincrby(KEYS.paths(hit.name), route, 1),
-            redis.hincrby(KEYS.daily(day), hit.name, 1),
-        ]);
-        // Daily buckets are the only unbounded key family, so they expire.
-        await redis.expire(KEYS.daily(day), NINETY_DAYS_SECONDS);
-    } catch (error) {
-        console.error('recordCrawlerVisit failed (non-blocking):', error);
-    }
-}
-
-export type CrawlerStats = {
-    configured: boolean;
-    totals: Record<string, number>;
-    lastSeen: Record<string, string>;
-    paths: Record<string, Record<string, number>>;
-    daily: Record<string, Record<string, number>>;
-};
-
-/** Read the counters back for the stats endpoint. */
-export async function readCrawlerStats(redis: Redis | null, days = 14): Promise<CrawlerStats> {
-    if (!redis) {
-        return { configured: false, totals: {}, lastSeen: {}, paths: {}, daily: {} };
-    }
-
-    const totals = (await redis.hgetall<Record<string, number>>(KEYS.totals)) || {};
-    const lastSeen = (await redis.hgetall<Record<string, string>>(KEYS.lastSeen)) || {};
-
-    const paths: Record<string, Record<string, number>> = {};
-    for (const bot of Object.keys(totals)) {
-        paths[bot] = (await redis.hgetall<Record<string, number>>(KEYS.paths(bot))) || {};
-    }
-
-    const daily: Record<string, Record<string, number>> = {};
-    for (let offset = 0; offset < days; offset += 1) {
-        const date = new Date(Date.now() - offset * 86_400_000).toISOString().slice(0, 10);
-        const bucket = await redis.hgetall<Record<string, number>>(KEYS.daily(date));
-        if (bucket && Object.keys(bucket).length > 0) {
-            daily[date] = bucket;
-        }
-    }
-
-    return { configured: true, totals, lastSeen, paths, daily };
+export async function recordCrawlerVisit(hit: CrawlerHit, pathname: string): Promise<void> {
+    if (process.env.CRAWLER_LOGGING !== '1') return;
+    console.warn(JSON.stringify({ event: 'crawler', ...hit, route: normalizePath(pathname), time: new Date().toISOString() }));
 }

@@ -68,6 +68,13 @@ jobs:
       # Plain Node + fetch against a server the script starts itself. Covers the
       # public read surface, then a signed-in session (minted with JWT_SECRET)
       # that publishes, edits, comments and deletes its account.
+      - name: Build production app for E2E
+        run: npm run build
+        env:
+          MONGODB_URI: mongodb://localhost:27017/kostry_e2e?replicaSet=rs0
+          MONGODB_DB: kostry_e2e
+          JWT_SECRET: ci-e2e-jwt-secret-not-for-production-000000000000
+
       - name: E2E (smoke)
         run: npm run test:e2e
         env:
@@ -80,3 +87,4 @@ jobs:
           # The signed-in flows write data, so they run only here, against
           # the throwaway replica set above.
           E2E_AUTH_FLOWS: "1"
+          E2E_REQUIRE_BUILD: "1"

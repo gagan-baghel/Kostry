@@ -4,7 +4,7 @@ import connectDB from '@/lib/mongodb';
 import User from '@/lib/models/User';
 import Follow from '@/lib/models/Follow';
 import Notification from '@/lib/models/Notification';
-import { suggestedUsersCache, CacheKeys } from '@/lib/cache';
+import { revalidateSuggestions } from '@/lib/cache-tags';
 import { handleApiError } from '@/lib/api/handle-api-error';
 import { rateLimitGuard } from '@/lib/rate-limit';
 import { HttpError, runInTransaction } from '@/lib/api/transaction';
@@ -116,7 +116,7 @@ export async function POST(
         });
 
         if (currentUser?._id) {
-            await suggestedUsersCache.delete(CacheKeys.suggestedUsers(currentUser._id.toString()));
+            revalidateSuggestions(currentUser._id.toString());
         }
 
         return NextResponse.json(result);

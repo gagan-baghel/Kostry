@@ -1,3 +1,4 @@
+import { URL } from 'node:url';
 import { Buffer } from 'node:buffer';
 import { spawn } from 'node:child_process';
 import { createHmac } from 'node:crypto';
@@ -33,6 +34,7 @@ async function fetchWithTimeout(url, init = {}, timeoutMs = 5000) {
 
 function startServer() {
   const hasBuild = existsSync(path.join(process.cwd(), '.next', 'BUILD_ID'));
+  assert(process.env.E2E_REQUIRE_BUILD !== '1' || hasBuild, 'Build the production app before running this smoke test.');
   const command = hasBuild
     ? ['run', 'start', '--', '--hostname', 'localhost', '--port', port]
     : ['run', 'dev', '--', '--hostname', 'localhost', '--port', port];
@@ -125,6 +127,9 @@ async function getJson(pathname) {
 }
 
 async function run() {
+  const mongoUrl = new URL(process.env.MONGODB_URI || 'mongodb://invalid');
+  assert(['localhost', '127.0.0.1', '[::1]'].includes(mongoUrl.hostname), 'E2E requires an explicitly configured local MongoDB instance.');
+  assert(/^kostry_e2e(?:_|$)/.test(process.env.MONGODB_DB || ''), 'E2E requires a disposable MONGODB_DB named kostry_e2e or kostry_e2e_*.');
   const { child, getOutput } = startServer();
 
   try {
@@ -137,6 +142,16 @@ async function run() {
     ]);
 
     assert(home.ok, `GET / failed with ${home.status}`);
+    const crossOriginLogin = await fetchWithTimeout(`${baseURL}/api/auth/google`, {
+      method: 'POST', headers: { origin: 'https://attacker.invalid', 'content-type': 'application/json' }, body: '{}',
+    });
+    assert(crossOriginLogin.status === 403, 'Login must reject cross-origin requests');
+    const plainLogin = await fetchWithTimeout(`${baseURL}/api/auth/google`, {
+      method: 'POST', headers: { 'content-type': 'text/plain' }, body: '{}',
+    });
+    assert(plainLogin.status === 415, 'Login must reject text/plain payloads');
+    const invalidCursor = Buffer.from(JSON.stringify({ values: null })).toString('base64url');
+    assert((await getJson(`/api/stories?cursor=${invalidCursor}`)).response.status === 400, 'Malformed cursors must not cause server errors');
     assert(stories.response.ok, `GET /api/stories failed with ${stories.response.status}: ${JSON.stringify(stories.body)}`);
     assert(chapters.response.ok, `GET /api/chapters/recent failed with ${chapters.response.status}: ${JSON.stringify(chapters.body)}`);
 
@@ -267,6 +282,19 @@ async function runAuthenticatedFlows() {
     assert(root, 'Story was created without its first chapter');
     const rootId = root._id.toString();
 
+    const likes = await Promise.all(Array.from({ length: 8 }, () => api('POST', '/api/likes', { storyId, liked: true })));
+    likes.forEach(result => expectStatus(result, 200, 'concurrent idempotent like'));
+    assert(await db.collection('likes').countDocuments({ user: userId, target: new mongoose.Types.ObjectId(storyId) }) === 1, 'Concurrent likes created duplicate records');
+    assert((await db.collection('stories').findOne({ _id: new mongoose.Types.ObjectId(storyId) })).stats.totalLikes === 1, 'Concurrent likes drifted the counter');
+    const unlikes = await Promise.all(Array.from({ length: 8 }, () => api('POST', '/api/likes', { storyId, liked: false })));
+    unlikes.forEach(result => expectStatus(result, 200, 'concurrent idempotent unlike'));
+    assert((await db.collection('stories').findOne({ _id: new mongoose.Types.ObjectId(storyId) })).stats.totalLikes === 0, 'Concurrent unlikes drifted the counter');
+
+    const nullBody = await fetchWithTimeout(`${baseURL}/api/chapters`, {
+      method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: 'null',
+    });
+    assert(nullBody.status === 400, 'null JSON must return 400');
+
     const revised = 'A revised opening. '.repeat(10).trim();
     expectStatus(await api('PUT', `/api/chapters/${rootId}`, { title: 'Opening, revised', content: revised }), 200, 'PUT /api/chapters/:id');
     const reread = await api('GET', `/api/chapters/${rootId}`);
@@ -292,6 +320,24 @@ async function runAuthenticatedFlows() {
     assert(removed.body?.deleted === 2, `Deleting a comment removed ${removed.body?.deleted} comments, expected it and its reply`);
     const remaining = await api('GET', `/api/comments?targetType=chapter&targetId=${rootId}`);
     assert(remaining.body?.comments?.length === 0, 'Deleted comments are still listed');
+    assert((await db.collection('chapters').findOne({ _id: root._id })).stats.comments === 0, 'Comment deletion drifted the chapter counter');
+
+    const seededComments = Array.from({ length: 105 }, (_, index) => ({
+      targetType: 'chapter', targetId: root._id, author: userId, content: `Comment ${index}`,
+      likes: 0, createdAt: new Date(now.getTime() + index), updatedAt: now,
+    }));
+    await db.collection('comments').insertMany(seededComments);
+    const firstPage = await api('GET', `/api/comments?targetType=chapter&targetId=${rootId}&limit=100`);
+    assert(firstPage.body.comments.length === 100 && firstPage.body.pagination.nextCursor, 'Comment pagination must return a continuation cursor');
+    const secondPage = await api('GET', `/api/comments?targetType=chapter&targetId=${rootId}&limit=100&cursor=${firstPage.body.pagination.nextCursor}`);
+    assert(secondPage.body.comments.length === 5 && secondPage.body.pagination.nextCursor === null, 'Comment pagination must terminate without skipping records');
+
+    const chapterPath = `/stories/${created.body.story.slug}/chapters/${root.slug}`;
+    assert((await fetchWithTimeout(`${baseURL}${chapterPath}`)).ok, 'Published chapter page must render');
+    expectStatus(await api('PUT', `/api/stories/${storyId}`, { status: 'draft' }), 200, 'withdraw story');
+    const withdrawn = await fetchWithTimeout(`${baseURL}${chapterPath}`);
+    assert(!(await withdrawn.text()).includes(revised), 'Withdrawn chapter text must not survive in the public page cache');
+    expectStatus(await api('PUT', `/api/stories/${storyId}`, { status: 'published' }), 200, 'republish story');
 
     // The Mongo rate limiter (CI has no Redis) must block past the limit: 20/min here.
     let lastStatus = 0;

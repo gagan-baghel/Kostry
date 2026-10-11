@@ -1,9 +1,6 @@
 /* global self, caches, fetch, URL */
-// v3: v2 cached Next.js navigation data (?_rsc=) and served it cache-first,
-// so readers saw their previous visit's version of a page. Bumping the name
-// makes `activate` delete that cache.
-const STATIC_CACHE = 'kostry-static-v3';
-const PAGES_CACHE = 'kostry-pages-v3';
+const STATIC_CACHE = 'kostry-static-v4';
+const PAGES_CACHE = 'kostry-pages-v4';
 const MAX_PAGES = 50;
 const OFFLINE_URL = '/offline.html';
 const PRECACHE_URLS = [
@@ -33,7 +30,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((keys) =>
       Promise.all(
         keys
-          .filter((key) => key !== STATIC_CACHE && key !== PAGES_CACHE)
+          .filter((key) => key.startsWith('kostry-') && key !== STATIC_CACHE && key !== PAGES_CACHE)
           .map((key) => caches.delete(key))
       )
     )
@@ -64,13 +61,16 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          if (response.ok) {
+          const cacheControl = response.headers.get('cache-control') || '';
+          if (response.ok && !response.redirected && !/private|no-store/i.test(cacheControl)) {
             const copy = response.clone();
             event.waitUntil(
               caches.open(PAGES_CACHE)
                 .then((cache) => cache.delete(request).then(() => cache.put(request, copy)))
                 .then(trimPages)
             );
+          } else {
+            event.waitUntil(caches.open(PAGES_CACHE).then(cache => cache.delete(request)));
           }
           return response;
         })

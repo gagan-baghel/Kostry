@@ -1,3 +1,4 @@
+import { readJsonObject } from '@/lib/api/read-json';
 import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { revalidateStory } from '@/lib/cache-tags';
@@ -44,7 +45,7 @@ export async function POST(
 
         let reviewNotes = '';
         try {
-            const body = await request.json();
+            const body = await readJsonObject(request);
             if (body?.reviewNotes !== undefined) {
                 const reviewCheck = validateStringField(body.reviewNotes, { field: 'Review notes', max: 1000, allowEmpty: true });
                 if (!reviewCheck.ok) {

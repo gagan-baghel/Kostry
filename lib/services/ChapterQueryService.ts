@@ -5,7 +5,8 @@ import Story from '@/lib/models/Story';
 // Registers the User schema so .populate('author') works in this module.
 import '@/lib/models/User';
 import { sanitizePublicAuthor } from '@/lib/utils/anonymization';
-import { chapterTag, universeTag } from '@/lib/cache-tags';
+import { chapterTag, universeTag, PUBLIC_IDENTITY_TAG } from '@/lib/cache-tags';
+import { hasArchivedAncestor } from '@/lib/utils/archive';
 
 /**
  * Public, anonymous read path for the chapter page and the branch map.
@@ -34,21 +35,6 @@ function toPlain<T>(value: T): T {
  * Walks up the parent chain. An archived ancestor hides its whole subtree, so
  * this must be checked before serving any descendant publicly.
  */
-async function hasArchivedAncestorLean(chapterId: any): Promise<boolean> {
-    let currentId: any = chapterId;
-    let hops = 0;
-    // The tree is shallow in practice; the bound just guarantees termination if
-    // a cycle were ever written.
-    while (currentId && hops < 200) {
-        const node: any = await Chapter.findById(currentId).select('isArchived parentChapter').lean();
-        if (!node) return false;
-        if (node.isArchived) return true;
-        currentId = node.parentChapter || null;
-        hops += 1;
-    }
-    return false;
-}
-
 async function loadPublicChapter(storySlug: string, chapterSlug: string) {
     await connectDB();
     const { isValidObjectId } = await import('mongoose');
@@ -78,7 +64,7 @@ async function loadPublicChapter(storySlug: string, chapterSlug: string) {
     if (!chapter) return null;
     // Archived chapters and unapproved contributions are author-only.
     if (chapter.isArchived || chapter.branchType === 'pending') return null;
-    if (await hasArchivedAncestorLean(chapter._id)) return null;
+    if (await hasArchivedAncestor(chapter._id)) return null;
 
     const children: any[] = await Chapter.find({
         parentChapter: chapter._id,
@@ -161,7 +147,7 @@ export function getPublicChapter(storySlug: string, chapterSlug: string) {
         // The universe tag too: any write to the story (a new continuation,
         // an archive, a delete) changes some chapter's continuation list, and
         // the chapter tag alone only covers the chapter that was written.
-        { revalidate: REVALIDATE_SECONDS, tags: [chapterTag(storySlug, chapterSlug), universeTag(storySlug)] }
+        { revalidate: REVALIDATE_SECONDS, tags: [chapterTag(storySlug, chapterSlug), universeTag(storySlug), PUBLIC_IDENTITY_TAG] }
     )();
 }
 
@@ -170,6 +156,6 @@ export function getPublicUniverse(storySlug: string) {
     return unstable_cache(
         () => loadPublicUniverse(storySlug),
         ['public-universe', storySlug],
-        { revalidate: REVALIDATE_SECONDS, tags: [universeTag(storySlug)] }
+        { revalidate: REVALIDATE_SECONDS, tags: [universeTag(storySlug), PUBLIC_IDENTITY_TAG] }
     )();
 }

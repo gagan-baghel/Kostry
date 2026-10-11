@@ -1,6 +1,8 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { loadComments } from '@/lib/client/comment-loader';
+import { useAuth } from '@/lib/contexts/AuthContext';
 import { CommentForm } from './CommentForm';
 import { ThreadedComment } from './ThreadedComment';
 import { CommentSkeleton } from '@/components/skeletons/CommentSkeleton';
@@ -28,36 +30,37 @@ interface CommentThreadProps {
 }
 
 export function CommentThread({ targetType, targetId }: CommentThreadProps) {
+    const { user } = useAuth();
+    const activeRequest = useRef<AbortController | null>(null);
     const [comments, setComments] = useState<Comment[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
 
     // PERFORMANCE: Memoize fetchComments
     const fetchComments = useCallback(async () => {
+        activeRequest.current?.abort();
+        const controller = new AbortController();
+        activeRequest.current = controller;
         try {
             setLoading(true);
             setError('');
-            const response = await fetch(
-                `/api/comments?targetType=${targetType}&targetId=${targetId}`
+            const data = await loadComments<Comment>(
+                `/api/comments?targetType=${targetType}&targetId=${targetId}&limit=100`,
+                controller.signal
             );
-
-            if (response.ok) {
-                const data = await response.json();
-                setComments(data.comments);
-            } else {
-                const data = await response.json().catch(() => ({}));
-                setError(data.error || 'Unable to load comments right now.');
-            }
+            if (!controller.signal.aborted) setComments(data);
         } catch (error) {
+            if (controller.signal.aborted) return;
             console.error('Failed to fetch comments:', error);
             setError('Unable to load comments right now.');
         } finally {
-            setLoading(false);
+            if (!controller.signal.aborted) setLoading(false);
         }
-    }, [targetType, targetId]);
+    }, [targetType, targetId, user?._id]);
 
     useEffect(() => {
         fetchComments();
+        return () => activeRequest.current?.abort();
     }, [fetchComments]);
 
     // PERFORMANCE: Memoize comment tree building

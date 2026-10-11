@@ -82,6 +82,10 @@ MergeRequestSchema.index({ story: 1, status: 1 });
 MergeRequestSchema.index({ submitter: 1, status: 1 });
 MergeRequestSchema.index({ targetParent: 1 });
 MergeRequestSchema.index({ status: 1, createdAt: -1 });
+MergeRequestSchema.index(
+    { story: 1, targetParent: 1, submitter: 1 },
+    { unique: true, name: 'one_pending_submission_per_parent', partialFilterExpression: { status: 'pending' } }
+);
 
 // Prevent overwrite err in dev mode
 if (process.env.NODE_ENV === 'development' && mongoose.models.MergeRequest) {

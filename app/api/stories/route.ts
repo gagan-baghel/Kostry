@@ -1,3 +1,5 @@
+import { parseStoryCursor } from '@/lib/api/cursor';
+import { readJsonObject } from '@/lib/api/read-json';
 // File: app/api/stories/route.ts
 // Purpose: Provides GET for listing stories with pagination, filters, and engagement status; POST for creating a new story.
 // Working: Handles query params, authentication, builds query, fetches stories with author info, and attaches like/bookmark status for logged-in users.
@@ -33,7 +35,7 @@ export async function GET(request: NextRequest) {
         const { searchParams } = new URL(request.url);
         const requestedPage = parseInt(searchParams.get('page') || '1', 10);
         const requestedLimit = parseInt(searchParams.get('limit') || '20', 10);
-        const page = Number.isFinite(requestedPage) ? Math.max(requestedPage, 1) : 1;
+        const page = Number.isFinite(requestedPage) ? Math.min(Math.max(requestedPage, 1), 1000) : 1;
         const limit = Number.isFinite(requestedLimit) ? Math.min(Math.max(requestedLimit, 1), 50) : 20;
         const cursor = searchParams.get('cursor');
         const genre = searchParams.get('genre');
@@ -151,17 +153,7 @@ export async function GET(request: NextRequest) {
         const sortFields = Object.entries(sortOrder).map(([field, dir]) => ({ field, dir }));
         const hasIdSort = sortFields.some(({ field }) => field === '_id');
 
-        const parseCursor = (raw: string | null) => {
-            if (!raw) return null;
-            try {
-                const decoded = Buffer.from(raw, 'base64url').toString('utf8');
-                return JSON.parse(decoded) as { values: Record<string, any>; _id: string };
-            } catch {
-                return null;
-            }
-        };
-
-        const cursorData = parseCursor(cursor);
+        const cursorData = parseStoryCursor(cursor, sortFields.map(({ field }) => field));
 
         const normalizeCursorValue = (field: string, value: any) => {
             if (field === 'createdAt' && typeof value === 'string') {
@@ -181,7 +173,7 @@ export async function GET(request: NextRequest) {
                 if (!(field in cursorData.values)) {
                     return null;
                 }
-                const cursorValue = normalizeCursorValue(field, cursorData.values[field]);
+                const cursorValue = normalizeCursorValue(field, cursorData.values[field as keyof typeof cursorData.values]);
                 const cmp = dir === -1 ? '$lt' : '$gt';
                 or.push({
                     ...prefix,
@@ -272,7 +264,7 @@ export async function GET(request: NextRequest) {
             }
             : {
                 // PERFORMANCE: Public cache for unauthenticated users
-                'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=60',
+                'Cache-Control': 'private, no-store',
                 'Vary': 'Cookie',
             };
 
@@ -310,10 +302,7 @@ export async function GET(request: NextRequest) {
         });
     } catch (error: any) {
         console.error('Get stories error:', error);
-        return NextResponse.json(
-            { error: 'Failed to fetch stories' },
-            { status: 500 }
-        );
+        return handleApiError(error, 'Failed to fetch stories');
     }
 }
 
@@ -336,7 +325,7 @@ export async function POST(request: NextRequest) {
             );
         }
 
-        const body = await request.json();
+        const body = await readJsonObject(request);
         const validation = storyCreateSchema.safeParse({
             title: typeof body?.title === 'string' ? normalizeUnicode(body.title) : body?.title,
             description: typeof body?.description === 'string' ? normalizeUnicode(body.description) : body?.description,

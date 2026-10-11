@@ -558,12 +558,12 @@ export function encodeFeedCursor(cursor: FeedCursor): string {
 }
 
 export function decodeFeedCursor(raw: string | null | undefined): FeedCursor | null {
-    if (!raw) return null;
+    if (!raw || raw.length > 256 || !/^[A-Za-z0-9_-]+$/.test(raw)) return null;
     try {
         const parsed = JSON.parse(Buffer.from(raw, 'base64url').toString('utf8'));
-        const s = Number(parsed?.s);
-        const p = Number(parsed?.p);
-        if (!Number.isFinite(s) || !Number.isInteger(p) || p < 0 || s < 0) return null;
+        const s = parsed?.s;
+        const p = parsed?.p;
+        if (!Number.isSafeInteger(s) || !Number.isSafeInteger(p) || p < 0 || s < 0 || s > Date.now()) return null;
         return { s, p };
     } catch {
         return null;

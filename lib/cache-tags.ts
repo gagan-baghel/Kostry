@@ -22,6 +22,12 @@ export const chapterTag = (storyId: string, chapterSlug: string) => `chapter:${s
 export const universeTag = (storyId: string) => `universe:${storyId}`;
 /** Everything that feeds sitemaps, feeds and genre hubs. */
 export const CATALOG_TAG = 'catalog';
+export const PUBLIC_IDENTITY_TAG = 'public-identities';
+export const suggestionsTag = (userId: string) => `suggestions:${userId}`;
+
+export function revalidateSuggestions(userId: string) {
+    safeRevalidate(suggestionsTag(userId));
+}
 
 /**
  * Push the changed URLs to IndexNow after the response is sent.
@@ -44,15 +50,17 @@ function announce(paths: string[]) {
 
 function safeRevalidate(tag: string) {
     try {
-        // Next 16 requires a cache-life profile alongside the tag. 'max' purges
-        // every entry carrying the tag regardless of the profile it was written
-        // under, which is what a content write means here.
-        revalidateTag(tag, 'max');
+        revalidateTag(tag, { expire: 0 });
     } catch (error) {
         // Never fail a write because a cache purge failed; the TTL still bounds
         // staleness. Logged so a broken invalidation isn't silent.
         console.error(`revalidateTag(${tag}) failed:`, error);
     }
+}
+
+export function revalidatePublicIdentity() {
+    safeRevalidate(PUBLIC_IDENTITY_TAG);
+    safeRevalidate(CATALOG_TAG);
 }
 
 /**

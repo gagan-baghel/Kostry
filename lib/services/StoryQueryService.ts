@@ -1,4 +1,5 @@
 import { unstable_cache } from 'next/cache';
+import { PUBLIC_IDENTITY_TAG, CATALOG_TAG } from '@/lib/cache-tags';
 import connectDB from '@/lib/mongodb';
 import Story from '@/lib/models/Story';
 import Chapter from '@/lib/models/Chapter';
@@ -81,7 +82,7 @@ export function getPublicStory(idOrSlug: string) {
     return unstable_cache(
         () => loadPublicStory(idOrSlug),
         ['public-story', idOrSlug],
-        { revalidate: STORY_REVALIDATE_SECONDS, tags: [`story:${idOrSlug}`] }
+        { revalidate: STORY_REVALIDATE_SECONDS, tags: [`story:${idOrSlug}`, PUBLIC_IDENTITY_TAG] }
     )();
 }
 
@@ -90,7 +91,7 @@ export function getPublicStoryChapters(storyId: string) {
     return unstable_cache(
         () => loadPublicStoryChapters(storyId),
         ['public-story-chapters', storyId],
-        { revalidate: STORY_REVALIDATE_SECONDS, tags: [`story-chapters:${storyId}`] }
+        { revalidate: STORY_REVALIDATE_SECONDS, tags: [`story-chapters:${storyId}`, PUBLIC_IDENTITY_TAG] }
     )();
 }
 
@@ -100,7 +101,7 @@ export function getPublicStoryChapters(storyId: string) {
  * fills those in client-side. Order and cursor match `GET /api/stories?sort=
  * trending`, so infinite scroll continues from here through the API.
  */
-export async function getTrendingFeedPage(limit: number) {
+async function loadTrendingFeedPage(limit: number) {
     try {
         await connectDB();
         const stories: any[] = await Story.find({ status: 'published' })
@@ -133,4 +134,11 @@ export async function getTrendingFeedPage(limit: number) {
         console.error('getTrendingFeedPage failed:', error);
         return { stories: [], nextCursor: null };
     }
+}
+
+export function getTrendingFeedPage(limit: number) {
+    return unstable_cache(() => loadTrendingFeedPage(limit), ['trending-feed', String(limit)], {
+        revalidate: 60,
+        tags: [CATALOG_TAG, PUBLIC_IDENTITY_TAG],
+    })();
 }

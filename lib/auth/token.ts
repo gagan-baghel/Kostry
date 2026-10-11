@@ -131,8 +131,9 @@ export async function signAuthToken(payload: AuthTokenPayload): Promise<string> 
 }
 
 export async function verifyAuthToken(token: string): Promise<AuthTokenPayload | null> {
+    if (token.length > 4096) return null;
     const segments = token.split('.');
-    if (segments.length !== 3) {
+    if (segments.length !== 3 || segments.some(segment => !/^[A-Za-z0-9_-]+$/.test(segment))) {
         return null;
     }
 
@@ -147,20 +148,23 @@ export async function verifyAuthToken(token: string): Promise<AuthTokenPayload |
         return null;
     }
 
-    if (header.alg !== JWT_ALGORITHM || header.typ !== JWT_TYPE) {
+    if (!header || typeof header !== 'object' || Array.isArray(header) ||
+        header.alg !== JWT_ALGORITHM || header.typ !== JWT_TYPE) {
         return null;
     }
 
     if (
-        typeof payload.sub !== 'string' ||
-        typeof payload.iat !== 'number' ||
-        typeof payload.exp !== 'number' ||
-        (payload.v !== undefined && typeof payload.v !== 'number')
+        !payload || typeof payload !== 'object' || Array.isArray(payload) ||
+        typeof payload.sub !== 'string' || !/^[a-f\d]{24}$/i.test(payload.sub) ||
+        !Number.isSafeInteger(payload.iat) || payload.iat < 0 ||
+        !Number.isSafeInteger(payload.exp) || payload.exp <= payload.iat ||
+        (payload.v !== undefined && (!Number.isSafeInteger(payload.v) || payload.v < 0))
     ) {
         return null;
     }
 
-    if (payload.exp <= Math.floor(Date.now() / 1000)) {
+    const now = Math.floor(Date.now() / 1000);
+    if (payload.exp <= now || payload.iat > now + 60) {
         return null;
     }
 

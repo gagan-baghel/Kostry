@@ -1,3 +1,4 @@
+import { readJsonObject } from '@/lib/api/read-json';
 // File: app/api/chapters/[id]/route.ts
 // Purpose: Retrieves a specific chapter and its child chapters, including like status.
 // Working: Finds the chapter by ID or slug, populates author and related data, fetches child chapters, and checks if the current user liked it.
@@ -173,7 +174,7 @@ export async function GET(
                 'Vary': 'Cookie',
             }
             : {
-                'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',
+                'Cache-Control': 'private, no-store',
                 'Vary': 'Cookie',
             };
 
@@ -214,7 +215,7 @@ export async function PUT(
             return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
         }
 
-        const body = await request.json();
+        const body = await readJsonObject(request);
         const titleCheck = validateStringField(
             typeof body?.title === 'string' ? normalizeUnicode(body.title) : body?.title,
             { field: 'Title', max: 200 }

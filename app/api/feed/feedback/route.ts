@@ -14,7 +14,7 @@ import { handleApiError } from '@/lib/api/handle-api-error';
 import { feedFeedbackSchema } from '@/lib/api/schemas';
 import { isValidObjectId } from '@/lib/api/validation';
 import { rateLimitGuard } from '@/lib/rate-limit';
-import { suggestedUsersCache, CacheKeys } from '@/lib/cache';
+import { revalidateSuggestions } from '@/lib/cache-tags';
 import { sanitizePublicAuthor } from '@/lib/utils/anonymization';
 
 /** Plenty for real use; stops the array on the user document growing without bound. */
@@ -90,7 +90,7 @@ export async function POST(request: NextRequest) {
                 { status: 400 }
             );
         }
-        await suggestedUsersCache.delete(CacheKeys.suggestedUsers(String(user._id)));
+        revalidateSuggestions(String(user._id));
         return NextResponse.json({ success: true }, { headers: NO_STORE });
     } catch (error: any) {
         console.error('Feed feedback error:', error);
@@ -113,7 +113,7 @@ export async function DELETE(request: NextRequest) {
         }
         if (authorId && isValidObjectId(authorId)) {
             await User.updateOne({ _id: user._id }, { $pull: { mutedAuthors: new Types.ObjectId(authorId) } });
-            await suggestedUsersCache.delete(CacheKeys.suggestedUsers(String(user._id)));
+            revalidateSuggestions(String(user._id));
             return NextResponse.json({ success: true }, { headers: NO_STORE });
         }
         return NextResponse.json({ error: 'storyId or authorId is required' }, { status: 400 });

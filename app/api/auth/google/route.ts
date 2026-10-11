@@ -1,3 +1,4 @@
+import { readJsonObject } from '@/lib/api/read-json';
 import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import User from '@/lib/models/User';
@@ -7,8 +8,11 @@ import { serializeAuthUser, needsProfileCompletion } from '@/lib/auth/user';
 import { verifyGoogleCredential, ensureUniqueUsername } from '@/lib/auth/google';
 import { isUserAccessBlocked } from '@/lib/utils/anonymization';
 import { handleApiError } from '@/lib/api/handle-api-error';
+import { mutationGuard } from '@/lib/api/request-security';
 
 export async function POST(request: NextRequest) {
+    const rejected = mutationGuard(request, true);
+    if (rejected) return rejected;
     try {
         const limited = await rateLimitGuard(
             request,
@@ -17,7 +21,7 @@ export async function POST(request: NextRequest) {
         );
         if (limited) return limited;
 
-        const body = await request.json();
+        const body = await readJsonObject(request);
         const credential = typeof body?.credential === 'string' ? body.credential.trim() : '';
         if (!credential) {
             return NextResponse.json(

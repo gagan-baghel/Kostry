@@ -6,41 +6,19 @@
 import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import Story from '@/lib/models/Story';
-import { trendingCache, CacheKeys } from '@/lib/cache';
+import { unstable_cache } from 'next/cache';
+import { CATALOG_TAG, PUBLIC_IDENTITY_TAG } from '@/lib/cache-tags';
 import { getAuthUser } from '@/lib/middleware/auth';
 import { EngagementService } from '@/lib/services/EngagementService';
-import { isUserAccessBlocked, sanitizePublicAuthor } from '@/lib/utils/anonymization';
+import { shouldHideUserFromPublic, sanitizePublicAuthor } from '@/lib/utils/anonymization';
 import { rateLimitGuard } from '@/lib/rate-limit';
 
 const PUBLIC_STORY_AUTHOR_SELECT = 'username displayName avatar moderation role visibility';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET(request: NextRequest) {
-    try {
-        const limited = await rateLimitGuard(
-            request,
-            { key: 'stories:trending', limit: 120, windowMs: 60_000 },
-            'Too many requests. Please slow down.'
-        );
-        if (limited) return limited;
-
-        const user = await getAuthUser(request);
-        const cacheKey = CacheKeys.trending();
-        const cached = !user ? await trendingCache.get(cacheKey) : null;
-
-        if (cached) {
-            return NextResponse.json(cached, {
-                headers: {
-                    'X-Cache': 'HIT',
-                    'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',
-                    'Vary': 'Cookie',
-                },
-            });
-        }
-
-        await connectDB();
-
+const loadTrending = unstable_cache(async () => {
+    await connectDB();
         // PERFORMANCE: Use lean() and only select needed fields to reduce data transfer
         // Over-fetch, then drop stories by banned or disabled authors: a
         // recommendation surface shouldn't amplify them (the same visibility
@@ -58,12 +36,27 @@ export async function GET(request: NextRequest) {
             .limit(TRENDING_COUNT * 3)
             .lean();
         const trendingStories = fetched
-            .filter((story: any) => story.author && !isUserAccessBlocked(story.author))
+            .filter((story: any) => story.author && !shouldHideUserFromPublic(story.author))
             .slice(0, TRENDING_COUNT);
 
         trendingStories.forEach((story: any) => {
             story.author = sanitizePublicAuthor(story.author);
         });
+
+    return JSON.parse(JSON.stringify(trendingStories));
+}, ['trending-stories-v2'], { revalidate: 60, tags: [CATALOG_TAG, PUBLIC_IDENTITY_TAG] });
+
+export async function GET(request: NextRequest) {
+    try {
+        const limited = await rateLimitGuard(
+            request,
+            { key: 'stories:trending', limit: 120, windowMs: 60_000 },
+            'Too many requests. Please slow down.'
+        );
+        if (limited) return limited;
+
+        const user = await getAuthUser(request);
+        const trendingStories: any[] = await loadTrending();
 
         if (user && trendingStories.length > 0) {
             const storyIds = trendingStories.map(s => s._id.toString());
@@ -88,15 +81,9 @@ export async function GET(request: NextRequest) {
             stories: trendingStories
         };
 
-        if (!user) {
-            // Cache the response for 60 seconds for anonymous users
-            await trendingCache.set(cacheKey, response, 60000);
-        }
-
         return NextResponse.json(response, {
             headers: {
-                'X-Cache': 'MISS',
-                'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',
+                'Cache-Control': 'private, no-store',
                 'Vary': 'Cookie',
             },
         });

@@ -33,7 +33,7 @@ export async function GET(request: NextRequest) {
             {
                 headers: user
                     ? { 'Cache-Control': 'private, no-store', Vary: 'Cookie' }
-                    : { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=60', Vary: 'Cookie' },
+                    : { 'Cache-Control': 'private, no-store', Vary: 'Cookie' },
             }
         );
     } catch (error: any) {

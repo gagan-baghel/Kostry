@@ -1,9 +1,9 @@
+import { readJsonObject } from '@/lib/api/read-json';
 import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import Comment from '@/lib/models/Comment';
 import CommentVote from '@/lib/models/CommentVote';
-import Story from '@/lib/models/Story';
-import Chapter from '@/lib/models/Chapter';
+import { EngagementService } from '@/lib/services/EngagementService';
 import { getAuthUser } from '@/lib/middleware/auth';
 import { isValidObjectId } from '@/lib/api/validation';
 import { rateLimitGuard } from '@/lib/rate-limit';
@@ -39,7 +39,7 @@ export async function POST(request: NextRequest) {
             );
         }
 
-        const body = await request.json();
+        const body = await readJsonObject(request);
         const { commentId, value } = body || {};
 
         if (!commentId || !isValidObjectId(commentId)) {
@@ -63,29 +63,8 @@ export async function POST(request: NextRequest) {
                 throw new HttpError(404, 'Comment not found.');
             }
 
-            if (comment.targetType === 'story') {
-                const targetStory = await Story.findById(comment.targetId).select('author status').session(session);
-                const canViewStory = !!targetStory && (
-                    targetStory.status === 'published' ||
-                    targetStory.author.toString() === user._id.toString()
-                );
-                if (!canViewStory) {
-                    throw new HttpError(404, 'Comment not found.');
-                }
-            } else if (comment.targetType === 'chapter') {
-                const targetChapter = await Chapter.findById(comment.targetId).select('author story isArchived').session(session);
-                if (!targetChapter || targetChapter.isArchived) {
-                    throw new HttpError(404, 'Comment not found.');
-                }
-                const parentStory = await Story.findById(targetChapter.story).select('author status').session(session);
-                const canViewChapter = !!parentStory && (
-                    parentStory.status === 'published' ||
-                    parentStory.author.toString() === user._id.toString() ||
-                    targetChapter.author.toString() === user._id.toString()
-                );
-                if (!canViewChapter) {
-                    throw new HttpError(404, 'Comment not found.');
-                }
+            if (!await EngagementService.ensureCommentThreadVisible(commentId, String(user._id), session)) {
+                throw new HttpError(404, 'Comment not found.');
             }
 
             const existing = await CommentVote.findOne({

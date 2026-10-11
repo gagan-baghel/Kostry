@@ -72,7 +72,7 @@ export default function PrivacyPage() {
             <LegalSection n={4} title="Who we share it with">
                 <LegalList
                     items={[
-                        <><strong className="text-foreground">Service providers</strong> that run Kostry for us and may use the data only to provide their service: Vercel (hosting and analytics), MongoDB Atlas (database), Upstash (caching and rate limiting) and Google (sign-in).</>,
+                        <><strong className="text-foreground">Service providers</strong> that run Kostry for us and may use the data only to provide their service: Vercel (hosting), MongoDB Atlas (database) and Google (sign-in).</>,
                         <><strong className="text-foreground">Other people</strong> see what you publish, as described above.</>,
                         <><strong className="text-foreground">Authorities</strong>, when the law or a valid legal order requires it, or when needed to protect someone&rsquo;s safety.</>,
                         <><strong className="text-foreground">A new owner</strong>, if Kostry is ever merged or sold. This policy would continue to apply and we would tell you first.</>,

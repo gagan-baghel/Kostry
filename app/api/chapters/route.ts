@@ -1,3 +1,4 @@
+import { readJsonObject } from '@/lib/api/read-json';
 // File: app/api/chapters/route.ts
 // Purpose: Creates every chapter after chapter 1 (chapter 1 is created together with its story).
 // Working: Validates input and permissions, then takes one of three paths:
@@ -89,7 +90,7 @@ export async function POST(request: NextRequest) {
             );
         }
 
-        const body = await request.json();
+        const body = await readJsonObject(request);
         const { storyId, parentChapterId, title, content, submitForMerge, branchType } = body;
         const normalizedTitle = typeof title === 'string' ? normalizeUnicode(title) : title;
         const normalizedContent = typeof content === 'string' ? normalizeUnicode(content) : content;

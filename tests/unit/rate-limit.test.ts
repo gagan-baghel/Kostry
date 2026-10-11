@@ -1,52 +1,33 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 
-/**
- * Drives the real checkRateLimit through its Redis branch using an in-memory
- * fake that implements the INCR / PEXPIRE / PTTL semantics we rely on. This
- * pins the fixed-window correctness (allow up to limit, then block) and per-IP
- * isolation without needing a live Upstash instance.
- */
-
 type Entry = { count: number; expireAt: number };
 const store = new Map<string, Entry>();
-
-const fakeRedis = {
-    async incr(key: string) {
-        const existing = store.get(key);
-        if (!existing || Date.now() > existing.expireAt) {
-            store.set(key, { count: 1, expireAt: Number.POSITIVE_INFINITY });
-            return 1;
+vi.mock('@/lib/mongodb', () => ({ default: vi.fn() }));
+vi.mock('@/lib/models/RateLimit', () => ({ default: { collection: {
+    findOneAndUpdate: vi.fn(async ({ key }: { key: string }, pipeline: any[]) => {
+        const now = pipeline[0].$set.count.$cond[0].$gt[1].getTime();
+        const resetAt = pipeline[0].$set.resetAt.$cond[2];
+        let entry = store.get(key);
+        if (!entry || entry.expireAt <= now) {
+            entry = { count: 0, expireAt: resetAt.getTime() };
+            store.set(key, entry);
         }
-        existing.count += 1;
-        return existing.count;
-    },
-    async pexpire(key: string, ms: number) {
-        const existing = store.get(key);
-        if (existing) existing.expireAt = Date.now() + ms;
-        return 1;
-    },
-    async pttl(key: string) {
-        const existing = store.get(key);
-        if (!existing) return -2;
-        if (existing.expireAt === Number.POSITIVE_INFINITY) return -1;
-        return Math.max(0, existing.expireAt - Date.now());
-    },
-};
+        entry.count += 1;
+        return { count: entry.count, resetAt: new Date(entry.expireAt) };
+    }),
+} } }));
 
-vi.mock('@/lib/redis', () => ({
-    getRedis: () => fakeRedis,
-    isRedisEnabled: () => true,
-}));
-
-import { checkRateLimit } from '@/lib/rate-limit';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 
 function req(ip: string) {
     return { headers: new Headers({ 'x-real-ip': ip }) } as unknown as Parameters<typeof checkRateLimit>[0];
 }
 
-describe('checkRateLimit (Redis fixed-window)', () => {
+describe('checkRateLimit (Mongo fixed-window)', () => {
     beforeEach(() => {
         store.clear();
+        process.env.TRUST_PROXY = '1';
+        delete process.env.VERCEL;
         delete process.env.RATE_LIMIT_DISABLED;
         delete process.env.RATE_LIMIT_STORE;
     });
@@ -86,5 +67,22 @@ describe('checkRateLimit (Redis fixed-window)', () => {
         const result = await checkRateLimit(req('4.4.4.4'), config);
         expect(result.resetAt).toBeGreaterThan(before);
         expect(result.resetAt).toBeLessThanOrEqual(before + config.windowMs + 50);
+    });
+
+    it('counts simultaneous requests in one atomic window', async () => {
+        const results = await Promise.all(Array.from({ length: 20 }, () => checkRateLimit(req('5.5.5.5'), { key: 'race', limit: 5, windowMs: 30_000 })));
+        expect(results.filter(result => result.allowed)).toHaveLength(5);
+        expect(store.get('race:5.5.5.5')?.expireAt).toBeLessThan(Infinity);
+    });
+
+    it('does not trust arbitrary proxy headers by default', () => {
+        delete process.env.TRUST_PROXY;
+        expect(getClientIp(req('6.6.6.6'))).toBe('unknown');
+    });
+
+    it('on Vercel only trusts the provider IP header', () => {
+        process.env.VERCEL = '1';
+        expect(getClientIp(req('6.6.6.6'))).toBe('unknown');
+        expect(getClientIp({ headers: new Headers({ 'x-vercel-forwarded-for': '7.7.7.7', 'x-real-ip': '6.6.6.6' }) } as any)).toBe('7.7.7.7');
     });
 });

@@ -1,3 +1,4 @@
+import { readJsonObject } from '@/lib/api/read-json';
 // File: app/api/stories/[id]/route.ts
 // Purpose: Retrieves a specific story and its first chapter.
 // Working: Finds the story by ID or slug, populates author info, fetches the first chapter, and returns both.
@@ -97,7 +98,7 @@ export async function GET(
                 'Vary': 'Cookie',
             }
             : {
-                'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',
+                'Cache-Control': 'private, no-store',
                 'Vary': 'Cookie',
             };
 
@@ -154,7 +155,7 @@ export async function PUT(
             );
         }
 
-        const body = await request.json();
+        const body = await readJsonObject(request);
         const validation = storyUpdateSchema.safeParse({
             ...body,
             title: typeof body?.title === 'string' ? normalizeUnicode(body.title) : body?.title,

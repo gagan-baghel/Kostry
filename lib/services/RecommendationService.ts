@@ -577,7 +577,7 @@ export async function getForYouPage(viewer: any | null, opts: { limit: number; c
 
     const rng = opts.rng ?? Math.random;
     const ranked = rank(candidates, viewerFor, now, rng);
-    if (candidates.length < opts.limit) ranked.push(...rank(ownStories, viewerFor, now, rng));
+    ranked.push(...rank(ownStories, viewerFor, now, rng));
     const pageItems = ranked.slice(0, opts.limit);
     if (pageItems.length === 0) return { stories: [], nextCursor: null };
 

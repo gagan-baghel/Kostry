@@ -114,7 +114,7 @@ export async function GET(
                 'Vary': 'Cookie',
             }
             : {
-                'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',
+                'Cache-Control': 'private, no-store',
             };
 
         return NextResponse.json({

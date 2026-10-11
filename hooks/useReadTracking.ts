@@ -1,4 +1,8 @@
-import { useEffect } from 'react';
+import { useEffect, useEffectEvent } from 'react';
+
+function sessionStorageAction(action: (storage: Storage) => unknown) {
+    try { return action(window.sessionStorage); } catch { return undefined; }
+}
 
 /**
  * Hook to track read events atomically with session-based deduplication
@@ -13,6 +17,7 @@ export function useReadTracking(
     enabled: boolean = true,
     onTracked?: (reads?: number) => void
 ) {
+    const notifyTracked = useEffectEvent((reads?: number) => onTracked?.(reads));
     useEffect(() => {
         if (!enabled || !targetType || !targetId) {
             return;
@@ -20,17 +25,12 @@ export function useReadTracking(
 
         const sessionKey = `read:${targetType}:${targetId}`;
 
-        if (typeof window !== 'undefined') {
-            const alreadyTracked = window.sessionStorage.getItem(sessionKey);
-            if (alreadyTracked) {
-                return;
-            }
-            window.sessionStorage.setItem(sessionKey, '1');
-        }
+        if (sessionStorageAction(storage => storage.getItem(sessionKey))) return;
 
         // Track the read asynchronously (fire and forget)
         const trackRead = async () => {
             try {
+                sessionStorageAction(storage => storage.setItem(sessionKey, '1'));
                 const response = await fetch('/api/reads', {
                     method: 'POST',
                     headers: {
@@ -45,23 +45,17 @@ export function useReadTracking(
 
                 if (!response.ok) {
                     if (typeof window !== 'undefined') {
-                        window.sessionStorage.removeItem(sessionKey);
+                        sessionStorageAction(storage => storage.removeItem(sessionKey));
                     }
                     return;
                 }
 
-                if (onTracked) {
-                    const data = await response.json().catch(() => null);
-                    if (data && typeof data.reads === 'number') {
-                        onTracked(data.reads);
-                    } else {
-                        onTracked(undefined);
-                    }
-                }
+                const data = await response.json().catch(() => null);
+                notifyTracked(typeof data?.reads === 'number' ? data.reads : undefined);
             } catch {
                 // Silently fail - don't block UI
                 if (typeof window !== 'undefined') {
-                    window.sessionStorage.removeItem(sessionKey);
+                    sessionStorageAction(storage => storage.removeItem(sessionKey));
                 }
             }
         };
@@ -70,7 +64,7 @@ export function useReadTracking(
         const timeoutId = setTimeout(trackRead, 100);
 
         return () => clearTimeout(timeoutId);
-    }, [targetType, targetId, enabled, onTracked]);
+    }, [targetType, targetId, enabled]);
 }
 
 const DWELL_MS = 30_000;
@@ -85,7 +79,7 @@ export function useDwellTracking(chapterId: string | null, enabled: boolean = tr
     useEffect(() => {
         if (!enabled || !chapterId || typeof window === 'undefined') return;
         const sessionKey = `dwell:chapter:${chapterId}`;
-        if (window.sessionStorage.getItem(sessionKey)) return;
+        if (sessionStorageAction(storage => storage.getItem(sessionKey))) return;
 
         let visibleMs = 0;
         let visibleSince: number | null = document.visibilityState === 'visible' ? Date.now() : null;
@@ -103,14 +97,18 @@ export function useDwellTracking(chapterId: string | null, enabled: boolean = tr
             const total = visibleMs + (visibleSince !== null ? Date.now() - visibleSince : 0);
             if (total < DWELL_MS) return;
             clearInterval(timer);
-            window.sessionStorage.setItem(sessionKey, '1');
+            sessionStorageAction(storage => storage.setItem(sessionKey, '1'));
             fetch('/api/reads', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 credentials: 'include',
                 keepalive: true,
                 body: JSON.stringify({ targetType: 'chapter', targetId: chapterId, event: 'dwell' }),
-            }).catch(() => window.sessionStorage.removeItem(sessionKey));
+            }).then(response => {
+                if (!response.ok) throw new Error('Dwell not recorded');
+            }).catch(() => {
+                sessionStorageAction(storage => storage.removeItem(sessionKey));
+            });
         }, 5_000);
 
         document.addEventListener('visibilitychange', onVisibility);

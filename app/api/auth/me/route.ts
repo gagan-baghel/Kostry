@@ -1,3 +1,4 @@
+import { readJsonObject } from '@/lib/api/read-json';
 // File: app/api/auth/me/route.ts
 // Purpose: Returns the authenticated user's profile information.
 // Working: Retrieves user from auth middleware and returns user data.
@@ -19,6 +20,7 @@ import Bookmark from '@/lib/models/Bookmark';
 import Follow from '@/lib/models/Follow';
 import Notification from '@/lib/models/Notification';
 import StoryInteraction from '@/lib/models/StoryInteraction';
+import { revalidatePublicIdentity } from '@/lib/cache-tags';
 
 export async function GET(_request: NextRequest) {
     try {
@@ -76,7 +78,7 @@ export async function PUT(request: NextRequest) {
             );
         }
 
-        const body = await request.json();
+        const body = await readJsonObject(request);
         const { displayName, bio, location, website, username, dob } = body;
 
         if (displayName !== undefined && typeof displayName !== 'string') {
@@ -176,6 +178,7 @@ export async function PUT(request: NextRequest) {
         }
 
         await userDoc.save();
+        revalidatePublicIdentity();
 
         return NextResponse.json({
             user: serializeAuthUser(userDoc),
@@ -252,6 +255,7 @@ export async function DELETE(request: NextRequest) {
             }).session(session);
         });
 
+        revalidatePublicIdentity();
         const response = NextResponse.json({ message: 'Account deleted' });
         clearAuthCookie(response);
         return response;

@@ -49,6 +49,7 @@ export function GoogleSignInButton({
     const buttonRef = useRef<HTMLDivElement | null>(null);
     const [scriptLoaded, setScriptLoaded] = useState(false);
     const [submitting, setSubmitting] = useState(false);
+    const [scriptFailed, setScriptFailed] = useState(false);
 
     // An effect event, so the latest callbacks are used without re-running the
     // effect: callers pass inline handlers, and re-running it on every render
@@ -79,21 +80,36 @@ export function GoogleSignInButton({
             return;
         }
 
-        buttonRef.current.innerHTML = '';
-        window.google.accounts.id.initialize({
+        const container = buttonRef.current;
+        const googleIdentity = window.google.accounts.id;
+        googleIdentity.initialize({
             client_id: clientId,
             context,
             ux_mode: 'popup',
             callback: (response) => handleCredential(response),
         });
-        window.google.accounts.id.renderButton(buttonRef.current, {
-            type: 'standard',
-            theme: 'outline',
-            text: buttonText,
-            shape: 'pill',
-            size: 'large',
-            width: 320,
-        });
+        let renderedWidth = 0;
+        const renderButton = () => {
+            const width = Math.floor(Math.min(320, container.clientWidth));
+            if (width <= 0 || width === renderedWidth) return;
+            renderedWidth = width;
+            container.innerHTML = '';
+            googleIdentity.renderButton(container, {
+                type: 'standard',
+                theme: 'filled_black',
+                text: buttonText,
+                shape: 'pill',
+                size: 'large',
+                width,
+            });
+        };
+        renderButton();
+        const observer = new ResizeObserver(renderButton);
+        observer.observe(container);
+        return () => {
+            observer.disconnect();
+            container.innerHTML = '';
+        };
     }, [buttonText, clientId, context, scriptLoaded]);
 
     if (!clientId) {
@@ -108,7 +124,11 @@ export function GoogleSignInButton({
             <Script
                 src="https://accounts.google.com/gsi/client"
                 strategy="afterInteractive"
-                onReady={() => setScriptLoaded(true)}
+                onReady={() => { setScriptLoaded(true); setScriptFailed(false); }}
+                onError={() => {
+                    setScriptFailed(true);
+                    onError?.('Google sign-in could not load. Please check your connection or content blocker, then reload.');
+                }}
             />
             {showDivider && (
                 <div className="relative py-2">
@@ -122,11 +142,21 @@ export function GoogleSignInButton({
             )}
             <div className="relative flex min-h-11 justify-center">
                 {/* Holds the button's place while Google's script loads. */}
-                {!scriptLoaded && (
+                {!scriptLoaded && !scriptFailed && (
                     <div aria-hidden="true" className="absolute inset-y-0 left-1/2 w-[320px] max-w-full -translate-x-1/2 rounded-full bg-muted shimmer" />
                 )}
-                <div ref={buttonRef} className={submitting ? 'opacity-60 pointer-events-none' : ''} />
+                <div
+                    ref={buttonRef}
+                    style={{ colorScheme: 'light' }}
+                    className={`flex w-full max-w-[320px] justify-center ${submitting ? 'opacity-60 pointer-events-none' : ''}`}
+                    aria-busy={submitting}
+                />
             </div>
+            {scriptFailed && (
+                <p role="alert" className="text-center text-sm text-destructive">
+                    Google sign-in is unavailable. Check your connection or content blocker, then reload.
+                </p>
+            )}
             {/* Sign-in is the only way in, so this is where the Terms are agreed to. */}
             <p className="mx-auto max-w-xs text-center text-xs text-muted-foreground">
                 By continuing, you agree to our{' '}

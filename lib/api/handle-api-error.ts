@@ -8,7 +8,7 @@ type ApiError = {
     errors?: Record<string, { message?: string }>;
 };
 
-export function handleApiError(error: ApiError, fallbackMessage: string) {
+export function handleApiError(error: unknown, fallbackMessage: string) {
     // A guard inside a route (or inside a transaction callback) said exactly
     // what the caller should see. Honour it rather than flattening it to a 500.
     if (error instanceof HttpError) {
@@ -25,8 +25,9 @@ export function handleApiError(error: ApiError, fallbackMessage: string) {
         );
     }
 
-    if (error?.name === 'ValidationError') {
-        const first = Object.values(error.errors || {})[0] as { message?: string } | undefined;
+    const apiError: ApiError = error && typeof error === 'object' ? error as ApiError : {};
+    if (apiError.name === 'ValidationError') {
+        const first = Object.values(apiError.errors || {})[0] as { message?: string } | undefined;
         const message = first?.message || 'Validation failed';
         return NextResponse.json(
             { error: message },
@@ -34,14 +35,14 @@ export function handleApiError(error: ApiError, fallbackMessage: string) {
         );
     }
 
-    if (error?.name === 'CastError') {
+    if (apiError.name === 'CastError') {
         return NextResponse.json(
             { error: 'Invalid id' },
             { status: 400 }
         );
     }
 
-    if (error?.code === 11000) {
+    if (apiError.code === 11000) {
         return NextResponse.json(
             { error: 'Duplicate record' },
             { status: 409 }

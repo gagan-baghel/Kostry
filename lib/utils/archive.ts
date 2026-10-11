@@ -44,6 +44,7 @@ export async function collectSubtreeIds(
 ): Promise<mongoose.Types.ObjectId[]> {
     const ids: mongoose.Types.ObjectId[] = [];
     const queue: mongoose.Types.ObjectId[] = [rootId];
+    const visited = new Set<string>([String(rootId)]);
 
     while (queue.length > 0) {
         const batch = queue.splice(0, 100);
@@ -54,6 +55,8 @@ export async function collectSubtreeIds(
             .lean();
         for (const child of children) {
             if (options.skipExplicitlyArchived && child.isArchived && child.archivedExplicit) continue;
+            if (visited.has(String(child._id))) continue;
+            visited.add(String(child._id));
             queue.push(new mongoose.Types.ObjectId(child._id));
         }
     }

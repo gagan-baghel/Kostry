@@ -1,7 +1,8 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, startTransition } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef, startTransition } from 'react';
 import type { AuthUserResponse } from '@/lib/auth/user';
+import { clearLocalAccountData } from '@/lib/auth/client-cleanup';
 
 type User = AuthUserResponse;
 type GoogleLoginResult = {
@@ -35,8 +36,10 @@ const fallbackAuthContext: AuthContextType = {
 export function AuthProvider({ children }: { children: React.ReactNode }) {
     const [user, setUser] = useState<User | null>(null);
     const [loading, setLoading] = useState(true);
+    const authRevision = useRef(0);
 
     const refreshUser = useCallback(async () => {
+        const revision = ++authRevision.current;
         let next: User | null = null;
         try {
             const response = await fetch('/api/auth/me', {
@@ -52,6 +55,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // One update. `loading` used to flip at normal priority while `user`
         // waited in a transition, so for one render the app looked finished
         // loading with nobody signed in and painted the signed-out UI.
+        if (revision !== authRevision.current) return;
         startTransition(() => {
             setUser(next);
             setLoading(false);
@@ -70,6 +74,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }, [refreshUser]);
 
     const googleLogin = useCallback(async (credential: string) => {
+        ++authRevision.current;
         const response = await fetch('/api/auth/google', {
             method: 'POST',
             headers: {
@@ -95,23 +100,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         startTransition(() => {
             setUser(user);
+            setLoading(false);
         });
 
         return result;
     }, []);
 
     const logout = useCallback(async () => {
+        ++authRevision.current;
         try {
-            await fetch('/api/auth/logout', {
+            const response = await fetch('/api/auth/logout', {
                 method: 'POST',
                 credentials: 'include',
             });
-        } catch {
-            // Ignore sign-out errors to avoid blocking UI
-        } finally {
+            if (!response.ok) throw new Error('Unable to log out. Please retry.');
+            await clearLocalAccountData();
             startTransition(() => {
                 setUser(null);
             });
+        } catch {
+            window.alert('Unable to log out. Please retry.');
         }
     }, []);
 

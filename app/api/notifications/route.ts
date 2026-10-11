@@ -1,3 +1,5 @@
+import { handleApiError } from '@/lib/api/handle-api-error';
+import { parseDateCursor } from '@/lib/api/cursor';
 // File: app/api/notifications/route.ts
 // Purpose: Retrieves and clears user notifications.
 // Working: GET returns populated notifications for the authenticated user; DELETE clears all notifications.
@@ -27,17 +29,7 @@ export async function GET(request: NextRequest) {
         const cursor = searchParams.get('cursor');
 
         const query: any = { user: user._id };
-        const parseCursor = (raw: string | null) => {
-            if (!raw) return null;
-            try {
-                const decoded = Buffer.from(raw, 'base64url').toString('utf8');
-                return JSON.parse(decoded) as { createdAt: string; _id: string };
-            } catch {
-                return null;
-            }
-        };
-
-        const cursorData = parseCursor(cursor);
+        const cursorData = parseDateCursor(cursor);
         if (cursorData?.createdAt) {
             const cursorDate = new Date(cursorData.createdAt);
             query.$or = [
@@ -143,10 +135,7 @@ export async function GET(request: NextRequest) {
 
     } catch (error: any) {
         console.error('Get notifications error:', error);
-        return NextResponse.json(
-            { error: 'Failed to fetch notifications' },
-            { status: 500 }
-        );
+        return handleApiError(error, 'Failed to fetch notifications');
     }
 }
 
@@ -181,9 +170,6 @@ export async function DELETE(request: NextRequest) {
 
     } catch (error: any) {
         console.error('Clear notifications error:', error);
-        return NextResponse.json(
-            { error: 'Failed to clear notifications' },
-            { status: 500 }
-        );
+        return handleApiError(error, 'Failed to clear notifications');
     }
 }

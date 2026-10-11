@@ -1,3 +1,5 @@
+import { parseDateCursor } from '@/lib/api/cursor';
+import { readJsonObject } from '@/lib/api/read-json';
 // File: app/api/bookmarks/route.ts
 // Purpose: Handles creating, deleting, and fetching user bookmarks for chapters or stories.
 // Working: Provides POST to toggle bookmark, DELETE to remove, and GET to list all bookmarks for the authenticated user.
@@ -31,7 +33,7 @@ export async function POST(request: NextRequest) {
             );
         }
 
-        const body = await request.json();
+        const body = await readJsonObject(request);
         const { chapterId, storyId } = body;
 
         if (!chapterId && !storyId) {
@@ -214,17 +216,7 @@ export async function GET(request: NextRequest) {
             query.targetType = normalizedType;
         }
 
-        const parseCursor = (raw: string | null) => {
-            if (!raw) return null;
-            try {
-                const decoded = Buffer.from(raw, 'base64url').toString('utf8');
-                return JSON.parse(decoded) as { createdAt: string; _id: string };
-            } catch {
-                return null;
-            }
-        };
-
-        const cursorData = parseCursor(cursor);
+        const cursorData = parseDateCursor(cursor);
         if (cursorData?.createdAt) {
             const cursorDate = new Date(cursorData.createdAt);
             query.$or = [
@@ -377,9 +369,6 @@ export async function GET(request: NextRequest) {
         });
     } catch (error: any) {
         console.error('Get bookmarks error:', error);
-        return NextResponse.json(
-            { error: 'Failed to get bookmarks' },
-            { status: 500 }
-        );
+        return handleApiError(error, 'Failed to get bookmarks');
     }
 }

@@ -1,3 +1,5 @@
+import { parseDateCursor } from '@/lib/api/cursor';
+import { readJsonObject } from '@/lib/api/read-json';
 // File: app/api/comments/route.ts
 // Purpose: GET fetches comments for a target, POST creates one, DELETE removes one with its replies.
 // Working: Retrieves query parameters, validates, fetches comments with author info, or creates a comment after auth.
@@ -15,27 +17,6 @@ import { normalizeUnicode } from '@/lib/utils/unicode';
 import { isValidObjectId, validateStringField } from '@/lib/api/validation';
 import { sanitizePublicAuthor } from '@/lib/utils/anonymization';
 import { HttpError, runInTransaction } from '@/lib/api/transaction';
-
-async function ensureCommentThreadVisible(commentId: string, viewerId?: string | null) {
-    let cursorId: string | null = commentId;
-    for (let depth = 0; depth < 10 && cursorId; depth += 1) {
-        const targetComment: any = await Comment.findById(cursorId).select('targetType targetId').lean();
-        if (!targetComment) {
-            return false;
-        }
-        if (targetComment.targetType === 'story') {
-            return !!(await EngagementService.ensureStoryExists(targetComment.targetId.toString(), viewerId));
-        }
-        if (targetComment.targetType === 'chapter') {
-            return !!(await EngagementService.ensureChapterExists(targetComment.targetId.toString(), viewerId));
-        }
-        if (targetComment.targetType !== 'comment') {
-            return false;
-        }
-        cursorId = targetComment.targetId?.toString() || null;
-    }
-    return false;
-}
 
 // Get comments for a target
 export async function GET(request: NextRequest) {
@@ -87,7 +68,7 @@ export async function GET(request: NextRequest) {
             }
         }
         if (targetType === 'comment') {
-            const isVisible = await ensureCommentThreadVisible(targetId, currentUser?._id?.toString());
+            const isVisible = await EngagementService.ensureCommentThreadVisible(targetId, currentUser?._id?.toString());
             if (!isVisible) {
                 return NextResponse.json({ error: 'Comment not found' }, { status: 404 });
             }
@@ -106,17 +87,7 @@ export async function GET(request: NextRequest) {
         // Note: We removed the "else" clause that filtered out nested comments
         // This allows the frontend to build the complete comment tree
 
-        const parseCursor = (raw: string | null) => {
-            if (!raw) return null;
-            try {
-                const decoded = Buffer.from(raw, 'base64url').toString('utf8');
-                return JSON.parse(decoded) as { createdAt: string; _id: string };
-            } catch {
-                return null;
-            }
-        };
-
-        const cursorData = parseCursor(cursor);
+        const cursorData = parseDateCursor(cursor);
         if (cursorData) {
             query.$or = [
                 { createdAt: { $lt: new Date(cursorData.createdAt) } },
@@ -124,11 +95,12 @@ export async function GET(request: NextRequest) {
             ];
         }
 
-        const comments = await Comment.find(query)
+        const commentDocs = await Comment.find(query)
             .populate('author', 'username displayName avatar moderation role visibility')
             .sort({ createdAt: -1, _id: -1 })
-            .limit(limit)
+            .limit(limit + 1)
             .lean();
+        const comments = commentDocs.slice(0, limit);
 
         let voteMap = new Map<string, number>();
         if (currentUser && comments.length > 0) {
@@ -145,7 +117,7 @@ export async function GET(request: NextRequest) {
             userVote: voteMap.get(comment._id.toString()) || 0,
         }));
 
-        const nextCursor = comments.length > 0
+        const nextCursor = commentDocs.length > limit
             ? Buffer.from(JSON.stringify({
                 createdAt: comments[comments.length - 1].createdAt.toISOString(),
                 _id: comments[comments.length - 1]._id.toString()
@@ -155,10 +127,7 @@ export async function GET(request: NextRequest) {
         return NextResponse.json({ comments: commentsWithVotes, pagination: { limit, nextCursor } });
     } catch (error: any) {
         console.error('Get comments error:', error);
-        return NextResponse.json(
-            { error: 'Failed to get comments' },
-            { status: 500 }
-        );
+        return handleApiError(error, 'Failed to get comments');
     }
 }
 
@@ -182,7 +151,7 @@ export async function POST(request: NextRequest) {
             );
         }
 
-        const body = await request.json();
+        const body = await readJsonObject(request);
         const { targetType, targetId, content, parentComment } = body;
         const normalizedContent = typeof content === 'string' ? normalizeUnicode(content) : content;
 
@@ -208,7 +177,7 @@ export async function POST(request: NextRequest) {
             }
         }
         if (targetType === 'comment') {
-            const isVisible = await ensureCommentThreadVisible(targetId, user._id.toString());
+            const isVisible = await EngagementService.ensureCommentThreadVisible(targetId, user._id.toString());
             if (!isVisible) {
                 return NextResponse.json({ error: 'Comment not found' }, { status: 404 });
             }
@@ -240,17 +209,19 @@ export async function POST(request: NextRequest) {
             return NextResponse.json({ error: contentCheck.error }, { status: 400 });
         }
 
-        const comment = await Comment.create({
-            targetType,
-            targetId,
-            author: user._id,
-            content: contentCheck.value,
-            parentComment: parentComment || undefined,
+        const comment = await runInTransaction(async (session) => {
+            const [created] = await Comment.create([{
+                targetType,
+                targetId,
+                author: user._id,
+                content: contentCheck.value,
+                parentComment: parentComment || undefined,
+            }], { session });
+            if (targetType === 'chapter') {
+                await EngagementService.incrementChapterComments(targetId, 1, session);
+            }
+            return created;
         });
-
-        if (targetType === 'chapter') {
-            await EngagementService.incrementChapterComments(targetId, 1);
-        }
 
         const populatedComment = await Comment.findById(comment._id)
             .populate('author', 'username displayName avatar moderation role visibility');
@@ -312,6 +283,7 @@ export async function DELETE(request: NextRequest) {
             // moderator removing abuse should not leave the pile-on behind.
             // Both reply shapes the API accepts are followed.
             const doomed = [root];
+            const visited = new Set<string>([String(root._id)]);
             let frontier = [root._id];
             while (frontier.length > 0) {
                 const children = await Comment.find({
@@ -320,13 +292,19 @@ export async function DELETE(request: NextRequest) {
                         { targetType: 'comment', targetId: { $in: frontier } },
                     ],
                 }).select('targetType targetId').session(session).lean();
-                doomed.push(...children);
-                frontier = children.map((child) => child._id);
+                const unseen = children.filter(child => !visited.has(String(child._id)));
+                unseen.forEach(child => visited.add(String(child._id)));
+                doomed.push(...unseen);
+                frontier = unseen.map((child) => child._id);
             }
 
             const ids = doomed.map((doc) => doc._id);
             await CommentVote.deleteMany({ comment: { $in: ids } }).session(session);
             await Comment.deleteMany({ _id: { $in: ids } }).session(session);
+            const chapterComments = doomed.filter(doc => doc.targetType === 'chapter').length;
+            if (root.targetType === 'chapter') {
+                await EngagementService.incrementChapterComments(String(root.targetId), -chapterComments, session);
+            }
 
             return {
                 count: ids.length,
@@ -335,10 +313,6 @@ export async function DELETE(request: NextRequest) {
                 chapterComments: doomed.filter((doc) => doc.targetType === 'chapter').length,
             };
         });
-
-        if (outcome.chapterId) {
-            await EngagementService.incrementChapterComments(outcome.chapterId, -outcome.chapterComments);
-        }
 
         return NextResponse.json({ message: 'Comment deleted', deleted: outcome.count });
     } catch (error: any) {
