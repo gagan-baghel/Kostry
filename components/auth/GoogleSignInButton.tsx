@@ -4,10 +4,12 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import Script from 'next/script';
 import Link from 'next/link';
 import { Loader2 } from 'lucide-react';
+import { GoogleSwipeSignIn, type GoogleOAuth2 } from './GoogleSwipeSignIn';
 import { useAuth } from '@/lib/contexts/AuthContext';
 
 type GoogleSignInButtonProps = {
     clientId: string | null;
+    swipeEnabled?: boolean;
     context?: 'signin' | 'signup';
     buttonText?: 'signin_with' | 'signup_with' | 'continue_with' | 'signin';
     onSuccess?: (result: { wasCreated: boolean; needsOnboarding: boolean }) => void;
@@ -19,6 +21,7 @@ declare global {
     interface Window {
         google?: {
             accounts?: {
+                oauth2?: GoogleOAuth2;
                 id?: {
                     initialize: (options: {
                         client_id: string;
@@ -39,6 +42,7 @@ declare global {
 
 export function GoogleSignInButton({
     clientId,
+    swipeEnabled = false,
     context = 'signin',
     buttonText = 'continue_with',
     onSuccess,
@@ -76,6 +80,7 @@ export function GoogleSignInButton({
     });
 
     useEffect(() => {
+        if (swipeEnabled) return;
         if (!clientId || !scriptLoaded || !buttonRef.current || !window.google?.accounts?.id) {
             return;
         }
@@ -110,7 +115,7 @@ export function GoogleSignInButton({
             observer.disconnect();
             container.innerHTML = '';
         };
-    }, [buttonText, clientId, context, scriptLoaded]);
+    }, [buttonText, clientId, context, scriptLoaded, swipeEnabled]);
 
     if (!clientId) {
         return null;
@@ -140,7 +145,9 @@ export function GoogleSignInButton({
                     </div>
                 </div>
             )}
-            <div className="relative flex min-h-11 justify-center">
+            {swipeEnabled ? (
+                <GoogleSwipeSignIn clientId={clientId} ready={scriptLoaded && !scriptFailed} onSuccess={onSuccess} onError={onError} />
+            ) : <div className="relative flex min-h-11 justify-center">
                 {/* Holds the button's place while Google's script loads. */}
                 {!scriptLoaded && !scriptFailed && (
                     <div aria-hidden="true" className="absolute inset-y-0 left-1/2 w-[320px] max-w-full -translate-x-1/2 rounded-full bg-muted shimmer" />
@@ -151,7 +158,7 @@ export function GoogleSignInButton({
                     className={`flex w-full max-w-[320px] justify-center ${submitting ? 'opacity-60 pointer-events-none' : ''}`}
                     aria-busy={submitting}
                 />
-            </div>
+            </div>}
             {scriptFailed && (
                 <p role="alert" className="text-center text-sm text-destructive">
                     Google sign-in is unavailable. Check your connection or content blocker, then reload.

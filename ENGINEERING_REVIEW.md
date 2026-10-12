@@ -40,3 +40,11 @@ Configuration: package.json/package-lock.json, .env.example, .nvmrc, next.config
 8. Hosting and MongoDB can still incur usage charges. No additional paid service is required; manage provider quotas/spending controls separately.
 
 The UI design is unchanged. This closes the current repair pass; deployment checks remain explicit rather than being silently applied to live data.
+
+## Optional tap-or-swipe follow-up
+
+Added a custom Google control with a draggable logo, directional chevrons, tap and keyboard alternatives, canceled-gesture handling, and popup-error recovery. The optional authorization-code route validates same-origin popup requests, exchanges the code server-side, verifies the returned ID token, and reuses the existing account/session flow. Tokens from the exchange are not persisted or sent to the browser.
+
+Local validation: 191 unit tests passed across 34 files, plus TypeScript and lint. The mobile layout and tap/swipe/keyboard interactions were checked with a mocked Google SDK; this is not proof of a successful real OAuth exchange. No database was connected during this UI check.
+
+Activation requires the server-only GOOGLE_CLIENT_SECRET for the existing Google Web OAuth client and GOOGLE_SWIPE_LOGIN=1, followed by a deployment and real-account verification. Without both settings the official Google button remains active. No production secret or feature flag was changed by this implementation.

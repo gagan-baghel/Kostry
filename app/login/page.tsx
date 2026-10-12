@@ -1,4 +1,4 @@
-import { getGoogleClientId } from '@/lib/auth/google';
+import { getGoogleClientId, isGoogleSwipeEnabled } from '@/lib/auth/google';
 import LoginPageClient from './LoginPageClient';
 
 type LoginPageProps = {
@@ -25,5 +25,5 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
         console.error('Google auth is not configured for the login page:', error);
     }
 
-    return <LoginPageClient googleClientId={googleClientId} nextUrl={normalizeNext(await searchParams)} />;
+    return <LoginPageClient swipeEnabled={isGoogleSwipeEnabled()} googleClientId={googleClientId} nextUrl={normalizeNext(await searchParams)} />;
 }

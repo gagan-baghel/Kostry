@@ -28,6 +28,18 @@ export function getGoogleClientId() {
     throw new Error('GOOGLE_CLIENT_ID must be configured in the server environment.');
 }
 
+export function isGoogleSwipeEnabled() {
+    return process.env.GOOGLE_SWIPE_LOGIN === '1' && Boolean(process.env.GOOGLE_CLIENT_SECRET?.trim());
+}
+
+export async function verifyGoogleAuthorizationCode(code: string, origin: string): Promise<VerifiedGoogleUser> {
+    if (!isGoogleSwipeEnabled()) throw new Error('Google authorization-code login is disabled');
+    const client = new OAuth2Client(getGoogleClientId(), process.env.GOOGLE_CLIENT_SECRET!.trim(), origin);
+    const { tokens } = await client.getToken(code);
+    if (!tokens.id_token) throw new Error('Google did not return an identity token');
+    return verifyGoogleCredential(tokens.id_token);
+}
+
 function getGoogleClient() {
     if (!googleClient) {
         googleClient = new OAuth2Client(getGoogleClientId());

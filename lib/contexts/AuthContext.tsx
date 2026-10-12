@@ -14,7 +14,7 @@ type GoogleLoginResult = {
 interface AuthContextType {
     user: User | null;
     loading: boolean;
-    googleLogin: (credential: string) => Promise<GoogleLoginResult>;
+    googleLogin: (credential: string | { code: string }) => Promise<GoogleLoginResult>;
     refreshUser: () => Promise<void>;
     logout: () => Promise<void>;
     isAuthenticated: boolean;
@@ -73,17 +73,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         refreshUser();
     }, [refreshUser]);
 
-    const googleLogin = useCallback(async (credential: string) => {
+    const googleLogin = useCallback(async (credential: string | { code: string }) => {
         ++authRevision.current;
         const response = await fetch('/api/auth/google', {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
+                ...(typeof credential === 'string' ? {} : { 'X-Requested-With': 'XmlHttpRequest' }),
             },
             credentials: 'include',
-            body: JSON.stringify({
-                credential,
-            }),
+            body: JSON.stringify(typeof credential === 'string' ? { credential } : credential),
         });
 
         const data = await response.json().catch(() => ({}));

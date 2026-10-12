@@ -5,7 +5,7 @@ import User from '@/lib/models/User';
 import { rateLimitGuard } from '@/lib/rate-limit';
 import { clearAuthCookie, createSessionToken, setAuthCookie } from '@/lib/auth/session';
 import { serializeAuthUser, needsProfileCompletion } from '@/lib/auth/user';
-import { verifyGoogleCredential, ensureUniqueUsername } from '@/lib/auth/google';
+import { verifyGoogleCredential, verifyGoogleAuthorizationCode, isGoogleSwipeEnabled, ensureUniqueUsername } from '@/lib/auth/google';
 import { isUserAccessBlocked } from '@/lib/utils/anonymization';
 import { handleApiError } from '@/lib/api/handle-api-error';
 import { mutationGuard } from '@/lib/api/request-security';
@@ -23,11 +23,21 @@ export async function POST(request: NextRequest) {
 
         const body = await readJsonObject(request);
         const credential = typeof body?.credential === 'string' ? body.credential.trim() : '';
-        if (!credential) {
+        const code = typeof body?.code === 'string' ? body.code.trim() : '';
+        if ((!credential && !code) || (credential && code) || credential.length > 8192 || code.length > 4096) {
             return NextResponse.json(
-                { error: 'Google credential is required' },
+                { error: 'Provide exactly one valid Google credential or authorization code' },
                 { status: 400 }
             );
+        }
+
+        if (code) {
+            if (!isGoogleSwipeEnabled()) {
+                return NextResponse.json({ error: 'Google swipe login is not configured' }, { status: 503 });
+            }
+            if (request.headers.get('origin') !== request.nextUrl.origin || request.headers.get('x-requested-with') !== 'XmlHttpRequest') {
+                return NextResponse.json({ error: 'Invalid authorization-code request' }, { status: 403 });
+            }
         }
 
         // A credential Google refuses is a CLIENT error, not a server fault.
@@ -37,7 +47,9 @@ export async function POST(request: NextRequest) {
         // open and then clicks sign-in lands here on a perfectly normal path.
         let googleUser;
         try {
-            googleUser = await verifyGoogleCredential(credential);
+            googleUser = code
+                ? await verifyGoogleAuthorizationCode(code, request.nextUrl.origin)
+                : await verifyGoogleCredential(credential);
         } catch (error) {
             console.warn('Google credential rejected:', error instanceof Error ? error.message : error);
             return NextResponse.json(

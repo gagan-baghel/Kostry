@@ -72,7 +72,15 @@ Set the same client ID in:
 - `GOOGLE_CLIENT_ID`
 - `NEXT_PUBLIC_GOOGLE_CLIENT_ID`
 
-This implementation does not require a Google client secret because the browser uses Google Identity Services and the backend verifies the returned ID token.
+The default button does not require a Google client secret: the browser uses Google Identity Services and the backend verifies the returned ID token.
+
+### Optional tap-or-swipe sign-in
+
+The custom control supports tapping, keyboard activation, and dragging the Google logo toward the right-hand arrows. A completed gesture opens Google's authorization popup directly, without a second button. Canceled/short swipes do not log in, and popup errors allow retry.
+
+It is disabled by default. To enable it, configure `GOOGLE_CLIENT_SECRET` for the existing Web OAuth client **only on the server**, then set `GOOGLE_SWIPE_LOGIN=1` and redeploy. Never prefix the secret with `NEXT_PUBLIC_` or paste it into source control. Google uses the calling page's origin for popup code exchange; verify your production domain in the Google OAuth client configuration. Test tap, swipe, cancellation, and keyboard login with a real account before rollout. If either setting is absent, the existing official Google button remains active.
+
+The server exchanges a single-use code, verifies its ID token, and uses the existing account/session logic. It does not store or return Google access/refresh tokens. No new paid service is needed. To roll back, set `GOOGLE_SWIPE_LOGIN=0` and redeploy.
 
 ## Local Development
 

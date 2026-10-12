@@ -11,6 +11,7 @@ import { BranchArt } from '@/components/motion/BranchArt';
 
 type LoginPageClientProps = {
     googleClientId: string | null;
+    swipeEnabled?: boolean;
     nextUrl: string;
 };
 
@@ -25,7 +26,7 @@ function getOnboardingHref(nextUrl: string) {
     return `/settings/profile?${params.toString()}`;
 }
 
-export default function LoginPageClient({ googleClientId, nextUrl }: LoginPageClientProps) {
+export default function LoginPageClient({ googleClientId, nextUrl, swipeEnabled = false }: LoginPageClientProps) {
     const { user, loading } = useAuth();
     const router = useRouter();
     const [error, setError] = useState('');
@@ -78,6 +79,7 @@ export default function LoginPageClient({ googleClientId, nextUrl }: LoginPageCl
 
                         <GoogleSignInButton
                             clientId={googleClientId}
+                            swipeEnabled={swipeEnabled}
                             buttonText="continue_with"
                             context="signin"
                             onSuccess={({ needsOnboarding }) => {
