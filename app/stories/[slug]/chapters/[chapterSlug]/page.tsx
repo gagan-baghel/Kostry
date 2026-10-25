@@ -7,15 +7,15 @@ import { safeJsonLd } from '@/lib/utils/json-ld';
 import { chapterGraph } from '@/lib/seo/schema';
 import { countWords, readingMinutes } from '@/lib/utils/reading';
 import { getPublicChapter } from '@/lib/services/ChapterQueryService';
-import { PrivateChapterClient } from '@/components/stories/PrivateChapterClient';
+import { notFound } from 'next/navigation';
 import { cache } from 'react';
 
 export const runtime = 'nodejs';
 // Cached (ISR) and identical for every visitor, so <Link> can prefetch it and
 // a click renders from cache. It used to be force-dynamic — a full server
 // render on every view of the most-read page in the product — only so that an
-// author could see their own pending or archived chapter. That case is now
-// loaded in the browser by PrivateChapterClient.
+// author could see their own pending or archived chapter. That case is now a
+// 404 whose not-found page (./not-found.tsx) loads it in the browser.
 export const revalidate = 3600;
 
 export async function generateStaticParams() {
@@ -33,7 +33,7 @@ function formatDateLabel(dateValue?: string | Date): string {
     }).format(date);
 }
 
-/** Public chapters only; see PrivateChapterClient for everything else. */
+/** Public chapters only; ./not-found.tsx handles everything else. */
 const getChapterData = cache(async (storySlug: string, chapterSlug: string) => {
     const publicData = await getPublicChapter(storySlug, chapterSlug);
     if (!publicData) return null;
@@ -128,9 +128,10 @@ export default async function ChapterPage({
 
     if (!data) {
         // Not public: a pending or archived chapter its author may still open,
-        // or a chapter that does not exist. The browser asks as the signed-in
-        // user; metadata above already marks this page noindex.
-        return <PrivateChapterClient storySlug={slug} chapterSlug={chapterSlug} />;
+        // or a chapter that does not exist. Either way the response is a real
+        // 404; ./not-found.tsx then asks the API as the signed-in user, so an
+        // author still sees their own chapter.
+        notFound();
     }
 
     const { chapter, branches } = data;

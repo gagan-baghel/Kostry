@@ -41,13 +41,11 @@ const nextConfig = {
       "font-src 'self' data: https:",
       // Google's sign-in button loads its own stylesheet (per Google's CSP guidance).
       "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style",
-      // unsafe-eval is only needed in development for webpack HMR; drop it in production.
-      // Vercel Analytics loads a debug script from va.vercel-scripts.com in
-      // development only; in production it is served from /_vercel (same origin).
+      // unsafe-eval is only needed for hot reload in development; production drops it.
       isProd
         ? "script-src 'self' 'unsafe-inline' https://accounts.google.com"
-        : "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://accounts.google.com https://va.vercel-scripts.com",
-      "connect-src 'self' https://accounts.google.com https://vitals.vercel-insights.com https://*.vercel-insights.com",
+        : "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://accounts.google.com",
+      "connect-src 'self' https://accounts.google.com",
       "frame-src 'self' https://accounts.google.com",
       "worker-src 'self' blob:",
       ...(isProd ? ["upgrade-insecure-requests"] : []),
@@ -116,17 +114,8 @@ const nextConfig = {
       'lucide-react',
       '@radix-ui/react-dropdown-menu',
       '@radix-ui/react-dialog',
-      '@radix-ui/react-tooltip',
       '@radix-ui/react-avatar',
       '@radix-ui/react-tabs',
-      '@radix-ui/react-accordion',
-      '@radix-ui/react-alert-dialog',
-      '@radix-ui/react-checkbox',
-      '@radix-ui/react-select',
-      '@radix-ui/react-separator',
-      '@radix-ui/react-slider',
-      '@radix-ui/react-switch',
-      '@radix-ui/react-toast',
     ],
     optimizeCss: false,
     // PERFORMANCE: Aggressive optimizations for Speed Index

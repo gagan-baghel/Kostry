@@ -20,8 +20,9 @@ const dateLabel = (value?: string) =>
 /**
  * The chapter page is cached and identical for everyone, so it can only hold
  * public chapters. Pending submissions and archived chapters are visible to
- * their author (and the story author) only; for those the cached page renders
- * this, which asks the API as the signed-in user.
+ * their author (and the story author) only; for those the chapter route returns
+ * a 404 and its not-found page (not-found.tsx) renders this, which asks the API
+ * as the signed-in user.
  */
 export function PrivateChapterClient({ storySlug, chapterSlug }: { storySlug: string; chapterSlug: string }) {
     const { user, loading: authLoading } = useAuth();

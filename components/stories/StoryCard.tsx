@@ -42,9 +42,9 @@ const StoryCardComponent = ({ story, variant = 'feed', subtitle, onFeedback, ind
         : null;
 
     // Use centralized engagement hook
-    // PERFORMANCE: /api/stories provides batched engagement data (isLiked, isBookmarked)
-    // for all stories in a single request. We pass this data as initial values, and the
-    // hook will automatically skip fetching since both values are defined.
+    // Feeds supply isLiked/isBookmarked for the whole page in one batch
+    // (/api/stories, /api/feed or /api/engagement/flags). Passed as initial
+    // values, they make the hook skip its own per-card check.
     const targetType = story.type === 'chapter' ? 'chapter' : 'story';
     const {
         liked,

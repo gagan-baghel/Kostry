@@ -43,8 +43,10 @@ function isDuplicateKeyError(error: unknown): boolean {
  *   `UnknownTransactionCommitResult`. Those are the ones that must be retried
  *   *inside* the driver, because it knows the commit's true outcome.
  * - Duplicate-key (E11000) is ours to retry, not the driver's: it means another
- *   request claimed the slug or branchId first, and the fix is to re-run the
- *   body so the contended value is recomputed. Hence the outer loop.
+ *   request claimed the same slug first, and the fix is to re-run the body so
+ *   the contended value is recomputed. Hence the outer loop. (Branch ids come
+ *   from a counter claimed inside the transaction, so two writers under one
+ *   parent collide as a transient write conflict, which the driver retries.)
  *
  * IMPORTANT — `fn` may run more than once. It must therefore be free of
  * side effects on captured variables: return your result instead of pushing

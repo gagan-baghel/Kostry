@@ -6,7 +6,6 @@ import { shouldHideUserFromPublic } from '@/lib/utils/anonymization';
 import { findUserByUsername } from '@/lib/api/user-lookup';
 import { rateLimitGuard } from '@/lib/rate-limit';
 
-// Update to match Next.js 15+ dynamic route pattern
 export async function GET(
     request: NextRequest,
     context: { params: Promise<{ username: string }> }

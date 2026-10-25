@@ -108,14 +108,7 @@ export async function GET(
             pending: groupedByType.pending.length,
         };
 
-        const headers: Record<string, string> = currentUser
-            ? {
-                'Cache-Control': 'private, no-store',
-                'Vary': 'Cookie',
-            }
-            : {
-                'Cache-Control': 'private, no-store',
-            };
+        const headers = { 'Cache-Control': 'private, no-store', Vary: 'Cookie' };
 
         return NextResponse.json({
             chapters: normalizedChapters,

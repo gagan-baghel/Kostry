@@ -113,7 +113,9 @@ export async function POST(request: NextRequest) {
 
         const severity = severityByReason[reasonCode] || 'low';
         const slaDueAt = new Date(Date.now() + slaHoursBySeverity[severity] * 60 * 60 * 1000);
-        const correlationId = request.headers.get('x-correlation-id') || crypto.randomUUID();
+        // Client-supplied, so only a short token is kept; anything else is replaced.
+        const headerId = request.headers.get('x-correlation-id');
+        const correlationId = headerId && /^[A-Za-z0-9_-]{1,64}$/.test(headerId) ? headerId : crypto.randomUUID();
 
         const report = await Report.create({
             reporterUserId: reporter._id,

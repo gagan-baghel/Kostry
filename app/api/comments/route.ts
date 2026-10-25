@@ -84,8 +84,6 @@ export async function GET(request: NextRequest) {
         if (parentComment) {
             query.parentComment = parentComment;
         }
-        // Note: We removed the "else" clause that filtered out nested comments
-        // This allows the frontend to build the complete comment tree
 
         const cursorData = parseDateCursor(cursor);
         if (cursorData) {

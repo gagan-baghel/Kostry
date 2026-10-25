@@ -14,7 +14,7 @@ const STORY_REVALIDATE_SECONDS = 120;
 /**
  * Public, anonymous read path for the story detail page.
  *
- * These mirror `GET /api/stories/[id]` and `GET /api/stories/[id]/chapters` for
+ * These mirror `GET /api/stories/[id]` (and the canonical chapter list) for
  * the unauthenticated viewer, but are called directly from the Server Component
  * instead of over an HTTP loopback to our own API. That removes one extra
  * serverless invocation + network round-trip per render on the most-trafficked

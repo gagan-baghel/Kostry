@@ -76,9 +76,8 @@ export async function POST(request: NextRequest) {
         });
 
         if (!user) {
-            const username = await ensureUniqueUsername(
-                googleUser.email.split('@')[0] || googleUser.displayName || 'user'
-            );
+            // From the display name, never the email: usernames are public URLs.
+            const username = await ensureUniqueUsername(googleUser.displayName || 'reader');
             user = await User.create({
                 username,
                 email: googleUser.email,

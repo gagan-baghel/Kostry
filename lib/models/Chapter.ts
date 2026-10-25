@@ -8,9 +8,9 @@ export interface IChapter extends Document {
     titleNormalized: string;
     slug: string;
     content: string;
-    chapterNumber: string; // Full branch path: "1", "2.1", "3.A", etc.
+    chapterNumber: string; // Display label: "1", "2.1", "3.A". Can repeat across parents.
     baseChapterNumber: number; // Sequential number: 1, 2, 3, etc.
-    branchId: string;
+    branchId: string; // Unique per story: "<parentId>:c2" / "<parentId>:f1" (root "1"; older chapters reuse their label)
     parentChapter: mongoose.Types.ObjectId | null;
     branchType: 'canonical' | 'fanfiction' | 'pending';
     branchOwner: mongoose.Types.ObjectId;
@@ -18,7 +18,7 @@ export interface IChapter extends Document {
     archivedExplicit: boolean;
     archivedAt?: Date | null;
     archivedBy?: mongoose.Types.ObjectId | null;
-    isLocked: boolean;
+    isLocked: boolean; // Set once the chapter is continued; edits are not blocked by it (open product decision)
     canonicalBranchCounter: number; // Atomic counter for canonical children
     fanfictionBranchCounter: number; // Atomic counter for fan-fiction children
     stats: {
@@ -68,7 +68,7 @@ const ChapterSchema = new Schema<IChapter>(
             required: true,
         },
         chapterNumber: {
-            type: String, // Stores full branch path: "1", "2.1", "3.A"
+            type: String, // Display label: "1", "2.1", "3.A" (see lib/utils/branching.ts)
             required: true,
         },
         baseChapterNumber: {

@@ -103,10 +103,7 @@ export async function GET(
             publishedWorks: publishedWorksWithMetadata,
         }, {
             headers: {
-                // PERFORMANCE: Public CDN caching (this endpoint is user-agnostic)
                 'Cache-Control': 'private, no-store',
-                // SECURITY: Prevent CDN cache poisoning across compression variants
-                'Vary': 'Accept-Encoding',
             },
         });
     } catch (error: any) {

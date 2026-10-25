@@ -1,8 +1,8 @@
 import { readJsonObject } from '@/lib/api/read-json';
 // File: app/api/reads/route.ts
-// Purpose: Tracks reads for stories or chapters, incrementing read counters.
-// Working: Validates input, updates read count on the target (story or chapter) and returns the new count.
-// Used by: Frontend read tracking to record when a user reads a story or chapter.
+// Purpose: Records story views, chapter reads and 30-second chapter "dwells", for public counters and recommendations.
+// Working: A view/read bumps the public counters (deduplicated per IP for 10s, per server instance) and, for signed-in readers, their reading history. A dwell only updates the reader's history.
+// Used by: useReadTracking (story and chapter pages) and useDwellTracking (chapter pages).
 
 import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';

@@ -14,9 +14,6 @@ import { GENRES } from '@/lib/genres';
 import { useDraft } from '@/hooks/use-draft';
 
 
-// Force dynamic rendering to prevent build-time prerendering
-export const dynamic = 'force-dynamic';
-
 export default function CreateStoryPage() {
     const router = useRouter();
     const { user } = useAuth();

@@ -1,9 +1,8 @@
 import { readJsonObject } from '@/lib/api/read-json';
 // File: app/api/chapters/[id]/route.ts
-// Purpose: Retrieves a specific chapter and its child chapters, including like status.
-// Working: Finds the chapter by ID or slug, populates author and related data, fetches child chapters, and checks if the current user liked it.
-// Used by: Frontend chapter view page to display chapter details and navigation.
-//          PUT lets a chapter's author edit its title and text (the edit page).
+// Purpose: GET returns one chapter (by id or slug) with its visible continuations; PUT lets the chapter's author edit its title and text.
+// Working: GET applies the signed-in viewer's visibility rules (drafts, pending submissions, archived paths). Like/bookmark state comes from /api/likes/check and /api/bookmarks/check.
+// Used by: The contribute and edit pages, and PrivateChapterClient (pending/archived chapters). Public chapter pages read ChapterQueryService directly.
 
 import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
@@ -168,15 +167,7 @@ export async function GET(
             author: sanitizePublicAuthor(child.author, child.anonymization),
         }));
 
-        const headers = user
-            ? {
-                'Cache-Control': 'private, no-store',
-                'Vary': 'Cookie',
-            }
-            : {
-                'Cache-Control': 'private, no-store',
-                'Vary': 'Cookie',
-            };
+        const headers = { 'Cache-Control': 'private, no-store', Vary: 'Cookie' };
 
         return NextResponse.json({
             chapter,

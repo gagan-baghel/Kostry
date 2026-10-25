@@ -14,12 +14,27 @@ import mongoose from 'mongoose';
  *
  * The number is fixed once assigned. Promoting a chapter to canon changes its
  * branchType, not its address, so links and descendants' numbers stay valid.
+ *
+ * The number is a display label, not a key: different parents can produce the
+ * same label (the 2nd canonical child of "2" and the 1st of "2.1" are both
+ * "3.1"). `branchId` is the unique key — parent id + kind + counter, so it is
+ * unique by construction. Chapters created before this keep their old
+ * label-shaped branchIds; the new shape contains a 24-hex id, so the two can
+ * never collide.
  */
 
-export interface BranchInfo {
+export interface BranchLabel {
     chapterNumber: string;  // e.g., "3", "3.1", "3.A"
-    branchId: string;       // e.g., "3", "3.1", "3.A"
     baseChapterNumber: number; // e.g., 3
+}
+
+export interface BranchInfo extends BranchLabel {
+    branchId: string;       // e.g., "<parentId>:c2", "<parentId>:f1"
+}
+
+/** Unique key of the `index`-th (1-based) child of a given kind under `parentId`. */
+export function childBranchId(parentId: unknown, kind: 'canonical' | 'fanfiction', index: number): string {
+    return `${String(parentId)}:${kind === 'canonical' ? 'c' : 'f'}${index}`;
 }
 
 type NumberedParent = Pick<IChapter, 'chapterNumber' | 'baseChapterNumber'>;
@@ -36,20 +51,20 @@ function timelineSuffix(parent: NumberedParent): string {
     return dot === -1 ? '' : number.substring(dot);
 }
 
-/** Number of the `index`-th (1-based) canonical child of `parent`. */
-export function canonicalBranchNumber(parent: NumberedParent, index: number): BranchInfo {
+/** Label of the `index`-th (1-based) canonical child of `parent`. */
+export function canonicalBranchNumber(parent: NumberedParent, index: number): BranchLabel {
     const base = childBaseNumber(parent);
     const number = index === 1
         ? `${base}${timelineSuffix(parent)}`
         : `${base}${timelineSuffix(parent)}.${index - 1}`;
-    return { chapterNumber: number, branchId: number, baseChapterNumber: base };
+    return { chapterNumber: number, baseChapterNumber: base };
 }
 
-/** Number of the `index`-th (1-based) fan-fiction child of `parent`. */
-export function fanfictionBranchNumber(parent: NumberedParent, index: number): BranchInfo {
+/** Label of the `index`-th (1-based) fan-fiction child of `parent`. */
+export function fanfictionBranchNumber(parent: NumberedParent, index: number): BranchLabel {
     const base = childBaseNumber(parent);
     const number = `${base}${timelineSuffix(parent)}.${toBase26(index - 1)}`;
-    return { chapterNumber: number, branchId: number, baseChapterNumber: base };
+    return { chapterNumber: number, baseChapterNumber: base };
 }
 
 async function claimCounter(
@@ -76,7 +91,8 @@ export async function getNextCanonicalBranch(
     session?: mongoose.ClientSession
 ): Promise<BranchInfo> {
     const parent = await claimCounter(parentChapterId, 'canonicalBranchCounter', session);
-    return canonicalBranchNumber(parent, parent.canonicalBranchCounter);
+    const index = parent.canonicalBranchCounter;
+    return { ...canonicalBranchNumber(parent, index), branchId: childBranchId(parent._id, 'canonical', index) };
 }
 
 /** Claim the next fan-fiction number under a parent. */
@@ -85,7 +101,8 @@ export async function getNextFanfictionBranch(
     session?: mongoose.ClientSession
 ): Promise<BranchInfo> {
     const parent = await claimCounter(parentChapterId, 'fanfictionBranchCounter', session);
-    return fanfictionBranchNumber(parent, parent.fanfictionBranchCounter);
+    const index = parent.fanfictionBranchCounter;
+    return { ...fanfictionBranchNumber(parent, index), branchId: childBranchId(parent._id, 'fanfiction', index) };
 }
 
 /**

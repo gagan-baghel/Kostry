@@ -13,7 +13,9 @@ import connectDB from '@/lib/mongodb';
 import Chapter from '@/lib/models/Chapter';
 import Story from '@/lib/models/Story';
 import MergeRequest from '@/lib/models/MergeRequest';
+import User from '@/lib/models/User';
 import { getAuthUser } from '@/lib/middleware/auth';
+import { isUserAccessBlocked } from '@/lib/utils/anonymization';
 import {
     childBaseNumber,
     getNextCanonicalBranch,
@@ -243,6 +245,16 @@ export async function POST(request: NextRequest) {
                 return NextResponse.json(
                     { error: 'Chapters that continue an alternate path cannot be submitted to the main story. Publish it as an alternate instead.' },
                     { status: 400 }
+                );
+            }
+
+            // Pitches are reviewed by the story author. A deleted or banned
+            // author can never decide one, so it would wait forever.
+            const storyAuthor = await User.findById(story.author).select('moderation').lean();
+            if (isUserAccessBlocked(storyAuthor)) {
+                return NextResponse.json(
+                    { error: 'This story’s author is no longer active, so pitches can’t be reviewed. Publish it as an alternate branch instead.' },
+                    { status: 409 }
                 );
             }
 

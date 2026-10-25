@@ -1,5 +1,6 @@
 import { OAuth2Client, TokenPayload } from 'google-auth-library';
 import User from '@/lib/models/User';
+import { buildCaseInsensitiveUsernameRegex } from '@/lib/api/user-lookup';
 
 type VerifiedGoogleUser = {
     googleId: string;
@@ -50,7 +51,8 @@ function getGoogleClient() {
 function normalizeGooglePayload(payload: TokenPayload): VerifiedGoogleUser {
     const googleId = payload.sub;
     const email = payload.email?.trim().toLowerCase() || '';
-    const displayName = payload.name?.trim() || payload.given_name?.trim() || email.split('@')[0] || 'User';
+    // Never fall back to the email: the display name is public.
+    const displayName = payload.name?.trim() || payload.given_name?.trim() || 'Reader';
     const avatar = payload.picture?.trim() || undefined;
 
     return {
@@ -101,12 +103,13 @@ const MAX_USERNAME_PROBES = 10;
 
 /**
  * Best-effort unique username. Two callers signing up at the same moment can
- * both clear the same probe before either inserts, so this is NOT a guarantee —
- * the unique index on `username` is the real one, and a collision surfaces as
- * E11000 (handled as 409 by handleApiError). The probe loop only exists to make
- * that collision rare and to produce a readable name.
+ * both clear the same probe before either inserts, so this is NOT a guarantee.
+ * The probe is case-insensitive, like every username lookup; the unique index
+ * on `username` is case-sensitive, so it backs up exact duplicates (E11000,
+ * 409 via handleApiError) but not a simultaneous "Alice" / "alice" signup.
+ * The probe loop exists to make collisions rare and to produce a readable name.
  *
- * Bounded at MAX_USERNAME_PROBES so a hot base name ("john" from john@…) costs
+ * Bounded at MAX_USERNAME_PROBES so a hot base name ("john" from John) costs
  * at most 10 round-trips instead of scanning a sequence unbounded; after that we
  * jump straight to a random suffix, which effectively cannot collide.
  */
@@ -118,7 +121,9 @@ export async function ensureUniqueUsername(baseInput: string) {
 
     let candidate = base;
     for (let suffix = 1; suffix <= MAX_USERNAME_PROBES; suffix += 1) {
-        if (!(await User.exists({ username: candidate }))) {
+        // Case-insensitive, like every username lookup: "alice" must not be
+        // handed out while "Alice" exists.
+        if (!(await User.exists({ username: { $regex: buildCaseInsensitiveUsernameRegex(candidate) } }))) {
             return candidate;
         }
         candidate = withSuffix(String(suffix));

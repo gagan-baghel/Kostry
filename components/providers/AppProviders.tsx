@@ -7,13 +7,7 @@ import { MobileMenuProvider } from '@/components/layout/MobileMenu';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { ReportDialogProvider } from '@/components/reporting/ReportDialogProvider';
 
-/**
- * Consolidated providers component to reduce nesting depth
- * and improve hydration performance.
- * 
- * PERFORMANCE: Combining providers reduces the React tree depth
- * and improves hydration time by ~200-400ms
- */
+/** Every app-wide client provider, outermost first: auth, follows, menu, report dialog. */
 export function AppProviders({ children }: { children: React.ReactNode }) {
     return (
         <ErrorBoundary>

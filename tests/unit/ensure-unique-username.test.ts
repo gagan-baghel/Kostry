@@ -19,8 +19,8 @@ beforeEach(() => {
 describe('ensureUniqueUsername', () => {
     it('returns the base name when it is free', async () => {
         exists.mockResolvedValue(null);
-        // The caller passes the local part (email.split('@')[0]), so this is the
-        // shape that actually reaches the slugifier.
+        // Callers pass a display name ("John Doe") or a typed username; dots
+        // and spaces both become underscores in the slugifier.
         expect(await ensureUniqueUsername('john.doe')).toBe('john_doe');
     });
 
@@ -44,6 +44,14 @@ describe('ensureUniqueUsername', () => {
         // Falls back to a random suffix rather than the next number in sequence.
         expect(result).not.toBe('john10');
         expect(result.startsWith('john')).toBe(true);
+    });
+
+    it('treats a differently-cased existing name as taken', async () => {
+        exists.mockResolvedValue(null);
+        await ensureUniqueUsername('alice');
+        const filter = exists.mock.calls[0][0] as { username: { $regex: RegExp } };
+        expect(filter.username.$regex.test('ALICE')).toBe(true);
+        expect(filter.username.$regex.test('alice1')).toBe(false);
     });
 
     it('never exceeds the 30-char username limit', async () => {
