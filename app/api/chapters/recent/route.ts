@@ -1,3 +1,5 @@
+// Site-wide recent chapters (optionally only from people you follow).
+// Not used by the UI; the e2e smoke test reads it as a database health probe.
 import { handleApiError } from '@/lib/api/handle-api-error';
 import { parseDateCursor } from '@/lib/api/cursor';
 import { NextRequest, NextResponse } from 'next/server';

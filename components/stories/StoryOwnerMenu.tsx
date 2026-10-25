@@ -196,7 +196,8 @@ export function StoryOwnerMenu({ story }: { story: OwnedStory }) {
                         <DialogTitle>Delete this story?</DialogTitle>
                         <DialogDescription>
                             A story with only its first episode is deleted for good, along with its comments. A story
-                            with more episodes is archived instead: hidden from readers, with every episode kept.
+                            with more episodes is archived instead: hidden from readers, with every episode kept. You can
+                            restore it from your profile.
                         </DialogDescription>
                     </DialogHeader>
                     {error && <p className="text-sm text-destructive">{error}</p>}

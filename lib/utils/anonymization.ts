@@ -26,6 +26,10 @@ export function isInternalOnlyUser(user: any): boolean {
   return user.role === 'admin';
 }
 
+/**
+ * Blocked means `disabled` / `banned`, or `loginBlocked`. The `suspended` and
+ * `muted` statuses are stored but not enforced anywhere yet.
+ */
 export function isUserAccessBlocked(user: any): boolean {
   if (!user || typeof user !== 'object') return true;
   const status = user.moderation?.status;

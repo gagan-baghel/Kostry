@@ -62,10 +62,10 @@ export function getSessionCookie(request: NextRequest) {
  * click or a refresh.
  *
  * 'lax' still sends the cookie only on top-level *safe* navigations: a
- * cross-site fetch/XHR/form POST gets nothing. Since every mutating endpoint
- * here is POST/DELETE (verified: likes, bookmarks, reads, comments, chapters)
- * and no GET mutates, this keeps the same CSRF protection — which matters,
- * because SameSite is the app's only CSRF defense (there is no token).
+ * cross-site fetch/XHR/form POST gets nothing. Every mutating endpoint here is
+ * POST/PUT/DELETE (a GET only ever logs what the For You feed served), so this
+ * keeps CSRF protection. It is one of two layers: proxy.ts also rejects every
+ * cross-origin API write (lib/api/request-security.ts). There is no token.
  */
 const SAME_SITE = 'lax' as const;
 

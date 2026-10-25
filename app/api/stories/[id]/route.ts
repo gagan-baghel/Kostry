@@ -1,8 +1,8 @@
 import { readJsonObject } from '@/lib/api/read-json';
 // File: app/api/stories/[id]/route.ts
-// Purpose: Retrieves a specific story and its first chapter.
-// Working: Finds the story by ID or slug, populates author info, fetches the first chapter, and returns both.
-// Used by: Frontend story detail page to display story metadata and initial chapter.
+// Purpose: GET returns a story (by id or slug) and its first chapter; PUT edits its details or status; DELETE deletes it, or archives it once it has more than one chapter.
+// Working: Drafts and archived stories are visible to their author only; PUT and DELETE are author-only.
+// Used by: The contribute page (GET), the story owner menu (PUT/DELETE) and Restore on the author's profile (PUT). The public story page reads StoryQueryService directly.
 
 import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
@@ -92,15 +92,7 @@ export async function GET(
             }
         }
 
-        const headers = user
-            ? {
-                'Cache-Control': 'private, no-store',
-                'Vary': 'Cookie',
-            }
-            : {
-                'Cache-Control': 'private, no-store',
-                'Vary': 'Cookie',
-            };
+        const headers = { 'Cache-Control': 'private, no-store', Vary: 'Cookie' };
 
         return NextResponse.json({
             story,

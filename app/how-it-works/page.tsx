@@ -45,7 +45,7 @@ const GLOSSARY = [
     {
         term: 'Chapter address',
         definition:
-            'The identifier shown on every chapter, such as 1, 3.1, or 3.A. The leading number is the chapter\'s depth in the story — how many chapters deep this path runs. A dotted number such as 3.1 marks a canonical fork; a letter such as 3.A marks an alternate branch.',
+            'The identifier shown on every chapter, such as 1, 3.1, or 3.A. The leading number is the chapter\'s depth in the story — how many chapters deep this path runs. A dotted number such as 3.1 marks a canonical fork; a letter such as 3.A marks an alternate branch. Two different paths can end up with the same address, so the branch map is the way to see exactly where a chapter sits.',
     },
     {
         term: 'Canonical branch',

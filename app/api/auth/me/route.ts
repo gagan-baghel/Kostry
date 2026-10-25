@@ -1,8 +1,8 @@
 import { readJsonObject } from '@/lib/api/read-json';
 // File: app/api/auth/me/route.ts
-// Purpose: Returns the authenticated user's profile information.
-// Working: Retrieves user from auth middleware and returns user data.
-// Used by: Frontend components that need current user info (e.g., profile page).
+// Purpose: GET returns the signed-in user; PUT updates their profile (and completes onboarding); DELETE deletes the account.
+// Working: Every method authenticates through getAuthUser. DELETE scrubs the user record and revokes every session.
+// Used by: AuthContext on every page load, the settings/onboarding form, and Settings → Delete account.
 
 import { NextRequest, NextResponse } from 'next/server';
 import { AUTH_HINT_COOKIE_NAME, clearAuthCookie, setAuthHint } from '@/lib/auth/session';
@@ -118,6 +118,18 @@ export async function PUT(request: NextRequest) {
         if (bio && bio.length > 500) {
             return NextResponse.json(
                 { error: 'Bio must be less than 500 characters' },
+                { status: 400 }
+            );
+        }
+        if (typeof body.location === 'string' && body.location.trim().length > 100) {
+            return NextResponse.json(
+                { error: 'Location must be 100 characters or fewer' },
+                { status: 400 }
+            );
+        }
+        if (typeof body.website === 'string' && body.website.trim().length > 200) {
+            return NextResponse.json(
+                { error: 'Website must be 200 characters or fewer' },
                 { status: 400 }
             );
         }

@@ -2,7 +2,7 @@ import { parseDateCursor } from '@/lib/api/cursor';
 import { readJsonObject } from '@/lib/api/read-json';
 // File: app/api/bookmarks/route.ts
 // Purpose: Handles creating, deleting, and fetching user bookmarks for chapters or stories.
-// Working: Provides POST to toggle bookmark, DELETE to remove, and GET to list all bookmarks for the authenticated user.
+// Working: POST sets a bookmark to the requested state (`bookmarked`), or toggles it when that is omitted; DELETE removes one; GET lists the user's bookmarks.
 // Used by: Frontend components that display bookmark status and list user's saved items.
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -34,7 +34,14 @@ export async function POST(request: NextRequest) {
         }
 
         const body = await readJsonObject(request);
-        const { chapterId, storyId } = body;
+        const { chapterId, storyId, bookmarked: desired } = body;
+
+        if (desired !== undefined && typeof desired !== 'boolean') {
+            return NextResponse.json(
+                { error: 'bookmarked must be a boolean' },
+                { status: 400 }
+            );
+        }
 
         if (!chapterId && !storyId) {
             return NextResponse.json(
@@ -71,25 +78,24 @@ export async function POST(request: NextRequest) {
             }
         }
 
-        // Toggle off first; see the like route for why this order is race-safe.
-        const removed = await Bookmark.findOneAndDelete({
-            user: user._id,
-            targetType,
-            target: targetId,
-        });
-        if (removed) {
-            return NextResponse.json({
-                message: 'Bookmark removed successfully',
-                bookmarked: false,
-            });
+        const filter = { user: user._id, targetType, target: targetId };
+
+        // `bookmarked` is the state the client wants, so a retried or
+        // double-sent request lands in the same place. Without it this still
+        // toggles, for older clients: delete first, and create only if there
+        // was nothing to delete.
+        if (desired !== true) {
+            const removed = await Bookmark.findOneAndDelete(filter);
+            if (removed || desired === false) {
+                return NextResponse.json({
+                    message: 'Bookmark removed successfully',
+                    bookmarked: false,
+                });
+            }
         }
 
         try {
-            await Bookmark.create({
-                user: user._id,
-                targetType,
-                target: targetId,
-            });
+            await Bookmark.create(filter);
         } catch (error: any) {
             // A racing request created it first; the outcome is the same.
             if (error?.code !== 11000) throw error;

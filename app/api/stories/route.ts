@@ -1,9 +1,9 @@
 import { parseStoryCursor } from '@/lib/api/cursor';
 import { readJsonObject } from '@/lib/api/read-json';
 // File: app/api/stories/route.ts
-// Purpose: Provides GET for listing stories with pagination, filters, and engagement status; POST for creating a new story.
-// Working: Handles query params, authentication, builds query, fetches stories with author info, and attaches like/bookmark status for logged-in users.
-// Used by: Frontend story feed and story creation pages.
+// Purpose: GET lists published stories (search, genre, author, following, sort, cursor pagination) with the viewer's like/bookmark flags; POST creates a story with its first chapter.
+// Working: When `author` is the signed-in user, their drafts and archived stories are included so they can restore them. Everyone else only ever sees published stories.
+// Used by: StoryList (home, explore and genre feeds), the profile page and the create page.
 
 import { NextRequest, NextResponse } from 'next/server';
 import mongoose, { Types } from 'mongoose';
@@ -51,10 +51,17 @@ export async function GET(request: NextRequest) {
             query.genre = genre;
         }
 
+        // Check authentication for the own-stories view, the following feed and engagement status
+        const user = await getAuthUser(request);
+
         if (author) {
             const normalizedAuthor = author.trim();
             const User = (await import('@/lib/models/User')).default;
             const authorLookups: any[] = [];
+            const isSelf = !!user && (
+                normalizedAuthor === user._id.toString() ||
+                normalizedAuthor.toLowerCase() === String(user.username).toLowerCase()
+            );
 
             if (normalizedAuthor) {
                 authorLookups.push({
@@ -66,7 +73,12 @@ export async function GET(request: NextRequest) {
                 authorLookups.push({ _id: new Types.ObjectId(normalizedAuthor) });
             }
 
-            if (authorLookups.length === 0) {
+            if (isSelf) {
+                // Authors see their own drafts and archived stories (on their
+                // profile, where they can restore them). Nobody else does.
+                query.author = user._id;
+                query.status = { $in: ['published', 'draft', 'archived'] };
+            } else if (authorLookups.length === 0) {
                 query._id = { $exists: false };
             } else {
                 const authorUser = await User.findOne({
@@ -79,6 +91,30 @@ export async function GET(request: NextRequest) {
                 } else {
                     query._id = { $exists: false };
                 }
+            }
+        }
+
+        // Special handling for "following" sort/filter. Applied before search,
+        // so the regex fallback below copies it too.
+        const sort = searchParams.get('sort');
+        if (sort === 'following') {
+            // Replaces any author filter, so it must not inherit the own-drafts view.
+            query.status = 'published';
+            if (user) {
+                const Follow = (await import('@/lib/models/Follow')).default;
+                const followingDocs = await Follow.find({ follower: user._id }).select('following').lean();
+                // Muting someone you follow hides them here too, as on X.
+                const muted = new Set((user.mutedAuthors || []).map(String));
+                const followingIds = followingDocs
+                    .map((doc: any) => doc.following)
+                    .filter((id: any) => !muted.has(String(id)));
+                if (followingIds.length > 0) {
+                    query.author = { $in: followingIds };
+                } else {
+                    query._id = { $exists: false };
+                }
+            } else {
+                query._id = { $exists: false };
             }
         }
 
@@ -104,30 +140,6 @@ export async function GET(request: NextRequest) {
                     { title: { $regex: searchRegex } },
                     { description: { $regex: searchRegex } }
                 ];
-            }
-        }
-
-        // Check authentication for following feed and engagement status
-        const user = await getAuthUser(request);
-
-        // Special handling for "following" sort/filter
-        const sort = searchParams.get('sort');
-        if (sort === 'following') {
-            if (user) {
-                const Follow = (await import('@/lib/models/Follow')).default;
-                const followingDocs = await Follow.find({ follower: user._id }).select('following').lean();
-                // Muting someone you follow hides them here too, as on X.
-                const muted = new Set((user.mutedAuthors || []).map(String));
-                const followingIds = followingDocs
-                    .map((doc: any) => doc.following)
-                    .filter((id: any) => !muted.has(String(id)));
-                if (followingIds.length > 0) {
-                    query.author = { $in: followingIds };
-                } else {
-                    query._id = { $exists: false };
-                }
-            } else {
-                query._id = { $exists: false };
             }
         }
 
@@ -204,7 +216,7 @@ export async function GET(request: NextRequest) {
         // PERFORMANCE: Run queries in parallel with field selection
         let [stories, total] = await Promise.all([
             Story.find(finalQuery)
-                .select('title slug description genre tags stats createdAt author')
+                .select('title slug description genre tags stats createdAt author status')
                 .populate('author', PUBLIC_STORY_AUTHOR_SELECT)
                 .sort(sortOrder)
                 .skip(cursorData ? 0 : skip)
@@ -217,7 +229,7 @@ export async function GET(request: NextRequest) {
             const finalFallbackQuery = buildFinalQuery(fallbackRegexQuery);
             [stories, total] = await Promise.all([
                 Story.find(finalFallbackQuery)
-                    .select('title slug description genre tags stats createdAt author')
+                    .select('title slug description genre tags stats createdAt author status')
                     .populate('author', PUBLIC_STORY_AUTHOR_SELECT)
                     .sort(sortOrder)
                     .skip(cursorData ? 0 : skip)
@@ -232,10 +244,9 @@ export async function GET(request: NextRequest) {
             author: sanitizePublicAuthor(story.author),
         }));
 
-        // PERFORMANCE: Batch check engagement status if user is logged in
-        // This is the SINGLE SOURCE OF TRUTH for feed engagement data.
-        // By batching likes and bookmarks here, we prevent N+1 queries (2N extra requests).
-        // Frontend components MUST use this data and skip individual /api/likes/check calls.
+        // Like/bookmark flags for the whole page in one query, so cards never
+        // call /api/likes/check one by one. (Cached pages get the same batch
+        // from /api/engagement/flags.)
         if (user && stories.length > 0) {
             const storyIds = stories.map(s => s._id.toString());
             const flags = await EngagementService.getEngagementFlags(
@@ -257,16 +268,7 @@ export async function GET(request: NextRequest) {
             });
         }
 
-        const headers = user
-            ? {
-                'Cache-Control': 'private, no-store',
-                'Vary': 'Cookie',
-            }
-            : {
-                // PERFORMANCE: Public cache for unauthenticated users
-                'Cache-Control': 'private, no-store',
-                'Vary': 'Cookie',
-            };
+        const headers = { 'Cache-Control': 'private, no-store', Vary: 'Cookie' };
 
         const getValueByPath = (obj: any, path: string) => {
             return path.split('.').reduce((acc, key) => (acc ? acc[key] : undefined), obj);

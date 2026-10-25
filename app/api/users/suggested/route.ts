@@ -37,9 +37,7 @@ export async function GET(req: NextRequest) {
         })();
 
         return NextResponse.json(response, {
-            headers: currentUserId
-                ? { 'Cache-Control': 'private, no-store', 'Vary': 'Cookie' }
-                : { 'Cache-Control': 'private, no-store' },
+            headers: { 'Cache-Control': 'private, no-store', Vary: 'Cookie' },
         });
     } catch (error: unknown) {
         console.error('Error fetching suggested users:', error);

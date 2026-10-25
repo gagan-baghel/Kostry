@@ -21,7 +21,7 @@ export default function PrivacyPage() {
     return (
         <LegalPage
             title="Privacy Policy"
-            updated="September 27, 2026"
+            updated="October 25, 2026"
             icon={Shield}
             intro={
                 <p>
@@ -65,7 +65,8 @@ export default function PrivacyPage() {
                 <p>
                     Your username, display name, profile photo, bio, location, website, join date, and everything you
                     publish can be seen by anyone, including search engines and AI search tools that index public
-                    pages. Your email address and date of birth are never shown publicly.
+                    pages. People who follow you may also see stories you liked, shown as &ldquo;Liked by
+                    @you&rdquo; in their For You feed. Your email address and date of birth are never shown publicly.
                 </p>
             </LegalSection>
 

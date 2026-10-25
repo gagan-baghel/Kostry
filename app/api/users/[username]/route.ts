@@ -14,8 +14,6 @@ import { handleApiError } from '@/lib/api/handle-api-error';
 import { shouldHideUserFromPublic } from '@/lib/utils/anonymization';
 import { rateLimitGuard } from '@/lib/rate-limit';
 
-// PERFORMANCE: Removed force-dynamic to enable caching optimizations
-
 export async function GET(
     request: NextRequest,
     context: { params: Promise<{ username: string }> }
@@ -37,7 +35,7 @@ export async function GET(
         // One `$or` query instead of the exact-match / case-insensitive / by-id
         // ladder this used to walk, which cost three round trips on every miss.
         // The anchored case-insensitive regex subsumes the exact match, and
-        // usernames cannot differ only by case (PUT /api/auth/me rejects that),
+        // new usernames cannot differ only by case (signup and PUT /api/auth/me both check),
         // so no candidate is lost. Same helper the sibling profile routes use.
         const user: any = await findUserByUsernameOrId(username);
 
@@ -135,8 +133,6 @@ export async function GET(
         // SECURITY: Determine if viewing own profile
         const isOwnProfile = currentUserId && currentUserId === user._id.toString();
 
-        // Remove large arrays from response for performance
-        // The frontend only needs counts, not the full list of thousands of IDs.
         return NextResponse.json({
             user: {
                 _id: user._id,
@@ -152,13 +148,11 @@ export async function GET(
                 stats,
                 socialStats,
                 createdAt: user.createdAt,
-                // followers: [], // REMOVED: Huge payload, not used by initial render
-                // following: [], // REMOVED: Huge payload, not used by initial render
                 isFollowing,
             },
         }, {
             headers: {
-                // PERFORMANCE: Private cache (contains PII and user-specific state)
+                // Private: carries the viewer's follow state, and their own email on their own profile.
                 'Cache-Control': 'private, no-store',
                 'Vary': 'Cookie',
             },

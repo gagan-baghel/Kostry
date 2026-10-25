@@ -11,9 +11,6 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { formatDistanceToNow } from 'date-fns';
 
-// Force dynamic rendering to prevent build-time prerendering
-export const dynamic = 'force-dynamic';
-
 interface Notification {
     _id: string;
     type: 'new_follower' | 'chapter_promoted' | 'chapter_archived' | 'chapter_unarchived' | 'chapter_deleted' | 'merge_request_accepted' | 'merge_request_rejected' | 'chapter_liked' | 'comment_reply';

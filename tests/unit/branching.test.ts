@@ -76,7 +76,7 @@ describe('branch numbering rules', () => {
         expect(fanfictionChapterNumber('3.1', 3, 1)).toBe('4.1.A');
     });
 
-    it('canonical and fanfiction children never produce the same id for the same parent', () => {
+    it('canonical and fanfiction children never produce the same label for the same parent', () => {
         const canonicals = new Set(
             Array.from({ length: 10 }, (_, i) => canonicalChapterNumber('1', 1, i + 1))
         );

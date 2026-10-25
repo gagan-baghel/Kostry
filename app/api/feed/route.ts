@@ -31,9 +31,7 @@ export async function GET(request: NextRequest) {
         return NextResponse.json(
             { stories, pagination: { limit, nextCursor } },
             {
-                headers: user
-                    ? { 'Cache-Control': 'private, no-store', Vary: 'Cookie' }
-                    : { 'Cache-Control': 'private, no-store', Vary: 'Cookie' },
+                headers: { 'Cache-Control': 'private, no-store', Vary: 'Cookie' },
             }
         );
     } catch (error: any) {

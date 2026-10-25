@@ -75,9 +75,10 @@ const NotificationSchema = new Schema<INotification>(
 
 // Compound indexes for efficient querying
 NotificationSchema.index({ user: 1, read: 1, createdAt: -1 }); // User notification feed
-// Retention: a notification is deleted 180 days after it was created or last
-// marked read. TTL on updatedAt (not createdAt) so it builds as a new index
-// instead of conflicting with the existing createdAt_1, which can be dropped.
+// Retention: a notification is deleted 180 days after its last update. Nothing
+// marks notifications read yet, so in practice that is 180 days after creation.
+// TTL on updatedAt (not createdAt) so it builds as a new index instead of
+// conflicting with the existing createdAt_1, which can be dropped.
 NotificationSchema.index({ updatedAt: 1 }, { expireAfterSeconds: 60 * 60 * 24 * 180 });
 NotificationSchema.index({ user: 1, type: 1, createdAt: -1 }); // Filter by type
 

@@ -9,7 +9,8 @@
 // - Chapter pages
 // - Interaction hydration outside of feed contexts
 //
-// For feed rendering, use /api/stories which batches engagement data to prevent N+1 queries.
+// For feeds, use the flags already on /api/stories and /api/feed responses, or
+// /api/engagement/flags for a batch of ids.
 
 import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';

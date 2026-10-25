@@ -8,6 +8,7 @@ import { UniverseSkeleton } from '@/components/skeletons/UniverseSkeleton';
 import { GitBranch, ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
+import { useAuth } from '@/lib/contexts/AuthContext';
 
 interface Chapter {
     _id: string;
@@ -60,15 +61,13 @@ interface UniverseClientProps {
     /**
      * Publicly visible chapters, resolved on the server.
      *
-     * When present the component skips its own fetch entirely, which matters
-     * for more than latency: with `loading` starting true, the server-rendered
-     * HTML for this route was a skeleton and nothing else. The branch map is
-     * the one structure that distinguishes Kostry from a linear reader, and it
-     * was invisible to every crawler.
+     * When present the map renders from it straight away, so the server HTML
+     * carries the real branch map for readers and crawlers instead of a
+     * skeleton. Signed-in readers then fetch their own view, which adds their
+     * pending and archived chapters; signed-out readers never fetch.
      *
-     * Left optional because a signed-in author also sees their pending and
-     * archived chapters, which the cached public read deliberately excludes —
-     * that case still fetches.
+     * Optional because a story with no public data (a draft) has nothing to
+     * pass; the component then fetches as the signed-in user.
      */
     initialChapters?: Chapter[];
     initialStats?: UniverseStats;
@@ -88,12 +87,17 @@ export default function UniverseClient({ initialChapters, initialStats }: Univer
     const [currentNodeId, setCurrentNodeId] = useState<string | null>(null);
     const hasAppliedFocus = useRef(false);
 
+    const { user } = useAuth();
+    const viewerId = user?._id;
+
     useEffect(() => {
-        // Re-fetch only for the signed-in case, where the server-rendered
-        // public set may be missing the viewer's own pending/archived chapters.
-        if (initialChapters) return;
+        // The server-rendered map is the public set. A signed-in reader also
+        // sees their own pending and archived chapters (the only way back to an
+        // archived one), which only the API returns, so fetch once we know who
+        // they are. Signed-out readers keep the server data.
+        if (initialChapters && !viewerId) return;
         fetchUniverseData();
-    }, [storySlug, initialChapters]);
+    }, [storySlug, initialChapters, viewerId]);
 
     const fetchUniverseData = async () => {
         try {
