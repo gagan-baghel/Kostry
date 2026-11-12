@@ -107,6 +107,12 @@ popup-mode CSRF check), exchanges it,
 verifies the ID token, and reuses the normal account and session logic. It
 never stores or returns Google access or refresh tokens.
 
+After a sign-in, the control remembers the account's name and email in that
+browser's `localStorage` (display data only) so it can show "Continue as …"
+and pass the email to Google as `login_hint`, which skips the account chooser.
+"Not you? Use another account" forgets it. A "Use the standard Google button"
+link is always offered, so the custom control can never be a dead end.
+
 It is off by default. To enable it, set `GOOGLE_CLIENT_SECRET` for the existing
 Web OAuth client on the server only (never `NEXT_PUBLIC_`), set
 `GOOGLE_SWIPE_LOGIN=1`, and redeploy. Test tap, swipe, cancel, and keyboard

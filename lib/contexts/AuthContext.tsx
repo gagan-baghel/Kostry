@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef, startTransition } from 'react';
 import type { AuthUserResponse } from '@/lib/auth/user';
 import { clearLocalAccountData } from '@/lib/auth/client-cleanup';
+import { rememberAccount } from '@/lib/client/remembered-account';
 
 type User = AuthUserResponse;
 type GoogleLoginResult = {
@@ -56,6 +57,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // waited in a transition, so for one render the app looked finished
         // loading with nobody signed in and painted the signed-out UI.
         if (revision !== authRevision.current) return;
+        rememberAccount(next);
         startTransition(() => {
             setUser(next);
             setLoading(false);
@@ -91,6 +93,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
 
         const user = data.user || null;
+        rememberAccount(user);
         const result: GoogleLoginResult = {
             user,
             wasCreated: Boolean(data.wasCreated),

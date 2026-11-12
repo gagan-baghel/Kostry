@@ -96,3 +96,20 @@ describe('tap or swipe Google login', () => {
         expect(isCompletedLoginGesture(230, 0, 264)).toBe(true);
     });
 });
+
+describe('remembered account on the slider', () => {
+    const account = { name: 'Gagan Baghel', email: 'reader@example.com' };
+
+    it('greets the returning reader and hands Google their email as a hint', () => {
+        const tree = GoogleSwipeSignIn({ clientId: 'client', ready: true, account });
+        const button = tree.props.children[0].props;
+        expect(button['aria-label']).toBe('Continue as Gagan with Google');
+        button.onClick({ detail: 0 });
+        expect(mocks.initCodeClient).toHaveBeenCalledWith(expect.objectContaining({ login_hint: 'reader@example.com' }));
+    });
+
+    it('sends no hint for a first-time visitor', () => {
+        control().onClick({ detail: 0 });
+        expect(mocks.initCodeClient.mock.calls[0][0]).not.toHaveProperty('login_hint');
+    });
+});
