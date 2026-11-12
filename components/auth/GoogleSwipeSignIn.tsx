@@ -4,6 +4,7 @@ import { useRef, useState, type PointerEvent } from 'react';
 import { ChevronsRight, Loader2 } from 'lucide-react';
 import { useAuth } from '@/lib/contexts/AuthContext';
 import { isCompletedLoginGesture } from '@/lib/client/swipe-login';
+import type { RememberedAccount } from '@/lib/client/remembered-account';
 
 export type GoogleOAuth2 = {
     initCodeClient: (options: {
@@ -11,6 +12,7 @@ export type GoogleOAuth2 = {
         scope: string;
         ux_mode: 'popup';
         include_granted_scopes: boolean;
+        login_hint?: string;
         callback: (response: { code?: string; error?: string }) => void;
         error_callback: (error: { type?: string }) => void;
     }) => { requestCode: () => void };
@@ -19,11 +21,15 @@ export type GoogleOAuth2 = {
 type Props = {
     clientId: string;
     ready: boolean;
+    /** Who signed in here last, if anyone: shown on the control and sent to Google as a hint. */
+    account?: RememberedAccount | null;
+    onForgetAccount?: () => void;
     onSuccess?: (result: { wasCreated: boolean; needsOnboarding: boolean }) => void;
     onError?: (message: string) => void;
 };
 
-export function GoogleSwipeSignIn({ clientId, ready, onSuccess, onError }: Props) {
+export function GoogleSwipeSignIn({ clientId, ready, account, onForgetAccount, onSuccess, onError }: Props) {
+    const firstName = account?.name.trim().split(/\s+/)[0] || '';
     const { googleLogin } = useAuth();
     const [busy, setBusy] = useState(false);
     const [offset, setOffset] = useState(0);
@@ -48,6 +54,8 @@ export function GoogleSwipeSignIn({ clientId, ready, onSuccess, onError }: Props
                 scope: 'openid email profile',
                 ux_mode: 'popup',
                 include_granted_scopes: false,
+                // With a hint Google skips its account chooser for a returning reader.
+                ...(account ? { login_hint: account.email } : {}),
                 callback: async response => {
                     try {
                         if (!response.code || response.error) throw new Error('Google sign-in was not completed. Please try again.');
@@ -102,7 +110,7 @@ export function GoogleSwipeSignIn({ clientId, ready, onSuccess, onError }: Props
         <div className="mx-auto w-full max-w-[360px] space-y-2">
             <button
                 type="button"
-                aria-label="Continue with Google"
+                aria-label={account ? `Continue as ${firstName || account.email} with Google` : 'Continue with Google'}
                 aria-busy={busy}
                 disabled={!ready || busy}
                 onPointerDown={pointerDown}
@@ -114,12 +122,13 @@ export function GoogleSwipeSignIn({ clientId, ready, onSuccess, onError }: Props
                 onPointerUp={pointerUp}
                 onPointerCancel={cancelDrag}
                 onLostPointerCapture={cancelDrag}
+                data-account={account ? '' : undefined}
                 onClick={event => {
                     if (suppressClick.current && event.detail !== 0) { suppressClick.current = false; return; }
                     suppressClick.current = false;
                     startLogin();
                 }}
-                className="relative flex h-14 w-full touch-pan-y select-none items-center justify-center overflow-hidden rounded-full border border-[#8e918f] bg-[#131314] pl-14 pr-9 text-sm font-medium text-[#e3e3e3] transition-colors hover:bg-[#202124] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-wait disabled:opacity-60"
+                className="relative flex h-14 w-full touch-pan-y select-none items-center overflow-hidden rounded-full border border-[#8e918f] bg-[#131314] justify-center data-[account]:justify-start pl-16 pr-10 text-sm font-medium text-[#e3e3e3] transition-colors hover:bg-[#202124] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-wait disabled:opacity-60"
             >
                 <span aria-hidden="true" data-swipe-handle className="absolute left-1 top-1 flex h-12 w-12 cursor-grab items-center justify-center rounded-full bg-white active:cursor-grabbing" style={{ transform: `translateX(${offset}px)` }}>
                     {busy ? <Loader2 className="h-5 w-5 animate-spin text-black motion-reduce:animate-none" /> : (
@@ -131,12 +140,28 @@ export function GoogleSwipeSignIn({ clientId, ready, onSuccess, onError }: Props
                         </svg>
                     )}
                 </span>
-                <span style={{ opacity: offset > 24 ? 0 : 1 }}>{busy ? 'Opening Google…' : 'Continue with Google'}</span>
+                <span className="min-w-0 transition-opacity duration-150" style={{ opacity: offset > 24 ? 0 : 1 }}>
+                    {busy ? 'Opening Google…' : account ? (
+                        <span className="flex flex-col items-start leading-tight">
+                            <span className="max-w-full truncate">Continue as {firstName || 'you'}</span>
+                            <span className="max-w-full truncate text-xs font-normal text-[#c4c7c5]">{account.email}</span>
+                        </span>
+                    ) : 'Continue with Google'}
+                </span>
                 {!busy && <ChevronsRight aria-hidden="true" className="absolute right-3 h-5 w-5 text-primary" />}
             </button>
             <p className="text-center text-xs text-muted-foreground" aria-live="polite">
-                {busy ? 'Complete sign-in in the Google window' : 'Tap anywhere or swipe the Google logo right →'}
+                {busy ? 'Complete sign-in in the Google window' : 'Tap, or slide the Google logo right →'}
             </p>
+            {account && !busy && (
+                <button
+                    type="button"
+                    onClick={onForgetAccount}
+                    className="mx-auto block text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
+                >
+                    Not {firstName || 'you'}? Use another account
+                </button>
+            )}
         </div>
     );
 }

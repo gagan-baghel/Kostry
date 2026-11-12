@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { Loader2 } from 'lucide-react';
 import { GoogleSwipeSignIn, type GoogleOAuth2 } from './GoogleSwipeSignIn';
 import { useAuth } from '@/lib/contexts/AuthContext';
+import { forgetAccount, getRememberedAccount, type RememberedAccount } from '@/lib/client/remembered-account';
 
 type GoogleSignInButtonProps = {
     clientId: string | null;
@@ -54,6 +55,11 @@ export function GoogleSignInButton({
     const [scriptLoaded, setScriptLoaded] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [scriptFailed, setScriptFailed] = useState(false);
+    const [account, setAccount] = useState<RememberedAccount | null>(null);
+    // The custom control is the only way in when it is on, so it must never be
+    // a dead end: anyone it fails for can switch to Google's own button.
+    const [useStandard, setUseStandard] = useState(false);
+    const swipe = swipeEnabled && !useStandard;
 
     // An effect event, so the latest callbacks are used without re-running the
     // effect: callers pass inline handlers, and re-running it on every render
@@ -80,7 +86,7 @@ export function GoogleSignInButton({
     });
 
     useEffect(() => {
-        if (swipeEnabled) return;
+        if (swipe) return;
         if (!clientId || !scriptLoaded || !buttonRef.current || !window.google?.accounts?.id) {
             return;
         }
@@ -115,7 +121,12 @@ export function GoogleSignInButton({
             observer.disconnect();
             container.innerHTML = '';
         };
-    }, [buttonText, clientId, context, scriptLoaded, swipeEnabled]);
+    }, [buttonText, clientId, context, scriptLoaded, swipe]);
+
+    // After mount: localStorage does not exist during server rendering.
+    useEffect(() => {
+        setAccount(getRememberedAccount());
+    }, []);
 
     if (!clientId) {
         return null;
@@ -145,8 +156,15 @@ export function GoogleSignInButton({
                     </div>
                 </div>
             )}
-            {swipeEnabled ? (
-                <GoogleSwipeSignIn clientId={clientId} ready={scriptLoaded && !scriptFailed} onSuccess={onSuccess} onError={onError} />
+            {swipe ? (
+                <GoogleSwipeSignIn
+                    clientId={clientId}
+                    ready={scriptLoaded && !scriptFailed}
+                    account={account || null}
+                    onForgetAccount={() => { forgetAccount(); setAccount(null); }}
+                    onSuccess={onSuccess}
+                    onError={onError}
+                />
             ) : <div className="relative flex min-h-11 justify-center">
                 {/* Holds the button's place while Google's script loads. */}
                 {!scriptLoaded && !scriptFailed && (
@@ -159,6 +177,15 @@ export function GoogleSignInButton({
                     aria-busy={submitting}
                 />
             </div>}
+            {swipe && (
+                <button
+                    type="button"
+                    onClick={() => { onError?.(''); setUseStandard(true); }}
+                    className="mx-auto block text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
+                >
+                    Trouble signing in? Use the standard Google button
+                </button>
+            )}
             {scriptFailed && (
                 <p role="alert" className="text-center text-sm text-destructive">
                     Google sign-in is unavailable. Check your connection or content blocker, then reload.
