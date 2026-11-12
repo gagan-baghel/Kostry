@@ -5,6 +5,28 @@ import { handleApiError } from '@/lib/api/handle-api-error';
 import { rateLimitGuard } from '@/lib/rate-limit';
 import { isValidObjectId } from '@/lib/api/validation';
 import { readJsonObject } from '@/lib/api/read-json';
+import Chapter from '@/lib/models/Chapter';
+import Story from '@/lib/models/Story';
+import { notifyOncePerDay } from '@/lib/api/notify';
+
+/** Tell the author someone liked their work. Never for your own, once a day per liker. */
+async function notifyLike(user: { _id: unknown; displayName?: string; username?: string }, chapterId?: string, storyId?: string) {
+    const target: any = chapterId
+        ? await Chapter.findById(chapterId).select('author title story').lean()
+        : await Story.findById(storyId).select('author title').lean();
+    if (!target || String(target.author) === String(user._id)) return;
+    await notifyOncePerDay({
+        user: target.author,
+        type: chapterId ? 'chapter_liked' : 'story_liked',
+        title: user.displayName || user.username || 'Someone',
+        message: `liked your ${chapterId ? 'chapter' : 'story'} "${target.title}".`,
+        metadata: {
+            storyId: chapterId ? target.story : target._id,
+            ...(chapterId ? { chapterId: target._id } : {}),
+            fromUserId: user._id,
+        },
+    }, 'like');
+}
 
 async function updateLike(request: NextRequest, remove = false) {
     try {
@@ -24,6 +46,10 @@ async function updateLike(request: NextRequest, remove = false) {
             String(user._id), chapterId ? 'chapter' : 'story', chapterId || storyId,
             remove ? false : body.liked
         );
+        if (liked) {
+            // Best-effort: a failed lookup must not turn a saved like into a 500.
+            await notifyLike(user, chapterId, storyId).catch((error) => console.error('Like notification failed:', error));
+        }
         return NextResponse.json({ liked, message: liked ? 'Like saved successfully' : 'Like removed successfully' });
     } catch (error: any) {
         return handleApiError(error, 'Failed to update like');

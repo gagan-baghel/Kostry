@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { NotificationSkeleton } from '@/components/skeletons/NotificationSkeleton';
 import { useAuth } from '@/lib/contexts/AuthContext';
+import { PushToggle } from '@/components/notifications/PushToggle';
 import { Bell, Trash2, ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -13,7 +14,7 @@ import { formatDistanceToNow } from 'date-fns';
 
 interface Notification {
     _id: string;
-    type: 'new_follower' | 'chapter_promoted' | 'chapter_archived' | 'chapter_unarchived' | 'chapter_deleted' | 'merge_request_accepted' | 'merge_request_rejected' | 'chapter_liked' | 'comment_reply';
+    type: string;
     from?: {
         _id: string;
         username: string;
@@ -34,7 +35,8 @@ interface Notification {
 }
 
 export default function NotificationsPage() {
-    const { user: currentUser } = useAuth();
+    const { user: currentUser, refreshUser } = useAuth();
+    const currentUserId = currentUser?._id;
     const router = useRouter();
     const [notifications, setNotifications] = useState<Notification[]>([]);
     const [loading, setLoading] = useState(true);
@@ -69,6 +71,8 @@ export default function NotificationsPage() {
                 const next = data.pagination?.nextCursor || null;
                 setCursor(next);
                 setHasMore(Boolean(next));
+                // The server just marked everything read: clear the nav badge.
+                if (!isAppend && currentUser.unreadNotifications) refreshUser();
             }
         } catch (error) {
             console.error('Failed to fetch notifications:', error);
@@ -76,7 +80,7 @@ export default function NotificationsPage() {
             setLoading(false);
             setLoadingMore(false);
         }
-    }, [currentUser, cursor]);
+    }, [currentUser, cursor, refreshUser]);
 
     const clearNotifications = async () => {
         if (!currentUser) return;
@@ -101,7 +105,9 @@ export default function NotificationsPage() {
         } else {
             setLoading(false);
         }
-    }, [currentUser]);
+        // By id, not object: refreshUser() above replaces the user object, and
+        // refetching on that would loop.
+    }, [currentUserId]);
 
     useEffect(() => {
         if (!sentinelRef.current || loading || loadingMore || !hasMore) return;
@@ -176,6 +182,8 @@ export default function NotificationsPage() {
                     </div>
                 </header>
 
+                <PushToggle />
+
                 {/* Notifications List */}
                 <div className="flex-1">
                     {loading ? (
@@ -190,6 +198,8 @@ export default function NotificationsPage() {
                                 const chapterRef = notification.metadata?.chapterSlug || notification.metadata?.chapterId;
                                 const href = notification.type === 'new_follower' && notification.from?.username
                                     ? `/profile/${notification.from.username}`
+                                    : notification.type === 'merge_request_received'
+                                    ? '/dashboard/merge-requests'
                                     : chapterRef && storyRef
                                         ? `/stories/${storyRef}/chapters/${chapterRef}`
                                         : storyRef
@@ -249,7 +259,7 @@ export default function NotificationsPage() {
                                             key={notification._id}
                                             href={href}
                                             style={cascade}
-                                        className="stagger-item block p-3 sm:p-4 hover:bg-card/50 transition-colors"
+                                        className={`stagger-item block p-3 sm:p-4 hover:bg-card/50 transition-colors ${notification.read ? '' : 'bg-primary/5'}`}
                                     >
                                         {content}
                                     </Link>
@@ -260,7 +270,7 @@ export default function NotificationsPage() {
                                 <div
                                     key={notification._id}
                                     style={cascade}
-                                    className="stagger-item block p-3 sm:p-4 hover:bg-card/50 transition-colors"
+                                    className={`stagger-item block p-3 sm:p-4 hover:bg-card/50 transition-colors ${notification.read ? '' : 'bg-primary/5'}`}
                                 >
                                     {content}
                                 </div>

@@ -32,7 +32,7 @@ import { HttpError, runInTransaction } from '@/lib/api/transaction';
 import { hasArchivedAncestor } from '@/lib/utils/archive';
 import { buildUniqueSlug } from '@/lib/utils/build-unique-slug';
 import { slugify } from '@/lib/utils/slugify';
-import { notifyBestEffort } from '@/lib/api/notify';
+import { notifyBestEffort, notifyFollowers } from '@/lib/api/notify';
 import { revalidateChapter } from '@/lib/cache-tags';
 
 async function ensureUniqueTitleUnderParent(params: {
@@ -222,6 +222,12 @@ export async function POST(request: NextRequest) {
                 'chapter create: adopted into canon'
             );
 
+            await notifyFollowers(user, {
+                type: 'new_chapter',
+                message: `added "${safeTitle}" to "${story.title}".`,
+                metadata: { storyId: story._id, chapterId },
+            });
+
             return respond(chapterId, { message: 'Chapter added to canonical story' });
         }
 
@@ -309,6 +315,15 @@ export async function POST(request: NextRequest) {
                 return { chapterId: created._id, mergeRequest };
             });
 
+            // The reviewer used to find out only by opening the dashboard.
+            await notifyBestEffort([{
+                user: parentChapter.branchOwner,
+                type: 'merge_request_received',
+                title: user.displayName || user.username,
+                message: `pitched a chapter, "${safeTitle}", for "${story.title}". Review it in your dashboard.`,
+                metadata: { storyId: story._id, mergeRequestId: mergeRequest._id, fromUserId: user._id },
+            }], 'chapter create: pitch received');
+
             return respond(chapterId, { mergeRequest, message: 'Chapter submitted for review' });
         }
 
@@ -356,6 +371,29 @@ export async function POST(request: NextRequest) {
 
             return created._id;
         });
+
+        // "Someone continued your story" is the moment that brings authors back.
+        const branchAudience = new Map(
+            [story.author, parentChapter.author]
+                .filter((id) => id.toString() !== user._id.toString())
+                .map((id) => [id.toString(), id])
+        );
+        await notifyBestEffort(
+            Array.from(branchAudience.values()).map((recipient) => ({
+                user: recipient,
+                type: 'new_branch',
+                title: user.displayName || user.username,
+                message: `continued "${story.title}" with an alternate chapter, "${safeTitle}".`,
+                metadata: { storyId: story._id, chapterId, fromUserId: user._id },
+            })),
+            'chapter create: new branch'
+        );
+        // Their own followers too, minus anyone just told above.
+        await notifyFollowers(user, {
+            type: 'new_chapter',
+            message: `continued "${story.title}" with "${safeTitle}".`,
+            metadata: { storyId: story._id, chapterId },
+        }, Array.from(branchAudience.keys()));
 
         return respond(chapterId);
     } catch (error: any) {

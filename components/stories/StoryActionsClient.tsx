@@ -37,23 +37,8 @@ export function StoryActionsClient({
         targetType: 'story',
         targetId: storyId,
         initialLikeCount,
+        shareTitle: title,
     });
-
-    const onShare = async () => {
-        if (navigator.share) {
-            try {
-                await navigator.share({
-                    title,
-                    text: `Read "${title}" on Kostry`,
-                    url: window.location.href,
-                });
-                return;
-            } catch {
-                // fall through to clipboard
-            }
-        }
-        await handleShare();
-    };
 
     const onReport = async () => {
         if (reporting) {
@@ -106,7 +91,7 @@ export function StoryActionsClient({
                 variant="ghost"
                 size="icon"
                 className="group/share rounded-full h-7 w-7 sm:h-9 sm:w-9 text-muted-foreground hover:text-primary hover:bg-primary/10"
-                onClick={onShare}
+                onClick={handleShare}
                 aria-label="Share story"
             >
                 <Share2 className="h-4 w-4 sm:h-5 sm:w-5 transition-[rotate,scale] duration-500 ease-spring group-hover/share:-rotate-12 group-hover/share:scale-110" />

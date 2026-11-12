@@ -15,6 +15,8 @@ export type AuthUserResponse = {
     location?: string;
     website?: string;
     achievements?: string[];
+    /** Only on GET /api/auth/me; drives the nav badge. Capped at 99. */
+    unreadNotifications?: number;
 };
 
 export function normalizeEmail(value: unknown): string | null {

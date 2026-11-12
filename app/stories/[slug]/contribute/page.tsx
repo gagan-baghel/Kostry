@@ -12,6 +12,7 @@ import { ArrowLeft, GitBranch, Send, FileText, CheckCircle2 } from 'lucide-react
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { useDraft } from '@/hooks/use-draft';
+import { PublishedShareDialog, type PublishedWork } from '@/components/stories/PublishedShareDialog';
 
 interface Chapter {
     _id: string;
@@ -35,6 +36,7 @@ export default function ContributePage() {
     const [parentChapter, setParentChapter] = useState<Chapter | null>(null);
     const [loading, setLoading] = useState(true);
     const [submitting, setSubmitting] = useState(false);
+    const [published, setPublished] = useState<PublishedWork | null>(null);
     const [error, setError] = useState('');
     const [submissionType, setSubmissionType] = useState<'merge' | 'fanfiction'>('merge');
 
@@ -200,9 +202,15 @@ export default function ContributePage() {
                 clearDraft();
                 // The author's episode is published on the spot; a contributor's
                 // pitch waits for review, and the Pitches page is where it shows.
-                router.push(isStoryAuthor
-                    ? `/stories/${storySlug}/chapters/${data.chapter.slug || data.chapter._id}`
-                    : '/dashboard/merge-requests');
+                if (isStoryAuthor) {
+                    setPublished({
+                        kind: 'episode',
+                        title: data.chapter.title,
+                        path: `/stories/${storySlug}/chapters/${data.chapter.slug || data.chapter._id}`,
+                    });
+                } else {
+                    router.push('/dashboard/merge-requests');
+                }
             } else {
                 const response = await fetch('/api/chapters', {
                     method: 'POST',
@@ -225,7 +233,11 @@ export default function ContributePage() {
                 }
                 const data = await response.json();
                 clearDraft();
-                router.push(`/stories/${storySlug}/chapters/${data.chapter.slug || data.chapter._id}`);
+                setPublished({
+                    kind: 'episode',
+                    title: data.chapter.title,
+                    path: `/stories/${storySlug}/chapters/${data.chapter.slug || data.chapter._id}`,
+                });
             }
         } catch (err: any) {
             setError(err.message);
@@ -410,6 +422,7 @@ export default function ContributePage() {
 
     return (
         <MainLayout rightSidebar={rightSidebar}>
+            <PublishedShareDialog work={published} onDone={(path) => router.push(path)} />
             <div className="flex flex-col min-h-screen">
                 {/* Sticky Header */}
                 <header className="sticky top-0 z-[70] bg-background/80 backdrop-blur-md border-b border-border flex items-center px-4 py-2 gap-4">

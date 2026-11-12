@@ -14,6 +14,8 @@ export async function clearLocalAccountData(userId?: string) {
         } catch { return; }
     };
     clearStorage();
+    // This device must stop buzzing for an account that just signed out.
+    await import('@/lib/client/push').then(({ disablePush }) => disablePush(true)).catch(() => undefined);
     try {
         if ('caches' in window) {
             const keys = await window.caches.keys();

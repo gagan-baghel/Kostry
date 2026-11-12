@@ -84,6 +84,9 @@ export const SidebarLeft = React.memo(function SidebarLeft() {
                                     "h-6 w-6 transition-[color,scale,rotate] duration-500 ease-spring group-hover:scale-110 group-active:scale-90",
                                     isActive ? "text-primary fill-primary/10" : "text-foreground group-hover:text-primary"
                                 )} />
+{item.label === 'Notifications' && !!user?.unreadNotifications && !isActive && (
+                                    <span aria-label="Unread notifications" className="absolute left-8 top-2.5 h-2.5 w-2.5 rounded-full bg-primary ring-2 ring-background" />
+                                )}
                                 <span className={cn(
                                     "text-xl font-medium hidden xl:block",
                                     isActive ? "text-primary font-bold" : "text-foreground"

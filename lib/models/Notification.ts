@@ -2,7 +2,7 @@ import mongoose, { Schema, Document, Model } from 'mongoose';
 
 export interface INotification extends Document {
     user: mongoose.Types.ObjectId;
-    type: 'chapter_promoted' | 'chapter_archived' | 'chapter_unarchived' | 'chapter_deleted' | 'merge_request_accepted' | 'merge_request_rejected' | 'new_follower' | 'chapter_liked' | 'comment_reply';
+    type: 'chapter_promoted' | 'chapter_archived' | 'chapter_unarchived' | 'chapter_deleted' | 'merge_request_accepted' | 'merge_request_rejected' | 'new_follower' | 'chapter_liked' | 'story_liked' | 'comment_reply' | 'new_comment' | 'merge_request_received' | 'new_branch' | 'new_story' | 'new_chapter';
     title: string;
     message: string;
     read: boolean;
@@ -27,7 +27,7 @@ const NotificationSchema = new Schema<INotification>(
         },
         type: {
             type: String,
-            enum: ['chapter_promoted', 'chapter_archived', 'chapter_unarchived', 'chapter_deleted', 'merge_request_accepted', 'merge_request_rejected', 'new_follower', 'chapter_liked', 'comment_reply'],
+            enum: ['chapter_promoted', 'chapter_archived', 'chapter_unarchived', 'chapter_deleted', 'merge_request_accepted', 'merge_request_rejected', 'new_follower', 'chapter_liked', 'story_liked', 'comment_reply', 'new_comment', 'merge_request_received', 'new_branch', 'new_story', 'new_chapter'],
             required: true,
         },
         title: {
@@ -75,8 +75,8 @@ const NotificationSchema = new Schema<INotification>(
 
 // Compound indexes for efficient querying
 NotificationSchema.index({ user: 1, read: 1, createdAt: -1 }); // User notification feed
-// Retention: a notification is deleted 180 days after its last update. Nothing
-// marks notifications read yet, so in practice that is 180 days after creation.
+// Retention: a notification is deleted 180 days after its last update. Marking
+// read skips timestamps (app/api/notifications), so that is 180 days after creation.
 // TTL on updatedAt (not createdAt) so it builds as a new index instead of
 // conflicting with the existing createdAt_1, which can be dropped.
 NotificationSchema.index({ updatedAt: 1 }, { expireAfterSeconds: 60 * 60 * 24 * 180 });
