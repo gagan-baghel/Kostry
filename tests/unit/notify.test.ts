@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 
 const insertMany = vi.fn();
-vi.mock('@/lib/models/Notification', () => ({ default: { insertMany } }));
+const exists = vi.fn();
+vi.mock('@/lib/models/Notification', () => ({ default: { insertMany, exists } }));
 
-import { notifyBestEffort } from '@/lib/api/notify';
+import { notifyBestEffort, notifyOncePerDay } from '@/lib/api/notify';
 
 /**
  * A chapter is not un-deleted because a notification insert failed. Every write
@@ -31,5 +32,27 @@ describe('notifyBestEffort', () => {
         expect(insertMany).toHaveBeenCalledWith([
             expect.objectContaining({ read: false }),
         ]);
+    });
+});
+
+describe('notifyOncePerDay', () => {
+    const like = { user: 'author' as any, type: 'chapter_liked', title: 'A', message: 'liked', metadata: { chapterId: 'c1', fromUserId: 'u1' } };
+
+    it('does not ping again for like / unlike / like within a day', async () => {
+        insertMany.mockClear();
+        exists.mockResolvedValueOnce({ _id: 'n1' });
+        await notifyOncePerDay(like, 'test');
+        expect(insertMany).not.toHaveBeenCalled();
+        expect(exists.mock.calls[0][0]).toMatchObject({ user: 'author', type: 'chapter_liked', 'metadata.chapterId': 'c1', 'metadata.fromUserId': 'u1' });
+    });
+
+    it('sends the first one, and never throws when the lookup fails', async () => {
+        insertMany.mockClear();
+        exists.mockResolvedValueOnce(null);
+        await notifyOncePerDay(like, 'test');
+        expect(insertMany).toHaveBeenCalledTimes(1);
+
+        exists.mockRejectedValueOnce(new Error('mongo down'));
+        await expect(notifyOncePerDay(like, 'test')).resolves.toBeUndefined();
     });
 });

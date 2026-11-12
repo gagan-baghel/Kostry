@@ -43,8 +43,14 @@ export async function GET(_request: NextRequest) {
             return response;
         }
 
+        // Rides along with the session check every page already makes, so the
+        // nav badge costs no extra request.
+        const unreadNotifications = await Notification.countDocuments(
+            { user: user._id, read: false },
+            { limit: 99 }
+        );
         const response = NextResponse.json({
-            user: serializeAuthUser(user),
+            user: { ...serializeAuthUser(user), unreadNotifications },
         });
         // Sessions that began before the sign-in hint existed get it here, so
         // their next page load paints signed-in from the first frame.

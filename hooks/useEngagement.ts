@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/contexts/AuthContext';
+import { toast } from '@/lib/client/toast';
 
 /** Target type for engagement actions */
 export type EngagementTarget = 'story' | 'chapter';
@@ -15,6 +16,9 @@ export interface UseEngagementProps {
     initialLikeCount?: number;
     initialLiked?: boolean;
     initialBookmarked?: boolean;
+    /** What Share shares. Defaults to the current page, which is wrong for a card in a feed. */
+    shareUrl?: string;
+    shareTitle?: string;
 }
 
 /** Return type for the useEngagement hook */
@@ -41,6 +45,8 @@ export function useEngagement(props: UseEngagementProps & { skipInitialFetch?: b
         targetId,
         initialLikeCount = 0,
         skipInitialFetch = false,
+        shareUrl,
+        shareTitle,
     } = props;
     const initialLiked = props.initialLiked ?? false;
     const initialBookmarked = props.initialBookmarked ?? false;
@@ -234,12 +240,13 @@ export function useEngagement(props: UseEngagementProps & { skipInitialFetch?: b
     const handleShare = useCallback(async (e?: React.MouseEvent) => {
         e?.stopPropagation();
 
-        const url = window.location.href;
+        const url = shareUrl ? new URL(shareUrl, window.location.origin).href : window.location.href;
 
         if (navigator.share) {
             try {
                 await navigator.share({
-                    title: document.title,
+                    title: shareTitle || document.title,
+                    ...(shareTitle ? { text: `Read "${shareTitle}" on Kostry` } : {}),
                     url: url,
                 });
             } catch (err) {
@@ -252,7 +259,6 @@ export function useEngagement(props: UseEngagementProps & { skipInitialFetch?: b
             // Fallback to clipboard with proper error handling
             try {
                 await navigator.clipboard.writeText(url);
-                // Could show a toast notification here
             } catch {
                 // Clipboard API failed (likely on mobile without HTTPS)
                 // Fallback: create a temporary input and copy
@@ -265,8 +271,10 @@ export function useEngagement(props: UseEngagementProps & { skipInitialFetch?: b
                 document.execCommand('copy');
                 document.body.removeChild(input);
             }
+            // Copying is silent; without this the button looks broken on desktop.
+            toast('Link copied');
         }
-    }, []);
+    }, [shareUrl, shareTitle]);
 
     return {
         liked,

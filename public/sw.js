@@ -99,3 +99,32 @@ self.addEventListener('fetch', (event) => {
     )
   );
 });
+
+// Push arrives with no payload (see lib/push.ts): it is only a wake-up. The
+// text comes from the reader's own session, so a signed-out browser shows a
+// generic line and nothing private ever passes through a push service.
+self.addEventListener('push', (event) => {
+  event.waitUntil(
+    fetch('/api/notifications?peek=1&limit=1', { credentials: 'include' })
+      .then((response) => (response.ok ? response.json() : null))
+      .catch(() => null)
+      .then((data) => {
+        const latest = data && data.notifications && data.notifications[0];
+        const unread = latest && !latest.read ? latest : null;
+        return self.registration.showNotification(unread ? unread.title : 'Kostry', {
+          body: unread ? unread.message : 'You have new activity on Kostry.',
+          icon: '/icon-192.png',
+          badge: '/icon-192.png',
+          tag: unread ? unread._id : 'kostry-activity',
+        });
+      })
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(
+    // The notifications page has the links; it also marks everything read.
+    self.clients.openWindow('/notifications')
+  );
+});

@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import Chapter from '@/lib/models/Chapter';
 import { getAuthUser } from '@/lib/middleware/auth';
-import { escapeRegExp, isValidObjectId } from '@/lib/api/validation';
+import { isValidObjectId } from '@/lib/api/validation';
+import { normalizeTitle } from '@/lib/utils/normalize-title';
 import { rateLimitGuard } from '@/lib/rate-limit';
 
 export async function GET(request: NextRequest) {
@@ -31,7 +32,7 @@ export async function GET(request: NextRequest) {
         const parentChapterId = searchParams.get('parentChapterId');
         const title = searchParams.get('title')?.trim();
 
-        if (!storyId || !title) {
+        if (!storyId || !title || title.length > 200) {
             return NextResponse.json(
                 { error: 'Story ID and title are required' },
                 { status: 400 }
@@ -56,7 +57,8 @@ export async function GET(request: NextRequest) {
         const existing = await Chapter.findOne({
             story: storyId,
             parentChapter: parentChapterId ? parentChapterId : null,
-            title: { $regex: `^${escapeRegExp(title)}$`, $options: 'i' },
+            // The same key creation checks (and the unique index enforces).
+            titleNormalized: normalizeTitle(title),
         }).lean();
 
         if (existing) {

@@ -139,6 +139,9 @@ export function MobileBottomNav() {
                                             "relative h-[22px] w-[22px] transition-[color,scale] duration-500 ease-spring group-active:scale-85",
                                             isActive ? "text-primary fill-primary/20 animate-boing" : "text-muted-foreground"
                                         )} />
+                                        {item.label === 'Notifications' && !!user?.unreadNotifications && !isActive && (
+                                            <span aria-label="Unread notifications" className="absolute right-3.5 top-0.5 h-2.5 w-2.5 rounded-full bg-primary ring-2 ring-background" />
+                                        )}
                                     </span>
                                     <span className={cn(
                                         "text-[10px] mt-0.5 transition-colors duration-300",

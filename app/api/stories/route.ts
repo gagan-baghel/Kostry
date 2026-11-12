@@ -17,6 +17,7 @@ import { revalidateStory } from '@/lib/cache-tags';
 import { normalizeUnicode } from '@/lib/utils/unicode';
 import { storyCreateSchema } from '@/lib/api/schemas';
 import { rateLimitGuard } from '@/lib/rate-limit';
+import { notifyFollowers } from '@/lib/api/notify';
 import { getPublicUserVisibilityFilter, sanitizePublicAuthor } from '@/lib/utils/anonymization';
 
 const PUBLIC_STORY_AUTHOR_SELECT = 'username displayName avatar moderation role visibility';
@@ -121,7 +122,8 @@ export async function GET(request: NextRequest) {
         let fallbackRegexQuery: any = null;
         let usedTextSearch = false;
         if (search) {
-            const normalizedSearch = search.trim();
+            // Capped: this becomes an unanchored regex over every published story.
+            const normalizedSearch = search.trim().slice(0, 100);
             const escapedSearch = normalizedSearch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
             const searchRegex = new RegExp(escapedSearch, 'i');
             if (normalizedSearch.length >= 2) {
@@ -441,6 +443,12 @@ export async function POST(request: NextRequest) {
         revalidateStory({
             storyId: String(createdStoryId),
             storySlug: (populatedStory as any)?.slug,
+        });
+
+        await notifyFollowers(user, {
+            type: 'new_story',
+            message: `published a new story, "${title}".`,
+            metadata: { storyId: createdStoryId },
         });
 
         return NextResponse.json(

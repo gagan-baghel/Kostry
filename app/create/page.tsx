@@ -12,12 +12,14 @@ import { ChevronRight, Book, FileText, ArrowLeft } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { GENRES } from '@/lib/genres';
 import { useDraft } from '@/hooks/use-draft';
+import { PublishedShareDialog, type PublishedWork } from '@/components/stories/PublishedShareDialog';
 
 
 export default function CreateStoryPage() {
     const router = useRouter();
     const { user } = useAuth();
     const [loading, setLoading] = useState(false);
+    const [published, setPublished] = useState<PublishedWork | null>(null);
     const [error, setError] = useState('');
     const [step, setStep] = useState(1);
 
@@ -78,7 +80,7 @@ export default function CreateStoryPage() {
 
             const { story } = await storyResponse.json();
             clearDraft();
-            router.push(`/stories/${story.slug}`);
+            setPublished({ kind: 'story', title: story.title, path: `/stories/${story.slug}` });
         } catch (err: any) {
             setError(err.message);
         } finally {
@@ -128,6 +130,7 @@ export default function CreateStoryPage() {
 
     return (
         <MainLayout rightSidebar={rightSidebar}>
+            <PublishedShareDialog work={published} onDone={(path) => router.push(path)} />
             <div className="flex flex-col min-h-screen">
                 {/* Sticky Header */}
                 <header className="sticky top-0 z-[70] bg-background/80 backdrop-blur-md border-b border-border flex items-center px-4 py-2 gap-8">

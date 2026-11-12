@@ -7,6 +7,7 @@ import Notification from '@/lib/models/Notification';
 import { revalidateSuggestions } from '@/lib/cache-tags';
 import { handleApiError } from '@/lib/api/handle-api-error';
 import { rateLimitGuard } from '@/lib/rate-limit';
+import { pushSoon } from '@/lib/api/notify';
 import { HttpError, runInTransaction } from '@/lib/api/transaction';
 import { isInternalOnlyUser, shouldHideUserFromPublic } from '@/lib/utils/anonymization';
 import { buildCaseInsensitiveUsernameRegex } from '@/lib/api/user-lookup';
@@ -65,6 +66,7 @@ export async function POST(
             );
 
             let isFollowing: boolean;
+            let notified: unknown = null;
 
             if (existing) {
                 // ✅ UNFOLLOW
@@ -93,6 +95,7 @@ export async function POST(
                     createdAt: { $gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
                 }).session(session);
 
+                if (!alreadyNotified) notified = targetUser._id;
                 if (!alreadyNotified) await Notification.create([{
                     user: targetUser._id,
                     type: 'new_follower',
@@ -112,14 +115,16 @@ export async function POST(
                 Follow.countDocuments({ follower: currentUser._id }).session(session),
             ]);
 
-            return { isFollowing, followersCount, followingCount };
+            return { isFollowing, followersCount, followingCount, notified };
         });
+        const { notified, ...body } = result;
+        if (notified) pushSoon([notified]);
 
         if (currentUser?._id) {
             revalidateSuggestions(currentUser._id.toString());
         }
 
-        return NextResponse.json(result);
+        return NextResponse.json(body);
     } catch (error) {
         console.error('Follow error:', error);
         return handleApiError(error as any, 'Failed to update follow status');

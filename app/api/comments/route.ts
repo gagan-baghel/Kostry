@@ -17,6 +17,7 @@ import { normalizeUnicode } from '@/lib/utils/unicode';
 import { isValidObjectId, validateStringField } from '@/lib/api/validation';
 import { sanitizePublicAuthor } from '@/lib/utils/anonymization';
 import { HttpError, runInTransaction } from '@/lib/api/transaction';
+import { notifyBestEffort } from '@/lib/api/notify';
 
 // Get comments for a target
 export async function GET(request: NextRequest) {
@@ -168,26 +169,37 @@ export async function POST(request: NextRequest) {
         if (parentComment && !isValidObjectId(parentComment)) {
             return NextResponse.json({ error: 'parentComment is invalid' }, { status: 400 });
         }
+        // Who hears about this comment, and where the notification links to.
+        let notifyUser: unknown = null;
+        let isReply = false;
+        const notifyMeta: Record<string, unknown> = { fromUserId: user._id };
         if (targetType === 'story') {
             const story = await EngagementService.ensureStoryExists(targetId, user._id.toString());
             if (!story) {
                 return NextResponse.json({ error: 'Story not found' }, { status: 404 });
             }
+            notifyUser = story.author;
+            notifyMeta.storyId = story._id;
         }
         if (targetType === 'comment') {
             const isVisible = await EngagementService.ensureCommentThreadVisible(targetId, user._id.toString());
             if (!isVisible) {
                 return NextResponse.json({ error: 'Comment not found' }, { status: 404 });
             }
+            notifyUser = (await Comment.findById(targetId).select('author').lean())?.author;
+            isReply = true;
         }
         if (targetType === 'chapter') {
             const chapter = await EngagementService.ensureChapterExists(targetId, user._id.toString());
             if (!chapter) {
                 return NextResponse.json({ error: 'Chapter not found' }, { status: 404 });
             }
+            notifyUser = chapter.author;
+            notifyMeta.storyId = chapter.story;
+            notifyMeta.chapterId = chapter._id;
         }
         if (parentComment) {
-            const parent = await Comment.findById(parentComment).select('targetType targetId').lean();
+            const parent = await Comment.findById(parentComment).select('targetType targetId author').lean();
             if (!parent) {
                 return NextResponse.json({ error: 'parentComment not found' }, { status: 404 });
             }
@@ -200,6 +212,9 @@ export async function POST(request: NextRequest) {
                     { status: 400 }
                 );
             }
+            // A reply goes to the person replied to, not the chapter's author.
+            notifyUser = parent.author;
+            isReply = true;
         }
 
         const contentCheck = validateStringField(normalizedContent, { field: 'Content', max: 2000 });
@@ -220,6 +235,18 @@ export async function POST(request: NextRequest) {
             }
             return created;
         });
+
+        if (notifyUser && String(notifyUser) !== String(user._id)) {
+            const text = contentCheck.value;
+            const snippet = text.length > 120 ? `${text.slice(0, 117)}...` : text;
+            await notifyBestEffort([{
+                user: notifyUser as any,
+                type: isReply ? 'comment_reply' : 'new_comment',
+                title: user.displayName || user.username,
+                message: `${isReply ? 'replied to your comment' : `commented on your ${targetType}`}: "${snippet}"`,
+                metadata: notifyMeta,
+            }], 'comment create');
+        }
 
         const populatedComment = await Comment.findById(comment._id)
             .populate('author', 'username displayName avatar moderation role visibility');

@@ -61,6 +61,9 @@ const StoryCardComponent = ({ story, variant = 'feed', subtitle, onFeedback, ind
         initialLikeCount: story.stats?.totalLikes ?? 0,
         initialLiked: story.isLiked ?? false,
         initialBookmarked: story.isBookmarked ?? false,
+        // The card's own page, not the feed it happens to be listed in.
+        shareUrl: `/stories/${story.slug || story._id}`,
+        shareTitle: story.title,
     });
 
     const dateLabel = useMemo(() => (

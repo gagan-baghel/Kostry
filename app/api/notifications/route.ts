@@ -46,6 +46,18 @@ export async function GET(request: NextRequest) {
             .limit(limit)
             .lean();
 
+        // Opening the list is reading it. The rows above keep their old `read`
+        // value so the page can still highlight what is new. No timestamps:
+        // the TTL index is on updatedAt, and reading must not extend retention.
+        // `peek` is the service worker fetching text for a push: not a read.
+        if (!cursor && !searchParams.has('peek') && notifications.some((n: any) => !n.read)) {
+            await Notification.updateMany(
+                { user: user._id, read: false },
+                { $set: { read: true } },
+                { timestamps: false }
+            );
+        }
+
         const storyIds = notifications
             .map((n: any) => n.metadata?.storyId)
             .filter(Boolean)
