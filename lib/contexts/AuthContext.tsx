@@ -8,7 +8,7 @@ import React, {
     useCallback,
     useMemo,
     useRef,
-    startTransition,
+    useSyncExternalStore,
 } from 'react';
 import type { AuthUserResponse } from '@/lib/auth/user';
 import { clearLocalAccountData } from '@/lib/auth/client-cleanup';
@@ -32,7 +32,50 @@ interface AuthContextType {
     isAuthenticated: boolean;
 }
 
-const AuthContext = createContext<AuthContextType | undefined>(undefined);
+type AuthState = { user: User | null; loading: boolean };
+
+/**
+ * What every component sees while hydrating: the session check has not
+ * answered. It is exactly what the server rendered with, so hydration matches.
+ */
+const PENDING: AuthState = { user: null, loading: true };
+
+/**
+ * The session lives outside React state and is read through
+ * useSyncExternalStore with PENDING as the server snapshot.
+ *
+ * With plain context state, a fast /api/auth/me could answer before React had
+ * hydrated the whole page (the page body hydrates after the root, inside its
+ * loading boundary). The signed-in value then reached components still
+ * hydrating against signed-out server HTML: a hydration mismatch (React #418),
+ * after which React threw that HTML away and rebuilt it on the client. That
+ * rebuild is what flashed the signed-out page for signed-in readers.
+ * useSyncExternalStore hydrates every component with the server snapshot and
+ * only then re-renders with the real session, so the mismatch cannot happen.
+ */
+function createAuthStore() {
+    let state = PENDING;
+    const listeners = new Set<() => void>();
+    return {
+        get: () => state,
+        set(next: Partial<AuthState>) {
+            state = { ...state, ...next };
+            listeners.forEach((listener) => listener());
+        },
+        subscribe(listener: () => void) {
+            listeners.add(listener);
+            return () => {
+                listeners.delete(listener);
+            };
+        },
+    };
+}
+
+type AuthStore = ReturnType<typeof createAuthStore>;
+type AuthActions = Pick<AuthContextType, 'googleLogin' | 'refreshUser' | 'logout'>;
+
+const AuthContext = createContext<{ store: AuthStore; actions: AuthActions } | undefined>(undefined);
+const getServerSnapshot = () => PENDING;
 
 const fallbackAuthContext: AuthContextType = {
     user: null,
@@ -49,8 +92,7 @@ const fallbackAuthContext: AuthContextType = {
 const SESSION_CHECK_RETRIES = [500, 1500, 4000];
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-    const [user, setUser] = useState<User | null>(null);
-    const [loading, setLoading] = useState(true);
+    const [store] = useState(createAuthStore);
     const authRevision = useRef(0);
 
     const refreshUser = useCallback(async () => {
@@ -84,92 +126,92 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // them out on screen. On first load that is nobody, so the page settles
         // on signed out (the API is down, so nothing personal would work anyway).
         if (!answered) {
-            startTransition(() => setLoading(false));
+            store.set({ loading: false });
             return;
         }
-        // One update. `loading` used to flip at normal priority while `user`
-        // waited in a transition, so for one render the app looked finished
-        // loading with nobody signed in and painted the signed-out UI.
         rememberAccount(next);
-        startTransition(() => {
-            setUser(next);
-            setLoading(false);
-        });
-    }, []);
+        // One update for both fields, so no render ever sees "done loading,
+        // nobody signed in" on the way to a signed-in state.
+        store.set({ user: next, loading: false });
+    }, [store]);
 
     // Keep the pre-paint hint (app/layout.tsx) true to the real session, e.g.
     // after sign-in, sign-out, or a hint left behind by an expired session.
-    useEffect(() => {
-        if (loading) return;
-        applyAuthHint(!!user);
-    }, [user, loading]);
+    useEffect(
+        () =>
+            store.subscribe(() => {
+                const { user, loading } = store.get();
+                if (!loading) applyAuthHint(!!user);
+            }),
+        [store],
+    );
 
     useEffect(() => {
         refreshUser();
     }, [refreshUser]);
 
-    const googleLogin = useCallback(async (credential: string | { code: string }) => {
-        ++authRevision.current;
-        const data = await apiFetch<{ user?: User; wasCreated?: boolean; needsOnboarding?: boolean }>(
-            '/api/auth/google',
-            {
-                method: 'POST',
-                headers: typeof credential === 'string' ? undefined : { 'X-Requested-With': 'XmlHttpRequest' },
-                json: typeof credential === 'string' ? { credential } : credential,
-            },
-        );
+    const googleLogin = useCallback(
+        async (credential: string | { code: string }) => {
+            ++authRevision.current;
+            const data = await apiFetch<{ user?: User; wasCreated?: boolean; needsOnboarding?: boolean }>(
+                '/api/auth/google',
+                {
+                    method: 'POST',
+                    headers: typeof credential === 'string' ? undefined : { 'X-Requested-With': 'XmlHttpRequest' },
+                    json: typeof credential === 'string' ? { credential } : credential,
+                },
+            );
 
-        const user = data.user || null;
-        rememberAccount(user);
-        const result: GoogleLoginResult = {
-            user,
-            wasCreated: Boolean(data.wasCreated),
-            needsOnboarding: Boolean(data.needsOnboarding),
-        };
-
-        startTransition(() => {
-            setUser(user);
-            setLoading(false);
-        });
-
-        return result;
-    }, []);
+            const user = data.user || null;
+            rememberAccount(user);
+            store.set({ user, loading: false });
+            return {
+                user,
+                wasCreated: Boolean(data.wasCreated),
+                needsOnboarding: Boolean(data.needsOnboarding),
+            } satisfies GoogleLoginResult;
+        },
+        [store],
+    );
 
     const logout = useCallback(async () => {
         ++authRevision.current;
         try {
             await apiFetch('/api/auth/logout', { method: 'POST' });
             await clearLocalAccountData();
-            startTransition(() => {
-                setUser(null);
-            });
+            store.set({ user: null, loading: false });
         } catch {
             window.alert('Unable to log out. Please retry.');
         }
-    }, []);
+    }, [store]);
 
-    const contextValue = useMemo(
+    const value = useMemo(
+        () => ({ store, actions: { googleLogin, refreshUser, logout } }),
+        [store, googleLogin, refreshUser, logout],
+    );
+
+    return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+const noStore: AuthStore = { get: getServerSnapshot, set: () => {}, subscribe: () => () => {} };
+
+export function useAuth(): AuthContextType {
+    const context = useContext(AuthContext);
+    if (context === undefined && process.env.NODE_ENV !== 'production') {
+        console.error('useAuth was called without an AuthProvider. Falling back to unauthenticated state.');
+    }
+    const store = context?.store ?? noStore;
+    const { user, loading } = useSyncExternalStore(store.subscribe, store.get, getServerSnapshot);
+    const actions = context?.actions ?? fallbackAuthContext;
+    return useMemo(
         () => ({
             user,
             loading,
-            googleLogin,
-            refreshUser,
-            logout,
             isAuthenticated: !!user,
+            googleLogin: actions.googleLogin,
+            refreshUser: actions.refreshUser,
+            logout: actions.logout,
         }),
-        [user, loading, googleLogin, refreshUser, logout],
+        [user, loading, actions],
     );
-
-    return <AuthContext.Provider value={contextValue}>{children}</AuthContext.Provider>;
-}
-
-export function useAuth() {
-    const context = useContext(AuthContext);
-    if (context === undefined) {
-        if (process.env.NODE_ENV !== 'production') {
-            console.error('useAuth was called without an AuthProvider. Falling back to unauthenticated state.');
-        }
-        return fallbackAuthContext;
-    }
-    return context;
 }

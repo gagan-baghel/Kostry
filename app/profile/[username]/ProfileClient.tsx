@@ -24,6 +24,7 @@ import { useFollowListModal } from '@/hooks/useFollowListModal';
 import { HiddenStoryRow } from '@/components/profile/HiddenStoryRow';
 import type { Story } from '@/lib/types';
 import { safeExternalUrl } from '@/lib/utils/safe-url';
+import { LocalDate } from '@/components/ui/local-date';
 
 interface UserProfile {
     _id: string;
@@ -411,11 +412,7 @@ export default function ProfileClient() {
                             <div className="flex items-center gap-1">
                                 <Calendar className="h-4 w-4" />
                                 <span>
-                                    Joined{' '}
-                                    {new Date(profile.createdAt).toLocaleDateString('en-US', {
-                                        month: 'long',
-                                        year: 'numeric',
-                                    })}
+                                    Joined <LocalDate value={profile.createdAt} format="monthYear" />
                                 </span>
                             </div>
                         </div>

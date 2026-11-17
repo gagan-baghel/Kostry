@@ -35,6 +35,7 @@ import { DeleteAccount } from '@/components/settings/DeleteAccount';
 import { SettingsSection } from '@/components/settings/SettingsSection';
 import { apiFetch, errorMessage } from '@/lib/client/api';
 import { useUsernameAvailability } from '@/hooks/useUsernameAvailability';
+import { formatDate } from '@/lib/utils/dates';
 
 type FieldName = 'username' | 'displayName' | 'bio' | 'location' | 'website' | 'dob';
 
@@ -54,11 +55,8 @@ function displayValue(name: FieldName, value: string) {
     if (name === 'username') return `@${value}`;
     if (name === 'website') return value.replace(/^https?:\/\//, '');
     if (name === 'dob') {
-        // Local midnight, so the day never slips back across a timezone.
-        const date = new Date(`${value}T00:00:00`);
-        return Number.isNaN(date.getTime())
-            ? value
-            : date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+        // A calendar date, not an instant: read and printed in UTC, the day never shifts.
+        return formatDate(`${value}T00:00:00Z`, 'long', 'UTC') || value;
     }
     return value;
 }

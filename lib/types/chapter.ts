@@ -85,8 +85,6 @@ export interface ReaderChapter {
     branchType: BranchType;
     isArchived?: boolean;
     createdAt: string;
-    /** Server-formatted date, so client and server render the same text. */
-    createdAtLabel?: string;
     author: Author;
     stats?: Partial<ChapterStats>;
     parentChapter?: ParentChapterRef | null;

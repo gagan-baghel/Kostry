@@ -36,6 +36,28 @@ const eslintConfig = [
             ],
         },
     },
+    // Dates render in the reader's time zone through <LocalDate> / formatDate
+    // (lib/utils/dates.ts). Formatting in whatever zone the code runs in makes
+    // the server HTML and the browser disagree, and React then rebuilds the
+    // page on the client (a hydration mismatch).
+    {
+        files: ['app/**/*.ts', 'app/**/*.tsx', 'components/**/*.tsx', 'hooks/**/*.ts', 'lib/**/*.ts', 'lib/**/*.tsx'],
+        ignores: ['lib/utils/dates.ts', 'app/api/**', 'lib/services/**', 'lib/seo/**'],
+        rules: {
+            'no-restricted-syntax': [
+                'error',
+                {
+                    selector: 'CallExpression[callee.property.name=/^toLocale(Date|Time)?String$/]',
+                    message:
+                        'Use <LocalDate> or formatDate (lib/utils/dates.ts): locale/zone-dependent text causes hydration mismatches.',
+                },
+                {
+                    selector: "NewExpression[callee.object.name='Intl'][callee.property.name='DateTimeFormat']",
+                    message: 'Use <LocalDate> or formatDate (lib/utils/dates.ts) so the time zone is always explicit.',
+                },
+            ],
+        },
+    },
     // Server code logs through lib/log.ts (structured JSON, levels, PII masking).
     {
         files: ['lib/**/*.ts', 'app/api/**/*.ts', 'app/**/route.ts', 'proxy.ts'],

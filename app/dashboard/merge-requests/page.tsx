@@ -13,6 +13,7 @@ import { cn } from '@/lib/utils';
 import { apiFetch, errorMessage } from '@/lib/client/api';
 import { AuthSwitch } from '@/components/auth/AuthSwitch';
 import { PageSkeleton } from '@/components/skeletons/PageSkeleton';
+import { LocalDate } from '@/components/ui/local-date';
 
 interface MergeRequest {
     _id: string;
@@ -274,9 +275,7 @@ export default function MergeRequestDashboard() {
                                                                     <div className="flex items-center gap-1">
                                                                         <Calendar className="h-3.5 w-3.5" />
                                                                         <span>
-                                                                            {new Date(
-                                                                                request.createdAt,
-                                                                            ).toLocaleDateString()}
+                                                                            <LocalDate value={request.createdAt} />
                                                                         </span>
                                                                     </div>
                                                                 </div>

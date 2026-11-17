@@ -22,23 +22,11 @@ export async function generateStaticParams() {
     return [];
 }
 
-function formatDateLabel(dateValue?: string | Date): string {
-    if (!dateValue) return '';
-    const date = new Date(dateValue);
-    return new Intl.DateTimeFormat('en-US', {
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
-        timeZone: 'UTC',
-    }).format(date);
-}
-
 /** Public chapters only; ./not-found.tsx handles everything else. */
 const getChapterData = cache(async (storySlug: string, chapterSlug: string) => {
     const publicData = await getPublicChapter(storySlug, chapterSlug);
     if (!publicData) return null;
-    const chapter = { ...publicData.chapter, createdAtLabel: formatDateLabel(publicData.chapter.createdAt) };
-    return { chapter, branches: publicData.branches };
+    return { chapter: publicData.chapter, branches: publicData.branches };
 });
 
 function buildDescription(content?: string) {

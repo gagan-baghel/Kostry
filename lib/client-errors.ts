@@ -24,3 +24,12 @@ export function reportClientError(error: Error & { digest?: string }) {
         // Reporting must never throw from inside an error handler.
     }
 }
+
+/**
+ * Inlined first in <head>: reports uncaught browser errors (up to 5 per page)
+ * to /api/client-errors. It runs before any app code, so it also catches
+ * errors React raises while hydrating, such as a hydration mismatch, which are
+ * otherwise invisible in production: the page just silently re-renders on the
+ * client. Each report lands in the Vercel logs as event `client_error`.
+ */
+export const EARLY_ERROR_REPORTER_SCRIPT = `try{var n=0;addEventListener('error',function(e){if(n++>=5)return;var b=JSON.stringify({message:String(e.message||(e.error&&e.error.message)||'error').slice(0,500),stack:e.error&&e.error.stack?String(e.error.stack).slice(0,2000):undefined,path:location.pathname});navigator.sendBeacon&&navigator.sendBeacon('/api/client-errors',new Blob([b],{type:'application/json'}))})}catch(e){}`;
