@@ -4,24 +4,21 @@
 // Used by: StoryCard's feedback menu in the For You feed, and the muted-authors list in settings.
 
 import { NextRequest, NextResponse } from 'next/server';
-import { Types } from 'mongoose';
 import connectDB from '@/lib/mongodb';
-import User from '@/lib/models/User';
-import Story from '@/lib/models/Story';
-import { getAuthUser } from '@/lib/middleware/auth';
+import { requireAuthUser } from '@/lib/middleware/auth';
 import { setNotInterested } from '@/lib/services/RecommendationService';
+import { listMutedAuthors, markNotInterested, muteAuthor, unmuteAuthor } from '@/lib/services/FeedFeedbackService';
 import { handleApiError } from '@/lib/api/handle-api-error';
-import { feedFeedbackSchema } from '@/lib/api/schemas';
+import { readJsonObject } from '@/lib/api/read-json';
+import { HttpError } from '@/lib/api/transaction';
+import { feedFeedbackSchema, parseOrThrow } from '@/lib/api/schemas';
 import { isValidObjectId } from '@/lib/api/validation';
 import { rateLimitGuard } from '@/lib/rate-limit';
 import { revalidateSuggestions } from '@/lib/cache-tags';
-import { sanitizePublicAuthor } from '@/lib/utils/anonymization';
 
-/** Plenty for real use; stops the array on the user document growing without bound. */
-const MAX_MUTED_AUTHORS = 500;
 const NO_STORE = { 'Cache-Control': 'private, no-store', Vary: 'Cookie' };
 
-/** The signed-in user, or the response to send instead. */
+/** The 429 response when rate-limited, otherwise the signed-in user (401 is thrown). */
 async function guard(request: NextRequest) {
     const limited = await rateLimitGuard(
         request,
@@ -29,26 +26,16 @@ async function guard(request: NextRequest) {
         'Too many requests. Please slow down.'
     );
     if (limited) return limited;
-
     await connectDB();
-    const user = await getAuthUser(request);
-    return user ?? NextResponse.json({ error: 'Authentication required' }, { status: 401 });
+    return requireAuthUser(request);
 }
 
 export async function GET(request: NextRequest) {
     try {
         const user = await guard(request);
         if (user instanceof NextResponse) return user;
-
-        const muted = await User.find({ _id: { $in: user.mutedAuthors || [] } })
-            .select('username displayName avatar moderation role visibility')
-            .lean();
-        return NextResponse.json(
-            { mutedAuthors: muted.map((author: any) => sanitizePublicAuthor(author)) },
-            { headers: NO_STORE }
-        );
-    } catch (error: any) {
-        console.error('List muted authors error:', error);
+        return NextResponse.json({ mutedAuthors: await listMutedAuthors(user) }, { headers: NO_STORE });
+    } catch (error) {
         return handleApiError(error, 'Failed to load muted authors');
     }
 }
@@ -58,42 +45,15 @@ export async function POST(request: NextRequest) {
         const user = await guard(request);
         if (user instanceof NextResponse) return user;
 
-        const parsed = feedFeedbackSchema.safeParse(await request.json());
-        if (!parsed.success) {
-            return NextResponse.json({ error: parsed.error.issues[0]?.message || 'Invalid request body' }, { status: 400 });
+        const feedback = parseOrThrow(feedFeedbackSchema, await readJsonObject(request));
+        if (feedback.action === 'not_interested') {
+            await markNotInterested(user, feedback.storyId);
+        } else {
+            await muteAuthor(user, feedback.authorId);
+            revalidateSuggestions(String(user._id));
         }
-
-        if (parsed.data.action === 'not_interested') {
-            const exists = await Story.exists({ _id: parsed.data.storyId, status: 'published' });
-            if (!exists) return NextResponse.json({ error: 'Story not found' }, { status: 404 });
-            await setNotInterested(user._id, parsed.data.storyId, true);
-            return NextResponse.json({ success: true }, { headers: NO_STORE });
-        }
-
-        const authorId = parsed.data.authorId;
-        if (authorId === String(user._id)) {
-            return NextResponse.json({ error: 'You cannot mute yourself' }, { status: 400 });
-        }
-        if (!(await User.exists({ _id: authorId }))) {
-            return NextResponse.json({ error: 'Author not found' }, { status: 404 });
-        }
-
-        // The size guard lives in the filter so two racing mutes can't both
-        // squeeze past the cap. Already muted counts as success.
-        const result = await User.updateOne(
-            { _id: user._id, [`mutedAuthors.${MAX_MUTED_AUTHORS - 1}`]: { $exists: false } },
-            { $addToSet: { mutedAuthors: new Types.ObjectId(authorId) } }
-        );
-        if (result.matchedCount === 0) {
-            return NextResponse.json(
-                { error: `You can mute up to ${MAX_MUTED_AUTHORS} authors. Unmute someone first.` },
-                { status: 400 }
-            );
-        }
-        revalidateSuggestions(String(user._id));
         return NextResponse.json({ success: true }, { headers: NO_STORE });
-    } catch (error: any) {
-        console.error('Feed feedback error:', error);
+    } catch (error) {
         return handleApiError(error, 'Failed to save feedback');
     }
 }
@@ -106,19 +66,16 @@ export async function DELETE(request: NextRequest) {
         const { searchParams } = new URL(request.url);
         const storyId = searchParams.get('storyId');
         const authorId = searchParams.get('authorId');
-
         if (storyId && isValidObjectId(storyId)) {
             await setNotInterested(user._id, storyId, false);
-            return NextResponse.json({ success: true }, { headers: NO_STORE });
-        }
-        if (authorId && isValidObjectId(authorId)) {
-            await User.updateOne({ _id: user._id }, { $pull: { mutedAuthors: new Types.ObjectId(authorId) } });
+        } else if (authorId && isValidObjectId(authorId)) {
+            await unmuteAuthor(user, authorId);
             revalidateSuggestions(String(user._id));
-            return NextResponse.json({ success: true }, { headers: NO_STORE });
+        } else {
+            throw new HttpError(400, 'storyId or authorId is required');
         }
-        return NextResponse.json({ error: 'storyId or authorId is required' }, { status: 400 });
-    } catch (error: any) {
-        console.error('Undo feed feedback error:', error);
+        return NextResponse.json({ success: true }, { headers: NO_STORE });
+    } catch (error) {
         return handleApiError(error, 'Failed to undo feedback');
     }
 }

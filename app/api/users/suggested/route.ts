@@ -39,8 +39,7 @@ export async function GET(req: NextRequest) {
         return NextResponse.json(response, {
             headers: { 'Cache-Control': 'private, no-store', Vary: 'Cookie' },
         });
-    } catch (error: unknown) {
-        console.error('Error fetching suggested users:', error);
-        return handleApiError(error as any, 'Failed to fetch suggested users');
+    } catch (error) {
+        return handleApiError(error, 'Failed to fetch suggested users');
     }
 }

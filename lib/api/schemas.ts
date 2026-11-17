@@ -86,3 +86,27 @@ export function parseOrThrow<T>(schema: z.ZodType<T>, data: unknown): T {
     }
     return result.data;
 }
+
+const nullableText = (label: string, isValid: (value: string) => boolean, message: string) =>
+    z.union([z.string(), z.null()], { error: `${label} must be a string` })
+        .refine((value) => !value || isValid(value), message)
+        .optional();
+
+/**
+ * Profile edits (PUT /api/auth/me). Every field is optional; `null` clears the
+ * free-text ones. Messages match what the settings form has always shown.
+ */
+export const profileUpdateSchema = z.object({
+    displayName: z.string({ error: 'Display name must be a string' })
+        .max(50, 'Display name must be less than 50 characters')
+        .optional(),
+    username: z.string({ error: 'Username must be a string' })
+        .refine((value) => !value || (value.length >= 3 && value.length <= 30), 'Username must be between 3 and 30 characters')
+        .optional(),
+    bio: nullableText('Bio', (value) => value.length <= 500, 'Bio must be less than 500 characters'),
+    location: nullableText('Location', (value) => value.trim().length <= 100, 'Location must be 100 characters or fewer'),
+    website: nullableText('Website', (value) => value.trim().length <= 200, 'Website must be 200 characters or fewer'),
+    dob: z.unknown().optional(),
+});
+
+export type ProfileUpdate = z.infer<typeof profileUpdateSchema>;

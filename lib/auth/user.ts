@@ -81,7 +81,23 @@ export function needsProfileCompletion(user: { onboardingCompletedAt?: Date | st
     return user.onboardingCompletedAt == null;
 }
 
-export function serializeAuthUser(user: any): AuthUserResponse {
+type SerializableUser = {
+    _id: { toString(): string };
+    username: string;
+    email: string;
+    displayName: string;
+    role: string;
+    visibility?: string;
+    onboardingCompletedAt?: Date | string | null;
+    dob?: Date | null;
+    avatar?: string;
+    bio?: string;
+    location?: string;
+    website?: string;
+    achievements?: string[];
+};
+
+export function serializeAuthUser(user: SerializableUser): AuthUserResponse {
     return {
         _id: user._id.toString(),
         id: user._id.toString(),
