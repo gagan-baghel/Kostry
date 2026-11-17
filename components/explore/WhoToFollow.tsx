@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils';
 import { useAuth } from '@/lib/contexts/AuthContext';
 import { useFollowActions, useIsFollowing } from '@/lib/contexts/FollowContext';
 import { apiFetch, isAbortError } from '@/lib/client/api';
+import { readViewCache, writeViewCache } from '@/lib/client/view-cache';
 
 interface SuggestedUser {
     _id: string;
@@ -25,89 +26,65 @@ interface SuggestedUser {
 const VISIBLE_SUGGESTIONS = 3;
 
 const SUGGESTED_CACHE_TTL_MS = 120000;
-let suggestedCache: { userId: string; ts: number; data: SuggestedUser[] } | null = null;
+const cacheKey = (userId: string) => `suggested:${userId}`;
 
+/** Suggested writers for the signed-in reader; nothing for visitors. */
 export function WhoToFollow() {
     const { user } = useAuth();
+    // The hooks live in the inner component, so signing out (user -> null)
+    // unmounts it instead of changing the hook count of a mounted one.
+    return user ? <WhoToFollowCard userId={user._id} /> : null;
+}
+
+function WhoToFollowCard({ userId }: { userId: string }) {
     const { toggleFollow, setFollowStatus } = useFollowActions();
-    const [users, setUsers] = useState<SuggestedUser[]>([]);
-    const [loading, setLoading] = useState(true);
+    // A cached list paints on the first frame: no skeleton when navigating back.
+    const [cached] = useState(() => readViewCache<SuggestedUser[]>(cacheKey(userId), SUGGESTED_CACHE_TTL_MS));
+    const [allSuggestions, setAllSuggestions] = useState<SuggestedUser[]>(cached ?? []);
+    const [loading, setLoading] = useState(!cached);
     const [error, setError] = useState<string | null>(null);
 
-    // Don't render if user is not logged in
-    if (!user) {
-        return null;
-    }
-
-    const filterSuggested = (list: SuggestedUser[]) =>
-        list.filter((u) => {
-            if (!user?._id) return !u.isFollowing;
-            if (u._id === user._id) return false;
-            return !u.isFollowing;
+    const users = allSuggestions.filter((u) => u._id !== userId && !u.isFollowing);
+    const setUsers = (update: (prev: SuggestedUser[]) => SuggestedUser[]) =>
+        setAllSuggestions((prev) => {
+            const next = update(prev);
+            writeViewCache(cacheKey(userId), next);
+            return next;
         });
 
     const fetchSuggestedUsers = useCallback(
-        async (opts?: { force?: boolean; signal?: AbortSignal }) => {
+        async (opts?: { signal?: AbortSignal }) => {
             try {
-                setLoading(true);
                 setError(null);
-
-                const force = opts?.force === true;
-                if (
-                    !force &&
-                    user?._id &&
-                    suggestedCache &&
-                    suggestedCache.userId === user._id &&
-                    Date.now() - suggestedCache.ts < SUGGESTED_CACHE_TTL_MS
-                ) {
-                    const filtered = filterSuggested(suggestedCache.data);
-                    setUsers(filtered);
-                    suggestedCache.data.forEach((u) => {
-                        setFollowStatus(u._id, u.isFollowing || false);
-                    });
-                    setLoading(false);
-                    return;
-                }
-
                 const data = await apiFetch<{ users?: SuggestedUser[] }>('/api/users/suggested', {
                     signal: opts?.signal,
                 });
                 const list = data.users || [];
-                const filtered = filterSuggested(list);
-                setUsers(filtered);
-                if (user?._id) {
-                    suggestedCache = { userId: user._id, ts: Date.now(), data: list };
-                }
-
-                // Initialize follow states in global context
-                list.forEach((u) => {
-                    setFollowStatus(u._id, u.isFollowing || false);
-                });
+                writeViewCache(cacheKey(userId), list);
+                setAllSuggestions(list);
+                list.forEach((u) => setFollowStatus(u._id, u.isFollowing || false));
             } catch (err) {
                 if (isAbortError(err)) return;
                 console.error('Error fetching suggested users:', err);
                 setError('Unable to load suggestions.');
             } finally {
-                setLoading(false);
+                if (!opts?.signal?.aborted) setLoading(false);
             }
         },
-        [setFollowStatus],
+        [setFollowStatus, userId],
     );
 
     useEffect(() => {
-        const controller = new AbortController();
-        if (
-            user?._id &&
-            suggestedCache &&
-            suggestedCache.userId === user._id &&
-            Date.now() - suggestedCache.ts < SUGGESTED_CACHE_TTL_MS
-        ) {
-            setUsers(filterSuggested(suggestedCache.data));
-            setLoading(false);
+        if (cached) {
+            // Seed the shared follow state from the snapshot; no request needed.
+            cached.forEach((u) => setFollowStatus(u._id, u.isFollowing || false));
+            return;
         }
+        const controller = new AbortController();
+        setLoading(true);
         fetchSuggestedUsers({ signal: controller.signal });
         return () => controller.abort();
-    }, [fetchSuggestedUsers]);
+    }, [cached, fetchSuggestedUsers, setFollowStatus]);
 
     const getInitials = (name: string) => {
         if (!name) return '??';
@@ -133,7 +110,10 @@ export function WhoToFollow() {
                     <p>{error}</p>
                     <button
                         className="text-primary text-sm font-medium hover:underline"
-                        onClick={() => fetchSuggestedUsers({ force: true })}
+                        onClick={() => {
+                            setLoading(true);
+                            fetchSuggestedUsers();
+                        }}
                     >
                         Try again
                     </button>
@@ -159,16 +139,7 @@ export function WhoToFollow() {
                         user={suggestedUser}
                         onToggle={toggleFollow}
                         getInitials={getInitials}
-                        removeSuggestion={(userId) => {
-                            setUsers((prev) => prev.filter((u) => u._id !== userId));
-                            if (suggestedCache) {
-                                suggestedCache = {
-                                    userId: suggestedCache.userId,
-                                    ts: suggestedCache.ts,
-                                    data: suggestedCache.data.filter((u) => u._id !== userId),
-                                };
-                            }
-                        }}
+                        removeSuggestion={(removedId) => setUsers((prev) => prev.filter((u) => u._id !== removedId))}
                     />
                 ))}
             </CardContent>

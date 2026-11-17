@@ -7,6 +7,7 @@ import Image from 'next/image';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { GoogleSignInButton } from '@/components/auth/GoogleSignInButton';
 import { useAuth } from '@/lib/contexts/AuthContext';
+import { onboardingHref } from '@/lib/auth/user';
 import { BranchArt } from '@/components/motion/BranchArt';
 
 type LoginPageClientProps = {
@@ -14,17 +15,6 @@ type LoginPageClientProps = {
     swipeEnabled?: boolean;
     nextUrl: string;
 };
-
-function getOnboardingHref(nextUrl: string) {
-    const params = new URLSearchParams();
-    params.set('onboarding', '1');
-
-    if (nextUrl && nextUrl !== '/') {
-        params.set('next', nextUrl);
-    }
-
-    return `/settings/profile?${params.toString()}`;
-}
 
 export default function LoginPageClient({ googleClientId, nextUrl, swipeEnabled = false }: LoginPageClientProps) {
     const { user, loading } = useAuth();
@@ -37,7 +27,7 @@ export default function LoginPageClient({ googleClientId, nextUrl, swipeEnabled 
         }
 
         if (user.needsOnboarding) {
-            router.replace(getOnboardingHref(nextUrl));
+            router.replace(onboardingHref(nextUrl));
             return;
         }
 
@@ -85,7 +75,7 @@ export default function LoginPageClient({ googleClientId, nextUrl, swipeEnabled 
                             buttonText="continue_with"
                             context="signin"
                             onSuccess={({ needsOnboarding }) => {
-                                router.push(needsOnboarding ? getOnboardingHref(nextUrl) : nextUrl);
+                                router.push(needsOnboarding ? onboardingHref(nextUrl) : nextUrl);
                             }}
                             onError={setError}
                             showDivider={false}

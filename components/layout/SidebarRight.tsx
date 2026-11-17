@@ -8,38 +8,44 @@ import { TrendingUp, MessageSquare } from 'lucide-react';
 import Link from 'next/link';
 import { useAuth } from '@/lib/contexts/AuthContext';
 import { apiFetch, isAbortError } from '@/lib/client/api';
+import { readViewCache, writeViewCache } from '@/lib/client/view-cache';
 import type { Story } from '@/lib/types';
 
-// PERFORMANCE: Wrap in React.memo to prevent re-renders when props haven't changed
+/** Matches the server's 60s cache on /api/stories/trending. */
+const TRENDING_CACHE_TTL_MS = 60_000;
+const TRENDING_CACHE_KEY = 'trending-sidebar';
+
 export const SidebarRight = React.memo(function SidebarRight() {
     const { user, loading: authLoading } = useAuth();
-    const [trendingUniverses, setTrendingUniverses] = useState<Story[]>([]);
-    const [loading, setLoading] = useState(true);
+    // The sidebar remounts with every page; a recent list paints at once instead of a skeleton and a refetch.
+    const [cached] = useState(() => readViewCache<Story[]>(TRENDING_CACHE_KEY, TRENDING_CACHE_TTL_MS));
+    const [trendingUniverses, setTrendingUniverses] = useState<Story[]>(cached ?? []);
+    const [loading, setLoading] = useState(!cached);
     const [error, setError] = useState<string | null>(null);
 
-    // PERFORMANCE: Memoize fetchTrending to prevent recreation on every render
     const fetchTrending = useCallback(async (opts?: { signal?: AbortSignal }) => {
         try {
             setLoading(true);
             setError(null);
             const data = await apiFetch<{ stories?: Story[] }>('/api/stories/trending', { signal: opts?.signal });
-            setTrendingUniverses(data.stories || []);
+            const stories = data.stories || [];
+            writeViewCache(TRENDING_CACHE_KEY, stories);
+            setTrendingUniverses(stories);
         } catch (error) {
             if (isAbortError(error)) return;
             console.error('Failed to fetch trending stories:', error);
             setError('Unable to load trending universes.');
         } finally {
-            setLoading(false);
+            if (!opts?.signal?.aborted) setLoading(false);
         }
     }, []);
 
     useEffect(() => {
+        if (cached) return;
         const controller = new AbortController();
         fetchTrending({ signal: controller.signal });
-        return () => {
-            controller.abort();
-        };
-    }, [fetchTrending]);
+        return () => controller.abort();
+    }, [cached, fetchTrending]);
 
     return (
         <aside className="w-full flex flex-col h-screen sticky top-0 py-4 px-4 space-y-6 overflow-y-auto scrollbar-hide hidden lg:flex border-l border-border">

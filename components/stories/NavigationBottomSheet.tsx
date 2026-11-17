@@ -15,6 +15,7 @@ import { GitBranch, ArrowLeft, ChevronDown, ChevronUp, X } from 'lucide-react';
 import Link from 'next/link';
 import type { BranchSummary, ReaderChapter } from '@/lib/types';
 import { useChapterManagement } from '@/hooks/useChapterManagement';
+import { AuthSwitch } from '@/components/auth/AuthSwitch';
 
 interface NavigationBottomSheetProps {
     isOpen: boolean;
@@ -390,30 +391,37 @@ export function NavigationBottomSheet({
                     {/* Continue CTA */}
                     {!isPendingChapter && !isArchivedChapter && (
                         <div className="pt-2 pb-2">
-                            {user ? (
-                                <Button
-                                    asChild
-                                    className="w-full bg-amber-500 hover:bg-amber-600 text-black font-bold h-11 text-sm tracking-wide uppercase active:scale-[0.98] transition-transform"
-                                >
-                                    <Link
-                                        href={`/stories/${storySlug}/contribute?from=${chapter._id}`}
-                                        onClick={onClose}
-                                    >
-                                        <GitBranch className="h-4 w-4 mr-2" />
-                                        Write Next Episode
-                                    </Link>
-                                </Button>
-                            ) : (
-                                <Button
-                                    asChild
-                                    variant="outline"
-                                    className="w-full border-white/10 text-white/60 hover:text-white hover:bg-white/5 h-11 text-sm"
-                                >
-                                    <Link href="/login" onClick={onClose}>
-                                        Login to Contribute
-                                    </Link>
-                                </Button>
-                            )}
+                            <AuthSwitch
+                                signedIn={
+                                    <>
+                                        <Button
+                                            asChild
+                                            className="w-full bg-amber-500 hover:bg-amber-600 text-black font-bold h-11 text-sm tracking-wide uppercase active:scale-[0.98] transition-transform"
+                                        >
+                                            <Link
+                                                href={`/stories/${storySlug}/contribute?from=${chapter._id}`}
+                                                onClick={onClose}
+                                            >
+                                                <GitBranch className="h-4 w-4 mr-2" />
+                                                Write Next Episode
+                                            </Link>
+                                        </Button>
+                                    </>
+                                }
+                                signedOut={
+                                    <>
+                                        <Button
+                                            asChild
+                                            variant="outline"
+                                            className="w-full border-white/10 text-white/60 hover:text-white hover:bg-white/5 h-11 text-sm"
+                                        >
+                                            <Link href="/login" onClick={onClose}>
+                                                Login to Contribute
+                                            </Link>
+                                        </Button>
+                                    </>
+                                }
+                            />
                         </div>
                     )}
                     {!isPendingChapter && isArchivedChapter && (

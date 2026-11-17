@@ -36,7 +36,7 @@ interface Notification {
 }
 
 export default function NotificationsPage() {
-    const { user: currentUser, refreshUser } = useAuth();
+    const { user: currentUser, loading: authLoading, refreshUser } = useAuth();
     const currentUserId = currentUser?._id;
     const router = useRouter();
     const [notifications, setNotifications] = useState<Notification[]>([]);
@@ -100,12 +100,14 @@ export default function NotificationsPage() {
     useEffect(() => {
         if (currentUser) {
             fetchNotifications({ append: false });
-        } else {
+        } else if (!authLoading) {
+            // Only once the session check has answered: before that, "no user"
+            // just means "not known yet", and showing the sign-in prompt flashed it.
             setLoading(false);
         }
         // By id, not object: refreshUser() above replaces the user object, and
         // refetching on that would loop.
-    }, [currentUserId]);
+    }, [currentUserId, authLoading]);
 
     useEffect(() => {
         if (!sentinelRef.current || loading || loadingMore || !hasMore) return;

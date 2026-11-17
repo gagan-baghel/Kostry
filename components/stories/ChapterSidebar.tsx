@@ -15,6 +15,7 @@ import { GitBranch, ArrowLeft, ChevronDown, ChevronUp } from 'lucide-react';
 import { ChapterActions, type ChapterActionHandlers, type ChapterActionStats } from './ChapterActions';
 import { useChapterManagement } from '@/hooks/useChapterManagement';
 import type { BranchSummary, ReaderChapter } from '@/lib/types';
+import { AuthSwitch } from '@/components/auth/AuthSwitch';
 
 interface ChapterSidebarProps {
     storyId: string;
@@ -343,24 +344,31 @@ export function ChapterSidebar({ storyId, chapter, branches, user, actions, stat
                 {/* CTA */}
                 {!isPendingChapter && !isArchivedChapter && (
                     <div className="shrink-0 mt-6 pt-6 border-t border-border/60">
-                        {user ? (
-                            <Button
-                                asChild
-                                className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-bold h-10 text-xs tracking-wide uppercase"
-                            >
-                                <NextLink href={`/stories/${storyId}/contribute?from=${chapter._id}`}>
-                                    Write Next Episode
-                                </NextLink>
-                            </Button>
-                        ) : (
-                            <Button
-                                asChild
-                                variant="outline"
-                                className="w-full border-border/60 text-muted-foreground hover:text-foreground hover:bg-card text-xs"
-                            >
-                                <NextLink href="/login">Login to Contribute</NextLink>
-                            </Button>
-                        )}
+                        <AuthSwitch
+                            signedIn={
+                                <>
+                                    <Button
+                                        asChild
+                                        className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-bold h-10 text-xs tracking-wide uppercase"
+                                    >
+                                        <NextLink href={`/stories/${storyId}/contribute?from=${chapter._id}`}>
+                                            Write Next Episode
+                                        </NextLink>
+                                    </Button>
+                                </>
+                            }
+                            signedOut={
+                                <>
+                                    <Button
+                                        asChild
+                                        variant="outline"
+                                        className="w-full border-border/60 text-muted-foreground hover:text-foreground hover:bg-card text-xs"
+                                    >
+                                        <NextLink href="/login">Login to Contribute</NextLink>
+                                    </Button>
+                                </>
+                            }
+                        />
                     </div>
                 )}
                 {!isPendingChapter && isArchivedChapter && (

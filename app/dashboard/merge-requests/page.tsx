@@ -11,6 +11,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { apiFetch, errorMessage } from '@/lib/client/api';
+import { AuthSwitch } from '@/components/auth/AuthSwitch';
+import { PageSkeleton } from '@/components/skeletons/PageSkeleton';
 
 interface MergeRequest {
     _id: string;
@@ -150,14 +152,22 @@ export default function MergeRequestDashboard() {
     };
 
     if (!user) {
+        // Signed-in readers see a skeleton while the session check finishes, never the prompt.
         return (
             <MainLayout>
-                <div className="p-8 text-center space-y-4">
-                    <h1 className="text-2xl font-bold text-foreground">Please log in to view pitches</h1>
-                    <Button onClick={() => router.push('/')} variant="outline" className="border-border">
-                        Go Home
-                    </Button>
-                </div>
+                <AuthSwitch
+                    signedIn={<PageSkeleton />}
+                    signedOut={
+                        <>
+                            <div className="p-8 text-center space-y-4">
+                                <h1 className="text-2xl font-bold text-foreground">Please log in to view pitches</h1>
+                                <Button onClick={() => router.push('/')} variant="outline" className="border-border">
+                                    Go Home
+                                </Button>
+                            </div>
+                        </>
+                    }
+                />
             </MainLayout>
         );
     }

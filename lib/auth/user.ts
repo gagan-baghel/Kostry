@@ -79,3 +79,10 @@ export function serializeAuthUser(user: SerializableUser): AuthUserResponse {
         achievements: user.achievements || [],
     };
 }
+
+/** Where a just-signed-in user who has not finished their profile goes, keeping where they were headed. */
+export function onboardingHref(nextUrl: string) {
+    const params = new URLSearchParams({ onboarding: '1' });
+    if (nextUrl && nextUrl !== '/') params.set('next', nextUrl);
+    return `/settings/profile?${params.toString()}`;
+}

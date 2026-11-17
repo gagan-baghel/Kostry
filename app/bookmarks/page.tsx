@@ -11,6 +11,8 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { apiFetch } from '@/lib/client/api';
 import type { Story } from '@/lib/types';
+import { AuthSwitch } from '@/components/auth/AuthSwitch';
+import { PageSkeleton } from '@/components/skeletons/PageSkeleton';
 
 interface BookmarkItem {
     _id: string;
@@ -20,7 +22,7 @@ interface BookmarkItem {
 }
 
 export default function BookmarksPage() {
-    const { user } = useAuth();
+    const { user, loading: authLoading } = useAuth();
     const router = useRouter();
     const [bookmarks, setBookmarks] = useState<BookmarkItem[]>([]);
     const [loading, setLoading] = useState(true);
@@ -32,10 +34,10 @@ export default function BookmarksPage() {
     useEffect(() => {
         if (user) {
             fetchBookmarks({ append: false });
-        } else {
+        } else if (!authLoading) {
             setLoading(false);
         }
-    }, [user]);
+    }, [user, authLoading]);
 
     const fetchBookmarks = useCallback(
         async (opts?: { append?: boolean }) => {
@@ -104,25 +106,33 @@ export default function BookmarksPage() {
     }
 
     if (!user) {
+        // Signed-in readers see a skeleton while the session check finishes, never the prompt.
         return (
             <MainLayout>
-                <div className="flex flex-col items-center justify-center min-h-[60vh] p-8 text-center space-y-6">
-                    <div className="h-20 w-20 rounded-full bg-primary/10 flex items-center justify-center">
-                        <Bookmark className="h-10 w-10 text-primary" />
-                    </div>
-                    <div className="space-y-2">
-                        <h1 className="text-2xl font-bold text-foreground">Save stories for later</h1>
-                        <p className="text-muted-foreground max-w-xs mx-auto">
-                            Don't let a good story get away. Log in to bookmark your favorite branches and keep track of
-                            them here.
-                        </p>
-                    </div>
-                    <div className="flex gap-4">
-                        <Button asChild className="rounded-full px-8 font-bold">
-                            <Link href="/login">Log in</Link>
-                        </Button>
-                    </div>
-                </div>
+                <AuthSwitch
+                    signedIn={<PageSkeleton />}
+                    signedOut={
+                        <>
+                            <div className="flex flex-col items-center justify-center min-h-[60vh] p-8 text-center space-y-6">
+                                <div className="h-20 w-20 rounded-full bg-primary/10 flex items-center justify-center">
+                                    <Bookmark className="h-10 w-10 text-primary" />
+                                </div>
+                                <div className="space-y-2">
+                                    <h1 className="text-2xl font-bold text-foreground">Save stories for later</h1>
+                                    <p className="text-muted-foreground max-w-xs mx-auto">
+                                        Don't let a good story get away. Log in to bookmark your favorite branches and
+                                        keep track of them here.
+                                    </p>
+                                </div>
+                                <div className="flex gap-4">
+                                    <Button asChild className="rounded-full px-8 font-bold">
+                                        <Link href="/login">Log in</Link>
+                                    </Button>
+                                </div>
+                            </div>
+                        </>
+                    }
+                />
             </MainLayout>
         );
     }
