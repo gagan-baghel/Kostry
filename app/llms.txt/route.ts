@@ -21,7 +21,7 @@ export async function GET() {
     const [summary, genres, recent] = await Promise.all([
         getCorpusSummary().catch(() => ({ stories: 0, chapters: 0, canonical: 0, alternate: 0 })),
         getGenres().catch(() => []),
-        getRecentChapters(15).catch(() => [] as any[]),
+        getRecentChapters(15).catch(() => []),
     ]);
 
     const plural = (count: number, singular: string, pluralForm: string) =>
@@ -71,7 +71,7 @@ ${genres.length
 
 ## Recently published chapters
 ${recent.length
-        ? recent.map((chapter: any) => `- [${chapter.storyTitle} — ${chapter.title}](${base}/stories/${chapter.storySlug}/chapters/${chapter.slug}): ${chapter.branchType === 'canonical' ? 'canonical' : 'alternate'} branch, by ${chapter.author?.displayName || 'Anonymous'}`).join('\n')
+        ? recent.map((chapter) => `- [${chapter.storyTitle} — ${chapter.title}](${base}/stories/${chapter.storySlug}/chapters/${chapter.slug}): ${chapter.branchType === 'canonical' ? 'canonical' : 'alternate'} branch, by ${chapter.author?.displayName || 'Anonymous'}`).join('\n')
         : '- (no published chapters yet)'}
 
 ## Notes for machine consumers

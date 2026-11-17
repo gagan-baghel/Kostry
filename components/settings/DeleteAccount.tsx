@@ -17,6 +17,7 @@ import { useAuth } from '@/lib/contexts/AuthContext';
 import { SettingsSection } from './SettingsSection';
 import { clearLocalAccountData } from '@/lib/auth/client-cleanup';
 import { forgetAccount } from '@/lib/client/remembered-account';
+import { apiFetch, errorMessage } from '@/lib/client/api';
 
 /**
  * Settings → Delete account. What is erased and what stays (anonymised) is
@@ -35,18 +36,14 @@ export function DeleteAccount({ index }: { index?: number }) {
         setDeleting(true);
         setError(null);
         try {
-            const response = await fetch('/api/auth/me', { method: 'DELETE', credentials: 'include' });
-            if (!response.ok) {
-                const data = await response.json().catch(() => ({}));
-                throw new Error(data.error || 'Failed to delete account');
-            }
+            await apiFetch('/api/auth/me', { method: 'DELETE' });
             // A full reload, not a client navigation: nothing of the deleted
             // account should survive in memory.
             await clearLocalAccountData(user._id);
             forgetAccount();
             window.location.assign('/');
         } catch (err) {
-            setError(err instanceof Error ? err.message : 'Failed to delete account');
+            setError(errorMessage(err, 'Failed to delete account'));
             setDeleting(false);
         }
     };

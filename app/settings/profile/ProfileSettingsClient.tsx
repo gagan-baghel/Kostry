@@ -20,6 +20,7 @@ import { MainLayout } from '@/components/layout/MainLayout';
 import { MutedAuthors } from '@/components/settings/MutedAuthors';
 import { DeleteAccount } from '@/components/settings/DeleteAccount';
 import { SettingsSection } from '@/components/settings/SettingsSection';
+import { apiFetch, errorMessage } from '@/lib/client/api';
 
 type FieldName = 'username' | 'displayName' | 'bio' | 'location' | 'website' | 'dob';
 
@@ -150,12 +151,9 @@ export default function ProfileSettingsClient({
         setUsernameChecking(true);
         const timer = setTimeout(async () => {
             try {
-                const res = await fetch(`/api/users/username-check?username=${encodeURIComponent(value)}`);
-                if (!res.ok) {
-                    setUsernameStatus({ available: null, suggestions: [], message: '' });
-                    return;
-                }
-                const data = await res.json();
+                const data = await apiFetch<{ available: boolean; suggestions: string[] }>(
+                    `/api/users/username-check?username=${encodeURIComponent(value)}`
+                );
                 usernameCache.current.set(value.toLowerCase(), data);
                 setUsernameStatus({
                     available: data.available,
@@ -179,23 +177,10 @@ export default function ProfileSettingsClient({
         setSuccess('');
 
         try {
-            const response = await fetch('/api/auth/me', {
+            await apiFetch('/api/auth/me', {
                 method: 'PUT',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                credentials: 'include',
-                body: JSON.stringify({
-                    ...formData,
-                    dob: formData.dob === '' ? null : formData.dob,
-                }),
+                json: { ...formData, dob: formData.dob === '' ? null : formData.dob },
             });
-
-            const data = await response.json();
-
-            if (!response.ok) {
-                throw new Error(data.error || 'Failed to update profile');
-            }
 
             await refreshUser();
             setSuccess(onboardingMode ? 'Profile completed' : 'Changes saved');
@@ -210,8 +195,8 @@ export default function ProfileSettingsClient({
             setTimeout(() => {
                 router.refresh();
             }, 1000);
-        } catch (err: any) {
-            setError(err.message);
+        } catch (err) {
+            setError(errorMessage(err, 'Failed to update profile'));
         } finally {
             setLoading(false);
         }

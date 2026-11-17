@@ -1,3 +1,4 @@
+import { apiFetch } from '@/lib/client/api';
 export type ReportSubjectType = 'story' | 'chapter' | 'comment' | 'user';
 
 export type ReportReasonCode =
@@ -43,17 +44,5 @@ export const REPORT_REASON_OPTIONS: ReportReasonOption[] = [
 ];
 
 export async function submitReport(input: SubmitReportInput): Promise<SubmitReportResult> {
-    const response = await fetch('/api/reports', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify(input),
-    });
-
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) {
-        throw new Error(data?.error || 'Failed to submit report');
-    }
-
-    return data;
+    return apiFetch<SubmitReportResult>('/api/reports', { method: 'POST', json: input });
 }

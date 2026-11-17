@@ -1,5 +1,6 @@
 import { getSitemapCounts, SITEMAP_PAGE_SIZE } from '@/lib/services/CatalogQueryService';
 import { getSiteUrl } from '@/lib/site';
+import { log } from '@/lib/log';
 
 export const runtime = 'nodejs';
 export const revalidate = 900;
@@ -26,7 +27,7 @@ export async function GET() {
     } catch (error) {
         // A DB failure must not produce an empty index that a crawler caches;
         // surface it as a 503 so the previous sitemap stays authoritative.
-        console.error('sitemap index: count query failed:', error);
+        log.error('sitemap.index_failed', { error });
         return new Response('Sitemap temporarily unavailable', {
             status: 503,
             headers: { 'Retry-After': '300' },

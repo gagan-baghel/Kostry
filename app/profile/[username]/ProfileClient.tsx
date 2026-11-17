@@ -25,6 +25,8 @@ import { useFollowActions, useIsFollowing } from '@/lib/contexts/FollowContext';
 import { useReportDialog } from '@/components/reporting/ReportDialogProvider';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { apiFetch, errorMessage } from '@/lib/client/api';
+import type { UserPreview } from '@/components/profile/UserListModal';
 
 
 interface UserProfile {
@@ -116,17 +118,10 @@ function HiddenStoryRow({ story, onRestored }: { story: Story; onRestored: (id: 
         setBusy(true);
         setError('');
         try {
-            const response = await fetch(`/api/stories/${story._id}`, {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                credentials: 'include',
-                body: JSON.stringify({ status: 'published' }),
-            });
-            const data = await response.json().catch(() => ({}));
-            if (!response.ok) throw new Error(data.error || 'Failed to restore story');
+            await apiFetch(`/api/stories/${story._id}`, { method: 'PUT', json: { status: 'published' } });
             onRestored(story._id);
         } catch (err) {
-            setError(err instanceof Error ? err.message : 'Failed to restore story');
+            setError(errorMessage(err, 'Failed to restore story'));
             setBusy(false);
         }
     };
@@ -170,7 +165,7 @@ export default function ProfileClient() {
 
     const [modalOpen, setModalOpen] = useState(false);
     const [modalTitle, setModalTitle] = useState('');
-    const [modalUsers, setModalUsers] = useState<any[]>([]);
+    const [modalUsers, setModalUsers] = useState<UserPreview[]>([]);
     const [modalLoading, setModalLoading] = useState(false);
     const [modalHasMore, setModalHasMore] = useState(false);
     const [modalLoadingMore, setModalLoadingMore] = useState(false);
@@ -195,18 +190,13 @@ export default function ProfileClient() {
                 setStoriesLoading(true);
                 setError(null);
 
-                const profilePromise = fetch(`/api/users/${username}`, { credentials: 'include' });
-                const storiesPromise = fetch(`/api/stories?author=${username}`);
-
-                const profileRes = await profilePromise;
+                const storiesPromise = apiFetch<{ stories?: Story[] }>(`/api/stories?author=${username}`);
+                // Swallow its failure here; it is awaited (and handled) below.
+                storiesPromise.catch(() => undefined);
+                const profileData = await apiFetch<{ user: UserProfile & { isFollowing?: boolean } }>(`/api/users/${username}`);
 
                 if (cancelled || requestId !== requestIdRef.current) return;
 
-                if (!profileRes.ok) {
-                    throw new Error('Failed to load profile');
-                }
-
-                const profileData = await profileRes.json();
                 setProfile(profileData.user);
 
                 if (profileData.user?._id) {
@@ -219,14 +209,9 @@ export default function ProfileClient() {
                 setLoading(false);
 
                 try {
-                    const storiesRes = await storiesPromise;
+                    const data = await storiesPromise;
                     if (cancelled || requestId !== requestIdRef.current) return;
-                    if (storiesRes.ok) {
-                        const data = await storiesRes.json();
-                        setStories(data.stories || []);
-                    } else {
-                        setStories([]);
-                    }
+                    setStories(data.stories || []);
                 } catch {
                     if (!cancelled && requestId === requestIdRef.current) {
                         setStories([]);
@@ -236,7 +221,7 @@ export default function ProfileClient() {
                         setStoriesLoading(false);
                     }
                 }
-            } catch (err: any) {
+            } catch (err) {
                 if (cancelled) return;
                 console.error('Profile load error:', err);
                 setError('Failed to load profile');
@@ -259,8 +244,7 @@ export default function ProfileClient() {
     useEffect(() => {
         if (!profile) return;
         if (activeTab === 'contributions' && contributions.length === 0) {
-            fetch(`/api/users/${username}/contributions`)
-                .then(res => res.ok ? res.json() : null)
+            apiFetch<{ contributions?: Contribution[] }>(`/api/users/${username}/contributions`)
                 .then(data => {
                     if (data?.contributions) {
                         setContributions(data.contributions);
@@ -269,8 +253,7 @@ export default function ProfileClient() {
                 .catch(() => null);
         }
         if (activeTab === 'published' && publishedWorks.length === 0) {
-            fetch(`/api/users/${username}/published-works`)
-                .then(res => res.ok ? res.json() : null)
+            apiFetch<{ publishedWorks?: Contribution[] }>(`/api/users/${username}/published-works`)
                 .then(data => {
                     if (data?.publishedWorks) {
                         setPublishedWorks(data.publishedWorks);
@@ -330,13 +313,15 @@ export default function ProfileClient() {
             ? `/api/users/${username}/${type}?cursor=${encodeURIComponent(cursor)}`
             : `/api/users/${username}/${type}`;
 
-        const response = await fetch(url, { credentials: 'include' });
-        if (!response.ok) return null;
-
-        const data = await response.json();
+        let data: { followers?: UserPreview[]; following?: UserPreview[]; hasMore?: boolean; nextCursor?: string | null };
+        try {
+            data = await apiFetch(url);
+        } catch {
+            return null;
+        }
         const userList = data[type] || [];
 
-        userList.forEach((user: any) => {
+        userList.forEach((user) => {
             if (typeof user.isFollowing === 'boolean') {
                 setFollowStatus(user._id, user.isFollowing);
             }

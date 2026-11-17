@@ -17,6 +17,7 @@ import {
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
+import { apiFetch, errorMessage } from '@/lib/client/api';
 
 interface MergeRequest {
     _id: string;
@@ -48,6 +49,8 @@ interface MergeRequest {
     createdAt: string;
 }
 
+type MergeRequestPage = { mergeRequests: MergeRequest[]; hasMore?: boolean; nextCursor?: string | null; counts?: Record<string, number> };
+
 export default function MergeRequestDashboard() {
     const router = useRouter();
     const { user } = useAuth();
@@ -71,23 +74,13 @@ export default function MergeRequestDashboard() {
     const fetchMergeRequests = async () => {
         try {
             setLoading(true);
-            const response = await fetch(`/api/merge-requests?status=${activeTab}&includeCounts=1&_t=${Date.now()}`, {
+            const data = await apiFetch<MergeRequestPage>(`/api/merge-requests?status=${activeTab}&includeCounts=1`, {
                 cache: 'no-store',
-                headers: {
-                    'Cache-Control': 'no-cache',
-                },
-                credentials: 'include',
             });
-
-            if (response.ok) {
-                const data = await response.json();
-                setRequests(data.mergeRequests);
-                setHasMore(Boolean(data.hasMore));
-                setCursor(data.nextCursor ?? null);
-                if (data.counts) {
-                    setCounts(data.counts);
-                }
-            }
+            setRequests(data.mergeRequests);
+            setHasMore(Boolean(data.hasMore));
+            setCursor(data.nextCursor ?? null);
+            if (data.counts) setCounts(data.counts);
         } catch (error) {
             console.error('Failed to fetch merge requests:', error);
         } finally {
@@ -101,17 +94,13 @@ export default function MergeRequestDashboard() {
 
         setLoadingMore(true);
         try {
-            const response = await fetch(
+            const data = await apiFetch<MergeRequestPage>(
                 `/api/merge-requests?status=${activeTab}&cursor=${encodeURIComponent(cursor)}`,
-                { cache: 'no-store', credentials: 'include' }
+                { cache: 'no-store' }
             );
-
-            if (response.ok) {
-                const data = await response.json();
-                setRequests(prev => [...prev, ...data.mergeRequests]);
-                setHasMore(Boolean(data.hasMore));
-                setCursor(data.nextCursor ?? null);
-            }
+            setRequests(prev => [...prev, ...data.mergeRequests]);
+            setHasMore(Boolean(data.hasMore));
+            setCursor(data.nextCursor ?? null);
         } catch (error) {
             console.error('Failed to load more merge requests:', error);
         } finally {
@@ -138,23 +127,13 @@ export default function MergeRequestDashboard() {
         });
 
         try {
-            const response = await fetch(`/api/merge-requests/${requestId}/${action}`, {
-                method: 'POST',
-                credentials: 'include',
-            });
-
-            if (!response.ok) {
-                const data = await response.json().catch(() => null);
-                throw new Error(data?.error || `Could not ${action} this pitch`);
-            }
-
-            // Refresh list to avoid stale or partial mergeRequest payloads
-            await response.json().catch(() => null);
+            await apiFetch(`/api/merge-requests/${requestId}/${action}`, { method: 'POST' });
+            // Refresh the list rather than trusting a partial mergeRequest payload.
             await fetchMergeRequests();
         } catch (error) {
             console.error(`Failed to ${action} merge request:`, error);
             setRequests(rollbackState);
-            setActionError(error instanceof Error ? error.message : `Could not ${action} this pitch`);
+            setActionError(errorMessage(error, `Could not ${action} this pitch`));
             // The pitch may have been decided elsewhere; show the real state.
             await fetchMergeRequests();
         } finally {

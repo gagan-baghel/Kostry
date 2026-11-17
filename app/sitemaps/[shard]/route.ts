@@ -4,6 +4,7 @@ import {
     getSitemapStories,
 } from '@/lib/services/CatalogQueryService';
 import { getSiteUrl } from '@/lib/site';
+import { log } from '@/lib/log';
 
 export const runtime = 'nodejs';
 export const revalidate = 900;
@@ -89,7 +90,7 @@ export async function GET(
         const storyMatch = shard.match(/^stories-(\d+)$/);
         if (storyMatch) {
             const stories = await getSitemapStories(Number(storyMatch[1]));
-            return xmlResponse(render(stories.map((story: any) => ({
+            return xmlResponse(render(stories.map((story) => ({
                 loc: `${base}/stories/${story.slug || story._id}`,
                 lastmod: toIso(story.updatedAt || story.createdAt),
                 priority: '0.8',
@@ -99,7 +100,7 @@ export async function GET(
         const chapterMatch = shard.match(/^chapters-(\d+)$/);
         if (chapterMatch) {
             const chapters = await getSitemapChapters(Number(chapterMatch[1]));
-            return xmlResponse(render(chapters.map((chapter: any) => ({
+            return xmlResponse(render(chapters.map((chapter) => ({
                 loc: `${base}/stories/${chapter.storySlug}/chapters/${chapter.slug || chapter._id}`,
                 lastmod: toIso(chapter.updatedAt || chapter.createdAt),
                 priority: '0.6',
@@ -110,7 +111,7 @@ export async function GET(
     } catch (error) {
         // Never serve a valid-but-empty shard: a crawler would treat it as a
         // deletion of every URL it used to contain.
-        console.error(`sitemap shard "${shard}" failed:`, error);
+        log.error('sitemap.shard_failed', { shard, error });
         return new Response('Sitemap shard temporarily unavailable', {
             status: 503,
             headers: { 'Retry-After': '300' },

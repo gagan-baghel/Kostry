@@ -6,10 +6,11 @@ import { useEngagement } from '@/hooks/useEngagement';
 import { useDwellTracking, useReadTracking } from '@/hooks/useReadTracking';
 import { ChapterContent } from './ChapterContent';
 import { useReportDialog } from '@/components/reporting/ReportDialogProvider';
+import type { BranchSummary, ReaderChapter } from '@/lib/types';
 
 interface ChapterContentClientProps {
-    chapter: any;
-    branches: any[];
+    chapter: ReaderChapter;
+    branches: BranchSummary[];
     storySlug: string;
 }
 

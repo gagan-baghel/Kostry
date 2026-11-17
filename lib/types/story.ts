@@ -54,6 +54,8 @@ export interface Story {
     isLiked?: boolean;
     isBookmarked?: boolean;
     reason?: FeedReason | null;
+    /** Set on chapter cards mixed into story lists (bookmarks, recent chapters). */
+    type?: 'story' | 'chapter';
 }
 
 /** Story data shape for StoryCard component */

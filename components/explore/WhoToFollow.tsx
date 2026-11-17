@@ -9,6 +9,7 @@ import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/lib/contexts/AuthContext';
 import { useFollowActions, useIsFollowing } from '@/lib/contexts/FollowContext';
+import { apiFetch, isAbortError } from '@/lib/client/api';
 
 interface SuggestedUser {
     _id: string;
@@ -60,16 +61,7 @@ export function WhoToFollow() {
                 return;
             }
 
-            const response = await fetch('/api/users/suggested', {
-                credentials: 'include',
-                signal: opts?.signal,
-            });
-
-            if (!response.ok) {
-                throw new Error('Failed to fetch suggested users');
-            }
-
-            const data = await response.json();
+            const data = await apiFetch<{ users?: SuggestedUser[] }>('/api/users/suggested', { signal: opts?.signal });
             const list = data.users || [];
             const filtered = filterSuggested(list);
             setUsers(filtered);
@@ -78,11 +70,11 @@ export function WhoToFollow() {
             }
 
             // Initialize follow states in global context
-            list.forEach((u: SuggestedUser) => {
+            list.forEach((u) => {
                 setFollowStatus(u._id, u.isFollowing || false);
             });
         } catch (err) {
-            if ((err as any)?.name === 'AbortError') return;
+            if (isAbortError(err)) return;
             console.error('Error fetching suggested users:', err);
             setError('Unable to load suggestions.');
         } finally {

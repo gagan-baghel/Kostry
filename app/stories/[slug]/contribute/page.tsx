@@ -13,6 +13,7 @@ import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { useDraft } from '@/hooks/use-draft';
 import { PublishedShareDialog, type PublishedWork } from '@/components/stories/PublishedShareDialog';
+import { ApiError, apiFetch, errorMessage } from '@/lib/client/api';
 
 interface Chapter {
     _id: string;
@@ -23,6 +24,8 @@ interface Chapter {
     branchType: 'canonical' | 'fanfiction' | 'pending';
     isArchived?: boolean;
 }
+
+type CreatedChapterResponse = { chapter: { _id: string; title: string; slug?: string } };
 
 export default function ContributePage() {
     const router = useRouter();
@@ -90,33 +93,26 @@ export default function ContributePage() {
 
     const fetchStory = async () => {
         try {
-            const response = await fetch(`/api/stories/${storySlug}`);
-            if (response.ok) {
-                const data = await response.json();
-                setStory(data.story);
-            } else {
-                setError('Story not found');
-            }
+            const data = await apiFetch<{ story: NonNullable<typeof story> }>(`/api/stories/${storySlug}`);
+            setStory(data.story);
         } catch (error) {
-            console.error('Failed to fetch story:', error);
-            setError('Failed to load story details');
+            setError(error instanceof ApiError && error.status === 404 ? 'Story not found' : 'Failed to load story details');
         }
     };
 
     const fetchParentChapter = async () => {
         try {
             // Scoped to the story: chapter slugs are only unique within one.
-            const response = await fetch(
+            const data = await apiFetch<{ chapter: Chapter }>(
                 `/api/chapters/${encodeURIComponent(fromChapterId!)}?story=${encodeURIComponent(storySlug)}`
             );
-            if (response.ok) {
-                const data = await response.json();
-                setParentChapter(data.chapter);
-            } else {
-                setError('The episode you are continuing from could not be found.');
-            }
+            setParentChapter(data.chapter);
         } catch (error) {
-            console.error('Failed to fetch parent chapter:', error);
+            if (error instanceof ApiError && error.status > 0) {
+                setError('The episode you are continuing from could not be found.');
+            } else {
+                console.error('Failed to fetch parent chapter:', error);
+            }
         }
     };
 
@@ -160,17 +156,11 @@ export default function ContributePage() {
             });
             params.set('parentChapterId', parentChapter._id);
 
-            const validationResponse = await fetch(`/api/chapters/validate-title?${params.toString()}`, {
-                credentials: 'include',
-            });
-
-            if (!validationResponse.ok) {
-                const errorData = await validationResponse.json();
-                setError(errorData.error || 'Title already exists under this parent episode');
-                return;
-            }
-        } catch {
-            setError('Failed to validate episode title');
+            await apiFetch(`/api/chapters/validate-title?${params.toString()}`);
+        } catch (error) {
+            setError(error instanceof ApiError && error.status > 0
+                ? error.message
+                : 'Failed to validate episode title');
             return;
         }
 
@@ -179,26 +169,16 @@ export default function ContributePage() {
 
         try {
             if (submissionType === 'merge') {
-                const response = await fetch('/api/chapters', {
+                const data = await apiFetch<CreatedChapterResponse>('/api/chapters', {
                     method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                    },
-                    credentials: 'include',
-                    body: JSON.stringify({
+                    json: {
                         storyId: story._id,
                         parentChapterId: parentChapter._id,
                         title: formData.title,
                         content: formData.content,
                         submitForMerge: true,
-                    }),
+                    },
                 });
-
-                if (!response.ok) {
-                    const errorData = await response.json();
-                    throw new Error(errorData.error || 'Failed to submit pitch');
-                }
-                const data = await response.json();
                 clearDraft();
                 // The author's episode is published on the spot; a contributor's
                 // pitch waits for review, and the Pitches page is where it shows.
@@ -212,26 +192,16 @@ export default function ContributePage() {
                     router.push('/dashboard/merge-requests');
                 }
             } else {
-                const response = await fetch('/api/chapters', {
+                const data = await apiFetch<CreatedChapterResponse>('/api/chapters', {
                     method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                    },
-                    credentials: 'include',
-                    body: JSON.stringify({
+                    json: {
                         storyId: story._id,
                         parentChapterId: parentChapter._id,
                         title: formData.title,
                         content: formData.content,
                         branchType: 'fanfiction',
-                    }),
+                    },
                 });
-
-                if (!response.ok) {
-                    const errorData = await response.json();
-                    throw new Error(errorData.error || 'Failed to publish episode');
-                }
-                const data = await response.json();
                 clearDraft();
                 setPublished({
                     kind: 'episode',
@@ -239,8 +209,8 @@ export default function ContributePage() {
                     path: `/stories/${storySlug}/chapters/${data.chapter.slug || data.chapter._id}`,
                 });
             }
-        } catch (err: any) {
-            setError(err.message);
+        } catch (err) {
+            setError(errorMessage(err, submissionType === 'merge' ? 'Failed to submit pitch' : 'Failed to publish episode'));
         } finally {
             setSubmitting(false);
         }

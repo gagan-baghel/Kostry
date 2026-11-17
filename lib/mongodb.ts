@@ -1,4 +1,5 @@
 import mongoose, { type ConnectOptions } from 'mongoose';
+import { log } from '@/lib/log';
 
 type MongooseCache = {
   conn: typeof mongoose | null;
@@ -96,21 +97,15 @@ function warnIfDefaultDatabase(connectedDbName: string | undefined) {
   // that is where the data already lives. The remaining risk is the name
   // itself, so the nudge is to migrate rather than to set a variable.
   if (isProductionDeployment()) {
-    console.warn(
-      "⚠️ Production is using the MongoDB database named 'test'. Nothing is " +
-      'broken — this is where the data lives — but the name invites scratch ' +
-      'scripts and tooling defaults. Plan a migration to a named database, ' +
-      'then update MONGODB_DB to match.'
-    );
+    log.warn('db.default_database_in_production', {
+      note: "Production uses the database named 'test'. Nothing is broken, but plan a migration to a named database, then update MONGODB_DB.",
+    });
     return;
   }
 
-  console.warn(
-    "⚠️ Connected to the MongoDB database named 'test'. This is Mongoose's " +
-    'fallback when the connection string has no database path, not a ' +
-    'deliberate choice. Set MONGODB_DB (or add a database to MONGODB_URI) so ' +
-    'development is not sharing a database with production data.'
-  );
+  log.warn('db.default_database', {
+    note: "Connected to Mongoose's fallback database 'test'. Set MONGODB_DB (or add a database to MONGODB_URI).",
+  });
 }
 
 async function connectDB() {
@@ -120,7 +115,7 @@ async function connectDB() {
     if (cached.conn.connection.readyState === 1) {
       return cached.conn;
     }
-    console.warn('⚠️ Cached connection is not ready. Reconnecting...');
+    log.warn('db.reconnecting', { readyState: cached.conn.connection.readyState });
     cached.conn = null;
     cached.promise = null;
   }
@@ -145,7 +140,7 @@ async function connectDB() {
 
     cached.promise = mongoose.connect(MONGODB_URI, opts).then((m) => {
       const dbName = m.connection.db?.databaseName;
-      console.warn(`MongoDB connected successfully (database: ${dbName ?? 'unknown'})`);
+      log.info('db.connected', { database: dbName ?? 'unknown' });
       warnIfDefaultDatabase(dbName);
       return m;
     });
@@ -155,7 +150,7 @@ async function connectDB() {
     cached.conn = await cached.promise;
   } catch (e) {
     cached.promise = null;
-    console.error('❌ MongoDB connection error:', e);
+    log.error('db.connection_failed', { error: e });
     throw e;
   }
 

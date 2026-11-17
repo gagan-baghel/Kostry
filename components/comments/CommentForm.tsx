@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { useAuth } from '@/lib/contexts/AuthContext';
 import { Send } from 'lucide-react';
+import { apiFetch, errorMessage } from '@/lib/client/api';
 
 interface CommentFormProps {
     targetType: 'story' | 'chapter' | 'comment';
@@ -45,31 +46,17 @@ export function CommentForm({
         setError('');
 
         try {
-            const response = await fetch('/api/comments', {
+            await apiFetch('/api/comments', {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                credentials: 'include',
-                body: JSON.stringify({
-                    targetType,
-                    targetId,
-                    content,
-                    parentComment,
-                }),
+                json: { targetType, targetId, content, parentComment },
             });
-
-            if (!response.ok) {
-                const errorData = await response.json();
-                throw new Error(errorData.error || 'Failed to post comment');
-            }
 
             setContent('');
             if (onCommentAdded) {
                 onCommentAdded();
             }
-        } catch (err: any) {
-            setError(err.message);
+        } catch (err) {
+            setError(errorMessage(err, 'Failed to post comment'));
         } finally {
             setLoading(false);
         }

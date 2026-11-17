@@ -10,22 +10,26 @@ import {
 } from 'lucide-react';
 import { ActionButton } from './ActionButton';
 
+export interface ChapterActionStats {
+    likes: number;
+    comments: number;
+    liked: boolean;
+    bookmarked: boolean;
+    likeBurst?: number;
+    bookmarkBurst?: number;
+}
+
+export interface ChapterActionHandlers {
+    handleLike: () => void;
+    handleBookmark: () => void;
+    handleShare: () => void;
+    handleReport: () => void;
+}
+
 interface ChapterActionsProps {
     variant?: 'desktop' | 'mobile';
-    stats: {
-        likes: number;
-        comments: number;
-        liked: boolean;
-        bookmarked: boolean;
-        likeBurst?: number;
-        bookmarkBurst?: number;
-    };
-    actions: {
-        handleLike: () => void;
-        handleBookmark: () => void;
-        handleShare: () => void;
-        handleReport: () => void;
-    };
+    stats: ChapterActionStats;
+    actions: ChapterActionHandlers;
 }
 
 export const ChapterActions = React.memo(function ChapterActions({ variant = 'desktop', stats, actions }: ChapterActionsProps) {

@@ -33,16 +33,6 @@ export class ErrorBoundary extends Component<Props, State> {
         if (this.props.onError) {
             this.props.onError(error, errorInfo);
         }
-
-        // Optional error tracking hook (e.g., Sentry) if present on window
-        if (typeof window !== 'undefined') {
-            const sentry = (window as any).Sentry;
-            if (sentry && typeof sentry.captureException === 'function') {
-                sentry.captureException(error, {
-                    contexts: { react: { componentStack: errorInfo.componentStack } }
-                });
-            }
-        }
     }
 
     handleReset = () => {

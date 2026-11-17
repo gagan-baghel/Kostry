@@ -16,6 +16,7 @@ import { RelatedStories } from '@/components/stories/RelatedStories';
 import { CountUp, MarchingBorder } from '@/components/motion/BranchArt';
 import { getPublicStory, getPublicStoryChapters } from '@/lib/services/StoryQueryService';
 import { getPublicUniverse } from '@/lib/services/ChapterQueryService';
+import { log } from '@/lib/log';
 
 export const runtime = 'nodejs';
 export const revalidate = 120;
@@ -62,7 +63,7 @@ const getStoryData = cache(async (slug: string) => {
         } catch (error) {
             // A transient chapters failure must not blank the whole page; it
             // throws (so it isn't cached) and we render with an error notice.
-            console.error('getPublicStoryChapters failed:', error);
+            log.error('story_page.chapters_failed', { error });
             chaptersError = true;
         }
 
@@ -81,7 +82,7 @@ const getStoryData = cache(async (slug: string) => {
         } catch (error) {
             // Falls back to the canonical list; the abstract is then merely
             // incomplete rather than absent.
-            console.error('getPublicUniverse failed for story schema:', error);
+            log.error('story_page.universe_failed', { error });
         }
 
         return {
@@ -91,7 +92,7 @@ const getStoryData = cache(async (slug: string) => {
             chaptersError,
         };
     } catch (error) {
-        console.error('getStoryData failed:', error);
+        log.error('story_page.load_failed', { error });
         return null;
     }
 });
@@ -167,7 +168,7 @@ export async function generateMetadata(
             },
         };
     } catch (error) {
-        console.error('generateMetadata failed:', error);
+        log.error('story_page.metadata_failed', { error });
         return {
             title: 'Story',
             description: 'Read stories on Kostry.',
@@ -454,7 +455,7 @@ export default async function StoryPage({
     );
 }
 
-function ChevronRight(props: any) {
+function ChevronRight(props: React.SVGProps<SVGSVGElement>) {
     return (
         <svg
             {...props}

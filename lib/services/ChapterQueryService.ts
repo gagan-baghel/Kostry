@@ -1,11 +1,12 @@
 import { unstable_cache } from 'next/cache';
+import { isValidObjectId, type QueryFilter, type Types } from 'mongoose';
 import { toPlain } from '@/lib/utils/to-plain';
 import connectDB from '@/lib/mongodb';
-import Chapter from '@/lib/models/Chapter';
-import Story from '@/lib/models/Story';
+import Chapter, { type IChapter } from '@/lib/models/Chapter';
+import Story, { type IStory } from '@/lib/models/Story';
 // Registers the User schema so .populate('author') works in this module.
 import '@/lib/models/User';
-import { sanitizePublicAuthor } from '@/lib/utils/anonymization';
+import { PUBLIC_AUTHOR_SELECT, sanitizePublicAuthor } from '@/lib/utils/anonymization';
 import { chapterTag, universeTag, PUBLIC_IDENTITY_TAG } from '@/lib/cache-tags';
 import { hasArchivedAncestor } from '@/lib/utils/archive';
 
@@ -25,9 +26,13 @@ import { hasArchivedAncestor } from '@/lib/utils/archive';
  * to the authenticated path, which is the only one that needs a session.
  */
 
-const PUBLIC_AUTHOR_SELECT = 'username displayName avatar moderation role visibility';
 const REVALIDATE_SECONDS = 3600;
 
+
+/** Matches a story by slug, or by id when the value looks like one. */
+function storyFilter(storySlug: string): QueryFilter<IStory> {
+    return isValidObjectId(storySlug) ? { $or: [{ _id: storySlug }, { slug: storySlug }] } : { slug: storySlug };
+}
 
 /**
  * Walks up the parent chain. An archived ancestor hides its whole subtree, so
@@ -35,13 +40,7 @@ const REVALIDATE_SECONDS = 3600;
  */
 async function loadPublicChapter(storySlug: string, chapterSlug: string) {
     await connectDB();
-    const { isValidObjectId } = await import('mongoose');
-
-    const storyQuery = isValidObjectId(storySlug)
-        ? { $or: [{ _id: storySlug }, { slug: storySlug }] }
-        : { slug: storySlug };
-
-    const story: any = await Story.findOne(storyQuery as any)
+    const story = await Story.findOne(storyFilter(storySlug))
         .select('_id title slug status genre author')
         .populate('author', PUBLIC_AUTHOR_SELECT)
         .lean();
@@ -49,14 +48,14 @@ async function loadPublicChapter(storySlug: string, chapterSlug: string) {
     // Anonymous viewers only ever see published stories.
     if (!story || story.status !== 'published') return null;
 
-    const chapterQuery: any = isValidObjectId(chapterSlug)
+    const chapterQuery: QueryFilter<IChapter> = isValidObjectId(chapterSlug)
         ? { story: story._id, $or: [{ _id: chapterSlug }, { slug: chapterSlug }] }
         : { story: story._id, slug: chapterSlug };
 
-    const chapter: any = await Chapter.findOne(chapterQuery)
+    const chapter = await Chapter.findOne(chapterQuery)
         .select('story author parentChapter title slug content chapterNumber baseChapterNumber branchType stats createdAt updatedAt isArchived anonymization')
         .populate('author', PUBLIC_AUTHOR_SELECT)
-        .populate('parentChapter', 'title slug chapterNumber')
+        .populate<{ parentChapter: { _id: Types.ObjectId; title: string; slug: string; chapterNumber: string } | null }>('parentChapter', 'title slug chapterNumber')
         .lean();
 
     if (!chapter) return null;
@@ -64,7 +63,7 @@ async function loadPublicChapter(storySlug: string, chapterSlug: string) {
     if (chapter.isArchived || chapter.branchType === 'pending') return null;
     if (await hasArchivedAncestor(chapter._id)) return null;
 
-    const children: any[] = await Chapter.find({
+    const children = await Chapter.find({
         parentChapter: chapter._id,
         branchType: { $in: ['canonical', 'fanfiction'] },
         isArchived: { $ne: true },
@@ -105,19 +104,13 @@ async function loadPublicChapter(storySlug: string, chapterSlug: string) {
 
 async function loadPublicUniverse(storySlug: string) {
     await connectDB();
-    const { isValidObjectId } = await import('mongoose');
-
-    const storyQuery = isValidObjectId(storySlug)
-        ? { $or: [{ _id: storySlug }, { slug: storySlug }] }
-        : { slug: storySlug };
-
-    const story: any = await Story.findOne(storyQuery as any)
+    const story = await Story.findOne(storyFilter(storySlug))
         .select('_id title slug description status genre')
         .lean();
 
     if (!story || story.status !== 'published') return null;
 
-    const chapters: any[] = await Chapter.find({
+    const chapters = await Chapter.find({
         story: story._id,
         isArchived: { $ne: true },
         branchType: { $in: ['canonical', 'fanfiction'] },

@@ -7,6 +7,8 @@ import { storyOgImage, withSiteUrl } from '@/lib/site';
 import { safeJsonLd } from '@/lib/utils/json-ld';
 import { breadcrumbNode, storyEntityId, chapterEntityId, WEBSITE_ID } from '@/lib/seo/schema';
 
+type UniverseChapter = NonNullable<Awaited<ReturnType<typeof getPublicUniverse>>>['chapters'][number];
+
 export const revalidate = 900;
 
 // No paths are built ahead of time; each story is rendered on first visit and
@@ -35,8 +37,8 @@ export async function generateMetadata({ params }: UniversePageProps): Promise<M
         };
     }
 
-    const canonicalCount = universe?.chapters.filter((c: any) => c.branchType === 'canonical').length ?? 0;
-    const alternateCount = universe?.chapters.filter((c: any) => c.branchType === 'fanfiction').length ?? 0;
+    const canonicalCount = universe?.chapters.filter((c) => c.branchType === 'canonical').length ?? 0;
+    const alternateCount = universe?.chapters.filter((c) => c.branchType === 'fanfiction').length ?? 0;
 
     const title = `${story.title} — branch map | Kostry`;
     const description = alternateCount > 0
@@ -94,8 +96,8 @@ export default async function StoryUniversePage({ params }: UniversePageProps) {
     }
 
     const { story, chapters } = universe;
-    const canonical = chapters.filter((chapter: any) => chapter.branchType === 'canonical');
-    const alternate = chapters.filter((chapter: any) => chapter.branchType === 'fanfiction');
+    const canonical = chapters.filter((chapter) => chapter.branchType === 'canonical');
+    const alternate = chapters.filter((chapter) => chapter.branchType === 'fanfiction');
     const storySlug = story.slug || slug;
 
     const stats = {
@@ -105,7 +107,7 @@ export default async function StoryUniversePage({ params }: UniversePageProps) {
         pending: 0,
     };
 
-    const chapterUrl = (chapter: any) =>
+    const chapterUrl = (chapter: UniverseChapter) =>
         `/stories/${storySlug}/chapters/${chapter.slug || chapter._id}`;
 
     const jsonLd = {
@@ -122,7 +124,7 @@ export default async function StoryUniversePage({ params }: UniversePageProps) {
                 mainEntity: {
                     '@type': 'ItemList',
                     numberOfItems: chapters.length,
-                    itemListElement: chapters.map((chapter: any, index: number) => ({
+                    itemListElement: chapters.map((chapter, index) => ({
                         '@type': 'ListItem',
                         position: index + 1,
                         name: `${chapter.chapterNumber} — ${chapter.title}`,
@@ -140,13 +142,13 @@ export default async function StoryUniversePage({ params }: UniversePageProps) {
         ],
     };
 
-    const PathList = ({ items, label }: { items: any[]; label: string }) => (
+    const PathList = ({ items, label }: { items: UniverseChapter[]; label: string }) => (
         <div className="space-y-2">
             <h3 className="text-xs sm:text-sm font-black uppercase tracking-wider text-muted-foreground">
                 {label} ({items.length})
             </h3>
             <ol className="space-y-1.5">
-                {items.map((chapter: any) => (
+                {items.map((chapter) => (
                     <li key={chapter._id}>
                         <Link
                             href={chapterUrl(chapter)}
@@ -171,7 +173,7 @@ export default async function StoryUniversePage({ params }: UniversePageProps) {
     return (
         <>
             <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }} />
-            <UniverseClient initialChapters={chapters as any} initialStats={stats} />
+            <UniverseClient initialChapters={chapters} initialStats={stats} />
 
             {/* Complete, crawlable index of every path. Rendered by the server,
                 so it exists without JavaScript. */}

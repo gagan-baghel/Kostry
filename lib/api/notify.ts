@@ -1,5 +1,6 @@
 import type mongoose from 'mongoose';
 import { after } from 'next/server';
+import { log } from '@/lib/log';
 
 type NotificationDoc = {
     user: mongoose.Types.ObjectId;
@@ -36,7 +37,7 @@ export async function notifyBestEffort(
         );
         pushSoon(docs.map((doc) => doc.user));
     } catch (error) {
-        console.error(`Failed to send notifications (${context}, non-blocking):`, error);
+        log.warn('notify.insert_failed', { context, error });
     }
 }
 
@@ -60,7 +61,7 @@ export async function notifyOncePerDay(doc: NotificationDoc, context: string): P
         };
         if (await Notification.exists(recent)) return;
     } catch (error) {
-        console.error(`Failed to check for a recent notification (${context}, non-blocking):`, error);
+        log.warn('notify.dedupe_check_failed', { context, error });
         return;
     }
     await notifyBestEffort([doc], context);
@@ -130,6 +131,6 @@ export async function notifyFollowers(
             `followers: ${doc.type}`
         );
     } catch (error) {
-        console.error(`Failed to notify followers (${doc.type}, non-blocking):`, error);
+        log.warn('notify.followers_failed', { type: doc.type, error });
     }
 }

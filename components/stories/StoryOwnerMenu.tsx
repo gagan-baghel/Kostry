@@ -24,6 +24,7 @@ import {
 import { useAuth } from '@/lib/contexts/AuthContext';
 import { GENRES } from '@/lib/genres';
 import { cn } from '@/lib/utils';
+import { apiFetch, errorMessage } from '@/lib/client/api';
 
 type OwnedStory = {
     _id: string;
@@ -65,21 +66,14 @@ export function StoryOwnerMenu({ story }: { story: OwnedStory }) {
         setBusy(true);
         setError('');
         try {
-            const response = await fetch(`/api/stories/${story._id}`, {
+            await apiFetch(`/api/stories/${story._id}`, {
                 method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                credentials: 'include',
-                body: JSON.stringify({
-                    ...form,
-                    tags: form.tags.split(',').map((tag) => tag.trim()).filter(Boolean),
-                }),
+                json: { ...form, tags: form.tags.split(',').map((tag) => tag.trim()).filter(Boolean) },
             });
-            const data = await response.json().catch(() => ({}));
-            if (!response.ok) throw new Error(data.error || 'Failed to save changes');
             setDialog(null);
             router.refresh();
         } catch (err) {
-            setError(err instanceof Error ? err.message : 'Failed to save changes');
+            setError(errorMessage(err, 'Failed to save changes'));
         } finally {
             setBusy(false);
         }
@@ -89,14 +83,12 @@ export function StoryOwnerMenu({ story }: { story: OwnedStory }) {
         setBusy(true);
         setError('');
         try {
-            const response = await fetch(`/api/stories/${story._id}`, { method: 'DELETE', credentials: 'include' });
-            const data = await response.json().catch(() => ({}));
-            if (!response.ok) throw new Error(data.error || 'Failed to delete story');
+            await apiFetch(`/api/stories/${story._id}`, { method: 'DELETE' });
             // Deleted or archived, this page no longer exists either way.
             router.push(`/profile/${user.username}`);
             router.refresh();
         } catch (err) {
-            setError(err instanceof Error ? err.message : 'Failed to delete story');
+            setError(errorMessage(err, 'Failed to delete story'));
             setBusy(false);
         }
     };

@@ -4,6 +4,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback, use
 import type { AuthUserResponse } from '@/lib/auth/user';
 import { clearLocalAccountData } from '@/lib/auth/client-cleanup';
 import { rememberAccount } from '@/lib/client/remembered-account';
+import { ApiError, apiFetch } from '@/lib/client/api';
 
 type User = AuthUserResponse;
 type GoogleLoginResult = {
@@ -43,15 +44,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const revision = ++authRevision.current;
         let next: User | null = null;
         try {
-            const response = await fetch('/api/auth/me', {
-                credentials: 'include',
-            });
-            if (response.ok) {
-                const data = await response.json();
-                next = data.user;
-            }
+            next = (await apiFetch<{ user: User }>('/api/auth/me')).user;
         } catch (error) {
-            console.error('Failed to fetch user:', error);
+            // A 401 just means signed out; anything else is worth a console line.
+            if (!(error instanceof ApiError && error.status === 401)) console.error('Failed to fetch user:', error);
         }
         // One update. `loading` used to flip at normal priority while `user`
         // waited in a transition, so for one render the app looked finished
@@ -77,20 +73,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const googleLogin = useCallback(async (credential: string | { code: string }) => {
         ++authRevision.current;
-        const response = await fetch('/api/auth/google', {
+        const data = await apiFetch<{ user?: User; wasCreated?: boolean; needsOnboarding?: boolean }>('/api/auth/google', {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                ...(typeof credential === 'string' ? {} : { 'X-Requested-With': 'XmlHttpRequest' }),
-            },
-            credentials: 'include',
-            body: JSON.stringify(typeof credential === 'string' ? { credential } : credential),
+            headers: typeof credential === 'string' ? undefined : { 'X-Requested-With': 'XmlHttpRequest' },
+            json: typeof credential === 'string' ? { credential } : credential,
         });
-
-        const data = await response.json().catch(() => ({}));
-        if (!response.ok) {
-            throw new Error(data.error || 'Failed to sign in with Google.');
-        }
 
         const user = data.user || null;
         rememberAccount(user);
@@ -111,11 +98,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const logout = useCallback(async () => {
         ++authRevision.current;
         try {
-            const response = await fetch('/api/auth/logout', {
-                method: 'POST',
-                credentials: 'include',
-            });
-            if (!response.ok) throw new Error('Unable to log out. Please retry.');
+            await apiFetch('/api/auth/logout', { method: 'POST' });
             await clearLocalAccountData();
             startTransition(() => {
                 setUser(null);

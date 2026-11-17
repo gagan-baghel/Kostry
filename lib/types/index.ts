@@ -31,7 +31,9 @@ export type {
     ChapterReaderProps,
     ChapterNode,
     ParentChapterRef,
-    BranchType
+    BranchType,
+    BranchSummary,
+    ReaderChapter
 } from './chapter';
 
 // Comment types

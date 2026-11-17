@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/contexts/AuthContext';
 import { toast } from '@/lib/client/toast';
+import { ApiError, apiFetch } from '@/lib/client/api';
 
 /** Target type for engagement actions */
 export type EngagementTarget = 'story' | 'chapter';
@@ -73,13 +74,8 @@ export function useEngagement(props: UseEngagementProps & { skipInitialFetch?: b
     const checkLikeStatus = useCallback(async () => {
         if (!targetId || !user) return;
         try {
-            const response = await fetch(`/api/likes/check?${targetParam}`, {
-                credentials: 'include',
-            });
-            if (response.ok) {
-                const data = await response.json();
-                setLikedOverride(data.liked);
-            }
+            const data = await apiFetch<{ liked: boolean }>(`/api/likes/check?${targetParam}`);
+            setLikedOverride(data.liked);
         } catch (error) {
             console.error('Failed to check like status:', error);
         }
@@ -89,13 +85,8 @@ export function useEngagement(props: UseEngagementProps & { skipInitialFetch?: b
     const checkBookmarkStatus = useCallback(async () => {
         if (!targetId || !user) return;
         try {
-            const response = await fetch(`/api/bookmarks/check?${targetParam}`, {
-                credentials: 'include',
-            });
-            if (response.ok) {
-                const data = await response.json();
-                setBookmarkedOverride(data.bookmarked);
-            }
+            const data = await apiFetch<{ bookmarked: boolean }>(`/api/bookmarks/check?${targetParam}`);
+            setBookmarkedOverride(data.bookmarked);
         } catch (error) {
             console.error('Failed to check bookmark status:', error);
         }
@@ -158,33 +149,19 @@ export function useEngagement(props: UseEngagementProps & { skipInitialFetch?: b
                 ? { storyId: targetId }
                 : { chapterId: targetId };
 
-            const response = await fetch('/api/likes', {
+            const data = await apiFetch<{ liked: boolean }>('/api/likes', {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                credentials: 'include',
-                body: JSON.stringify({ ...body, liked: !previousLiked }),
+                json: { ...body, liked: !previousLiked },
             });
-
-            if (response.ok) {
-                const data = await response.json();
-                setLikedOverride(data.liked);
-                // Don't update likeCount from response to avoid UI jitter
-            } else {
-                // Rollback on error
-                setLikedOverride(previousLiked);
-                setLikeCountOverride(previousCount);
-                // The cookie wasn't a valid session after all — send them to login.
-                if (response.status === 401) {
-                    router.push('/login');
-                }
-            }
+            // The count is not taken from the response, to avoid UI jitter.
+            setLikedOverride(data.liked);
         } catch (error) {
-            console.error('Failed to toggle like:', error);
-            // Rollback on error
+            // Roll back the optimistic update.
             setLikedOverride(previousLiked);
             setLikeCountOverride(previousCount);
+            // The cookie wasn't a valid session after all — send them to login.
+            if (error instanceof ApiError && error.status === 401) router.push('/login');
+            else console.error('Failed to toggle like:', error);
         }
     }, [user, authLoading, router, liked, likeCount, targetType, targetId]);
 
@@ -209,30 +186,17 @@ export function useEngagement(props: UseEngagementProps & { skipInitialFetch?: b
                 ? { storyId: targetId }
                 : { chapterId: targetId };
 
-            const response = await fetch('/api/bookmarks', {
+            const data = await apiFetch<{ bookmarked: boolean }>('/api/bookmarks', {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                credentials: 'include',
                 // The desired state, not a toggle, so a retry can't flip it back.
-                body: JSON.stringify({ ...body, bookmarked: !previousBookmarked }),
+                json: { ...body, bookmarked: !previousBookmarked },
             });
-
-            if (response.ok) {
-                const data = await response.json();
-                setBookmarkedOverride(data.bookmarked);
-            } else {
-                // Rollback on error
-                setBookmarkedOverride(previousBookmarked);
-                if (response.status === 401) {
-                    router.push('/login');
-                }
-            }
+            setBookmarkedOverride(data.bookmarked);
         } catch (error) {
-            console.error('Failed to toggle bookmark:', error);
-            // Rollback on error
+            // Roll back the optimistic update.
             setBookmarkedOverride(previousBookmarked);
+            if (error instanceof ApiError && error.status === 401) router.push('/login');
+            else console.error('Failed to toggle bookmark:', error);
         }
     }, [user, authLoading, router, bookmarked, targetType, targetId]);
 

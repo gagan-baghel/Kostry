@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Eye, GitBranch, Heart, Sparkles } from 'lucide-react';
 import { getRelatedStories } from '@/lib/services/RecommendationService';
+import { log } from '@/lib/log';
 
 /**
  * "More like this" under a story: readers who liked this also liked…, backed
@@ -11,11 +12,11 @@ import { getRelatedStories } from '@/lib/services/RecommendationService';
  * A failure hides the section instead of the page.
  */
 export async function RelatedStories({ storyId }: { storyId: string }) {
-    let stories: any[] = [];
+    let stories: Awaited<ReturnType<typeof getRelatedStories>> = [];
     try {
         stories = await getRelatedStories(storyId);
     } catch (error) {
-        console.error('getRelatedStories failed:', error);
+        log.error('stories.related_failed', { storyId, error });
         return null;
     }
     if (stories.length === 0) return null;

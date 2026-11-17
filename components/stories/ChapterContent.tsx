@@ -11,16 +11,18 @@ import { NavigationBottomSheet } from './NavigationBottomSheet';
 import { NavigationFAB } from './NavigationFAB';
 import { ChapterActions } from './ChapterActions';
 import { MarchingBorder } from '@/components/motion/BranchArt';
+import type { BranchSummary, ReaderChapter } from '@/lib/types';
+import type { ChapterActionHandlers, ChapterActionStats } from './ChapterActions';
 
 interface ChapterContentProps {
-    chapter: any;
+    chapter: ReaderChapter;
     fontSize: string;
     storySlug: string;
     readCount?: number;
-    branches?: any[];
-    user?: any;
-    stats?: any;
-    actions?: any;
+    branches?: BranchSummary[];
+    user?: { _id: string } | null;
+    stats?: ChapterActionStats;
+    actions?: ChapterActionHandlers;
 }
 
 export function ChapterContent({
@@ -48,8 +50,8 @@ export function ChapterContent({
     // were only reachable via the mobile FAB / desktop sidebar.
     const isPending = chapter.branchType === 'pending';
     const isArchived = !!chapter.isArchived;
-    const canonicalBranches = branches.filter((b: any) => b.branchType === 'canonical');
-    const fanBranches = branches.filter((b: any) => b.branchType === 'fanfiction');
+    const canonicalBranches = branches.filter((b) => b.branchType === 'canonical');
+    const fanBranches = branches.filter((b) => b.branchType === 'fanfiction');
     const orderedBranches = [...canonicalBranches, ...fanBranches];
     const hasBranches = orderedBranches.length > 0;
     const contributeHref = `/stories/${storySlug}/contribute?from=${chapter._id}`;
@@ -72,7 +74,7 @@ export function ChapterContent({
                 <div className="block sm:hidden mb-2">
                     <div className="flex items-center gap-2 mb-2">
                         <Avatar className="h-7 w-7 border border-white/10 flex-shrink-0">
-                            <AvatarImage src={chapter.author.avatar} />
+                            <AvatarImage src={chapter.author.avatar ?? undefined} />
                             <AvatarFallback className="bg-white/10 text-white/60 text-xs">
                                 {chapter.author.displayName?.[0]}
                             </AvatarFallback>
@@ -146,7 +148,7 @@ export function ChapterContent({
                 {/* Desktop: Author info */}
                 <div className="hidden sm:flex items-center gap-3 justify-center md:justify-start">
                     <Avatar className="h-9 w-9 border border-white/10">
-                        <AvatarImage src={chapter.author.avatar} />
+                        <AvatarImage src={chapter.author.avatar ?? undefined} />
                         <AvatarFallback className="bg-white/10 text-white/60 text-sm">
                             {chapter.author.displayName?.[0]}
                         </AvatarFallback>
@@ -217,7 +219,7 @@ export function ChapterContent({
                                     </span>
                                 </div>
                                 <div className="grid gap-2 sm:gap-3">
-                                    {orderedBranches.map((branch: any) => {
+                                    {orderedBranches.map((branch) => {
                                         const isCanonical = branch.branchType === 'canonical';
                                         return (
                                             <Link

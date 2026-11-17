@@ -9,6 +9,8 @@ import { GitBranch, ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/lib/contexts/AuthContext';
+import type { Author } from '@/lib/types';
+import { apiFetch } from '@/lib/client/api';
 
 interface Chapter {
     _id: string;
@@ -17,11 +19,8 @@ interface Chapter {
     title: string;
     slug?: string;
     branchType: 'canonical' | 'fanfiction' | 'pending';
-    author: {
-        username: string;
-        displayName: string;
-    };
-    parentChapter?: string;
+    author: Pick<Author, 'username' | 'displayName'>;
+    parentChapter?: string | null;
     isArchived?: boolean;
     createdAt: string;
 }
@@ -101,12 +100,9 @@ export default function UniverseClient({ initialChapters, initialStats }: Univer
 
     const fetchUniverseData = async () => {
         try {
-            const response = await fetch(`/api/stories/${storySlug}/universe`);
-            if (response.ok) {
-                const data = await response.json();
-                setChapters(data.chapters);
-                setStats(data.stats);
-            }
+            const data = await apiFetch<{ chapters: Chapter[]; stats: UniverseStats }>(`/api/stories/${storySlug}/universe`);
+            setChapters(data.chapters);
+            setStats(data.stats);
         } catch (error) {
             console.error('Failed to fetch universe data:', error);
         } finally {

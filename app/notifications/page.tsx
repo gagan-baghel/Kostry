@@ -11,6 +11,7 @@ import { Bell, Trash2, ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { formatDistanceToNow } from 'date-fns';
+import { apiFetch } from '@/lib/client/api';
 
 interface Notification {
     _id: string;
@@ -61,19 +62,15 @@ export default function NotificationsPage() {
             params.append('limit', '10');
             if (isAppend && cursor) params.append('cursor', cursor);
 
-            const response = await fetch(`/api/notifications?${params.toString()}`, {
-                credentials: 'include'
-            });
-
-            if (response.ok) {
-                const data = await response.json();
-                setNotifications((prev) => isAppend ? [...prev, ...(data.notifications || [])] : (data.notifications || []));
-                const next = data.pagination?.nextCursor || null;
-                setCursor(next);
-                setHasMore(Boolean(next));
-                // The server just marked everything read: clear the nav badge.
-                if (!isAppend && currentUser.unreadNotifications) refreshUser();
-            }
+            const data = await apiFetch<{ notifications?: Notification[]; pagination?: { nextCursor?: string | null } }>(
+                `/api/notifications?${params.toString()}`
+            );
+            setNotifications((prev) => isAppend ? [...prev, ...(data.notifications || [])] : (data.notifications || []));
+            const next = data.pagination?.nextCursor || null;
+            setCursor(next);
+            setHasMore(Boolean(next));
+            // The server just marked everything read: clear the nav badge.
+            if (!isAppend && currentUser.unreadNotifications) refreshUser();
         } catch (error) {
             console.error('Failed to fetch notifications:', error);
         } finally {
@@ -85,15 +82,10 @@ export default function NotificationsPage() {
     const clearNotifications = async () => {
         if (!currentUser) return;
         try {
-            const response = await fetch('/api/notifications', {
-                method: 'DELETE',
-                credentials: 'include',
-            });
-            if (response.ok) {
-                setNotifications([]);
-                setCursor(null);
-                setHasMore(false);
-            }
+            await apiFetch('/api/notifications', { method: 'DELETE' });
+            setNotifications([]);
+            setCursor(null);
+            setHasMore(false);
         } catch (error) {
             console.error('Failed to clear notifications:', error);
         }

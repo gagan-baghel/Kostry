@@ -8,6 +8,7 @@ import { WhoToFollow } from '@/components/explore/WhoToFollow';
 import { useAuth } from '@/lib/contexts/AuthContext';
 
 import type { FeedFeedbackKind, Story, StoryCardData } from '@/lib/types';
+import { apiFetch, errorMessage, isAbortError } from '@/lib/client/api';
 
 /** Where "Who to follow" is blended into the For You feed on small screens. */
 const WHO_TO_FOLLOW_SLOT = 4;
@@ -16,18 +17,9 @@ type Dismissal = { kind: FeedFeedbackKind; authorId?: string; label: string };
 
 async function sendFeedback(method: 'POST' | 'DELETE', kind: FeedFeedbackKind, storyId: string, authorId?: string) {
     const target: Record<string, string> = kind === 'mute_author' ? { authorId: authorId ?? '' } : { storyId };
-    const response = method === 'POST'
-        ? await fetch('/api/feed/feedback', {
-            method,
-            headers: { 'Content-Type': 'application/json' },
-            credentials: 'include',
-            body: JSON.stringify({ action: kind, ...target }),
-        })
-        : await fetch(`/api/feed/feedback?${new URLSearchParams(target)}`, {
-            method,
-            credentials: 'include',
-        });
-    if (!response.ok) throw new Error('Feedback failed');
+    await (method === 'POST'
+        ? apiFetch('/api/feed/feedback', { method, json: { action: kind, ...target } })
+        : apiFetch(`/api/feed/feedback?${new URLSearchParams(target)}`, { method }));
 }
 
 interface StoryListProps {
@@ -104,22 +96,16 @@ export function StoryList({
             if (opts?.cursor) params.append('cursor', opts.cursor);
             params.append('limit', String(limit));
 
-            const response = await fetch(`${endpoint}?${params.toString()}`, {
-                credentials: 'include',
-                signal: controller.signal,
-            });
-
-            if (!response.ok) {
-                throw new Error('Failed to fetch stories');
-            }
-
-            const data = await response.json();
+            const data = await apiFetch<{ stories?: Story[]; pagination?: { nextCursor?: string | null } }>(
+                `${endpoint}?${params.toString()}`,
+                { signal: controller.signal }
+            );
             const incoming = data.stories || [];
             setStories(prev => {
                 const merged = isAppend ? [...prev, ...incoming] : incoming;
                 const seen = new Set<string>();
-                return merged.filter((story: Story) => {
-                    const id = story?._id?.toString?.() || story?._id;
+                return merged.filter((story) => {
+                    const id = story?._id;
                     if (!id || seen.has(id)) return false;
                     seen.add(id);
                     return true;
@@ -129,9 +115,9 @@ export function StoryList({
             const next = data.pagination?.nextCursor || null;
             setCursor(next);
             setHasMore(Boolean(next));
-        } catch (err: any) {
-            if (err?.name === 'AbortError') return;
-            setError(err.message);
+        } catch (err) {
+            if (isAbortError(err)) return;
+            setError(errorMessage(err, 'Failed to fetch stories'));
         } finally {
             if (requestSeq === requestSeqRef.current) {
                 setLoading(false);
@@ -160,10 +146,8 @@ export function StoryList({
         if (!userId || !hasInitial || !initialStories) return;
         const ids = initialStories.map((s) => s._id).join(',');
         const controller = new AbortController();
-        fetch(`/api/engagement/flags?type=story&ids=${ids}`, { credentials: 'include', signal: controller.signal })
-            .then((res) => (res.ok ? res.json() : null))
-            .then((flags: { liked: string[]; bookmarked: string[] } | null) => {
-                if (!flags) return;
+        apiFetch<{ liked: string[]; bookmarked: string[] }>(`/api/engagement/flags?type=story&ids=${ids}`, { signal: controller.signal })
+            .then((flags) => {
                 const liked = new Set(flags.liked);
                 const bookmarked = new Set(flags.bookmarked);
                 setStories((prev) => prev.map((s) => (
@@ -311,7 +295,7 @@ export function StoryList({
                         day: 'numeric',
                         year: 'numeric'
                     });
-                    const storyType = (story as any).type;
+                    const storyType = story.type;
                     const subtitle = isDuplicate
                         ? (storyType === 'chapter'
                             ? `Published on ${dateLabel}`

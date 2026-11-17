@@ -13,6 +13,7 @@ import { cn } from '@/lib/utils';
 import { GENRES } from '@/lib/genres';
 import { useDraft } from '@/hooks/use-draft';
 import { PublishedShareDialog, type PublishedWork } from '@/components/stories/PublishedShareDialog';
+import { apiFetch, errorMessage } from '@/lib/client/api';
 
 
 export default function CreateStoryPage() {
@@ -57,32 +58,21 @@ export default function CreateStoryPage() {
         setError('');
 
         try {
-            const storyResponse = await fetch('/api/stories', {
+            const { story } = await apiFetch<{ story: { title: string; slug: string } }>('/api/stories', {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                credentials: 'include',
-                body: JSON.stringify({
+                json: {
                     title: formData.title,
                     description: formData.description,
                     genre: formData.genre,
                     tags: formData.tags.split(',').map(tag => tag.trim()).filter(Boolean),
                     chapterTitle: formData.chapterTitle,
                     chapterContent: formData.chapterContent,
-                }),
+                },
             });
-
-            if (!storyResponse.ok) {
-                const errorData = await storyResponse.json();
-                throw new Error(errorData.error || 'Failed to create story');
-            }
-
-            const { story } = await storyResponse.json();
             clearDraft();
             setPublished({ kind: 'story', title: story.title, path: `/stories/${story.slug}` });
-        } catch (err: any) {
-            setError(err.message);
+        } catch (err) {
+            setError(errorMessage(err, 'Failed to create story'));
         } finally {
             setLoading(false);
         }

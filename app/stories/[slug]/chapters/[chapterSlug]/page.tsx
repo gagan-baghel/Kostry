@@ -37,9 +37,8 @@ function formatDateLabel(dateValue?: string | Date): string {
 const getChapterData = cache(async (storySlug: string, chapterSlug: string) => {
     const publicData = await getPublicChapter(storySlug, chapterSlug);
     if (!publicData) return null;
-    const chapter: any = publicData.chapter;
-    chapter.createdAtLabel = formatDateLabel(chapter.createdAt);
-    return { chapter, branches: publicData.branches as any[] };
+    const chapter = { ...publicData.chapter, createdAtLabel: formatDateLabel(publicData.chapter.createdAt) };
+    return { chapter, branches: publicData.branches };
 });
 
 function buildDescription(content?: string) {

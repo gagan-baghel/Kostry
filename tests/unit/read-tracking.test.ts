@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const effects = vi.hoisted(() => [] as Array<() => void | (() => void)>);
 vi.mock('react', () => ({
     useEffect: (effect: () => void | (() => void)) => effects.push(effect),
-    useEffectEvent: (callback: (...args: any[]) => any) => callback,
+    useEffectEvent: <T extends (...args: never[]) => unknown>(callback: T) => callback,
 }));
 
 import { useReadTracking } from '@/hooks/useReadTracking';

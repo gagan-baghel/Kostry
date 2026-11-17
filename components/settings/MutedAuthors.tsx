@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { Author } from '@/lib/types';
 import { SettingsSection } from './SettingsSection';
+import { apiFetch, isAbortError } from '@/lib/client/api';
 
 /**
  * Authors muted from the reader's feeds via "Mute @user in your feed", with a
@@ -23,12 +24,10 @@ export function MutedAuthors({ index }: { index?: number }) {
         try {
             setLoading(true);
             setError(null);
-            const response = await fetch('/api/feed/feedback', { credentials: 'include', signal });
-            if (!response.ok) throw new Error('Failed to load');
-            const data = await response.json();
+            const data = await apiFetch<{ mutedAuthors?: Author[] }>('/api/feed/feedback', { signal });
             setAuthors(data.mutedAuthors || []);
         } catch (err) {
-            if ((err as Error)?.name === 'AbortError') return;
+            if (isAbortError(err)) return;
             setError('Unable to load muted authors.');
         } finally {
             setLoading(false);
@@ -44,11 +43,7 @@ export function MutedAuthors({ index }: { index?: number }) {
     const unmute = async (authorId: string) => {
         setPending(authorId);
         try {
-            const response = await fetch(`/api/feed/feedback?authorId=${encodeURIComponent(authorId)}`, {
-                method: 'DELETE',
-                credentials: 'include',
-            });
-            if (!response.ok) throw new Error('Failed to unmute');
+            await apiFetch(`/api/feed/feedback?authorId=${encodeURIComponent(authorId)}`, { method: 'DELETE' });
             setAuthors((prev) => prev.filter((a) => a._id !== authorId));
         } catch {
             setError('Couldn’t unmute. Please try again.');

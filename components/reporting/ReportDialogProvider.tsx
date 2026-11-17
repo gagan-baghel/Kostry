@@ -30,6 +30,7 @@ import {
     submitReport,
 } from '@/lib/reporting/client';
 import { cn } from '@/lib/utils';
+import { errorMessage as messageOf } from '@/lib/client/api';
 
 interface OpenReportDialogInput {
     subjectType: ReportSubjectType;
@@ -122,8 +123,8 @@ export function ReportDialogProvider({ children }: { children: React.ReactNode }
             });
 
             setSuccessResult(result);
-        } catch (error: any) {
-            setErrorMessage(error?.message || 'Unable to submit report right now.');
+        } catch (error) {
+            setErrorMessage(messageOf(error, 'Unable to submit report right now.'));
         } finally {
             setSubmitting(false);
         }

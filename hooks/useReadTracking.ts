@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent } from 'react';
+import { apiFetch } from '@/lib/client/api';
 
 function sessionStorageAction(action: (storage: Storage) => unknown) {
     try { return action(window.sessionStorage); } catch { return undefined; }
@@ -31,32 +32,14 @@ export function useReadTracking(
         const trackRead = async () => {
             try {
                 sessionStorageAction(storage => storage.setItem(sessionKey, '1'));
-                const response = await fetch('/api/reads', {
+                const data = await apiFetch<{ reads?: number }>('/api/reads', {
                     method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                    },
-                    credentials: 'include',
-                    body: JSON.stringify({
-                        targetType,
-                        targetId,
-                    }),
+                    json: { targetType, targetId },
                 });
-
-                if (!response.ok) {
-                    if (typeof window !== 'undefined') {
-                        sessionStorageAction(storage => storage.removeItem(sessionKey));
-                    }
-                    return;
-                }
-
-                const data = await response.json().catch(() => null);
                 notifyTracked(typeof data?.reads === 'number' ? data.reads : undefined);
             } catch {
-                // Silently fail - don't block UI
-                if (typeof window !== 'undefined') {
-                    sessionStorageAction(storage => storage.removeItem(sessionKey));
-                }
+                // Never blocks the UI; forget the key so the next visit retries.
+                sessionStorageAction(storage => storage.removeItem(sessionKey));
             }
         };
 
@@ -98,14 +81,10 @@ export function useDwellTracking(chapterId: string | null, enabled: boolean = tr
             if (total < DWELL_MS) return;
             clearInterval(timer);
             sessionStorageAction(storage => storage.setItem(sessionKey, '1'));
-            fetch('/api/reads', {
+            apiFetch('/api/reads', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                credentials: 'include',
                 keepalive: true,
-                body: JSON.stringify({ targetType: 'chapter', targetId: chapterId, event: 'dwell' }),
-            }).then(response => {
-                if (!response.ok) throw new Error('Dwell not recorded');
+                json: { targetType: 'chapter', targetId: chapterId, event: 'dwell' },
             }).catch(() => {
                 sessionStorageAction(storage => storage.removeItem(sessionKey));
             });

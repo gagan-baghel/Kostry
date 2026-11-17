@@ -7,6 +7,7 @@ import { Loader2 } from 'lucide-react';
 import { GoogleSwipeSignIn, type GoogleOAuth2 } from './GoogleSwipeSignIn';
 import { useAuth } from '@/lib/contexts/AuthContext';
 import { forgetAccount, getRememberedAccount, type RememberedAccount } from '@/lib/client/remembered-account';
+import { errorMessage } from '@/lib/client/api';
 
 type GoogleSignInButtonProps = {
     clientId: string | null;
@@ -78,8 +79,8 @@ export function GoogleSignInButton({
                 wasCreated: result.wasCreated,
                 needsOnboarding: result.needsOnboarding,
             });
-        } catch (error: any) {
-            onError?.(error?.message || 'Failed to sign in with Google.');
+        } catch (error) {
+            onError?.(errorMessage(error, 'Failed to sign in with Google.'));
         } finally {
             setSubmitting(false);
         }

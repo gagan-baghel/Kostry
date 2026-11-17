@@ -423,6 +423,6 @@ function toIso(value?: string | Date | null): string | undefined {
 }
 
 /** Drop undefined keys so the emitted JSON-LD carries no empty properties. */
-function prune<T extends Record<string, any>>(node: T): T {
+function prune<T extends Record<string, unknown>>(node: T): T {
     return Object.fromEntries(Object.entries(node).filter(([, v]) => v !== undefined && v !== null && v !== '')) as T;
 }

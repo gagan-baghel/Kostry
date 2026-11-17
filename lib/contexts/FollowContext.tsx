@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useCallback, useMemo, useSyncExternalStore } from 'react';
 import { useAuth } from './AuthContext';
+import { apiFetch } from '@/lib/client/api';
 
 interface FollowChangeData {
     userId: string;
@@ -108,20 +109,10 @@ export function FollowProvider({ children }: { children: React.ReactNode }) {
         }));
 
         try {
-            const response = await fetch(`/api/users/${username}/follow`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                credentials: 'include',
-            });
-
-            if (!response.ok) {
-                const errorData = await response.json().catch(() => ({}));
-                throw new Error(errorData.error || 'Failed to update follow status');
-            }
-
-            const data = await response.json();
+            const data = await apiFetch<{ isFollowing: boolean; followersCount: number; followingCount: number }>(
+                `/api/users/${encodeURIComponent(username)}/follow`,
+                { method: 'POST' }
+            );
 
             // Explicitly update with server response
             store.setState(prev => ({

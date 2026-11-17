@@ -1,7 +1,6 @@
 'use client';
 
-import { startTransition, useEffect, useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -20,14 +19,16 @@ import {
     X,
 } from 'lucide-react';
 import Link from 'next/link';
+import type { BranchSummary, ReaderChapter } from '@/lib/types';
+import { useChapterManagement } from '@/hooks/useChapterManagement';
 
 interface NavigationBottomSheetProps {
     isOpen: boolean;
     onClose: () => void;
-    chapter: any;
-    branches: any[];
+    chapter: ReaderChapter;
+    branches: BranchSummary[];
     storySlug: string;
-    user: any;
+    user?: { _id: string } | null;
 }
 
 export function NavigationBottomSheet({
@@ -38,162 +39,28 @@ export function NavigationBottomSheet({
     storySlug,
     user
 }: NavigationBottomSheetProps) {
-    const router = useRouter();
-
     const authorLabel = chapter.author?.username || chapter.author?.displayName || 'Anonymous';
-
-    const canonicalBranches = useMemo(
-        () => branches.filter((b: any) => b.branchType === 'canonical'),
-        [branches]
-    );
-    const fanBranches = useMemo(
-        () => branches.filter((b: any) => b.branchType === 'fanfiction'),
-        [branches]
-    );
-
-    const totalBranches = canonicalBranches.length + fanBranches.length;
-    const isPendingChapter = chapter?.branchType === 'pending';
-    const isArchivedChapter = chapter?.isArchived;
-
+    const {
+        canonicalBranches,
+        fanBranches,
+        totalBranches,
+        isPendingChapter,
+        isArchivedChapter,
+        canPromoteToCanon,
+        canManageChapter,
+        promoted,
+        promoting,
+        archiving,
+        unarchiving,
+        deleting,
+        actionError,
+        handleArchive,
+        handleUnarchive,
+        handleDelete,
+        handlePromoteToCanon,
+    } = useChapterManagement({ chapter, branches, user, storyPath: `/stories/${storySlug}`, onDeleted: onClose });
     const [isExpanded, setIsExpanded] = useState(totalBranches <= 2);
-    const [promoting, setPromoting] = useState(false);
-    const [promoted, setPromoted] = useState(false);
-
-    const isStoryAuthor = user && chapter?.story?.author?._id
-        ? user._id?.toString() === chapter.story.author._id.toString()
-        : false;
-    const isChapterAuthor = user && chapter?.author?._id
-        ? user._id?.toString() === chapter.author._id.toString()
-        : false;
-    const canPromoteToCanon = isStoryAuthor && chapter?.branchType === 'fanfiction' && !promoted && !isArchivedChapter;
-    const isRootChapter = !chapter?.parentChapter;
-    const canManageChapter =
-        !isRootChapter &&
-        ((chapter?.branchType === 'canonical' && isStoryAuthor) ||
-            (chapter?.branchType === 'fanfiction' && isChapterAuthor));
-
-    const [archiving, setArchiving] = useState(false);
-    const [unarchiving, setUnarchiving] = useState(false);
-    const [deleting, setDeleting] = useState(false);
     const [deleteOpen, setDeleteOpen] = useState(false);
-    const [actionError, setActionError] = useState<string | null>(null);
-
-    if (!chapter) return null;
-
-    const formatActionError = (message: string) => {
-        if (message.includes('Parent chapter is archived')) {
-            return 'You can’t unarchive this while its parent is archived.';
-        }
-        if (message.includes('Root chapters cannot be')) {
-            return 'The first chapter cannot be archived or deleted.';
-        }
-        if (message.includes('Cannot delete a chapter that has children')) {
-            return 'This chapter has children. Archive it instead of deleting.';
-        }
-        if (message.includes('Archived chapters must be unarchived before promotion')) {
-            return 'Unarchive this episode before making it mainline.';
-        }
-        if (message.includes('Not authorized')) {
-            return 'You don’t have permission to do that.';
-        }
-        return message;
-    };
-
-    const handleArchive = async () => {
-        if (!canManageChapter || archiving) return;
-        setArchiving(true);
-        setActionError(null);
-        try {
-            const response = await fetch(`/api/chapters/${chapter._id}/archive`, {
-                method: 'POST',
-                credentials: 'include',
-            });
-            if (!response.ok) {
-                const data = await response.json().catch(() => ({}));
-                throw new Error(data.error || 'Failed to archive chapter');
-            }
-            startTransition(() => {
-                router.refresh();
-            });
-        } catch (error) {
-            const message = error instanceof Error ? error.message : 'Failed to archive chapter';
-            setActionError(formatActionError(message));
-        } finally {
-            setArchiving(false);
-        }
-    };
-
-    const handleUnarchive = async () => {
-        if (!canManageChapter || unarchiving) return;
-        setUnarchiving(true);
-        setActionError(null);
-        try {
-            const response = await fetch(`/api/chapters/${chapter._id}/unarchive`, {
-                method: 'POST',
-                credentials: 'include',
-            });
-            if (!response.ok) {
-                const data = await response.json().catch(() => ({}));
-                throw new Error(data.error || 'Failed to unarchive chapter');
-            }
-            startTransition(() => {
-                router.refresh();
-            });
-        } catch (error) {
-            const message = error instanceof Error ? error.message : 'Failed to unarchive chapter';
-            setActionError(formatActionError(message));
-        } finally {
-            setUnarchiving(false);
-        }
-    };
-
-    const handleDelete = async () => {
-        if (!canManageChapter || deleting) return;
-        setDeleting(true);
-        setActionError(null);
-        try {
-            const response = await fetch(`/api/chapters/${chapter._id}/delete`, {
-                method: 'POST',
-                credentials: 'include',
-            });
-            if (!response.ok) {
-                const data = await response.json().catch(() => ({}));
-                throw new Error(data.error || 'Failed to delete chapter');
-            }
-            onClose();
-            startTransition(() => {
-                router.push(`/stories/${storySlug}`);
-                router.refresh();
-            });
-        } catch (error) {
-            const message = error instanceof Error ? error.message : 'Failed to delete chapter';
-            setActionError(formatActionError(message));
-        } finally {
-            setDeleting(false);
-        }
-    };
-
-    const handlePromoteToCanon = async () => {
-        if (!canPromoteToCanon || promoting) return;
-        setPromoting(true);
-        setActionError(null);
-        try {
-            const response = await fetch(`/api/chapters/${chapter._id}/promote`, {
-                method: 'POST',
-                credentials: 'include',
-            });
-            if (!response.ok) {
-                const data = await response.json().catch(() => ({}));
-                throw new Error(data.error || 'Failed to promote chapter');
-            }
-            setPromoted(true);
-        } catch (error) {
-            const message = error instanceof Error ? error.message : 'Failed to promote chapter';
-            setActionError(formatActionError(message));
-        } finally {
-            setPromoting(false);
-        }
-    };
 
     // Prevent body scroll when sheet is open
     useEffect(() => {
@@ -438,7 +305,7 @@ export function NavigationBottomSheet({
                                         </span>
                                     </h5>
 
-                                    {visibleCanonical.map((branch: any) => (
+                                    {visibleCanonical.map((branch) => (
                                         <Link
                                             key={branch._id}
                                             href={`/stories/${storySlug}/chapters/${branch.slug || branch._id}`}
@@ -489,7 +356,7 @@ export function NavigationBottomSheet({
                                         </span>
                                     </h5>
 
-                                    {visibleFan.map((branch: any) => (
+                                    {visibleFan.map((branch) => (
                                         <Link
                                             key={branch._id}
                                             href={`/stories/${storySlug}/chapters/${branch.slug || branch._id}`}

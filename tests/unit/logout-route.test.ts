@@ -6,7 +6,7 @@ vi.mock('@/lib/models/User', () => ({ default: { updateOne: mocks.update } }));
 vi.mock('@/lib/auth/session', () => ({
     readSessionToken: mocks.session,
     getSessionCookie: () => 'token',
-    clearAuthCookie: (response: any) => response.cookies.set('kostry_session', '', { maxAge: 0 }),
+    clearAuthCookie: (response: import('next/server').NextResponse) => response.cookies.set('kostry_session', '', { maxAge: 0 }),
 }));
 import { POST } from '@/app/api/auth/logout/route';
 

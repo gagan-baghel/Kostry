@@ -17,6 +17,7 @@ import { cn } from '@/lib/utils';
 import { RollingNumber } from '@/components/motion/client';
 import type { ThreadedCommentProps } from '@/lib/types';
 import { useReportDialog } from '@/components/reporting/ReportDialogProvider';
+import { apiFetch, errorMessage } from '@/lib/client/api';
 
 export const ThreadedComment = React.memo(function ThreadedComment({
     comment,
@@ -62,25 +63,15 @@ export const ThreadedComment = React.memo(function ThreadedComment({
         setVoteLoading(true);
 
         try {
-            const response = await fetch('/api/comments/vote', {
+            const data = await apiFetch<{ likes?: number; userVote?: number }>('/api/comments/vote', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                credentials: 'include',
-                body: JSON.stringify({
-                    commentId: comment._id,
-                    value,
-                }),
+                json: { commentId: comment._id, value },
             });
-
-            const data = await response.json().catch(() => ({}));
-            if (!response.ok) {
-                throw new Error(data.error || 'Unable to update vote right now.');
-            }
 
             setLocalScore(typeof data.likes === 'number' ? data.likes : score);
             setLocalVoted(data.userVote === 1 ? 'up' : data.userVote === -1 ? 'down' : null);
-        } catch (error: any) {
-            setVoteError(error.message || 'Unable to update vote right now.');
+        } catch (error) {
+            setVoteError(errorMessage(error, 'Unable to update vote right now.'));
         } finally {
             setVoteLoading(false);
         }
@@ -142,17 +133,10 @@ export const ThreadedComment = React.memo(function ThreadedComment({
         setDeleting(true);
         setVoteError('');
         try {
-            const response = await fetch(`/api/comments?id=${encodeURIComponent(comment._id)}`, {
-                method: 'DELETE',
-                credentials: 'include',
-            });
-            if (!response.ok) {
-                const data = await response.json().catch(() => ({}));
-                throw new Error(data.error || 'Unable to delete this comment.');
-            }
+            await apiFetch(`/api/comments?id=${encodeURIComponent(comment._id)}`, { method: 'DELETE' });
             onReplyAdded?.();
-        } catch (error: any) {
-            setVoteError(error.message || 'Unable to delete this comment.');
+        } catch (error) {
+            setVoteError(errorMessage(error, 'Unable to delete this comment.'));
             setDeleting(false);
         }
     }, [comment._id, comment.replies?.length, deleting, onReplyAdded]);

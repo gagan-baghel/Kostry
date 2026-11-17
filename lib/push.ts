@@ -1,5 +1,6 @@
 import { base64UrlToBytes, bytesToBase64Url, encodeUtf8, stringToBase64Url, toBufferSource } from '@/lib/auth/encoding';
 import { getSiteUrl } from '@/lib/site';
+import { log } from '@/lib/log';
 
 /**
  * Web Push, the free browser-native kind: no vendor, no SDK, no account. The
@@ -120,6 +121,6 @@ export async function pushToUsers(userIds: unknown[]): Promise<void> {
             await PushSubscription.deleteMany({ endpoint: { $in: gone } });
         }
     } catch (error) {
-        console.error('Failed to send push notifications (non-blocking):', error);
+        log.warn('push.send_failed', { error });
     }
 }

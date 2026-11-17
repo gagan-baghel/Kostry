@@ -227,8 +227,10 @@ ChapterSchema.pre('save', function () {
 });
 
 ChapterSchema.pre('findOneAndUpdate', function () {
-    const update = this.getUpdate() as any;
-    if (!update) return;
+    // Only plain update objects can carry a title (a pipeline update cannot).
+    const raw = this.getUpdate();
+    if (!raw || Array.isArray(raw)) return;
+    const update = raw as { title?: unknown; $set?: { title?: unknown; titleNormalized?: string } };
 
     const directTitle = update.title;
     const setTitle = update.$set?.title;

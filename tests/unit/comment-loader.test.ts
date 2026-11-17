@@ -11,7 +11,8 @@ describe('comment pagination', () => {
         vi.stubGlobal('fetch', fetcher);
         const signal = new AbortController().signal;
         expect(await loadComments('/api/comments?targetId=story', signal)).toEqual([{ _id: 'reply', parentComment: 'parent' }, { _id: 'parent' }]);
-        expect(fetcher).toHaveBeenLastCalledWith('/api/comments?targetId=story&cursor=older', { signal });
+        // apiFetch combines the caller's signal with its timeout, so the signal passed on is a new one.
+        expect(fetcher).toHaveBeenLastCalledWith('/api/comments?targetId=story&cursor=older', expect.objectContaining({ signal: expect.any(AbortSignal) }));
     });
 
     it('fails rather than looping forever on a repeated cursor', async () => {

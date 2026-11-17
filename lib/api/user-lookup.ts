@@ -16,7 +16,7 @@ export async function findUserByUsername(
   const normalized = username.trim();
   if (!normalized) return null;
 
-  const query: any = {
+  const query: Record<string, unknown> = {
     username: { $regex: buildCaseInsensitiveUsernameRegex(normalized) },
   };
 
@@ -36,15 +36,13 @@ export async function findUserByUsernameOrId(
   const normalized = value.trim();
   if (!normalized) return null;
 
-  const query: any = {
-    $or: [
-      { username: { $regex: buildCaseInsensitiveUsernameRegex(normalized) } },
-    ],
-  };
-
+  const or: Record<string, unknown>[] = [
+    { username: { $regex: buildCaseInsensitiveUsernameRegex(normalized) } },
+  ];
   if (Types.ObjectId.isValid(normalized)) {
-    query.$or.push({ _id: new Types.ObjectId(normalized) });
+    or.push({ _id: new Types.ObjectId(normalized) });
   }
+  const query: Record<string, unknown> = { $or: or };
 
   if (options?.visibleOnly) {
     Object.assign(query, getPublicUserVisibilityFilter());

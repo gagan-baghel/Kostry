@@ -11,12 +11,13 @@ import Link from 'next/link';
 import { useAuth } from '@/lib/contexts/AuthContext';
 import { useFollowActions, useIsFollowing } from '@/lib/contexts/FollowContext';
 
-interface UserPreview {
+export interface UserPreview {
     _id: string;
     username: string;
     displayName: string;
     avatar?: string;
     bio?: string;
+    isFollowing?: boolean;
 }
 
 interface UserListModalProps {

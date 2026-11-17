@@ -63,7 +63,7 @@ export default async function GenrePage({ params }: Props) {
         name: `${genre} branching stories`,
         description: describe(genre, stories.length),
         path: `/genres/${slug}`,
-        items: stories.map((story: any) => ({ title: story.title, slug: story.slug || story._id })),
+        items: stories.map((story) => ({ title: story.title, slug: story.slug || story._id })),
         trail: [
             { name: 'Home', path: '/' },
             { name: 'Genres', path: '/genres' },
@@ -96,7 +96,7 @@ export default async function GenrePage({ params }: Props) {
                     </p>
 
                     <div className="space-y-2 sm:space-y-3">
-                        {stories.map((story: any) => {
+                        {stories.map((story) => {
                             const storyPath = `/stories/${story.slug || story._id}`;
                             const branches = story.stats?.totalBranches || 0;
                             return (

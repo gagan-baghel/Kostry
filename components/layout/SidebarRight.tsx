@@ -7,11 +7,13 @@ import { TrendingUniverseSkeleton } from '@/components/skeletons/TrendingUnivers
 import { TrendingUp, MessageSquare } from 'lucide-react';
 import Link from 'next/link';
 import { useAuth } from '@/lib/contexts/AuthContext';
+import { apiFetch, isAbortError } from '@/lib/client/api';
+import type { Story } from '@/lib/types';
 
 // PERFORMANCE: Wrap in React.memo to prevent re-renders when props haven't changed
 export const SidebarRight = React.memo(function SidebarRight() {
     const { user, loading: authLoading } = useAuth();
-    const [trendingUniverses, setTrendingUniverses] = useState<any[]>([]);
+    const [trendingUniverses, setTrendingUniverses] = useState<Story[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
@@ -20,15 +22,10 @@ export const SidebarRight = React.memo(function SidebarRight() {
         try {
             setLoading(true);
             setError(null);
-            const response = await fetch('/api/stories/trending', { signal: opts?.signal });
-            if (response.ok) {
-                const data = await response.json();
-                setTrendingUniverses(data.stories || []);
-            } else {
-                throw new Error('Failed to fetch trending stories');
-            }
+            const data = await apiFetch<{ stories?: Story[] }>('/api/stories/trending', { signal: opts?.signal });
+            setTrendingUniverses(data.stories || []);
         } catch (error) {
-            if ((error as any)?.name === 'AbortError') return;
+            if (isAbortError(error)) return;
             console.error('Failed to fetch trending stories:', error);
             setError('Unable to load trending universes.');
         } finally {

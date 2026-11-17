@@ -5,7 +5,8 @@ import Story from '@/lib/models/Story';
 import Chapter from '@/lib/models/Chapter';
 // Registers the User schema so .populate('author') works in this module.
 import '@/lib/models/User';
-import { sanitizePublicAuthor } from '@/lib/utils/anonymization';
+import { PUBLIC_AUTHOR_SELECT, sanitizePublicAuthor, type ChapterAnonymization } from '@/lib/utils/anonymization';
+import type { Types } from 'mongoose';
 import { CATALOG_TAG } from '@/lib/cache-tags';
 
 /**
@@ -44,7 +45,7 @@ export function genreSlug(genre: string): string {
 export function getGenres() {
     return cachedCatalog(['genres'], async () => {
         await connectDB();
-        const rows = await Story.aggregate([
+        const rows = await Story.aggregate<{ _id: unknown; count: number; totalReads?: number; lastUpdated?: Date }>([
             { $match: { status: 'published' } },
             {
                 $group: {
@@ -59,11 +60,11 @@ export function getGenres() {
 
         return toPlain(
             rows
-                .filter((row: any) => typeof row._id === 'string' && row._id.trim())
-                .map((row: any) => ({
+                .flatMap((row) => (typeof row._id === 'string' && row._id.trim() ? [{ ...row, _id: row._id }] : []))
+                .map((row) => ({
                     genre: row._id.trim(),
                     slug: genreSlug(row._id),
-                    count: row.count as number,
+                    count: row.count,
                     totalReads: row.totalReads || 0,
                     lastUpdated: row.lastUpdated || null,
                 }))
@@ -82,14 +83,14 @@ export function getStoriesByGenre(slug: string) {
 
         const stories = await Story.find({ status: 'published', genre: { $in: matched } })
             .select('title slug description genre tags stats createdAt updatedAt author')
-            .populate('author', 'username displayName avatar moderation role visibility')
+            .populate('author', PUBLIC_AUTHOR_SELECT)
             .sort({ 'stats.totalLikes': -1, 'stats.totalReads': -1, createdAt: -1 })
             .limit(200)
             .lean();
 
         return toPlain({
             genre: matched[0],
-            stories: stories.map((story: any) => ({
+            stories: stories.map((story) => ({
                 ...story,
                 author: sanitizePublicAuthor(story.author),
             })),
@@ -143,7 +144,7 @@ export function getSitemapStories(page: number) {
 export function getSitemapChapters(page: number) {
     return cachedCatalog(['sitemap-chapters', String(page)], async () => {
         await connectDB();
-        const rows = await Chapter.aggregate([
+        const rows = await Chapter.aggregate<{ _id: Types.ObjectId; slug: string; updatedAt: Date; createdAt: Date; storySlug: string }>([
             { $match: { branchType: { $in: ['canonical', 'fanfiction'] }, isArchived: { $ne: true } } },
             { $sort: { _id: 1 } },
             { $skip: page * SITEMAP_PAGE_SIZE },
@@ -175,10 +176,25 @@ export function getSitemapChapters(page: number) {
  * observed only if a crawler chose to re-fetch it. A collaborative platform
  * whose core promise is that stories keep growing read as static.
  */
+type RecentChapterRow = {
+    _id: Types.ObjectId;
+    title: string;
+    slug: string;
+    content: string;
+    chapterNumber: string;
+    branchType: 'canonical' | 'fanfiction';
+    createdAt: Date;
+    storySlug: string;
+    storyTitle: string;
+    storyGenre: string;
+    author?: unknown;
+    anonymization?: ChapterAnonymization;
+};
+
 export function getRecentChapters(limit = 50) {
     return cachedCatalog(['recent-chapters', String(limit)], async () => {
         await connectDB();
-        const rows = await Chapter.aggregate([
+        const rows = await Chapter.aggregate<RecentChapterRow>([
             { $match: { branchType: { $in: ['canonical', 'fanfiction'] }, isArchived: { $ne: true } } },
             { $sort: { createdAt: -1 } },
             { $limit: limit },
@@ -212,7 +228,7 @@ export function getRecentChapters(limit = 50) {
         ]);
 
         return toPlain(
-            rows.map((row: any) => ({
+            rows.map((row) => ({
                 ...row,
                 author: sanitizePublicAuthor(row.author, row.anonymization),
             }))

@@ -15,6 +15,7 @@ import Link from 'next/link';
 import { StoryList } from '@/components/stories/StoryList';
 import { Story } from '@/lib/types';
 import { Glide, TAB_UNDERLINE } from '@/components/motion/client';
+import { apiFetch, isAbortError } from '@/lib/client/api';
 
 const GENRES = ['All', 'Fantasy', 'Sci-Fi', 'Mystery', 'Romance', 'Horror', 'Adventure', 'Thriller'];
 const SORT_OPTIONS = ['Hot', 'New', 'Top'] as const;
@@ -37,7 +38,7 @@ export default function ExploreClient({ initialStories, initialCursor }: Explore
     const [searchQuery, setSearchQuery] = useState('');
     const [searchExpanded, setSearchExpanded] = useState(false);
     const [searchTab, setSearchTab] = useState<typeof SEARCH_TABS[number]>('Stories');
-    const [people, setPeople] = useState<any[]>([]);
+    const [people, setPeople] = useState<PersonResult[]>([]);
     const [peopleLoading, setPeopleLoading] = useState(false);
     const [peopleError, setPeopleError] = useState<string | null>(null);
     const isMobile = useIsMobile();
@@ -79,17 +80,14 @@ export default function ExploreClient({ initialStories, initialCursor }: Explore
                 setPeopleLoading(true);
                 setPeopleError(null);
                 const params = new URLSearchParams({ q: debouncedSearch.trim(), limit: '10' });
-                const response = await fetch(`/api/users/search?${params.toString()}`, {
-                    credentials: 'include',
-                    signal: controller.signal
+                const data = await apiFetch<{ users?: PersonResult[] }>(`/api/users/search?${params.toString()}`, {
+                    signal: controller.signal,
                 });
-                if (!response.ok) throw new Error('Search failed');
-                const data = await response.json();
                 const list = data.users || [];
                 setPeople(list);
-                list.forEach((u: any) => setFollowStatus(u._id, u.isFollowing));
-            } catch (err: any) {
-                if (err?.name === 'AbortError') return;
+                list.forEach((u) => setFollowStatus(u._id, u.isFollowing));
+            } catch (err) {
+                if (isAbortError(err)) return;
                 setPeopleError('Unable to search users.');
             } finally {
                 setPeopleLoading(false);
@@ -265,7 +263,7 @@ export default function ExploreClient({ initialStories, initialCursor }: Explore
                             {!peopleLoading && !peopleError && people.length === 0 && (
                                 <div className="text-sm text-muted-foreground">No users found.</div>
                             )}
-                            {people.map((u: any) => (
+                            {people.map((u) => (
                                 <PersonRow
                                     key={u._id}
                                     user={u}
@@ -281,13 +279,16 @@ export default function ExploreClient({ initialStories, initialCursor }: Explore
     );
 }
 
+/** A row of /api/users/search. */
+type PersonResult = { _id: string; username: string; displayName: string; avatar?: string | null; isFollowing: boolean };
+
 function PersonRow({
     user,
     currentUser,
     onToggle,
 }: {
-    user: any;
-    currentUser: any;
+    user: PersonResult;
+    currentUser: { _id: string } | null;
     onToggle: (userId: string, username: string) => Promise<boolean>;
 }) {
     const isFollowing = useIsFollowing(user._id);
@@ -295,7 +296,7 @@ function PersonRow({
         <div className="flex items-center justify-between">
             <Link href={`/profile/${user.username}`} className="flex items-center gap-3 flex-1 min-w-0">
                 <Avatar className="h-9 w-9 bg-primary/20 flex-shrink-0">
-                    <AvatarImage src={user.avatar} />
+                    <AvatarImage src={user.avatar ?? undefined} />
                     <AvatarFallback className="bg-primary/20 text-primary font-semibold">
                         {(user.displayName || user.username || '?').charAt(0).toUpperCase()}
                     </AvatarFallback>

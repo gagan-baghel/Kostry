@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
-    session: { id: 'transaction' }, existing: null as any,
+    session: { id: 'transaction' }, existing: null as { _id: string } | null,
     create: vi.fn(), remove: vi.fn(), storyUpdate: vi.fn(), chapterUpdate: vi.fn(),
 }));
 vi.mock('@/lib/api/transaction', async importOriginal => {
     const original = await importOriginal<typeof import('@/lib/api/transaction')>();
-    return { ...original, runInTransaction: (callback: (session: any) => unknown) => callback(mocks.session) };
+    return { ...original, runInTransaction: (callback: (session: unknown) => unknown) => callback(mocks.session) };
 });
 vi.mock('@/lib/models/Like', () => ({ default: {
     findOne: () => ({ session: () => Promise.resolve(mocks.existing) }),

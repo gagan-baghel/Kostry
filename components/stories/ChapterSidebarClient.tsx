@@ -5,11 +5,12 @@ import { useAuth } from '@/lib/contexts/AuthContext';
 import { useEngagement } from '@/hooks/useEngagement';
 import { useReportDialog } from '@/components/reporting/ReportDialogProvider';
 import { ChapterSidebar } from './ChapterSidebar';
+import type { BranchSummary, ReaderChapter } from '@/lib/types';
 
 interface ChapterSidebarClientProps {
     storyId: string;
-    chapter: any;
-    branches: any[];
+    chapter: ReaderChapter;
+    branches: BranchSummary[];
 }
 
 export function ChapterSidebarClient({

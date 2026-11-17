@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { HomeContent } from '@/components/home/HomeContent';
 import { getPublicForYouPage } from '@/lib/services/RecommendationService';
+import { log } from '@/lib/log';
 
 // Cached for everyone and refreshed every minute, so the home feed is served
 // instantly and can be prefetched. This is the public For You ranking; a
@@ -32,7 +33,7 @@ async function loadFirstPage() {
     } catch (error) {
         // Render with an empty feed and let the client fetch it, rather than
         // failing the page; logged so a broken ranking isn't mistaken for "no stories".
-        console.error('getPublicForYouPage failed:', error);
+        log.error('home.feed_failed', { error });
         return { stories: [], nextCursor: null };
     }
 }

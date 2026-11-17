@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useAuth } from '@/lib/contexts/AuthContext';
+import { apiFetch, errorMessage } from '@/lib/client/api';
 
 type EditableChapter = { _id: string; title: string; content: string; author?: { _id?: string } };
 
@@ -33,18 +34,15 @@ export default function EditChapterPage() {
         (async () => {
             try {
                 // Scoped to the story: chapter slugs are only unique within one.
-                const response = await fetch(
-                    `/api/chapters/${encodeURIComponent(chapterSlug)}?story=${encodeURIComponent(storySlug)}`,
-                    { credentials: 'include' }
+                const data = await apiFetch<{ chapter: EditableChapter }>(
+                    `/api/chapters/${encodeURIComponent(chapterSlug)}?story=${encodeURIComponent(storySlug)}`
                 );
-                const data = await response.json().catch(() => ({}));
-                if (!response.ok) throw new Error(data.error || 'Episode not found');
                 if (cancelled) return;
                 setChapter(data.chapter);
                 setTitle(data.chapter.title);
                 setContent(data.chapter.content);
             } catch (err) {
-                if (!cancelled) setError(err instanceof Error ? err.message : 'Episode not found');
+                if (!cancelled) setError(errorMessage(err, 'Episode not found'));
             } finally {
                 if (!cancelled) setLoading(false);
             }
@@ -66,18 +64,11 @@ export default function EditChapterPage() {
         setSaving(true);
         setError('');
         try {
-            const response = await fetch(`/api/chapters/${chapter._id}`, {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                credentials: 'include',
-                body: JSON.stringify({ title, content }),
-            });
-            const data = await response.json().catch(() => ({}));
-            if (!response.ok) throw new Error(data.error || 'Failed to save changes');
+            await apiFetch(`/api/chapters/${chapter._id}`, { method: 'PUT', json: { title, content } });
             router.push(chapterHref);
             router.refresh();
         } catch (err) {
-            setError(err instanceof Error ? err.message : 'Failed to save changes');
+            setError(errorMessage(err, 'Failed to save changes'));
             setSaving(false);
         }
     };

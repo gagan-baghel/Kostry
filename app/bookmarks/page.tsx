@@ -9,11 +9,13 @@ import { Bookmark, ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { apiFetch } from '@/lib/client/api';
+import type { Story } from '@/lib/types';
 
 interface BookmarkItem {
     _id: string;
     targetType: 'story' | 'chapter';
-    target: any;
+    target: Story;
     createdAt: string;
 }
 
@@ -50,17 +52,13 @@ export default function BookmarksPage() {
             params.append('limit', '10');
             if (isAppend && cursor) params.append('cursor', cursor);
 
-            const response = await fetch(`/api/bookmarks?${params.toString()}`, {
-                credentials: 'include',
-            });
-
-            if (response.ok) {
-                const data = await response.json();
-                setBookmarks((prev) => isAppend ? [...prev, ...(data.bookmarks || [])] : (data.bookmarks || []));
-                const next = data.pagination?.nextCursor || null;
-                setCursor(next);
-                setHasMore(Boolean(next));
-            }
+            const data = await apiFetch<{ bookmarks?: BookmarkItem[]; pagination?: { nextCursor?: string | null } }>(
+                `/api/bookmarks?${params.toString()}`
+            );
+            setBookmarks((prev) => isAppend ? [...prev, ...(data.bookmarks || [])] : (data.bookmarks || []));
+            const next = data.pagination?.nextCursor || null;
+            setCursor(next);
+            setHasMore(Boolean(next));
         } catch (error) {
             console.error('Failed to fetch bookmarks:', error);
         } finally {
