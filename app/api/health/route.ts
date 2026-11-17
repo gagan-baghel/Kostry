@@ -20,7 +20,9 @@ async function pingDatabase(): Promise<boolean> {
     });
     const ping = (async () => {
         await connectDB();
-        await mongoose.connection.db?.admin().ping();
+        const db = mongoose.connection.db;
+        if (!db) return false;
+        await db.admin().ping();
         return true;
     })();
     try {

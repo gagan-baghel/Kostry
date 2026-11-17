@@ -13,6 +13,23 @@ describe('redact', () => {
             nested: { token: 'ab***23', ok: 1 },
         });
     });
+    it('scrubs values quoted inside error messages', () => {
+        const error = Object.assign(new Error('E11000 duplicate key error dup key: { email: "reader@example.com" }'), {
+            code: 11000,
+        });
+        const out = redact(error) as { message: string; stack: string };
+        expect(out.message).toBe('E11000 duplicate key error dup key: { *** }');
+        expect(out.stack).not.toContain('reader@example.com');
+        expect((redact(new Error('no user reader@example.com')) as { message: string }).message).toBe(
+            'no user ***@***',
+        );
+    });
+    it('ignores a LOG_LEVEL that names an inherited key', () => {
+        vi.stubEnv('LOG_LEVEL', 'constructor');
+        const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        log.error('still.logged');
+        expect(error).toHaveBeenCalledTimes(1);
+    });
     it('serializes errors with their code', () => {
         const error = Object.assign(new Error('dup'), { code: 11000 });
         expect(redact(error)).toMatchObject({ name: 'Error', message: 'dup', code: 11000 });

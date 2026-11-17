@@ -28,7 +28,8 @@ const DEDUPE_WINDOW_MS = 24 * HOUR_MS;
 
 /** Unknown reasons are filed as `other` rather than refused. */
 export function normalizeReasonCode(raw: string): string {
-    return raw in REASON_SEVERITY ? raw : 'other';
+    // hasOwn, not `in`: inherited keys like `constructor` are not reasons.
+    return Object.hasOwn(REASON_SEVERITY, raw) ? raw : 'other';
 }
 
 const SUBJECT_MODELS = { story: Story, chapter: Chapter, comment: Comment, user: User } as const;

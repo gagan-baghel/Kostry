@@ -1,67 +1,67 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { apiFetch } from '@/lib/client/api';
+import { apiFetch, isAbortError } from '@/lib/client/api';
+import { useDebounce } from '@/hooks/use-debounce';
 
 type Availability = { available: boolean; suggestions: string[] };
 export type UsernameStatus = { available: boolean | null; suggestions: string[]; message: string };
 
 const CHECK_DELAY_MS = 450;
 const MIN_LENGTH = 3;
+const IDLE: UsernameStatus = { available: null, suggestions: [], message: '' };
+
+const toStatus = (data: Availability): UsernameStatus => ({
+    available: data.available,
+    suggestions: data.suggestions || [],
+    message: data.available ? 'Username available.' : 'Username already taken.',
+});
 
 /**
- * Live "is this username free?" for the settings form: waits until typing
- * pauses, caches answers per name, and stays quiet for the user's current name.
+ * Live "is this username free?" for the settings form: checks once typing
+ * pauses, caches answers per name, cancels stale requests, and stays quiet for
+ * the user's current name.
  */
 export function useUsernameAvailability(username: string, currentUsername: string) {
-    const usernameCache = useRef<Map<string, Availability>>(new Map());
-    const [usernameChecking, setUsernameChecking] = useState(false);
-    const [usernameStatus, setUsernameStatus] = useState<UsernameStatus>({
-        available: null,
-        suggestions: [],
-        message: '',
-    });
+    const cache = useRef<Map<string, Availability>>(new Map());
+    const [status, setStatus] = useState<UsernameStatus>(IDLE);
+    const [checkedName, setCheckedName] = useState<string | null>(null);
 
-    const normalizedUsername = username.trim();
+    const value = username.trim();
+    const debounced = useDebounce(value, CHECK_DELAY_MS);
+    const needsCheck = value.length >= MIN_LENGTH && value !== currentUsername;
 
     useEffect(() => {
-        const value = normalizedUsername;
-        if (!value || value.length < MIN_LENGTH || value === currentUsername) {
-            setUsernameStatus({ available: null, suggestions: [], message: '' });
-            return;
-        }
-
-        const cached = usernameCache.current.get(value.toLowerCase());
+        if (!needsCheck || debounced !== value) return;
+        const key = value.toLowerCase();
+        const cached = cache.current.get(key);
         if (cached) {
-            setUsernameStatus({
-                available: cached.available,
-                suggestions: cached.suggestions,
-                message: cached.available ? 'Username available.' : 'Username already taken.',
-            });
+            setStatus(toStatus(cached));
+            setCheckedName(value);
             return;
         }
 
-        setUsernameChecking(true);
-        const timer = setTimeout(async () => {
-            try {
-                const data = await apiFetch<Availability>(
-                    `/api/users/username-check?username=${encodeURIComponent(value)}`,
-                );
-                usernameCache.current.set(value.toLowerCase(), data);
-                setUsernameStatus({
-                    available: data.available,
-                    suggestions: data.suggestions || [],
-                    message: data.available ? 'Username available.' : 'Username already taken.',
-                });
-            } catch {
-                setUsernameStatus({ available: null, suggestions: [], message: '' });
-            } finally {
-                setUsernameChecking(false);
-            }
-        }, CHECK_DELAY_MS);
+        const controller = new AbortController();
+        apiFetch<Availability>(`/api/users/username-check?username=${encodeURIComponent(value)}`, {
+            signal: controller.signal,
+        })
+            .then((data) => {
+                cache.current.set(key, data);
+                setStatus(toStatus(data));
+            })
+            .catch((error) => {
+                if (!isAbortError(error)) setStatus(IDLE);
+            })
+            .finally(() => {
+                if (!controller.signal.aborted) setCheckedName(value);
+            });
+        return () => controller.abort();
+    }, [debounced, value, needsCheck]);
 
-        return () => clearTimeout(timer);
-    }, [currentUsername, normalizedUsername]);
-
-    return { checking: usernameChecking, status: usernameStatus };
+    // Derived, so it can never get stuck: idle names show nothing, and a name
+    // is "checking" until the answer for exactly that name has arrived.
+    return {
+        checking: needsCheck && checkedName !== value,
+        status: needsCheck && checkedName === value ? status : IDLE,
+    };
 }

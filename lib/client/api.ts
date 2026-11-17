@@ -78,6 +78,24 @@ export async function apiFetch<T = unknown>(url: string, options: ApiRequest = {
     const { json, timeoutMs = DEFAULT_TIMEOUT_MS, signal, headers, ...init } = options;
     const { timeout, combined, clear } = withTimeout(signal, timeoutMs);
 
+    try {
+        return await send<T>(url, init, json, headers, combined, timeout, signal);
+    } finally {
+        // Held until the body is read, so a stalled body still times out and a caller abort still cancels it.
+        clear();
+    }
+}
+
+async function send<T>(
+    url: string,
+    init: Omit<ApiRequest, 'json' | 'timeoutMs' | 'signal' | 'headers'>,
+    json: unknown,
+    headers: HeadersInit | undefined,
+    combined: AbortSignal,
+    timeout: { aborted: boolean },
+    signal: AbortSignal | null | undefined,
+): Promise<T> {
+    const timedOut = () => new ApiError('The request took too long. Please try again.', 408);
     let response: Response;
     try {
         response = await fetch(url, {
@@ -88,16 +106,18 @@ export async function apiFetch<T = unknown>(url: string, options: ApiRequest = {
             signal: combined,
         });
     } catch (error) {
-        if (timeout.aborted && !signal?.aborted) {
-            throw new ApiError('The request took too long. Please try again.', 408);
-        }
+        if (timeout.aborted && !signal?.aborted) throw timedOut();
         if (isAbortError(error)) throw error;
         throw new ApiError('Network error. Check your connection and try again.', 0);
-    } finally {
-        clear();
     }
 
-    const data = await readBody(response);
+    let data: unknown;
+    try {
+        data = await readBody(response);
+    } catch (error) {
+        if (timeout.aborted && !signal?.aborted) throw timedOut();
+        throw error;
+    }
     if (!response.ok) {
         const message =
             data && typeof data === 'object' && typeof (data as { error?: unknown }).error === 'string'

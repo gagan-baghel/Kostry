@@ -168,6 +168,11 @@ async function run() {
             (await getJson(`/api/stories?cursor=${invalidCursor}`)).response.status === 400,
             'Malformed cursors must not cause server errors',
         );
+        // Unknown sort names (including inherited object keys) fall back to the default order.
+        for (const sort of ['constructor', 'toString', 'bogus']) {
+            const sorted = await getJson(`/api/stories?sort=${sort}&limit=1`);
+            assert(sorted.response.ok, `GET /api/stories?sort=${sort} failed with ${sorted.response.status}`);
+        }
         assert(
             stories.response.ok,
             `GET /api/stories failed with ${stories.response.status}: ${JSON.stringify(stories.body)}`,

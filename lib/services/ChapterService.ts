@@ -30,7 +30,7 @@ const TREE_ORDER = { baseChapterNumber: 1, chapterNumber: 1, createdAt: 1 } as c
  * Null when the story does not exist or the viewer may not see it.
  */
 export async function getStoryUniverse(idOrSlug: string, viewer: AuthUser | null) {
-    const story = await findStoryByIdOrSlug(idOrSlug, '_id author status');
+    const story = await findStoryByIdOrSlug(idOrSlug, '_id author status', false);
     if (!story) return null;
 
     const isStoryAuthor = !!viewer && sameId(story.author, viewer._id);

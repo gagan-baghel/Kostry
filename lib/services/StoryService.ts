@@ -135,7 +135,8 @@ export async function listStories(params: ListStoriesParams, viewer: AuthUser | 
     if (params.sort === 'following') await applyFollowingFilter(query, viewer);
     const fallbackQuery = params.search ? applySearch(query, params.search) : null;
 
-    const sortOrder = SORT_ORDERS[params.sort ?? ''] ?? DEFAULT_SORT;
+    // hasOwn, not a plain lookup: `?sort=constructor` must not reach Object.prototype.
+    const sortOrder = params.sort && Object.hasOwn(SORT_ORDERS, params.sort) ? SORT_ORDERS[params.sort] : DEFAULT_SORT;
     const sortFields: SortField[] = Object.entries(sortOrder).map(([field, dir]) => ({ field, dir }));
     const cursor = parseStoryCursor(
         params.cursor,
@@ -158,7 +159,9 @@ export async function listStories(params: ListStoriesParams, viewer: AuthUser | 
         ]);
 
     let [stories, total] = await run(query);
-    if (stories.length === 0 && fallbackQuery) {
+    // Fall back on the text index finding nothing at all (total, not this page),
+    // so every page of one search uses the same matching mode.
+    if (total === 0 && fallbackQuery) {
         [stories, total] = await run(fallbackQuery);
     }
 
@@ -265,13 +268,20 @@ export function getStoryWithAuthor(storyId: Types.ObjectId | string) {
 
 const DETAIL_SELECT = 'title slug description genre tags stats createdAt author status';
 
-/** Looks a story up by ObjectId first, then by slug. */
-export async function findStoryByIdOrSlug(idOrSlug: string, select = DETAIL_SELECT) {
+/**
+ * Looks a story up by ObjectId first, then by slug. The author is populated for
+ * display unless `populateAuthor` is false (callers that only compare ids).
+ */
+export async function findStoryByIdOrSlug(idOrSlug: string, select = DETAIL_SELECT, populateAuthor = true) {
+    const find = (filter: QueryFilter<IStory>) => {
+        const query = Story.findOne(filter).select(select);
+        return (populateAuthor ? query.populate('author', PUBLIC_AUTHOR_SELECT) : query).lean();
+    };
     if (isValidObjectId(idOrSlug)) {
-        const byId = await Story.findById(idOrSlug).select(select).populate('author', PUBLIC_AUTHOR_SELECT).lean();
+        const byId = await find({ _id: idOrSlug });
         if (byId) return byId;
     }
-    return Story.findOne({ slug: idOrSlug }).select(select).populate('author', PUBLIC_AUTHOR_SELECT).lean();
+    return find({ slug: idOrSlug });
 }
 
 /**

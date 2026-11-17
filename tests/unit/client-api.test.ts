@@ -43,6 +43,24 @@ describe('apiFetch', () => {
         await assertion;
     });
 
+    it('times out a response whose body stalls after the headers', async () => {
+        vi.useFakeTimers();
+        vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+            const body = new ReadableStream({
+                start(controller) {
+                    init!.signal!.addEventListener('abort', () =>
+                        controller.error(new DOMException('aborted', 'AbortError')),
+                    );
+                },
+            });
+            return new Response(body, { status: 200 });
+        });
+        const pending = apiFetch('/api/stall', { timeoutMs: 50 });
+        const assertion = expect(pending).rejects.toMatchObject({ status: 408 });
+        await vi.advanceTimersByTimeAsync(60);
+        await assertion;
+    });
+
     it('rethrows the caller abort untouched', async () => {
         vi.spyOn(globalThis, 'fetch').mockImplementation(
             (_url, init) =>

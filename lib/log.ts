@@ -16,7 +16,7 @@ const MAX_DEPTH = 4;
 
 function threshold(): number {
     const configured = process.env.LOG_LEVEL as Level | undefined;
-    if (configured && configured in LEVELS) return LEVELS[configured];
+    if (configured && Object.hasOwn(LEVELS, configured)) return LEVELS[configured];
     return process.env.NODE_ENV === 'development' ? LEVELS.debug : LEVELS.info;
 }
 
@@ -26,10 +26,23 @@ function mask(value: unknown): string {
     return text.length <= 4 ? '***' : `${text.slice(0, 2)}***${text.slice(-2)}`;
 }
 
+const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
+const DUP_KEY = /dup key: \{[^}]*\}/g;
+
+/** Error text can quote the offending value (Mongo duplicate-key errors do); keep the shape, drop the data. */
+function scrubMessage(text: string): string {
+    return text.replace(DUP_KEY, 'dup key: { *** }').replace(EMAIL, '***@***');
+}
+
 export function redact(value: unknown, depth = 0): unknown {
     if (value instanceof Error) {
         const code = (value as { code?: unknown }).code;
-        return { name: value.name, message: value.message, ...(code !== undefined && { code }), stack: value.stack };
+        return {
+            name: value.name,
+            message: scrubMessage(value.message),
+            ...(code !== undefined && { code }),
+            stack: value.stack && scrubMessage(value.stack),
+        };
     }
     if (value === null || typeof value !== 'object') return value;
     if (depth >= MAX_DEPTH) return '[truncated]';
