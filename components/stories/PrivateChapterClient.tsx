@@ -14,13 +14,6 @@ type LoadState =
     | { status: 'missing' }
     | { status: 'ready'; chapter: ReaderChapter; branches: BranchSummary[] };
 
-const dateLabel = (value?: string) =>
-    value
-        ? new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(
-              new Date(value),
-          )
-        : '';
-
 /**
  * The chapter page is cached and identical for everyone, so it can only hold
  * public chapters. Pending submissions and archived chapters are visible to
@@ -52,7 +45,7 @@ export function PrivateChapterClient({ storySlug, chapterSlug }: { storySlug: st
                 }
                 setState({
                     status: 'ready',
-                    chapter: { ...data.chapter, createdAtLabel: dateLabel(data.chapter.createdAt) },
+                    chapter: data.chapter,
                     branches: data.children || [],
                 });
             })

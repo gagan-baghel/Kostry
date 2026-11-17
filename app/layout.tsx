@@ -9,6 +9,7 @@ import { safeJsonLd } from '@/lib/utils/json-ld';
 import { siteEntityGraph } from '@/lib/seo/schema';
 import './globals.css';
 import { AUTH_HINT_SCRIPT, hintCss } from '@/lib/client/auth-hint';
+import { EARLY_ERROR_REPORTER_SCRIPT } from '@/lib/client-errors';
 
 const geistSans = Geist({
     variable: '--font-geist-sans',
@@ -100,6 +101,8 @@ export default function RootLayout({
                     finishes, components render both variants and this injects
                     the <style> that shows the matching one (lib/client/auth-hint.ts
                     explains why a <style>, not an attribute on <html>). */}
+                {/* First: report uncaught browser errors, hydration failures included (lib/client-errors.ts). */}
+                <script dangerouslySetInnerHTML={{ __html: EARLY_ERROR_REPORTER_SCRIPT }} />
                 <script dangerouslySetInnerHTML={{ __html: AUTH_HINT_SCRIPT }} />
                 {/* No JavaScript (and so no hint): signed out. */}
                 <noscript>

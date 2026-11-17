@@ -1,3 +1,4 @@
+import type React from 'react';
 /**
  * Story types for frontend usage
  * Derived from IStory model but tailored for client-side consumption
@@ -81,7 +82,7 @@ export interface StoryCardProps {
     story: StoryCardData;
     compact?: boolean;
     variant?: 'feed' | 'profile' | 'bookmarks';
-    subtitle?: string;
+    subtitle?: React.ReactNode;
     /** Present on recommended feeds: enables "Not interested" / "Mute". */
     onFeedback?: (story: StoryCardData, kind: FeedFeedbackKind) => void;
     /** Position within the batch it arrived in; staggers the entrance. */

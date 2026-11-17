@@ -5,7 +5,8 @@ import { log } from '@/lib/log';
 const text = (value: unknown, max: number) => (typeof value === 'string' ? value.slice(0, max) : undefined);
 
 /**
- * Browser crashes from the error boundaries (lib/client-errors.ts), written to
+ * Browser crashes from the error boundaries and the early error reporter in
+ * <head> (lib/client-errors.ts), hydration failures included, written to
  * the server log as one JSON line each (event `client_error`) so they can be
  * filtered in the Vercel logs. Nothing is stored.
  */

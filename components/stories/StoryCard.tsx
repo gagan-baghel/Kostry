@@ -21,7 +21,7 @@ import {
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback } from 'react';
 import { useEngagement } from '@/hooks/useEngagement';
 import { Burst, RollingNumber } from '@/components/motion/client';
 import type { FeedReason, StoryCardProps } from '@/lib/types';
@@ -32,6 +32,7 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { LocalDate } from '@/components/ui/local-date';
 
 const REASON_ICONS: Record<FeedReason['kind'], typeof Heart> = {
     continue: BookOpen,
@@ -70,16 +71,6 @@ const StoryCardComponent = ({ story, variant = 'feed', subtitle, onFeedback, ind
             shareUrl: `/stories/${story.slug || story._id}`,
             shareTitle: story.title,
         });
-
-    const dateLabel = useMemo(
-        () =>
-            new Date(story.createdAt).toLocaleDateString('en-US', {
-                month: 'short',
-                day: 'numeric',
-                year: 'numeric',
-            }),
-        [story.createdAt],
-    );
 
     // PERFORMANCE: Memoize handleCardClick to prevent recreation on every render
     const handleCardClick = useCallback(() => {
@@ -183,7 +174,9 @@ const StoryCardComponent = ({ story, variant = 'feed', subtitle, onFeedback, ind
                                 </div>
                             )}
                         </div>
-                        <div className="text-[11px] sm:text-[12px] text-muted-foreground shrink-0">{dateLabel}</div>
+                        <div className="text-[11px] sm:text-[12px] text-muted-foreground shrink-0">
+                            <LocalDate value={story.createdAt} />
+                        </div>
                     </div>
 
                     {/* Description (post-style) */}

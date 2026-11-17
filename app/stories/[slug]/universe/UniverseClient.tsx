@@ -11,6 +11,7 @@ import { cn } from '@/lib/utils';
 import { useAuth } from '@/lib/contexts/AuthContext';
 import type { Author } from '@/lib/types';
 import { apiFetch } from '@/lib/client/api';
+import { LocalDate } from '@/components/ui/local-date';
 
 interface Chapter {
     _id: string;
@@ -346,7 +347,7 @@ export default function UniverseClient({ initialChapters, initialStats }: Univer
                                                             </span>
                                                         )}
                                                         <span className="text-[9px] text-muted-foreground">
-                                                            {new Date(chapter.createdAt).toLocaleDateString('en-US')}
+                                                            <LocalDate value={chapter.createdAt} />
                                                         </span>
                                                     </div>
                                                     <div className="flex items-start justify-between gap-3">

@@ -14,6 +14,7 @@ import { MarchingBorder } from '@/components/motion/BranchArt';
 import type { BranchSummary, ReaderChapter } from '@/lib/types';
 import type { ChapterActionHandlers, ChapterActionStats } from './ChapterActions';
 import { AuthSwitch } from '@/components/auth/AuthSwitch';
+import { LocalDate } from '@/components/ui/local-date';
 
 interface ChapterContentProps {
     chapter: ReaderChapter;
@@ -107,7 +108,7 @@ export function ChapterContent({
                             )}
                             <span className="text-white/40 text-[11px] flex-shrink-0">•</span>
                             <span className="text-white/40 text-[11px] flex-shrink-0">
-                                {chapter.createdAtLabel || chapter.createdAt}
+                                <LocalDate value={chapter.createdAt} />
                             </span>
                             <span className="text-white/40 text-[11px] flex-shrink-0">•</span>
                             <span className="flex items-center gap-1 text-white/40 text-[11px] flex-shrink-0">
@@ -148,7 +149,9 @@ export function ChapterContent({
                             </Badge>
                         )}
                         <span className="text-white/20">•</span>
-                        <span className="text-white/40 text-xs">{chapter.createdAtLabel || chapter.createdAt}</span>
+                        <span className="text-white/40 text-xs">
+                            <LocalDate value={chapter.createdAt} />
+                        </span>
                         <span className="text-white/20">•</span>
                         <span className="flex items-center gap-1.5 text-white/40 text-xs normal-case">
                             <Eye className="h-3.5 w-3.5" />

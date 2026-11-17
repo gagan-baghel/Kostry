@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { LocalDate } from '@/components/ui/local-date';
 
 export interface EpisodeChapter {
     _id: string;
@@ -65,7 +66,7 @@ export function EpisodeCard({
                                 </span>
                             )}
                             <span className="text-[9px] sm:text-[11px] text-muted-foreground font-bold hidden sm:inline">
-                                {new Date(chapter.createdAt).toLocaleDateString()}
+                                <LocalDate value={chapter.createdAt} />
                             </span>
                         </div>
                         <h3 className="text-sm sm:text-lg font-black text-foreground group-hover:text-primary transition-colors line-clamp-2">

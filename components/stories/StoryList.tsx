@@ -11,6 +11,7 @@ import type { FeedFeedbackKind, Story, StoryCardData } from '@/lib/types';
 import { apiFetch, errorMessage, isAbortError } from '@/lib/client/api';
 import { readViewCache, writeViewCache } from '@/lib/client/view-cache';
 import { cn } from '@/lib/utils';
+import { LocalDate } from '@/components/ui/local-date';
 
 /** Where "Who to follow" is blended into the For You feed on small screens. */
 const WHO_TO_FOLLOW_SLOT = 4;
@@ -351,19 +352,18 @@ export function StoryList({
             <div className="space-y-0 relative pt-2">
                 {stories.map((story, index) => {
                     const isDuplicate = titleCounts[story.title.trim().toLowerCase()] > 1;
-                    const dateLabel = new Date(story.createdAt).toLocaleDateString('en-US', {
-                        month: 'short',
-                        day: 'numeric',
-                        year: 'numeric',
-                    });
                     const storyType = story.type;
-                    const subtitle = isDuplicate
-                        ? storyType === 'chapter'
-                            ? `Published on ${dateLabel}`
-                            : story.author?.username
-                              ? `by @${story.author.username}`
-                              : `by ${story.author?.displayName || 'Anonymous'}`
-                        : undefined;
+                    const subtitle = isDuplicate ? (
+                        storyType === 'chapter' ? (
+                            <>
+                                Published on <LocalDate value={story.createdAt} />
+                            </>
+                        ) : story.author?.username ? (
+                            `by @${story.author.username}`
+                        ) : (
+                            `by ${story.author?.displayName || 'Anonymous'}`
+                        )
+                    ) : undefined;
                     const key = `${story._id}-${storyType || 'story'}-${story.slug || ''}`;
                     const dismissal = dismissed[story._id];
                     const hiddenByMute =
