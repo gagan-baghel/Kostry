@@ -12,11 +12,15 @@ import type { ProfileUpdate } from '@/lib/api/schemas';
 import { HttpError, runInTransaction } from '@/lib/api/transaction';
 import { buildCaseInsensitiveUsernameRegex } from '@/lib/api/user-lookup';
 import { normalizeOptionalString } from '@/lib/api/validation';
+import { safeExternalUrl } from '@/lib/utils/safe-url';
 
-/** "example.com" is what people type; store it as a link that works. */
+/** "example.com" is what people type; store it as a link that works. Anything that is not an http(s) URL is refused. */
 function normalizeWebsite(value: string | null | undefined) {
     const site = normalizeOptionalString(value, { max: 200 });
-    return site && !/^https?:\/\//i.test(site) ? `https://${site}` : site;
+    if (!site) return undefined;
+    const url = safeExternalUrl(/^https?:\/\//i.test(site) ? site : `https://${site}`);
+    if (!url || !new URL(url).hostname.includes('.')) throw new HttpError(400, 'Website must be a valid link');
+    return url;
 }
 
 /** Applies a validated profile edit and completes onboarding. Returns the saved user document. */

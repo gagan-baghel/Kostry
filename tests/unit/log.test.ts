@@ -30,6 +30,9 @@ describe('redact', () => {
         log.error('still.logged');
         expect(error).toHaveBeenCalledTimes(1);
     });
+    it('scrubs emails from any logged string', () => {
+        expect(redact({ message: 'crash for reader@example.com' })).toEqual({ message: 'crash for ***@***' });
+    });
     it('serializes errors with their code', () => {
         const error = Object.assign(new Error('dup'), { code: 11000 });
         expect(redact(error)).toMatchObject({ name: 'Error', message: 'dup', code: 11000 });

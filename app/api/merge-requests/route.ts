@@ -17,6 +17,13 @@ function optionalId(searchParams: URLSearchParams, name: string): string | null 
     return value;
 }
 
+const STATUSES: readonly string[] = ['pending', 'accepted', 'rejected'];
+
+function optionalStatus(value: string | null): string | null {
+    if (value && !STATUSES.includes(value)) throw new HttpError(400, 'status is invalid');
+    return value;
+}
+
 export async function GET(request: NextRequest) {
     try {
         const limited = await rateLimitGuard(
@@ -33,7 +40,7 @@ export async function GET(request: NextRequest) {
             storyId: optionalId(searchParams, 'storyId'),
             submitter: optionalId(searchParams, 'submitter'),
             cursor: optionalId(searchParams, 'cursor'),
-            status: searchParams.get('status'),
+            status: optionalStatus(searchParams.get('status')),
             includeCounts: searchParams.get('includeCounts') === '1',
         });
         return NextResponse.json(result, { headers: { 'Cache-Control': 'private, no-store', Vary: 'Cookie' } });

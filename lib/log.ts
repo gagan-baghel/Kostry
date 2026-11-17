@@ -44,6 +44,7 @@ export function redact(value: unknown, depth = 0): unknown {
             stack: value.stack && scrubMessage(value.stack),
         };
     }
+    if (typeof value === 'string') return scrubMessage(value);
     if (value === null || typeof value !== 'object') return value;
     if (depth >= MAX_DEPTH) return '[truncated]';
     if (Array.isArray(value)) return value.map((item) => redact(item, depth + 1));

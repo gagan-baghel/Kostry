@@ -1,4 +1,5 @@
 import ProfileSettingsClient from './ProfileSettingsClient';
+import { safeRedirectPath } from '@/lib/utils/safe-url';
 
 // Force dynamic rendering to prevent build-time prerendering
 export const dynamic = 'force-dynamic';
@@ -9,13 +10,7 @@ type ProfileSettingsPageProps = {
 
 function normalizeNext(searchParams: Record<string, string | string[] | undefined>) {
     const value = searchParams.next;
-    const nextUrl = Array.isArray(value) ? value[0] : value;
-
-    if (!nextUrl || !nextUrl.startsWith('/') || nextUrl.startsWith('//')) {
-        return '/';
-    }
-
-    return nextUrl;
+    return safeRedirectPath(Array.isArray(value) ? value[0] : value);
 }
 
 export default async function ProfileSettingsPage({ searchParams }: ProfileSettingsPageProps) {

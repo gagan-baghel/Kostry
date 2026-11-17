@@ -23,6 +23,7 @@ import { apiFetch } from '@/lib/client/api';
 import { useFollowListModal } from '@/hooks/useFollowListModal';
 import { HiddenStoryRow } from '@/components/profile/HiddenStoryRow';
 import type { Story } from '@/lib/types';
+import { safeExternalUrl } from '@/lib/utils/safe-url';
 
 interface UserProfile {
     _id: string;
@@ -103,6 +104,7 @@ export default function ProfileClient() {
 
     const isFollowingProfile = useIsFollowing(profile?._id || '');
 
+    const websiteUrl = safeExternalUrl(profile?.website);
     const decodedUsername = decodeURIComponent(username);
     const isOwnProfile = currentUser?.username?.toLowerCase() === decodedUsername?.toLowerCase();
 
@@ -395,15 +397,15 @@ export default function ProfileClient() {
                                     <span>{profile.location}</span>
                                 </div>
                             )}
-                            {profile.website && (
+                            {websiteUrl && (
                                 <a
-                                    href={profile.website}
+                                    href={websiteUrl}
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     className="flex items-center gap-1 text-primary hover:underline"
                                 >
                                     <LinkIcon className="h-4 w-4" />
-                                    <span>{profile.website.replace(/^https?:\/\//, '')}</span>
+                                    <span>{websiteUrl.replace(/^https?:\/\//, '').replace(/\/$/, '')}</span>
                                 </a>
                             )}
                             <div className="flex items-center gap-1">
