@@ -3,9 +3,11 @@ import Chapter from '@/lib/models/Chapter';
 import Like from '@/lib/models/Like';
 import Bookmark from '@/lib/models/Bookmark';
 import Comment from '@/lib/models/Comment';
-import type { ClientSession } from 'mongoose';
+import { isValidObjectId, type ClientSession } from 'mongoose';
 import { hasArchivedAncestor } from '@/lib/utils/archive';
 import { HttpError, runInTransaction } from '@/lib/api/transaction';
+import type { AuthUser } from '@/lib/middleware/auth';
+import { notifyOncePerDay } from '@/lib/api/notify';
 
 type TargetType = 'story' | 'chapter';
 
@@ -18,8 +20,7 @@ type StatField =
 
 async function safeDecrement(model: typeof Story | typeof Chapter, id: string, field: StatField, amount: number, session?: ClientSession) {
     if (amount >= 0) return;
-    const targetModel = model as any;
-    await targetModel.findOneAndUpdate(
+    await (model as typeof Story).findOneAndUpdate(
         { _id: id },
         [
             {
@@ -47,7 +48,7 @@ async function safeDecrement(model: typeof Story | typeof Chapter, id: string, f
 
 export class EngagementService {
     static async ensureStoryExists(storyId: string, viewerId?: string | null, session?: ClientSession) {
-        const story: any = await Story.findById(storyId).select('_id author status stats.totalReads').session(session ?? null).lean();
+        const story = await Story.findById(storyId).select('_id author status stats.totalReads').session(session ?? null).lean();
         if (!story) return null;
         if (story.status !== 'published') {
             const viewer = viewerId ? viewerId.toString() : null;
@@ -59,12 +60,12 @@ export class EngagementService {
     }
 
     static async ensureChapterExists(chapterId: string, viewerId?: string | null, session?: ClientSession) {
-        const chapter: any = await Chapter.findById(chapterId).select('_id story author isArchived branchType stats.reads').session(session ?? null).lean();
+        const chapter = await Chapter.findById(chapterId).select('_id story author isArchived branchType stats.reads').session(session ?? null).lean();
         // Pending submissions are unpublished drafts under review: nobody can
         // like, bookmark or comment on them.
         if (!chapter || chapter.isArchived || chapter.branchType === 'pending') return null;
         if (await hasArchivedAncestor(chapter._id, session)) return null;
-        const story: any = await Story.findById(chapter.story).select('_id author status').session(session ?? null).lean();
+        const story = await Story.findById(chapter.story).select('_id author status').session(session ?? null).lean();
         if (!story) return null;
         if (story.status !== 'published') {
             const viewer = viewerId ? viewerId.toString() : null;
@@ -127,28 +128,12 @@ export class EngagementService {
         });
     }
 
-    static async incrementStoryLikes(storyId: string, delta: number) {
-        if (delta < 0) {
-            await safeDecrement(Story, storyId, 'stats.totalLikes', delta);
-            return;
-        }
-        await Story.findByIdAndUpdate(storyId, { $inc: { 'stats.totalLikes': delta } });
-    }
-
     static async incrementStoryReads(storyId: string, delta: number) {
         if (delta < 0) {
             await safeDecrement(Story, storyId, 'stats.totalReads', delta);
             return;
         }
         await Story.findByIdAndUpdate(storyId, { $inc: { 'stats.totalReads': delta } });
-    }
-
-    static async incrementChapterLikes(chapterId: string, delta: number) {
-        if (delta < 0) {
-            await safeDecrement(Chapter, chapterId, 'stats.likes', delta);
-            return;
-        }
-        await Chapter.findByIdAndUpdate(chapterId, { $inc: { 'stats.likes': delta } });
     }
 
     static async incrementChapterReads(chapterId: string, delta: number) {
@@ -179,8 +164,88 @@ export class EngagementService {
         ]);
 
         return {
-            liked: new Set(userLikes.map((like: any) => like.target.toString())),
-            bookmarked: new Set(userBookmarks.map((bookmark: any) => bookmark.target.toString())),
+            liked: new Set(userLikes.map((like) => like.target.toString())),
+            bookmarked: new Set(userBookmarks.map((bookmark) => bookmark.target.toString())),
         };
     }
+
+    /**
+     * Adds `isLiked` / `isBookmarked` to every item in one query per collection,
+     * so cards never call /api/likes/check one by one. Anonymous viewers get
+     * explicit `false`s, which stops the client from fetching them itself.
+     */
+    static async withFlags<T extends { _id: { toString(): string } }>(
+        viewerId: string | null | undefined,
+        targetType: TargetType,
+        items: T[]
+    ): Promise<(T & { isLiked: boolean; isBookmarked: boolean })[]> {
+        const flags = viewerId && items.length > 0
+            ? await EngagementService.getEngagementFlags(viewerId, targetType, items.map((item) => item._id.toString()))
+            : null;
+        return items.map((item) => ({
+            ...item,
+            isLiked: flags?.liked.has(item._id.toString()) ?? false,
+            isBookmarked: flags?.bookmarked.has(item._id.toString()) ?? false,
+        }));
+    }
+}
+
+export type EngagementTarget = { targetType: 'story' | 'chapter'; targetId: string };
+
+/** Reads `chapterId` / `storyId` (chapter wins when both are given). 400 when neither is. */
+export function parseTarget(chapterId: unknown, storyId: unknown): EngagementTarget {
+    const targetId = chapterId || storyId;
+    if (!targetId || typeof targetId !== 'string') throw new HttpError(400, 'Chapter ID or Story ID is required');
+    return { targetType: chapterId ? 'chapter' : 'story', targetId };
+}
+
+/** 404 unless the viewer may see (and so engage with) the target. */
+export async function requireVisibleTarget({ targetType, targetId }: EngagementTarget, viewerId: string) {
+    const found = targetType === 'chapter'
+        ? await EngagementService.ensureChapterExists(targetId, viewerId)
+        : await EngagementService.ensureStoryExists(targetId, viewerId);
+    if (!found) throw new HttpError(404, targetType === 'chapter' ? 'Chapter not found' : 'Story not found');
+}
+
+/**
+ * Whether the viewer has liked or bookmarked one story (id or slug) or chapter.
+ * Answers `false` rather than erroring for anything the viewer cannot see.
+ */
+export async function hasEngaged(kind: 'like' | 'bookmark', viewer: AuthUser, target: EngagementTarget): Promise<boolean> {
+    let resolvedId: string | null = target.targetId;
+    if (!isValidObjectId(resolvedId)) {
+        if (target.targetType === 'chapter') return false;
+        const story = await Story.findOne({ slug: resolvedId }).select('_id').lean();
+        resolvedId = story ? story._id.toString() : null;
+        if (!resolvedId) return false;
+    }
+
+    const viewerId = viewer._id.toString();
+    const visible = target.targetType === 'chapter'
+        ? await EngagementService.ensureChapterExists(resolvedId, viewerId)
+        : await EngagementService.ensureStoryExists(resolvedId, viewerId);
+    if (!visible) return false;
+
+    const Model = kind === 'like' ? Like : Bookmark;
+    return !!await (Model as typeof Like).exists({ user: viewer._id, targetType: target.targetType, target: resolvedId });
+}
+
+/** Tells the author someone liked their work. Never for your own, and once a day per liker. */
+export async function notifyLike(user: AuthUser, target: EngagementTarget) {
+    const isChapter = target.targetType === 'chapter';
+    const liked = isChapter
+        ? await Chapter.findById(target.targetId).select('author title story').lean()
+        : await Story.findById(target.targetId).select('author title').lean();
+    if (!liked || String(liked.author) === String(user._id)) return;
+    await notifyOncePerDay({
+        user: liked.author,
+        type: isChapter ? 'chapter_liked' : 'story_liked',
+        title: user.displayName || user.username || 'Someone',
+        message: `liked your ${target.targetType} "${liked.title}".`,
+        metadata: {
+            storyId: 'story' in liked ? liked.story : liked._id,
+            ...(isChapter ? { chapterId: liked._id } : {}),
+            fromUserId: user._id,
+        },
+    }, 'like');
 }

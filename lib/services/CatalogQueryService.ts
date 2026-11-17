@@ -1,4 +1,5 @@
 import { unstable_cache } from 'next/cache';
+import { toPlain } from '@/lib/utils/to-plain';
 import connectDB from '@/lib/mongodb';
 import Story from '@/lib/models/Story';
 import Chapter from '@/lib/models/Chapter';
@@ -23,9 +24,6 @@ import { CATALOG_TAG } from '@/lib/cache-tags';
 const CATALOG_REVALIDATE = 900;
 export const SITEMAP_PAGE_SIZE = 5000;
 
-function toPlain<T>(value: T): T {
-    return JSON.parse(JSON.stringify(value));
-}
 
 function cachedCatalog<T>(keyParts: string[], loader: () => Promise<T>) {
     return unstable_cache(loader, ['catalog', ...keyParts], {

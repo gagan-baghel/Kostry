@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { Types } from 'mongoose';
+import { HttpError } from '@/lib/api/transaction';
 
 export const API_LIMITS = {
     story: {
@@ -76,3 +77,12 @@ export const feedFeedbackSchema = z.discriminatedUnion('action', [
     z.object({ action: z.literal('not_interested'), storyId: objectIdString }),
     z.object({ action: z.literal('mute_author'), authorId: objectIdString }),
 ], { error: 'Unknown feedback action' });
+
+/** Validates `data`, throwing a 400 with the first issue's message (mapped by `handleApiError`). */
+export function parseOrThrow<T>(schema: z.ZodType<T>, data: unknown): T {
+    const result = schema.safeParse(data);
+    if (!result.success) {
+        throw new HttpError(400, result.error.issues[0]?.message || 'Invalid request body');
+    }
+    return result.data;
+}

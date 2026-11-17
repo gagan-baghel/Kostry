@@ -1,192 +1,57 @@
-import { parseDateCursor } from '@/lib/api/cursor';
-import { readJsonObject } from '@/lib/api/read-json';
 // File: app/api/bookmarks/route.ts
-// Purpose: Handles creating, deleting, and fetching user bookmarks for chapters or stories.
-// Working: POST sets a bookmark to the requested state (`bookmarked`), or toggles it when that is omitted; DELETE removes one; GET lists the user's bookmarks.
-// Used by: Frontend components that display bookmark status and list user's saved items.
+// Purpose: POST sets a bookmark to the requested state (`bookmarked`), or toggles it when that is omitted; DELETE removes one; GET lists the viewer's bookmarks.
+// Used by: Bookmark buttons and the bookmarks page.
 
 import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
-import Bookmark from '@/lib/models/Bookmark';
-import { getAuthUser } from '@/lib/middleware/auth';
-import { EngagementService } from '@/lib/services/EngagementService';
+import { requireAuthUser } from '@/lib/middleware/auth';
 import { handleApiError } from '@/lib/api/handle-api-error';
+import { readJsonObject } from '@/lib/api/read-json';
+import { clampInt } from '@/lib/api/paginate';
+import { HttpError } from '@/lib/api/transaction';
 import { rateLimitGuard } from '@/lib/rate-limit';
-import { sanitizePublicAuthor } from '@/lib/utils/anonymization';
+import { parseTarget } from '@/lib/services/EngagementService';
+import { listBookmarks, removeBookmark, setBookmark } from '@/lib/services/BookmarkService';
+
+const TOGGLE_LIMIT = { key: 'bookmarks:toggle', limit: 60, windowMs: 60_000 };
+const TOGGLE_LIMIT_MESSAGE = 'Too many bookmark requests. Please slow down.';
 
 export async function POST(request: NextRequest) {
     try {
-        const limited = await rateLimitGuard(
-            request,
-            { key: 'bookmarks:toggle', limit: 60, windowMs: 60_000 },
-            'Too many bookmark requests. Please slow down.'
-        );
+        const limited = await rateLimitGuard(request, TOGGLE_LIMIT, TOGGLE_LIMIT_MESSAGE);
         if (limited) return limited;
 
         await connectDB();
-
-        const user = await getAuthUser(request);
-        if (!user) {
-            return NextResponse.json(
-                { error: 'Authentication required' },
-                { status: 401 }
-            );
-        }
-
+        const user = await requireAuthUser(request);
         const body = await readJsonObject(request);
-        const { chapterId, storyId, bookmarked: desired } = body;
-
-        if (desired !== undefined && typeof desired !== 'boolean') {
-            return NextResponse.json(
-                { error: 'bookmarked must be a boolean' },
-                { status: 400 }
-            );
+        if (body.bookmarked !== undefined && typeof body.bookmarked !== 'boolean') {
+            throw new HttpError(400, 'bookmarked must be a boolean');
         }
+        const target = parseTarget(body.chapterId, body.storyId);
 
-        if (!chapterId && !storyId) {
-            return NextResponse.json(
-                { error: 'Chapter ID or Story ID is required' },
-                { status: 400 }
-            );
-        }
-
-        const targetType: 'chapter' | 'story' = chapterId ? 'chapter' : 'story';
-        const targetLabel = targetType === 'chapter' ? 'Chapter' : 'Story';
-        const targetId = chapterId || storyId;
-        if (!targetId) {
-            return NextResponse.json(
-                { error: 'Chapter ID or Story ID is required' },
-                { status: 400 }
-            );
-        }
-
-        if (targetType === 'chapter') {
-            const chapter = await EngagementService.ensureChapterExists(targetId, user._id.toString());
-            if (!chapter) {
-                return NextResponse.json(
-                    { error: 'Chapter not found' },
-                    { status: 404 }
-                );
-            }
-        } else {
-            const story = await EngagementService.ensureStoryExists(targetId, user._id.toString());
-            if (!story) {
-                return NextResponse.json(
-                    { error: 'Story not found' },
-                    { status: 404 }
-                );
-            }
-        }
-
-        const filter = { user: user._id, targetType, target: targetId };
-
-        // `bookmarked` is the state the client wants, so a retried or
-        // double-sent request lands in the same place. Without it this still
-        // toggles, for older clients: delete first, and create only if there
-        // was nothing to delete.
-        if (desired !== true) {
-            const removed = await Bookmark.findOneAndDelete(filter);
-            if (removed || desired === false) {
-                return NextResponse.json({
-                    message: 'Bookmark removed successfully',
-                    bookmarked: false,
-                });
-            }
-        }
-
-        try {
-            await Bookmark.create(filter);
-        } catch (error: any) {
-            // A racing request created it first; the outcome is the same.
-            if (error?.code !== 11000) throw error;
-        }
-
+        const bookmarked = await setBookmark(user, target, body.bookmarked);
         return NextResponse.json({
-            message: `${targetLabel} bookmarked successfully`,
-            bookmarked: true,
+            message: bookmarked
+                ? `${target.targetType === 'chapter' ? 'Chapter' : 'Story'} bookmarked successfully`
+                : 'Bookmark removed successfully',
+            bookmarked,
         });
-    } catch (error: any) {
-        console.error('Bookmark error:', error);
+    } catch (error) {
         return handleApiError(error, 'Failed to bookmark content');
     }
 }
 
 export async function DELETE(request: NextRequest) {
     try {
-        const limited = await rateLimitGuard(
-            request,
-            { key: 'bookmarks:toggle', limit: 60, windowMs: 60_000 },
-            'Too many bookmark requests. Please slow down.'
-        );
+        const limited = await rateLimitGuard(request, TOGGLE_LIMIT, TOGGLE_LIMIT_MESSAGE);
         if (limited) return limited;
 
         await connectDB();
-
-        const user = await getAuthUser(request);
-        if (!user) {
-            return NextResponse.json(
-                { error: 'Authentication required' },
-                { status: 401 }
-            );
-        }
-
+        const user = await requireAuthUser(request);
         const { searchParams } = new URL(request.url);
-        const chapterId = searchParams.get('chapterId');
-        const storyId = searchParams.get('storyId');
-
-        if (!chapterId && !storyId) {
-            return NextResponse.json(
-                { error: 'Chapter ID or Story ID is required' },
-                { status: 400 }
-            );
-        }
-
-        const targetType: 'chapter' | 'story' = chapterId ? 'chapter' : 'story';
-        const targetId = chapterId || storyId;
-        if (!targetId) {
-            return NextResponse.json(
-                { error: 'Chapter ID or Story ID is required' },
-                { status: 400 }
-            );
-        }
-
-        if (targetType === 'chapter') {
-            const chapter = await EngagementService.ensureChapterExists(targetId, user._id.toString());
-            if (!chapter) {
-                return NextResponse.json(
-                    { error: 'Chapter not found' },
-                    { status: 404 }
-                );
-            }
-        } else {
-            const story = await EngagementService.ensureStoryExists(targetId, user._id.toString());
-            if (!story) {
-                return NextResponse.json(
-                    { error: 'Story not found' },
-                    { status: 404 }
-                );
-            }
-        }
-
-        // Find and delete bookmark
-        const bookmark = await Bookmark.findOneAndDelete({
-            user: user._id,
-            targetType,
-            target: targetId,
-        });
-
-        if (!bookmark) {
-            return NextResponse.json(
-                { error: 'Bookmark not found' },
-                { status: 404 }
-            );
-        }
-
-        return NextResponse.json({
-            message: 'Bookmark removed successfully',
-        });
-    } catch (error: any) {
-        console.error('Remove bookmark error:', error);
+        await removeBookmark(user, parseTarget(searchParams.get('chapterId'), searchParams.get('storyId')));
+        return NextResponse.json({ message: 'Bookmark removed successfully' });
+    } catch (error) {
         return handleApiError(error, 'Failed to remove bookmark');
     }
 }
@@ -194,187 +59,20 @@ export async function DELETE(request: NextRequest) {
 export async function GET(request: NextRequest) {
     try {
         await connectDB();
-
-        const user = await getAuthUser(request);
-        if (!user) {
-            return NextResponse.json(
-                { error: 'Authentication required' },
-                { status: 401 }
-            );
-        }
-
+        const user = await requireAuthUser(request);
         const { searchParams } = new URL(request.url);
-        // Allow case-insensitive type param, but we mostly care about fetching all
-        const typeParam = searchParams.get('type');
-        const parsedLimit = parseInt(searchParams.get('limit') || '20', 10);
-        const limit = Number.isFinite(parsedLimit) ? Math.min(Math.max(parsedLimit, 1), 50) : 20;
-        const cursor = searchParams.get('cursor');
 
-        const query: any = { user: user._id };
-        if (typeParam) {
-            const normalizedType = typeParam.trim().toLowerCase();
-            if (!['story', 'chapter'].includes(normalizedType)) {
-                return NextResponse.json(
-                    { error: 'type must be "story" or "chapter"' },
-                    { status: 400 }
-                );
-            }
-            query.targetType = normalizedType;
-        }
+        const typeParam = searchParams.get('type')?.trim().toLowerCase() || null;
+        const type = typeParam === 'story' || typeParam === 'chapter' ? typeParam : null;
+        if (typeParam && !type) throw new HttpError(400, 'type must be "story" or "chapter"');
 
-        const cursorData = parseDateCursor(cursor);
-        if (cursorData?.createdAt) {
-            const cursorDate = new Date(cursorData.createdAt);
-            query.$or = [
-                { createdAt: { $lt: cursorDate } },
-                { createdAt: cursorDate, _id: { $lt: cursorData._id } },
-            ];
-        }
-
-        // 1. Fetch raw bookmarks (without populate, to avoid refPath errors)
-        const rawBookmarks = await Bookmark.find(query)
-            .sort({ createdAt: -1, _id: -1 })
-            .limit(limit)
-            .lean();
-
-
-        // 2. Separate IDs by type
-        const storyIds = rawBookmarks
-            .filter(b => b.targetType === 'story')
-            .map(b => b.target);
-        const chapterIds = rawBookmarks
-            .filter(b => b.targetType === 'chapter')
-            .map(b => b.target);
-
-
-
-        // 3. Manually fetch targets
-        const Story = (await import('@/lib/models/Story')).default;
-        const Chapter = (await import('@/lib/models/Chapter')).default;
-
-        const [stories, chapters] = await Promise.all([
-            Story.find({ _id: { $in: storyIds } })
-                .select('title slug description genre tags stats createdAt author status')
-                .populate('author', 'username displayName avatar moderation role visibility')
-                .lean(),
-            Chapter.find({ _id: { $in: chapterIds } })
-                .select('title slug chapterNumber author story stats createdAt isArchived anonymization')
-                .populate('author', 'username displayName avatar moderation role visibility')
-                .populate('story', 'title slug author status')
-                .lean(),
-        ]);
-
-
-
-        // 4. Create lookup maps
-        const storyMap = new Map(stories.map(s => [s._id.toString(), s]));
-        const chapterMap = new Map(chapters.map(c => [c._id.toString(), c]));
-
-        const Like = (await import('@/lib/models/Like')).default;
-        const userLikes = await Like.find({
-            user: user._id,
-            $or: [
-                { targetType: 'story', target: { $in: storyIds } },
-                { targetType: 'chapter', target: { $in: chapterIds } },
-            ],
-        }).select('target targetType').lean();
-
-        const likedStories = new Set(
-            userLikes
-                .filter((l: any) => l.targetType === 'story')
-                .map((l: any) => l.target.toString())
-        );
-        const likedChapters = new Set(
-            userLikes
-                .filter((l: any) => l.targetType === 'chapter')
-                .map((l: any) => l.target.toString())
-        );
-
-        // 5. Attach targets to bookmarks and normalize data
-        const userId = user._id.toString();
-        const bookmarks = rawBookmarks.map(b => {
-            const type = b.targetType;
-            let target: any = null;
-            const targetIdStr = b.target.toString();
-
-            if (type === 'story') {
-                const s: any = storyMap.get(targetIdStr);
-                const storyAuthorId = s?.author?._id?.toString?.() || s?.author?.toString?.();
-                const canViewStory = s && (s.status === 'published' || storyAuthorId === userId);
-                if (canViewStory && s.slug) {
-                    target = {
-                        ...s,
-                        author: sanitizePublicAuthor(s.author),
-                        stats: {
-                            totalLikes: s.stats?.totalLikes ?? 0,
-                            totalReads: s.stats?.totalReads ?? 0,
-                            totalBranches: s.stats?.totalBranches ?? 0,
-                            totalChapters: s.stats?.totalChapters ?? 0,
-                        },
-                        type: 'story',
-                        isLiked: likedStories.has(targetIdStr),
-                        isBookmarked: true,
-                    };
-                }
-            } else if (type === 'chapter') {
-                const c: any = chapterMap.get(targetIdStr);
-                const storyAuthorId = c?.story?.author?._id?.toString?.() || c?.story?.author?.toString?.();
-                const chapterAuthorId = c?.author?._id?.toString?.() || c?.author?.toString?.();
-                const canViewChapter = c && (
-                    c.story?.status === 'published' ||
-                    storyAuthorId === userId ||
-                    chapterAuthorId === userId
-                );
-                if (c?.isArchived || !canViewChapter) {
-                    return null;
-                }
-                // Ensure chapter has a slug AND its story is populated and has a slug
-                if (c && c.slug && c.story && typeof c.story === 'object' && c.story.slug) {
-                    target = {
-                        _id: c._id,
-                        title: c.title,
-                        slug: `${c.story.slug}/chapters/${c.slug}`,
-                        description: `Chapter ${c.chapterNumber} of ${c.story.title || 'Unknown Story'}.`,
-                        genre: 'Chapter',
-                        author: sanitizePublicAuthor(c.author, c.anonymization),
-                        stats: {
-                            totalLikes: c.stats?.likes || 0,
-                            totalReads: c.stats?.reads || 0,
-                            totalBranches: c.stats?.continuations || 0,
-                            totalChapters: 0
-                        },
-                        createdAt: c.createdAt,
-                        type: 'chapter',
-                        isLiked: likedChapters.has(targetIdStr),
-                        isBookmarked: true,
-                    };
-                }
-            }
-
-            return {
-                ...b,
-                _id: b._id.toString(),
-                target,
-                targetType: type,
-                isBroken: !target
-            };
-        }).filter(b => b !== null && b.target !== null) as any[];
-
-        const nextCursor = rawBookmarks.length > 0
-            ? Buffer.from(JSON.stringify({
-                createdAt: (rawBookmarks[rawBookmarks.length - 1] as any).createdAt?.toISOString?.() || (rawBookmarks[rawBookmarks.length - 1] as any).createdAt,
-                _id: (rawBookmarks[rawBookmarks.length - 1] as any)._id.toString()
-            })).toString('base64url')
-            : null;
-
-        return NextResponse.json({ bookmarks, pagination: { nextCursor } }, {
-            headers: {
-                'Cache-Control': 'private, no-store',
-                'Vary': 'Cookie',
-            }
+        const result = await listBookmarks(user, {
+            type,
+            limit: clampInt(searchParams.get('limit'), 1, 50, 20),
+            cursor: searchParams.get('cursor'),
         });
-    } catch (error: any) {
-        console.error('Get bookmarks error:', error);
+        return NextResponse.json(result, { headers: { 'Cache-Control': 'private, no-store', Vary: 'Cookie' } });
+    } catch (error) {
         return handleApiError(error, 'Failed to get bookmarks');
     }
 }

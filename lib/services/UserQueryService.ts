@@ -1,6 +1,9 @@
 import connectDB from '@/lib/mongodb';
+import type { Types } from 'mongoose';
 import User from '@/lib/models/User';
+import Follow from '@/lib/models/Follow';
 import { getPublicUserVisibilityFilter } from '@/lib/utils/anonymization';
+import { log } from '@/lib/log';
 
 export type PublicProfileMetadata = {
     username: string;
@@ -43,7 +46,14 @@ export async function getPublicProfileForMetadata(
         };
     } catch (error) {
         // Metadata must never take the page down; fall back to the generic card.
-        console.error('getPublicProfileForMetadata failed:', error);
+        log.error('users.profile_metadata_failed', { error });
         return null;
     }
+}
+
+/** Ids of the accounts `userId` follows. */
+export async function getFollowedIds(userId: Types.ObjectId | string, limit?: number): Promise<Types.ObjectId[]> {
+    const query = Follow.find({ follower: userId }).select('following').lean();
+    if (limit) query.limit(limit);
+    return (await query).map((doc) => doc.following);
 }

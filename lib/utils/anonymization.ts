@@ -1,12 +1,43 @@
+import type { Types } from 'mongoose';
+
 // Kept as two shapes deliberately: the tuple preserves the literal types the
 // Mongoose enum filter needs, while the Set stays `Set<string>` so `.has()` can
 // still take an untyped status read off a lean document.
 const HIDDEN_STATUSES = ['disabled', 'banned'] as const;
 export const USER_STATUSES_HIDDEN_FROM_DISCOVERY = new Set<string>(HIDDEN_STATUSES);
 
-function toAnonymousAuthor(author: any, label?: string) {
+type AuthorId = Types.ObjectId | string;
+
+/** The user fields the visibility checks read. Loose on purpose: populated refs and lean docs both fit. */
+export type ModeratedUser = {
+  _id?: AuthorId;
+  username?: unknown;
+  displayName?: unknown;
+  avatar?: unknown;
+  role?: unknown;
+  visibility?: unknown;
+  moderation?: { status?: unknown; loginBlocked?: unknown } | null;
+};
+
+/** Set on a chapter by the admin tool when its author asked to be anonymized. */
+export type ChapterAnonymization = { isAnonymized?: boolean; label?: string } | null | undefined;
+
+/** What the public ever sees of an author. */
+export type PublicAuthor = {
+  _id?: AuthorId;
+  username: string | null;
+  displayName: string;
+  avatar: string | null;
+  isAnonymous?: true;
+};
+
+function isUserLike(value: unknown): value is ModeratedUser {
+  return !!value && typeof value === 'object';
+}
+
+function toAnonymousAuthor(author: unknown, label?: string): PublicAuthor {
   return {
-    _id: author?._id,
+    _id: isUserLike(author) ? author._id : undefined,
     displayName: label || 'Anonymous',
     username: null,
     avatar: null,
@@ -14,14 +45,14 @@ function toAnonymousAuthor(author: any, label?: string) {
   };
 }
 
-export function shouldHideUserFromPublic(user: any): boolean {
-  if (!user || typeof user !== 'object') return true;
+export function shouldHideUserFromPublic(user: unknown): boolean {
+  if (!isUserLike(user)) return true;
   if (isInternalOnlyUser(user)) return true;
   return isUserAccessBlocked(user);
 }
 
-export function isInternalOnlyUser(user: any): boolean {
-  if (!user || typeof user !== 'object') return true;
+export function isInternalOnlyUser(user: unknown): boolean {
+  if (!isUserLike(user)) return true;
   if (user.visibility === 'staff-private' || user.visibility === 'system') return true;
   return user.role === 'admin';
 }
@@ -30,8 +61,8 @@ export function isInternalOnlyUser(user: any): boolean {
  * Blocked means `disabled` / `banned`, or `loginBlocked`. The `suspended` and
  * `muted` statuses are stored but not enforced anywhere yet.
  */
-export function isUserAccessBlocked(user: any): boolean {
-  if (!user || typeof user !== 'object') return true;
+export function isUserAccessBlocked(user: unknown): boolean {
+  if (!isUserLike(user)) return true;
   const status = user.moderation?.status;
   if (typeof status === 'string' && USER_STATUSES_HIDDEN_FROM_DISCOVERY.has(status)) {
     return true;
@@ -53,41 +84,23 @@ export function getPublicUserVisibilityFilter() {
   };
 }
 
-export function sanitizePublicAuthor(author: any, anonymization?: any) {
-  const anonymizedLabel = typeof anonymization?.label === 'string' && anonymization.label.trim()
-    ? anonymization.label.trim()
-    : undefined;
+/** Author fields to populate before `sanitizePublicAuthor`, which needs the moderation/role/visibility ones to decide what to hide. */
+export const PUBLIC_AUTHOR_SELECT = 'username displayName avatar moderation role visibility';
 
-  if (anonymization?.isAnonymized) {
+const nonBlank = (value: unknown): string | null => (typeof value === 'string' && value.trim() ? value : null);
+
+export function sanitizePublicAuthor(author: unknown, anonymization?: ChapterAnonymization): PublicAuthor {
+  const anonymizedLabel = nonBlank(anonymization?.label)?.trim() || undefined;
+
+  if (anonymization?.isAnonymized || !isUserLike(author) || shouldHideUserFromPublic(author)) {
     return toAnonymousAuthor(author, anonymizedLabel);
   }
 
-  if (!author || typeof author !== 'object') {
-    return toAnonymousAuthor(author, anonymizedLabel);
-  }
-
-  if (shouldHideUserFromPublic(author)) {
-    return toAnonymousAuthor(author, anonymizedLabel);
-  }
-
-  const username = typeof author.username === 'string' && author.username.trim()
-    ? author.username
-    : null;
-  const displayName = typeof author.displayName === 'string' && author.displayName.trim()
-    ? author.displayName
-    : username || anonymizedLabel || 'Anonymous';
-  const avatar = typeof author.avatar === 'string' && author.avatar.trim()
-    ? author.avatar
-    : null;
-
+  const username = nonBlank(author.username);
   return {
     _id: author._id,
     username,
-    displayName,
-    avatar,
+    displayName: nonBlank(author.displayName) || username || anonymizedLabel || 'Anonymous',
+    avatar: nonBlank(author.avatar),
   };
-}
-
-export function sanitizeAnonymizedAuthor(author: any, anonymization: any) {
-  return sanitizePublicAuthor(author, anonymization);
 }

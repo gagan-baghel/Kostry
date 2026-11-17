@@ -1,4 +1,5 @@
 import { unstable_cache } from 'next/cache';
+import { toPlain } from '@/lib/utils/to-plain';
 import connectDB from '@/lib/mongodb';
 import Chapter from '@/lib/models/Chapter';
 import Story from '@/lib/models/Story';
@@ -27,9 +28,6 @@ import { hasArchivedAncestor } from '@/lib/utils/archive';
 const PUBLIC_AUTHOR_SELECT = 'username displayName avatar moderation role visibility';
 const REVALIDATE_SECONDS = 3600;
 
-function toPlain<T>(value: T): T {
-    return JSON.parse(JSON.stringify(value));
-}
 
 /**
  * Walks up the parent chain. An archived ancestor hides its whole subtree, so

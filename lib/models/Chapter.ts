@@ -1,5 +1,6 @@
 import mongoose, { Schema, Document, Model } from 'mongoose';
 import { normalizeTitle } from '@/lib/utils/normalize-title';
+import type { ChapterAnonymization } from '@/lib/utils/anonymization';
 
 export interface IChapter extends Document {
     story: mongoose.Types.ObjectId;
@@ -28,6 +29,11 @@ export interface IChapter extends Document {
         reads: number;
         continuations: number;
     };
+    /**
+     * Not in the schema: written straight to the collection by the admin tool
+     * when an author asks to be anonymized. Lean reads still return it.
+     */
+    anonymization?: ChapterAnonymization;
     createdAt: Date;
     updatedAt: Date;
 }

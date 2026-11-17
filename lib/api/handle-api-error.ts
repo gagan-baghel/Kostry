@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { HttpError } from '@/lib/api/transaction';
+import { log } from '@/lib/log';
 
 type ApiError = {
     name?: string;
@@ -8,6 +9,11 @@ type ApiError = {
     errors?: Record<string, { message?: string }>;
 };
 
+/**
+ * The one place API routes turn a thrown error into a response: `HttpError`
+ * keeps its status, known Mongo/Mongoose errors map to 4xx, and anything else
+ * is logged and becomes a 500 with `fallbackMessage` (never the raw error).
+ */
 export function handleApiError(error: unknown, fallbackMessage: string) {
     // A guard inside a route (or inside a transaction callback) said exactly
     // what the caller should see. Honour it rather than flattening it to a 500.
@@ -49,6 +55,8 @@ export function handleApiError(error: unknown, fallbackMessage: string) {
         );
     }
 
+    // Only unexpected failures are logged: the 4xx branches above are answers, not incidents.
+    log.error('api.unhandled_error', { context: fallbackMessage, error });
     return NextResponse.json(
         { error: fallbackMessage },
         { status: 500 }

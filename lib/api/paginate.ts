@@ -28,3 +28,9 @@ export function takePage<T extends { _id: unknown }>(docs: T[], pageSize: number
         nextCursor: hasMore && last ? String(last._id) : null,
     };
 }
+
+/** Parses an integer query param and clamps it to [min, max]; missing or non-numeric values give `fallback`. */
+export function clampInt(raw: string | null, min: number, max: number, fallback: number): number {
+    const value = parseInt(raw ?? '', 10);
+    return Number.isFinite(value) ? Math.min(Math.max(value, min), max) : fallback;
+}

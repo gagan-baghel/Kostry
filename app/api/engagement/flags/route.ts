@@ -3,6 +3,7 @@ import { getAuthUser } from '@/lib/middleware/auth';
 import { EngagementService } from '@/lib/services/EngagementService';
 import { isValidObjectId } from '@/lib/api/validation';
 import { rateLimitGuard } from '@/lib/rate-limit';
+import { handleApiError } from '@/lib/api/handle-api-error';
 
 const MAX_IDS = 50;
 
@@ -14,6 +15,7 @@ const MAX_IDS = 50;
  * viewer's flags here, once, for the whole page of cards.
  */
 export async function GET(request: NextRequest) {
+  try {
     const limited = await rateLimitGuard(
         request,
         { key: 'engagement:flags', limit: 120, windowMs: 60_000 },
@@ -40,4 +42,7 @@ export async function GET(request: NextRequest) {
         { liked: Array.from(flags.liked), bookmarked: Array.from(flags.bookmarked) },
         { headers }
     );
+  } catch (error) {
+    return handleApiError(error, 'Failed to load engagement flags');
+  }
 }

@@ -1,95 +1,36 @@
 // File: app/api/likes/check/route.ts
-// Purpose: Checks if a user has liked a specific chapter or story.
-// Working: Retrieves the authenticated user, validates query params, and queries the Like model.
-// Used by: Frontend components that need like status (e.g., Like button).
+// Purpose: Whether the viewer has liked one chapter or story (id or slug). Anonymous viewers get `false`.
 //
 // ⚠️ WARNING: DO NOT USE THIS ENDPOINT FOR FEED RENDERING!
-// This endpoint is ONLY for:
-// - Single-story detail pages
-// - Chapter pages
-// - Interaction hydration outside of feed contexts
-//
-// For feeds, use the flags already on /api/stories and /api/feed responses, or
+// It is only for single-story pages, chapter pages and hydration outside feeds.
+// Feeds already carry the flags (/api/stories, /api/feed), or use
 // /api/engagement/flags for a batch of ids.
 
 import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
-import Like from '@/lib/models/Like';
 import { getAuthUser } from '@/lib/middleware/auth';
-import { isValidObjectId } from '@/lib/api/validation';
-import { EngagementService } from '@/lib/services/EngagementService';
+import { handleApiError } from '@/lib/api/handle-api-error';
+import { hasEngaged, parseTarget } from '@/lib/services/EngagementService';
 import { rateLimitGuard } from '@/lib/rate-limit';
 
 export async function GET(request: NextRequest) {
     try {
         const limited = await rateLimitGuard(
             request,
-            { key: 'likes:check', limit: 120, windowMs: 60_000 },
+            { key: 'likesheck', limit: 120, windowMs: 60_000 },
             'Too many requests. Please slow down.'
         );
         if (limited) return limited;
 
         await connectDB();
-
         const user = await getAuthUser(request);
-        if (!user) {
-            return NextResponse.json({ liked: false });
-        }
+        if (!user) return NextResponse.json({ liked: false });
 
         const { searchParams } = new URL(request.url);
-        const chapterId = searchParams.get('chapterId');
-        const storyId = searchParams.get('storyId');
-
-        if (!chapterId && !storyId) {
-            return NextResponse.json(
-                { error: 'Chapter ID or Story ID is required' },
-                { status: 400 }
-            );
-        }
-
-
-        const targetType: 'chapter' | 'story' = chapterId ? 'chapter' : 'story';
-        const targetId = chapterId || storyId;
-
-        if (targetType === 'chapter' && !isValidObjectId(targetId)) {
-            return NextResponse.json({ liked: false });
-        }
-
-        let resolvedTargetId: any = targetId;
-        if (targetType === 'story' && !isValidObjectId(targetId)) {
-            const Story = (await import('@/lib/models/Story')).default;
-            const story = await Story.findOne({ slug: targetId }).select('_id');
-            if (story) {
-                resolvedTargetId = story._id;
-            } else {
-                return NextResponse.json({ liked: false });
-            }
-        }
-
-        const targetExists = targetType === 'chapter'
-            ? await EngagementService.ensureChapterExists(resolvedTargetId.toString(), user._id.toString())
-            : await EngagementService.ensureStoryExists(resolvedTargetId.toString(), user._id.toString());
-        if (!targetExists) {
-            return NextResponse.json({ liked: false });
-        }
-
-        const like = await Like.findOne({
-            user: user._id,
-            targetType,
-            target: resolvedTargetId
-        }).lean();
-
-        return NextResponse.json({ liked: !!like }, {
-            headers: {
-                'Cache-Control': 'private, no-store',
-                'Vary': 'Cookie',
-            }
-        });
-    } catch (error: any) {
-        console.error('Check like error:', error);
-        return NextResponse.json(
-            { error: 'Failed to check like status' },
-            { status: 500 }
-        );
+        const target = parseTarget(searchParams.get('chapterId'), searchParams.get('storyId'));
+        const liked = await hasEngaged('like', user, target);
+        return NextResponse.json({ liked }, { headers: { 'Cache-Control': 'private, no-store', Vary: 'Cookie' } });
+    } catch (error) {
+        return handleApiError(error, 'Failed to check like status');
     }
 }

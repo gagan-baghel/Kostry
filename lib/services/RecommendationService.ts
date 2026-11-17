@@ -1,5 +1,6 @@
 import { Types } from 'mongoose';
 import { unstable_cache } from 'next/cache';
+import { toPlain } from '@/lib/utils/to-plain';
 import connectDB from '@/lib/mongodb';
 import Story from '@/lib/models/Story';
 import Chapter from '@/lib/models/Chapter';
@@ -75,9 +76,6 @@ const PUBLIC_POOL_SIZE = 120;
 
 type Source = 'network' | 'network_branch' | 'interest' | 'similar_readers' | 'popular' | 'fresh' | 'rising';
 
-function toPlain<T>(value: T): T {
-    return JSON.parse(JSON.stringify(value));
-}
 
 const oid = (id: unknown) => new Types.ObjectId(String(id));
 const str = (id: unknown) => String(id);

@@ -18,8 +18,8 @@ import { EngagementService } from '@/lib/services/EngagementService';
 
 beforeEach(() => {
     vi.clearAllMocks(); mocks.existing = null;
-    vi.spyOn(EngagementService, 'ensureStoryExists').mockResolvedValue({ _id: 'story' });
-    vi.spyOn(EngagementService, 'ensureChapterExists').mockResolvedValue({ _id: 'chapter' });
+    vi.spyOn(EngagementService, 'ensureStoryExists').mockResolvedValue({ _id: 'story' } as never);
+    vi.spyOn(EngagementService, 'ensureChapterExists').mockResolvedValue({ _id: 'chapter' } as never);
 });
 afterEach(() => vi.restoreAllMocks());
 
