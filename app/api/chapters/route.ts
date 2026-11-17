@@ -1,6 +1,6 @@
 // File: app/api/chapters/route.ts
 // Purpose: Creates every chapter after chapter 1 (chapter 1 is created together with its story).
-// Working: Validates input here, then ChapterService.createChapter picks the path:
+// Working: Validates input here, then ChapterCreationService.createChapter picks the path:
 //   - story author  -> canonical chapter, published immediately
 //   - contributor   -> pending chapter + merge request for the author to review
 //   - contributor   -> fan-fiction chapter, published immediately under their own ownership
@@ -16,7 +16,7 @@ import { isValidObjectId, validateStringField } from '@/lib/api/validation';
 import { normalizeUnicode } from '@/lib/utils/unicode';
 import { rateLimitGuard } from '@/lib/rate-limit';
 import { revalidateChapter } from '@/lib/cache-tags';
-import { createChapter, getChapterWithAuthor, type CreateChapterInput } from '@/lib/services/ChapterService';
+import { createChapter, getChapterWithAuthor, type CreateChapterInput } from '@/lib/services/ChapterCreationService';
 import { API_LIMITS } from '@/lib/api/schemas';
 
 function parseCreateChapterBody(body: Record<string, unknown>): CreateChapterInput {

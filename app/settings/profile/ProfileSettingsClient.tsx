@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import type { CSSProperties } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
@@ -21,6 +21,7 @@ import { MutedAuthors } from '@/components/settings/MutedAuthors';
 import { DeleteAccount } from '@/components/settings/DeleteAccount';
 import { SettingsSection } from '@/components/settings/SettingsSection';
 import { apiFetch, errorMessage } from '@/lib/client/api';
+import { useUsernameAvailability } from '@/hooks/useUsernameAvailability';
 
 type FieldName = 'username' | 'displayName' | 'bio' | 'location' | 'website' | 'dob';
 
@@ -121,54 +122,7 @@ export default function ProfileSettingsClient({
         setFormData((prev) => ({ ...prev, [name]: value }));
     };
 
-    const usernameCache = useRef<Map<string, { available: boolean; suggestions: string[] }>>(new Map());
-    const [usernameChecking, setUsernameChecking] = useState(false);
-    const [usernameStatus, setUsernameStatus] = useState<{ available: boolean | null; suggestions: string[]; message: string }>({
-        available: null,
-        suggestions: [],
-        message: '',
-    });
-
-    const normalizedUsername = useMemo(() => formData.username.trim(), [formData.username]);
-
-    useEffect(() => {
-        const value = normalizedUsername;
-        if (!value || value.length < 3 || value === initialFormData.username) {
-            setUsernameStatus({ available: null, suggestions: [], message: '' });
-            return;
-        }
-
-        const cached = usernameCache.current.get(value.toLowerCase());
-        if (cached) {
-            setUsernameStatus({
-                available: cached.available,
-                suggestions: cached.suggestions,
-                message: cached.available ? 'Username available.' : 'Username already taken.',
-            });
-            return;
-        }
-
-        setUsernameChecking(true);
-        const timer = setTimeout(async () => {
-            try {
-                const data = await apiFetch<{ available: boolean; suggestions: string[] }>(
-                    `/api/users/username-check?username=${encodeURIComponent(value)}`
-                );
-                usernameCache.current.set(value.toLowerCase(), data);
-                setUsernameStatus({
-                    available: data.available,
-                    suggestions: data.suggestions || [],
-                    message: data.available ? 'Username available.' : 'Username already taken.',
-                });
-            } catch {
-                setUsernameStatus({ available: null, suggestions: [], message: '' });
-            } finally {
-                setUsernameChecking(false);
-            }
-        }, 450);
-
-        return () => clearTimeout(timer);
-    }, [initialFormData.username, normalizedUsername]);
+    const { checking: usernameChecking, status: usernameStatus } = useUsernameAvailability(formData.username, initialFormData.username);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();

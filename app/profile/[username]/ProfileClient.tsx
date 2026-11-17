@@ -25,8 +25,10 @@ import { useFollowActions, useIsFollowing } from '@/lib/contexts/FollowContext';
 import { useReportDialog } from '@/components/reporting/ReportDialogProvider';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { apiFetch, errorMessage } from '@/lib/client/api';
-import type { UserPreview } from '@/components/profile/UserListModal';
+import { apiFetch } from '@/lib/client/api';
+import { useFollowListModal } from '@/hooks/useFollowListModal';
+import { HiddenStoryRow } from '@/components/profile/HiddenStoryRow';
+import type { Story } from '@/lib/types';
 
 
 interface UserProfile {
@@ -85,67 +87,6 @@ interface Contribution {
     } | null;
 }
 
-interface Story {
-    _id: string;
-    title: string;
-    description: string;
-    genre: string;
-    tags?: string[];
-    author: {
-        username: string;
-        displayName: string;
-    };
-    stats: {
-        totalChapters: number;
-        totalBranches: number;
-        totalReads: number;
-        totalLikes: number;
-    };
-    createdAt: string;
-    /** Only the owner's own list carries drafts and archived stories. */
-    status?: 'draft' | 'published' | 'archived';
-}
-
-/**
- * An unpublished story on its owner's profile. Its page 404s for everyone, so
- * there is no link, only the way back: publishing it again.
- */
-function HiddenStoryRow({ story, onRestored }: { story: Story; onRestored: (id: string) => void }) {
-    const [busy, setBusy] = useState(false);
-    const [error, setError] = useState('');
-
-    const restore = async () => {
-        setBusy(true);
-        setError('');
-        try {
-            await apiFetch(`/api/stories/${story._id}`, { method: 'PUT', json: { status: 'published' } });
-            onRestored(story._id);
-        } catch (err) {
-            setError(errorMessage(err, 'Failed to restore story'));
-            setBusy(false);
-        }
-    };
-
-    return (
-        <div className="flex items-center gap-3 px-4 sm:px-5 py-3 border-b border-border/60 bg-muted/10">
-            <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                    <span className="shrink-0 rounded border border-border bg-muted/40 px-1.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-muted-foreground">
-                        {story.status === 'draft' ? 'Draft' : 'Archived'}
-                    </span>
-                    <span className="truncate text-[15px] font-semibold text-muted-foreground">{story.title}</span>
-                </div>
-                <p className="mt-0.5 text-[12px] text-muted-foreground">
-                    {error || 'Only you can see this. Readers can’t open it until you restore it.'}
-                </p>
-            </div>
-            <Button size="sm" variant="outline" className="shrink-0 rounded-full" onClick={restore} disabled={busy}>
-                {busy ? 'Restoring…' : 'Restore'}
-            </Button>
-        </div>
-    );
-}
-
 export default function ProfileClient() {
     const params = useParams();
     const router = useRouter();
@@ -163,14 +104,7 @@ export default function ProfileClient() {
     const [error, setError] = useState<string | null>(null);
     const [activeTab, setActiveTab] = useState('stories');
 
-    const [modalOpen, setModalOpen] = useState(false);
-    const [modalTitle, setModalTitle] = useState('');
-    const [modalUsers, setModalUsers] = useState<UserPreview[]>([]);
-    const [modalLoading, setModalLoading] = useState(false);
-    const [modalHasMore, setModalHasMore] = useState(false);
-    const [modalLoadingMore, setModalLoadingMore] = useState(false);
-    const [modalCursor, setModalCursor] = useState<string | null>(null);
-    const [modalType, setModalType] = useState<'followers' | 'following'>('followers');
+    const followList = useFollowListModal(username, setFollowStatus);
 
     const requestIdRef = useRef(0);
 
@@ -305,64 +239,6 @@ export default function ProfileClient() {
             await toggleFollow(profile._id, username);
         } catch (error) {
             console.error('Follow error:', error);
-        }
-    };
-
-    const fetchFollowPage = async (type: 'followers' | 'following', cursor: string | null) => {
-        const url = cursor
-            ? `/api/users/${username}/${type}?cursor=${encodeURIComponent(cursor)}`
-            : `/api/users/${username}/${type}`;
-
-        let data: { followers?: UserPreview[]; following?: UserPreview[]; hasMore?: boolean; nextCursor?: string | null };
-        try {
-            data = await apiFetch(url);
-        } catch {
-            return null;
-        }
-        const userList = data[type] || [];
-
-        userList.forEach((user) => {
-            if (typeof user.isFollowing === 'boolean') {
-                setFollowStatus(user._id, user.isFollowing);
-            }
-        });
-
-        setModalHasMore(Boolean(data.hasMore));
-        setModalCursor(data.nextCursor ?? null);
-        return userList;
-    };
-
-    const openFollowList = async (type: 'followers' | 'following') => {
-        setModalOpen(true);
-        setModalTitle(type === 'followers' ? 'Followers' : 'Following');
-        setModalType(type);
-        setModalLoading(true);
-        setModalUsers([]);
-        setModalHasMore(false);
-        setModalCursor(null);
-
-        try {
-            const userList = await fetchFollowPage(type, null);
-            if (userList) setModalUsers(userList);
-        } catch (error) {
-            console.error(`Failed to fetch ${type}:`, error);
-        } finally {
-            setModalLoading(false);
-        }
-    };
-
-    const loadMoreFollowList = async () => {
-        // No cursor means the server reported no further pages.
-        if (!modalCursor || modalLoadingMore) return;
-
-        setModalLoadingMore(true);
-        try {
-            const userList = await fetchFollowPage(modalType, modalCursor);
-            if (userList) setModalUsers(prev => [...prev, ...userList]);
-        } catch (error) {
-            console.error(`Failed to fetch more ${modalType}:`, error);
-        } finally {
-            setModalLoadingMore(false);
         }
     };
 
@@ -529,11 +405,11 @@ export default function ProfileClient() {
                         </div>
 
                         <div className="flex gap-4 text-xs sm:text-[15px]">
-                            <button onClick={() => openFollowList('following')} className="hover:underline">
+                            <button onClick={() => followList.openList('following')} className="hover:underline">
                                 <span className="font-bold text-foreground">{profile.socialStats.following}</span>
                                 <span className="text-muted-foreground ml-1">Following</span>
                             </button>
-                            <button onClick={() => openFollowList('followers')} className="hover:underline">
+                            <button onClick={() => followList.openList('followers')} className="hover:underline">
                                 <span className="font-bold text-foreground">{profile.socialStats.followers}</span>
                                 <span className="text-muted-foreground ml-1">Followers</span>
                             </button>
@@ -594,16 +470,7 @@ export default function ProfileClient() {
                 </Tabs>
             </div>
 
-            <UserListModal
-                isOpen={modalOpen}
-                onClose={() => setModalOpen(false)}
-                title={modalTitle}
-                users={modalUsers}
-                loading={modalLoading}
-                hasMore={modalHasMore}
-                loadingMore={modalLoadingMore}
-                onLoadMore={loadMoreFollowList}
-            />
+            <UserListModal {...followList.modalProps} />
 
         </MainLayout>
     );

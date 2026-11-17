@@ -19,42 +19,6 @@ export type AuthUserResponse = {
     unreadNotifications?: number;
 };
 
-export function normalizeEmail(value: unknown): string | null {
-    if (typeof value !== 'string') {
-        return null;
-    }
-
-    const normalized = value.trim().toLowerCase();
-    if (!normalized || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) {
-        return null;
-    }
-    return normalized;
-}
-
-export function normalizeUsername(value: unknown): string | null {
-    if (typeof value !== 'string') {
-        return null;
-    }
-
-    const normalized = value.trim();
-    if (normalized.length < 3 || normalized.length > 30) {
-        return null;
-    }
-    return normalized;
-}
-
-export function normalizeDisplayName(value: unknown): string | null {
-    if (typeof value !== 'string') {
-        return null;
-    }
-
-    const normalized = value.trim();
-    if (!normalized || normalized.length > 50) {
-        return null;
-    }
-    return normalized;
-}
-
 export function normalizeDob(value: unknown) {
     if (value === undefined) {
         return { value: undefined as Date | undefined, error: null as string | null };
