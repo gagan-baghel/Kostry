@@ -7,7 +7,7 @@ import { useAuth } from '@/lib/contexts/AuthContext';
  * Renders `signedIn` or `signedOut` without ever flashing the wrong one.
  *
  * While the session check is in flight both are rendered, wrapped in
- * `.auth-in` / `.auth-out`; globals.css keeps only the one matching the
+ * `.auth-in` / `.auth-out`; the injected auth-hint style keeps only the one matching the
  * sign-in hint set before first paint (app/layout.tsx). Checking `user` alone
  * showed every signed-in reader the signed-out variant until /api/auth/me
  * answered. `signedInPending` replaces `signedIn` during that window when it

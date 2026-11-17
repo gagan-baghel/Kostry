@@ -8,6 +8,7 @@ import { getSiteUrl } from '@/lib/site';
 import { safeJsonLd } from '@/lib/utils/json-ld';
 import { siteEntityGraph } from '@/lib/seo/schema';
 import './globals.css';
+import { AUTH_HINT_SCRIPT, hintCss } from '@/lib/client/auth-hint';
 
 const geistSans = Geist({
     variable: '--font-geist-sans',
@@ -95,15 +96,15 @@ export default function RootLayout({
         <html lang="en" className="dark" style={{ colorScheme: 'dark' }} suppressHydrationWarning>
             <head>
                 {/* Before first paint: signed in or not, from the readable hint
-                    cookie (lib/auth/session.ts). Until the session check
-                    finishes, components render both variants and globals.css
-                    shows the matching one, so a signed-in reader never sees the
-                    signed-out page flash first. */}
-                <script
-                    dangerouslySetInnerHTML={{
-                        __html: "try{document.documentElement.dataset.auth=/(?:^|;\\s*)kostry_signed_in=1(?:;|$)/.test(document.cookie)?'in':'out'}catch(e){}",
-                    }}
-                />
+                    cookie (kept in sync by proxy.ts). Until the session check
+                    finishes, components render both variants and this injects
+                    the <style> that shows the matching one (lib/client/auth-hint.ts
+                    explains why a <style>, not an attribute on <html>). */}
+                <script dangerouslySetInnerHTML={{ __html: AUTH_HINT_SCRIPT }} />
+                {/* No JavaScript (and so no hint): signed out. */}
+                <noscript>
+                    <style>{hintCss(false)}</style>
+                </noscript>
             </head>
             <body
                 className={`${geistSans.variable} ${geistMono.variable} font-sans antialiased bg-background text-foreground`}
