@@ -9,7 +9,7 @@ import { getAuthUser } from '@/lib/middleware/auth';
 import { handleApiError } from '@/lib/api/handle-api-error';
 import { readJsonObject } from '@/lib/api/read-json';
 import { clampInt } from '@/lib/api/paginate';
-import { storyCreateSchema } from '@/lib/api/schemas';
+import { parseOrThrow, storyCreateSchema } from '@/lib/api/schemas';
 import { revalidateStory } from '@/lib/cache-tags';
 import { normalizeUnicode } from '@/lib/utils/unicode';
 import { rateLimitGuard } from '@/lib/rate-limit';
@@ -25,7 +25,7 @@ export async function GET(request: NextRequest) {
         const limited = await rateLimitGuard(
             request,
             { key: 'stories:list', limit: 120, windowMs: 60_000 },
-            'Too many requests. Please slow down.'
+            'Too many requests. Please slow down.',
         );
         if (limited) return limited;
 
@@ -33,15 +33,18 @@ export async function GET(request: NextRequest) {
         const { searchParams } = new URL(request.url);
         const viewer = await getAuthUser(request);
 
-        const result = await listStories({
-            page: clampInt(searchParams.get('page'), 1, MAX_PAGE, 1),
-            limit: clampInt(searchParams.get('limit'), 1, MAX_LIMIT, DEFAULT_LIMIT),
-            cursor: searchParams.get('cursor'),
-            genre: searchParams.get('genre'),
-            author: searchParams.get('author'),
-            search: searchParams.get('search'),
-            sort: searchParams.get('sort'),
-        }, viewer);
+        const result = await listStories(
+            {
+                page: clampInt(searchParams.get('page'), 1, MAX_PAGE, 1),
+                limit: clampInt(searchParams.get('limit'), 1, MAX_LIMIT, DEFAULT_LIMIT),
+                cursor: searchParams.get('cursor'),
+                genre: searchParams.get('genre'),
+                author: searchParams.get('author'),
+                search: searchParams.get('search'),
+                sort: searchParams.get('sort'),
+            },
+            viewer,
+        );
 
         return NextResponse.json(result, { headers: { 'Cache-Control': 'private, no-store', Vary: 'Cookie' } });
     } catch (error) {
@@ -56,7 +59,7 @@ export async function POST(request: NextRequest) {
         const limited = await rateLimitGuard(
             request,
             { key: 'stories:create', limit: 10, windowMs: 60_000 },
-            'Too many story submissions. Please slow down.'
+            'Too many story submissions. Please slow down.',
         );
         if (limited) return limited;
 
@@ -67,23 +70,17 @@ export async function POST(request: NextRequest) {
         }
 
         const body = await readJsonObject(request);
-        const validation = storyCreateSchema.safeParse({
-            title: normalizeText(body?.title),
-            description: normalizeText(body?.description),
-            chapterTitle: normalizeText(body?.chapterTitle),
-            chapterContent: normalizeText(body?.chapterContent),
-            genre: body?.genre,
-            coverImage: body?.coverImage,
-            tags: body?.tags,
+        const input = parseOrThrow(storyCreateSchema, {
+            title: normalizeText(body.title),
+            description: normalizeText(body.description),
+            chapterTitle: normalizeText(body.chapterTitle),
+            chapterContent: normalizeText(body.chapterContent),
+            genre: body.genre,
+            coverImage: body.coverImage,
+            tags: body.tags,
         });
-        if (!validation.success) {
-            return NextResponse.json(
-                { error: validation.error.issues[0]?.message || 'Invalid request body' },
-                { status: 400 }
-            );
-        }
 
-        const storyId = await createStory(validation.data, user);
+        const storyId = await createStory(input, user);
         const story = await getStoryWithAuthor(storyId);
 
         // A new published story changes the genre hubs, the sitemap and the
@@ -92,7 +89,7 @@ export async function POST(request: NextRequest) {
 
         await notifyFollowers(user, {
             type: 'new_story',
-            message: `published a new story, "${validation.data.title}".`,
+            message: `published a new story, "${input.title}".`,
             metadata: { storyId },
         });
 

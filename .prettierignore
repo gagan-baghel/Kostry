@@ -1,0 +1,8 @@
+.next/
+node_modules/
+public/
+coverage/
+package-lock.json
+skills-lock.json
+tsconfig.tsbuildinfo
+*.md

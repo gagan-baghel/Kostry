@@ -18,13 +18,20 @@ export async function GET(request: NextRequest) {
         const limited = await rateLimitGuard(
             request,
             { key: 'users:username-check', limit: 60, windowMs: 60_000 },
-            'Too many username checks. Please slow down.'
+            'Too many username checks. Please slow down.',
         );
         if (limited) return limited;
 
         const username = (request.nextUrl.searchParams.get('username') || '').trim();
         if (username.length < MIN_USERNAME_LENGTH) {
-            return NextResponse.json({ available: false, suggestions: [] }, { status: 400 });
+            return NextResponse.json(
+                {
+                    error: `Username must be at least ${MIN_USERNAME_LENGTH} characters`,
+                    available: false,
+                    suggestions: [],
+                },
+                { status: 400 },
+            );
         }
 
         await connectDB();
