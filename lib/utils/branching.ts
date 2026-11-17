@@ -24,12 +24,12 @@ import mongoose from 'mongoose';
  */
 
 export interface BranchLabel {
-    chapterNumber: string;  // e.g., "3", "3.1", "3.A"
+    chapterNumber: string; // e.g., "3", "3.1", "3.A"
     baseChapterNumber: number; // e.g., 3
 }
 
 export interface BranchInfo extends BranchLabel {
-    branchId: string;       // e.g., "<parentId>:c2", "<parentId>:f1"
+    branchId: string; // e.g., "<parentId>:c2", "<parentId>:f1"
 }
 
 /** Unique key of the `index`-th (1-based) child of a given kind under `parentId`. */
@@ -54,9 +54,7 @@ function timelineSuffix(parent: NumberedParent): string {
 /** Label of the `index`-th (1-based) canonical child of `parent`. */
 export function canonicalBranchNumber(parent: NumberedParent, index: number): BranchLabel {
     const base = childBaseNumber(parent);
-    const number = index === 1
-        ? `${base}${timelineSuffix(parent)}`
-        : `${base}${timelineSuffix(parent)}.${index - 1}`;
+    const number = index === 1 ? `${base}${timelineSuffix(parent)}` : `${base}${timelineSuffix(parent)}.${index - 1}`;
     return { chapterNumber: number, baseChapterNumber: base };
 }
 
@@ -70,14 +68,14 @@ export function fanfictionBranchNumber(parent: NumberedParent, index: number): B
 async function claimCounter(
     parentChapterId: mongoose.Types.ObjectId,
     counter: 'canonicalBranchCounter' | 'fanfictionBranchCounter',
-    session?: mongoose.ClientSession
+    session?: mongoose.ClientSession,
 ) {
     // Atomic increment, returning the parent with the new counter value. Inside
     // a transaction the session makes it part of that transaction.
     const parent = await Chapter.findByIdAndUpdate(
         parentChapterId,
         { $inc: { [counter]: 1 } },
-        { returnDocument: 'after', session }
+        { returnDocument: 'after', session },
     );
     if (!parent) {
         throw new Error('Parent chapter not found');
@@ -88,7 +86,7 @@ async function claimCounter(
 /** Claim the next canonical number under a parent. */
 export async function getNextCanonicalBranch(
     parentChapterId: mongoose.Types.ObjectId,
-    session?: mongoose.ClientSession
+    session?: mongoose.ClientSession,
 ): Promise<BranchInfo> {
     const parent = await claimCounter(parentChapterId, 'canonicalBranchCounter', session);
     const index = parent.canonicalBranchCounter;
@@ -98,7 +96,7 @@ export async function getNextCanonicalBranch(
 /** Claim the next fan-fiction number under a parent. */
 export async function getNextFanfictionBranch(
     parentChapterId: mongoose.Types.ObjectId,
-    session?: mongoose.ClientSession
+    session?: mongoose.ClientSession,
 ): Promise<BranchInfo> {
     const parent = await claimCounter(parentChapterId, 'fanfictionBranchCounter', session);
     const index = parent.fanfictionBranchCounter;
@@ -139,7 +137,7 @@ export type PromotedChapter = {
 export async function promoteLineageToCanonical(
     startChapterId: mongoose.Types.ObjectId,
     newOwnerId: mongoose.Types.ObjectId,
-    session?: mongoose.ClientSession
+    session?: mongoose.ClientSession,
 ): Promise<PromotedChapter[]> {
     const promoted: PromotedChapter[] = [];
     let currentId: mongoose.Types.ObjectId | null = startChapterId;
@@ -164,7 +162,11 @@ export async function promoteLineageToCanonical(
 /** One notification per contributor whose chapters were adopted into canon. */
 export function promotionNotifications(
     promoted: PromotedChapter[],
-    params: { storyId: mongoose.Types.ObjectId | string; storyTitle?: string | null; promotedBy: mongoose.Types.ObjectId }
+    params: {
+        storyId: mongoose.Types.ObjectId | string;
+        storyTitle?: string | null;
+        promotedBy: mongoose.Types.ObjectId;
+    },
 ) {
     const byAuthor = new Map<string, PromotedChapter[]>();
     for (const chapter of promoted) {

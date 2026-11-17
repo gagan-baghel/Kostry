@@ -22,8 +22,14 @@ describe('childBranchId', () => {
             const next: Node[] = [];
             for (const parent of frontier) {
                 const kids = [
-                    ...[1, 2, 3].map((i) => ({ label: canonicalBranchNumber(parent, i), id: childBranchId(parent.id, 'canonical', i) })),
-                    ...[1, 2].map((i) => ({ label: fanfictionBranchNumber(parent, i), id: childBranchId(parent.id, 'fanfiction', i) })),
+                    ...[1, 2, 3].map((i) => ({
+                        label: canonicalBranchNumber(parent, i),
+                        id: childBranchId(parent.id, 'canonical', i),
+                    })),
+                    ...[1, 2].map((i) => ({
+                        label: fanfictionBranchNumber(parent, i),
+                        id: childBranchId(parent.id, 'fanfiction', i),
+                    })),
                 ];
                 for (const kid of kids) {
                     expect(ids.has(kid.id)).toBe(false);

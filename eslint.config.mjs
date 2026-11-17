@@ -26,12 +26,24 @@ const eslintConfig = [
                     varsIgnorePattern: '^_',
                 },
             ],
-            '@typescript-eslint/no-explicit-any': 'off',
+            // Use the real type, or `unknown` plus a check, at trust boundaries.
+            '@typescript-eslint/no-explicit-any': 'error',
             'no-console': [
                 'warn',
                 {
                     allow: ['warn', 'error'],
                 },
+            ],
+        },
+    },
+    // Server code logs through lib/log.ts (structured JSON, levels, PII masking).
+    {
+        files: ['lib/**/*.ts', 'app/api/**/*.ts', 'app/**/route.ts', 'proxy.ts'],
+        ignores: ['lib/log.ts', 'lib/client/**', 'lib/contexts/**', 'lib/reporting/client.ts', 'lib/client-errors.ts'],
+        rules: {
+            'no-restricted-globals': [
+                'error',
+                { name: 'console', message: "Use `log` from '@/lib/log' (structured, levelled, PII-masked)." },
             ],
         },
     },

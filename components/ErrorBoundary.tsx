@@ -33,16 +33,6 @@ export class ErrorBoundary extends Component<Props, State> {
         if (this.props.onError) {
             this.props.onError(error, errorInfo);
         }
-
-        // Optional error tracking hook (e.g., Sentry) if present on window
-        if (typeof window !== 'undefined') {
-            const sentry = (window as any).Sentry;
-            if (sentry && typeof sentry.captureException === 'function') {
-                sentry.captureException(error, {
-                    contexts: { react: { componentStack: errorInfo.componentStack } }
-                });
-            }
-        }
     }
 
     handleReset = () => {
@@ -98,7 +88,7 @@ export class ErrorBoundary extends Component<Props, State> {
                                 Try Again
                             </button>
                             <button
-                                onClick={() => window.location.href = '/'}
+                                onClick={() => (window.location.href = '/')}
                                 className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
                             >
                                 Go Home
@@ -114,23 +104,3 @@ export class ErrorBoundary extends Component<Props, State> {
 }
 
 // Route-level error boundary with smaller fallback
-export function RouteErrorBoundary({ children }: { children: ReactNode }) {
-    return (
-        <ErrorBoundary
-            fallback={
-                <div className="p-8 text-center">
-                    <h2 className="text-xl font-semibold mb-2">Unable to load this page</h2>
-                    <p className="text-gray-600 mb-4">Please try refreshing or go back.</p>
-                    <button
-                        onClick={() => window.location.reload()}
-                        className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
-                    >
-                        Refresh Page
-                    </button>
-                </div>
-            }
-        >
-            {children}
-        </ErrorBoundary>
-    );
-}

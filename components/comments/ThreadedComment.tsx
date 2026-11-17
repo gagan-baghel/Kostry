@@ -17,13 +17,14 @@ import { cn } from '@/lib/utils';
 import { RollingNumber } from '@/components/motion/client';
 import type { ThreadedCommentProps } from '@/lib/types';
 import { useReportDialog } from '@/components/reporting/ReportDialogProvider';
+import { apiFetch, errorMessage } from '@/lib/client/api';
 
 export const ThreadedComment = React.memo(function ThreadedComment({
     comment,
     depth,
     targetType,
     targetId,
-    onReplyAdded
+    onReplyAdded,
 }: ThreadedCommentProps) {
     const { user } = useAuth();
     const { openReportDialog } = useReportDialog();
@@ -34,9 +35,8 @@ export const ThreadedComment = React.memo(function ThreadedComment({
     const [voteError, setVoteError] = useState('');
     const [voteLoading, setVoteLoading] = useState(false);
     const [reporting, setReporting] = useState(false);
-    const authorUsername = typeof comment.author.username === 'string' && comment.author.username.trim()
-        ? comment.author.username
-        : null;
+    const authorUsername =
+        typeof comment.author.username === 'string' && comment.author.username.trim() ? comment.author.username : null;
     const remoteVote = comment.userVote === 1 ? 'up' : comment.userVote === -1 ? 'down' : null;
     const voted = localVoted === undefined ? remoteVote : localVoted;
     const score = localScore ?? (comment.likes || 0);
@@ -56,35 +56,28 @@ export const ThreadedComment = React.memo(function ThreadedComment({
         setLocalScore(undefined);
     }, [comment._id, comment.userVote, comment.likes, user?._id]);
 
-    const submitVote = useCallback(async (value: 1 | -1) => {
-        if (!user || voteLoading) return;
-        setVoteError('');
-        setVoteLoading(true);
+    const submitVote = useCallback(
+        async (value: 1 | -1) => {
+            if (!user || voteLoading) return;
+            setVoteError('');
+            setVoteLoading(true);
 
-        try {
-            const response = await fetch('/api/comments/vote', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                credentials: 'include',
-                body: JSON.stringify({
-                    commentId: comment._id,
-                    value,
-                }),
-            });
+            try {
+                const data = await apiFetch<{ likes?: number; userVote?: number }>('/api/comments/vote', {
+                    method: 'POST',
+                    json: { commentId: comment._id, value },
+                });
 
-            const data = await response.json().catch(() => ({}));
-            if (!response.ok) {
-                throw new Error(data.error || 'Unable to update vote right now.');
+                setLocalScore(typeof data.likes === 'number' ? data.likes : score);
+                setLocalVoted(data.userVote === 1 ? 'up' : data.userVote === -1 ? 'down' : null);
+            } catch (error) {
+                setVoteError(errorMessage(error, 'Unable to update vote right now.'));
+            } finally {
+                setVoteLoading(false);
             }
-
-            setLocalScore(typeof data.likes === 'number' ? data.likes : score);
-            setLocalVoted(data.userVote === 1 ? 'up' : data.userVote === -1 ? 'down' : null);
-        } catch (error: any) {
-            setVoteError(error.message || 'Unable to update vote right now.');
-        } finally {
-            setVoteLoading(false);
-        }
-    }, [comment._id, score, user, voteLoading]);
+        },
+        [comment._id, score, user, voteLoading],
+    );
 
     const handleUpvote = useCallback(() => {
         if (!user) {
@@ -127,11 +120,9 @@ export const ThreadedComment = React.memo(function ThreadedComment({
         }
     }, [comment._id, openReportDialog, reporting]);
 
-    const canDelete = !!user && (
-        user.role === 'moderator' ||
-        user.role === 'admin' ||
-        String(user._id) === String(comment.author._id)
-    );
+    const canDelete =
+        !!user &&
+        (user.role === 'moderator' || user.role === 'admin' || String(user._id) === String(comment.author._id));
     const [deleting, setDeleting] = useState(false);
 
     const handleDelete = useCallback(async () => {
@@ -142,17 +133,10 @@ export const ThreadedComment = React.memo(function ThreadedComment({
         setDeleting(true);
         setVoteError('');
         try {
-            const response = await fetch(`/api/comments?id=${encodeURIComponent(comment._id)}`, {
-                method: 'DELETE',
-                credentials: 'include',
-            });
-            if (!response.ok) {
-                const data = await response.json().catch(() => ({}));
-                throw new Error(data.error || 'Unable to delete this comment.');
-            }
+            await apiFetch(`/api/comments?id=${encodeURIComponent(comment._id)}`, { method: 'DELETE' });
             onReplyAdded?.();
-        } catch (error: any) {
-            setVoteError(error.message || 'Unable to delete this comment.');
+        } catch (error) {
+            setVoteError(errorMessage(error, 'Unable to delete this comment.'));
             setDeleting(false);
         }
     }, [comment._id, comment.replies?.length, deleting, onReplyAdded]);
@@ -166,7 +150,7 @@ export const ThreadedComment = React.memo(function ThreadedComment({
 
     return (
         <div className="relative animate-rise">
-            <div className={cn("flex gap-2 py-2", depth > 0 && "ml-6 sm:ml-8 md:ml-10")}>
+            <div className={cn('flex gap-2 py-2', depth > 0 && 'ml-6 sm:ml-8 md:ml-10')}>
                 {/* Left side: Collapse button + Thread line */}
                 <div className="relative flex flex-col items-center shrink-0">
                     {/* Collapse button or avatar */}
@@ -174,7 +158,7 @@ export const ThreadedComment = React.memo(function ThreadedComment({
                         <button
                             onClick={toggleCollapse}
                             className="text-muted-foreground hover:text-foreground transition-colors text-base leading-none mt-0.5"
-                            aria-label={collapsed ? "Expand thread" : "Collapse thread"}
+                            aria-label={collapsed ? 'Expand thread' : 'Collapse thread'}
                         >
                             {collapsed ? '⊕' : '⊖'}
                         </button>
@@ -198,27 +182,27 @@ export const ThreadedComment = React.memo(function ThreadedComment({
                     <button
                         onClick={handleUpvote}
                         className={cn(
-                            "p-0.5 sm:p-1 hover:bg-primary/10 rounded transition-colors",
-                            (!user || voteLoading) && "opacity-50 cursor-not-allowed"
+                            'p-0.5 sm:p-1 hover:bg-primary/10 rounded transition-colors',
+                            (!user || voteLoading) && 'opacity-50 cursor-not-allowed',
                         )}
                         disabled={!user || voteLoading}
                         aria-label="Upvote"
                     >
                         <ChevronUp
                             className={cn(
-                                "h-4 w-4 sm:h-5 sm:w-5 transition-[scale,translate,color,fill] duration-500 ease-spring",
+                                'h-4 w-4 sm:h-5 sm:w-5 transition-[scale,translate,color,fill] duration-500 ease-spring',
                                 voted === 'up'
                                     ? 'text-primary fill-primary scale-125 -translate-y-0.5'
-                                    : 'text-muted-foreground scale-100'
+                                    : 'text-muted-foreground scale-100',
                             )}
                         />
                     </button>
                     <span
                         className={cn(
-                            "text-[10px] sm:text-xs font-bold tabular-nums transition-[scale,color] duration-500 ease-spring",
-                            voted === 'up' && "text-primary scale-110",
-                            voted === 'down' && "text-muted-foreground scale-95",
-                            !voted && "text-foreground"
+                            'text-[10px] sm:text-xs font-bold tabular-nums transition-[scale,color] duration-500 ease-spring',
+                            voted === 'up' && 'text-primary scale-110',
+                            voted === 'down' && 'text-muted-foreground scale-95',
+                            !voted && 'text-foreground',
                         )}
                     >
                         <RollingNumber value={score} />
@@ -226,18 +210,18 @@ export const ThreadedComment = React.memo(function ThreadedComment({
                     <button
                         onClick={handleDownvote}
                         className={cn(
-                            "p-0.5 sm:p-1 hover:bg-primary/10 rounded transition-colors",
-                            (!user || voteLoading) && "opacity-50 cursor-not-allowed"
+                            'p-0.5 sm:p-1 hover:bg-primary/10 rounded transition-colors',
+                            (!user || voteLoading) && 'opacity-50 cursor-not-allowed',
                         )}
                         disabled={!user || voteLoading}
                         aria-label="Downvote"
                     >
                         <ChevronDown
                             className={cn(
-                                "h-4 w-4 sm:h-5 sm:w-5 transition-[scale,translate,fill] duration-500 ease-spring",
+                                'h-4 w-4 sm:h-5 sm:w-5 transition-[scale,translate,fill] duration-500 ease-spring',
                                 voted === 'down'
                                     ? 'text-muted-foreground fill-muted-foreground scale-125 translate-y-0.5'
-                                    : 'text-muted-foreground scale-100'
+                                    : 'text-muted-foreground scale-100',
                             )}
                         />
                     </button>
@@ -265,9 +249,7 @@ export const ThreadedComment = React.memo(function ThreadedComment({
                                 {comment.author.displayName}
                             </Link>
                         ) : (
-                            <span className="font-bold text-xs sm:text-sm truncate">
-                                {comment.author.displayName}
-                            </span>
+                            <span className="font-bold text-xs sm:text-sm truncate">{comment.author.displayName}</span>
                         )}
 
                         {comment.author.role && (
@@ -276,9 +258,7 @@ export const ThreadedComment = React.memo(function ThreadedComment({
                             </Badge>
                         )}
 
-                        <span className="text-muted-foreground text-[10px] sm:text-xs shrink-0">
-                            • {timeAgo}
-                        </span>
+                        <span className="text-muted-foreground text-[10px] sm:text-xs shrink-0">• {timeAgo}</span>
                     </div>
 
                     {/* Comment Text */}
@@ -302,16 +282,27 @@ export const ThreadedComment = React.memo(function ThreadedComment({
 
                                 <DropdownMenu>
                                     <DropdownMenuTrigger asChild>
-                                        <button className="text-muted-foreground hover:text-foreground" aria-label="More options">
+                                        <button
+                                            className="text-muted-foreground hover:text-foreground"
+                                            aria-label="More options"
+                                        >
                                             <MoreHorizontal className="h-3.5 w-3.5" />
                                         </button>
                                     </DropdownMenuTrigger>
                                     <DropdownMenuContent align="start" className="w-32">
-                                        <DropdownMenuItem className="text-xs" onClick={handleReport} disabled={reporting}>
+                                        <DropdownMenuItem
+                                            className="text-xs"
+                                            onClick={handleReport}
+                                            disabled={reporting}
+                                        >
                                             {reporting ? 'Reporting...' : 'Report'}
                                         </DropdownMenuItem>
                                         {canDelete && (
-                                            <DropdownMenuItem className="text-xs text-destructive" onClick={handleDelete} disabled={deleting}>
+                                            <DropdownMenuItem
+                                                className="text-xs text-destructive"
+                                                onClick={handleDelete}
+                                                disabled={deleting}
+                                            >
                                                 {deleting ? 'Deleting...' : 'Delete'}
                                             </DropdownMenuItem>
                                         )}
@@ -319,11 +310,7 @@ export const ThreadedComment = React.memo(function ThreadedComment({
                                 </DropdownMenu>
                             </div>
 
-                            {voteError && (
-                                <div className="text-[11px] text-destructive mt-1">
-                                    {voteError}
-                                </div>
-                            )}
+                            {voteError && <div className="text-[11px] text-destructive mt-1">{voteError}</div>}
 
                             {/* Reply Form */}
                             {showReplyForm && (

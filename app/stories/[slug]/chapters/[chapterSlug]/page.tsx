@@ -37,9 +37,8 @@ function formatDateLabel(dateValue?: string | Date): string {
 const getChapterData = cache(async (storySlug: string, chapterSlug: string) => {
     const publicData = await getPublicChapter(storySlug, chapterSlug);
     if (!publicData) return null;
-    const chapter: any = publicData.chapter;
-    chapter.createdAtLabel = formatDateLabel(chapter.createdAt);
-    return { chapter, branches: publicData.branches as any[] };
+    const chapter = { ...publicData.chapter, createdAtLabel: formatDateLabel(publicData.chapter.createdAt) };
+    return { chapter, branches: publicData.branches };
 });
 
 function buildDescription(content?: string) {
@@ -52,9 +51,11 @@ function buildDescription(content?: string) {
     return text.length > 160 ? `${text.slice(0, 157)}...` : text;
 }
 
-export async function generateMetadata(
-    { params }: { params: Promise<{ slug: string; chapterSlug: string }> }
-): Promise<Metadata> {
+export async function generateMetadata({
+    params,
+}: {
+    params: Promise<{ slug: string; chapterSlug: string }>;
+}): Promise<Metadata> {
     const { slug, chapterSlug } = await params;
     const data = await getChapterData(slug, chapterSlug);
 
@@ -75,9 +76,10 @@ export async function generateMetadata(
     // one fact that distinguishes this page from any chapter of any other web
     // serial, and it is the sentence a model will paraphrase.
     const forkCount = branches.length;
-    const structural = forkCount > 0
-        ? `Episode ${chapter.chapterNumber} of "${storyTitle}" — ${forkCount} reader-written continuation${forkCount === 1 ? '' : 's'} branch from here. ${minutes} min read.`
-        : `Episode ${chapter.chapterNumber} of "${storyTitle}" — an open ending; nobody has written what happens next yet. ${minutes} min read.`;
+    const structural =
+        forkCount > 0
+            ? `Episode ${chapter.chapterNumber} of "${storyTitle}" — ${forkCount} reader-written continuation${forkCount === 1 ? '' : 's'} branch from here. ${minutes} min read.`
+            : `Episode ${chapter.chapterNumber} of "${storyTitle}" — an open ending; nobody has written what happens next yet. ${minutes} min read.`;
     const description = `${structural} ${buildDescription(chapter.content)}`.slice(0, 300);
 
     const canonicalPath = `/stories/${slug}/chapters/${chapter.slug || chapter._id}`;
@@ -97,8 +99,8 @@ export async function generateMetadata(
             authors: chapter.author?.displayName
                 ? [chapter.author.displayName]
                 : chapter.author?.username
-                    ? [chapter.author.username]
-                    : undefined,
+                  ? [chapter.author.username]
+                  : undefined,
             publishedTime: chapter.createdAt,
             modifiedTime: chapter.updatedAt || chapter.createdAt,
             section: storyTitle,
@@ -118,11 +120,7 @@ export async function generateMetadata(
     };
 }
 
-export default async function ChapterPage({
-    params
-}: {
-    params: Promise<{ slug: string; chapterSlug: string }>;
-}) {
+export default async function ChapterPage({ params }: { params: Promise<{ slug: string; chapterSlug: string }> }) {
     const { slug, chapterSlug } = await params;
     const data = await getChapterData(slug, chapterSlug);
 
@@ -138,25 +136,10 @@ export default async function ChapterPage({
     const jsonLd = chapterGraph({ chapter, storySlug: slug, branches });
 
     return (
-        <MainLayout
-            rightSidebar={
-                <ChapterSidebarClient
-                    storyId={slug}
-                    chapter={chapter}
-                    branches={branches}
-                />
-            }
-        >
+        <MainLayout rightSidebar={<ChapterSidebarClient storyId={slug} chapter={chapter} branches={branches} />}>
             <div className="container mx-auto px-2 sm:px-4 py-4 sm:py-8">
-                <script
-                    type="application/ld+json"
-                    dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
-                />
-                <ChapterContentClient
-                    chapter={chapter}
-                    branches={branches}
-                    storySlug={slug}
-                />
+                <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }} />
+                <ChapterContentClient chapter={chapter} branches={branches} storySlug={slug} />
             </div>
         </MainLayout>
     );

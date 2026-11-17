@@ -1,57 +1,52 @@
+// File: app/api/likes/route.ts
+// Purpose: POST sets a like to the requested state (`liked`), or toggles it when omitted; DELETE removes it. Notifies the author on a new like.
+// Used by: Like buttons on story and chapter cards and pages.
+
 import { NextRequest, NextResponse } from 'next/server';
-import { getAuthUser } from '@/lib/middleware/auth';
-import { EngagementService } from '@/lib/services/EngagementService';
+import { requireAuthUser } from '@/lib/middleware/auth';
+import { EngagementService, notifyLike } from '@/lib/services/EngagementService';
 import { handleApiError } from '@/lib/api/handle-api-error';
+import { HttpError } from '@/lib/api/transaction';
 import { rateLimitGuard } from '@/lib/rate-limit';
 import { isValidObjectId } from '@/lib/api/validation';
 import { readJsonObject } from '@/lib/api/read-json';
-import Chapter from '@/lib/models/Chapter';
-import Story from '@/lib/models/Story';
-import { notifyOncePerDay } from '@/lib/api/notify';
-
-/** Tell the author someone liked their work. Never for your own, once a day per liker. */
-async function notifyLike(user: { _id: unknown; displayName?: string; username?: string }, chapterId?: string, storyId?: string) {
-    const target: any = chapterId
-        ? await Chapter.findById(chapterId).select('author title story').lean()
-        : await Story.findById(storyId).select('author title').lean();
-    if (!target || String(target.author) === String(user._id)) return;
-    await notifyOncePerDay({
-        user: target.author,
-        type: chapterId ? 'chapter_liked' : 'story_liked',
-        title: user.displayName || user.username || 'Someone',
-        message: `liked your ${chapterId ? 'chapter' : 'story'} "${target.title}".`,
-        metadata: {
-            storyId: chapterId ? target.story : target._id,
-            ...(chapterId ? { chapterId: target._id } : {}),
-            fromUserId: user._id,
-        },
-    }, 'like');
-}
+import { log } from '@/lib/log';
 
 async function updateLike(request: NextRequest, remove = false) {
     try {
-        const limited = await rateLimitGuard(request, { key: 'likes:toggle', limit: 60, windowMs: 60_000 }, 'Too many like requests. Please slow down.');
+        const limited = await rateLimitGuard(
+            request,
+            { key: 'likes:toggle', limit: 60, windowMs: 60_000 },
+            'Too many like requests. Please slow down.',
+        );
         if (limited) return limited;
-        const user = await getAuthUser(request);
-        if (!user) return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
-        const body = remove ? Object.fromEntries(request.nextUrl.searchParams) : await readJsonObject(request);
+
+        const user = await requireAuthUser(request);
+        const body: Record<string, unknown> = remove
+            ? Object.fromEntries(request.nextUrl.searchParams)
+            : await readJsonObject(request);
         const { chapterId, storyId } = body;
-        if (!!chapterId === !!storyId || !isValidObjectId(chapterId || storyId)) {
-            return NextResponse.json({ error: 'Provide exactly one valid chapter ID or story ID' }, { status: 400 });
+        const targetId = chapterId || storyId;
+        if (!!chapterId === !!storyId || typeof targetId !== 'string' || !isValidObjectId(targetId)) {
+            throw new HttpError(400, 'Provide exactly one valid chapter ID or story ID');
         }
         if (body.liked !== undefined && typeof body.liked !== 'boolean') {
-            return NextResponse.json({ error: 'liked must be a boolean' }, { status: 400 });
+            throw new HttpError(400, 'liked must be a boolean');
         }
+
+        const target = { targetType: chapterId ? ('chapter' as const) : ('story' as const), targetId };
         const liked = await EngagementService.setLike(
-            String(user._id), chapterId ? 'chapter' : 'story', chapterId || storyId,
-            remove ? false : body.liked
+            String(user._id),
+            target.targetType,
+            targetId,
+            remove ? false : (body.liked as boolean | undefined),
         );
         if (liked) {
             // Best-effort: a failed lookup must not turn a saved like into a 500.
-            await notifyLike(user, chapterId, storyId).catch((error) => console.error('Like notification failed:', error));
+            await notifyLike(user, target).catch((error) => log.warn('likes.notify_failed', { error }));
         }
         return NextResponse.json({ liked, message: liked ? 'Like saved successfully' : 'Like removed successfully' });
-    } catch (error: any) {
+    } catch (error) {
         return handleApiError(error, 'Failed to update like');
     }
 }

@@ -4,9 +4,10 @@
 //   node scripts/generate-vapid-keys.mjs
 import { webcrypto as crypto } from 'node:crypto';
 import { Buffer } from 'node:buffer';
-const { publicKey, privateKey } = await crypto.subtle.generateKey(
-    { name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']
-);
+const { publicKey, privateKey } = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, [
+    'sign',
+    'verify',
+]);
 const raw = Buffer.from(await crypto.subtle.exportKey('raw', publicKey));
 const jwk = await crypto.subtle.exportKey('jwk', privateKey);
 console.log(`VAPID_PUBLIC_KEY=${raw.toString('base64url')}`);

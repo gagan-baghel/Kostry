@@ -26,7 +26,7 @@ const BookmarkSchema = new Schema<IBookmark>(
     },
     {
         timestamps: true,
-    }
+    },
 );
 
 // Compound unique index to prevent duplicate bookmarks

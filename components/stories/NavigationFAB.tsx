@@ -31,7 +31,10 @@ export const NavigationFAB = React.memo(function NavigationFAB({ onClick, branch
             {/* Badge for next options count */}
             {branchCount > 0 && (
                 <div className="absolute -top-1 -right-1 h-5 w-5 rounded-full bg-red-500 border-2 border-background flex items-center justify-center animate-[pop_0.6s_var(--ease-bounce)_0.9s_backwards]">
-                    <span aria-hidden="true" className="absolute inset-0 rounded-full bg-red-500 animate-ripple [animation-delay:1.4s] [animation-iteration-count:3]" />
+                    <span
+                        aria-hidden="true"
+                        className="absolute inset-0 rounded-full bg-red-500 animate-ripple [animation-delay:1.4s] [animation-iteration-count:3]"
+                    />
                     <span className="relative text-[10px] font-bold text-white">
                         {branchCount > 9 ? '9+' : branchCount}
                     </span>

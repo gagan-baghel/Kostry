@@ -15,6 +15,7 @@
 import { revalidateTag } from 'next/cache';
 import { after } from 'next/server';
 import { pingIndexNow } from '@/lib/seo/indexnow';
+import { log } from '@/lib/log';
 
 export const storyTag = (idOrSlug: string) => `story:${idOrSlug}`;
 export const storyChaptersTag = (storyId: string) => `story-chapters:${storyId}`;
@@ -44,7 +45,7 @@ function announce(paths: string[]) {
     } catch (error) {
         // `after()` throws outside a request scope (scripts, tests). The tag
         // purge above is the part that matters; announcing is a bonus.
-        console.error('IndexNow scheduling skipped:', error);
+        log.warn('indexnow.schedule_skipped', { error });
     }
 }
 
@@ -54,7 +55,7 @@ function safeRevalidate(tag: string) {
     } catch (error) {
         // Never fail a write because a cache purge failed; the TTL still bounds
         // staleness. Logged so a broken invalidation isn't silent.
-        console.error(`revalidateTag(${tag}) failed:`, error);
+        log.error('cache.revalidate_failed', { tag, error });
     }
 }
 
@@ -80,12 +81,7 @@ export function revalidateStory(params: { storyId?: string | null; storySlug?: s
     safeRevalidate(CATALOG_TAG);
 
     if (params.storySlug) {
-        announce([
-            `/stories/${params.storySlug}`,
-            `/stories/${params.storySlug}/universe`,
-            '/explore',
-            '/genres',
-        ]);
+        announce([`/stories/${params.storySlug}`, `/stories/${params.storySlug}/universe`, '/explore', '/genres']);
     }
 }
 

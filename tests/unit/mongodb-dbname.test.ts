@@ -54,9 +54,7 @@ describe('getDbName', () => {
     });
 
     it('still refuses a Vercel production deploy with no database name', () => {
-        expect(() => withEnv('production', undefined, 'production')()).toThrow(
-            /MONGODB_DB must be set in production/
-        );
+        expect(() => withEnv('production', undefined, 'production')()).toThrow(/MONGODB_DB must be set in production/);
     });
 
     it('honours an explicit name on a preview without demanding one', () => {
@@ -64,8 +62,6 @@ describe('getDbName', () => {
     });
 
     it('falls back to NODE_ENV when not running on Vercel', () => {
-        expect(() => withEnv('production', undefined, undefined)()).toThrow(
-            /MONGODB_DB must be set in production/
-        );
+        expect(() => withEnv('production', undefined, undefined)()).toThrow(/MONGODB_DB must be set in production/);
     });
 });

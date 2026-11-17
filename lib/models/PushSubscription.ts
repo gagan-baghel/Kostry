@@ -18,7 +18,7 @@ const PushSubscriptionSchema = new Schema<IPushSubscription>(
         // Unique: a browser has one subscription, and it follows whoever is signed in.
         endpoint: { type: String, required: true, unique: true, maxlength: 2048 },
     },
-    { timestamps: true }
+    { timestamps: true },
 );
 
 if (process.env.NODE_ENV === 'development' && mongoose.models.PushSubscription) {

@@ -52,7 +52,10 @@ export function ProfileHeaderSkeleton() {
             {/* Cards Skeleton */}
             <div className="space-y-0">
                 {[1, 2].map((i) => (
-                    <div key={i} className="flex gap-2.5 sm:gap-3 px-4 sm:px-5 py-3.5 sm:py-4 border-b border-border/60">
+                    <div
+                        key={i}
+                        className="flex gap-2.5 sm:gap-3 px-4 sm:px-5 py-3.5 sm:py-4 border-b border-border/60"
+                    >
                         <Skeleton className="h-8 w-8 sm:h-9 sm:w-9 rounded-full bg-muted" />
                         <div className="flex-1 space-y-2">
                             <div className="flex items-center gap-2">

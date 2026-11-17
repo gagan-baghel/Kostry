@@ -11,7 +11,9 @@ export async function clearLocalAccountData(userId?: string) {
             for (const key of Object.keys(window.sessionStorage)) {
                 if (key.startsWith('read:') || key.startsWith('dwell:')) window.sessionStorage.removeItem(key);
             }
-        } catch { return; }
+        } catch {
+            return;
+        }
     };
     clearStorage();
     // This device must stop buzzing for an account that just signed out.
@@ -19,7 +21,11 @@ export async function clearLocalAccountData(userId?: string) {
     try {
         if ('caches' in window) {
             const keys = await window.caches.keys();
-            await Promise.all(keys.filter(key => key.startsWith('kostry-pages-')).map(key => window.caches.delete(key)));
+            await Promise.all(
+                keys.filter((key) => key.startsWith('kostry-pages-')).map((key) => window.caches.delete(key)),
+            );
         }
-    } catch { return; }
+    } catch {
+        return;
+    }
 }

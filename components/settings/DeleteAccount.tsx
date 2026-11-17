@@ -17,6 +17,7 @@ import { useAuth } from '@/lib/contexts/AuthContext';
 import { SettingsSection } from './SettingsSection';
 import { clearLocalAccountData } from '@/lib/auth/client-cleanup';
 import { forgetAccount } from '@/lib/client/remembered-account';
+import { apiFetch, errorMessage } from '@/lib/client/api';
 
 /**
  * Settings → Delete account. What is erased and what stays (anonymised) is
@@ -35,18 +36,14 @@ export function DeleteAccount({ index }: { index?: number }) {
         setDeleting(true);
         setError(null);
         try {
-            const response = await fetch('/api/auth/me', { method: 'DELETE', credentials: 'include' });
-            if (!response.ok) {
-                const data = await response.json().catch(() => ({}));
-                throw new Error(data.error || 'Failed to delete account');
-            }
+            await apiFetch('/api/auth/me', { method: 'DELETE' });
             // A full reload, not a client navigation: nothing of the deleted
             // account should survive in memory.
             await clearLocalAccountData(user._id);
             forgetAccount();
             window.location.assign('/');
         } catch (err) {
-            setError(err instanceof Error ? err.message : 'Failed to delete account');
+            setError(errorMessage(err, 'Failed to delete account'));
             setDeleting(false);
         }
     };
@@ -61,9 +58,12 @@ export function DeleteAccount({ index }: { index?: number }) {
                     <div className="min-w-0">
                         <p className="text-sm font-semibold text-foreground">Delete account</p>
                         <p className="mt-0.5 text-sm leading-relaxed text-muted-foreground">
-                            Erases your profile, email, bookmarks, reading history and follows, and signs you out everywhere.
-                            Stories, chapters and comments you published stay online as &ldquo;Anonymous&rdquo;.{' '}
-                            <Link href="/privacy" className="text-primary hover:underline">Details</Link>
+                            Erases your profile, email, bookmarks, reading history and follows, and signs you out
+                            everywhere. Stories, chapters and comments you published stay online as
+                            &ldquo;Anonymous&rdquo;.{' '}
+                            <Link href="/privacy" className="text-primary hover:underline">
+                                Details
+                            </Link>
                         </p>
                     </div>
                 </div>
@@ -89,7 +89,8 @@ export function DeleteAccount({ index }: { index?: number }) {
                     <DialogHeader>
                         <DialogTitle>Delete your account?</DialogTitle>
                         <DialogDescription>
-                            This can&rsquo;t be undone. Type <strong className="text-foreground">{user.username}</strong> to confirm.
+                            This can&rsquo;t be undone. Type{' '}
+                            <strong className="text-foreground">{user.username}</strong> to confirm.
                         </DialogDescription>
                     </DialogHeader>
                     <Input

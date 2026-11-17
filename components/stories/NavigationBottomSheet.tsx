@@ -1,7 +1,6 @@
 'use client';
 
-import { startTransition, useEffect, useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -12,22 +11,18 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import {
-    GitBranch,
-    ArrowLeft,
-    ChevronDown,
-    ChevronUp,
-    X,
-} from 'lucide-react';
+import { GitBranch, ArrowLeft, ChevronDown, ChevronUp, X } from 'lucide-react';
 import Link from 'next/link';
+import type { BranchSummary, ReaderChapter } from '@/lib/types';
+import { useChapterManagement } from '@/hooks/useChapterManagement';
 
 interface NavigationBottomSheetProps {
     isOpen: boolean;
     onClose: () => void;
-    chapter: any;
-    branches: any[];
+    chapter: ReaderChapter;
+    branches: BranchSummary[];
     storySlug: string;
-    user: any;
+    user?: { _id: string } | null;
 }
 
 export function NavigationBottomSheet({
@@ -36,164 +31,30 @@ export function NavigationBottomSheet({
     chapter,
     branches,
     storySlug,
-    user
+    user,
 }: NavigationBottomSheetProps) {
-    const router = useRouter();
-
     const authorLabel = chapter.author?.username || chapter.author?.displayName || 'Anonymous';
-
-    const canonicalBranches = useMemo(
-        () => branches.filter((b: any) => b.branchType === 'canonical'),
-        [branches]
-    );
-    const fanBranches = useMemo(
-        () => branches.filter((b: any) => b.branchType === 'fanfiction'),
-        [branches]
-    );
-
-    const totalBranches = canonicalBranches.length + fanBranches.length;
-    const isPendingChapter = chapter?.branchType === 'pending';
-    const isArchivedChapter = chapter?.isArchived;
-
+    const {
+        canonicalBranches,
+        fanBranches,
+        totalBranches,
+        isPendingChapter,
+        isArchivedChapter,
+        canPromoteToCanon,
+        canManageChapter,
+        promoted,
+        promoting,
+        archiving,
+        unarchiving,
+        deleting,
+        actionError,
+        handleArchive,
+        handleUnarchive,
+        handleDelete,
+        handlePromoteToCanon,
+    } = useChapterManagement({ chapter, branches, user, storyPath: `/stories/${storySlug}`, onDeleted: onClose });
     const [isExpanded, setIsExpanded] = useState(totalBranches <= 2);
-    const [promoting, setPromoting] = useState(false);
-    const [promoted, setPromoted] = useState(false);
-
-    const isStoryAuthor = user && chapter?.story?.author?._id
-        ? user._id?.toString() === chapter.story.author._id.toString()
-        : false;
-    const isChapterAuthor = user && chapter?.author?._id
-        ? user._id?.toString() === chapter.author._id.toString()
-        : false;
-    const canPromoteToCanon = isStoryAuthor && chapter?.branchType === 'fanfiction' && !promoted && !isArchivedChapter;
-    const isRootChapter = !chapter?.parentChapter;
-    const canManageChapter =
-        !isRootChapter &&
-        ((chapter?.branchType === 'canonical' && isStoryAuthor) ||
-            (chapter?.branchType === 'fanfiction' && isChapterAuthor));
-
-    const [archiving, setArchiving] = useState(false);
-    const [unarchiving, setUnarchiving] = useState(false);
-    const [deleting, setDeleting] = useState(false);
     const [deleteOpen, setDeleteOpen] = useState(false);
-    const [actionError, setActionError] = useState<string | null>(null);
-
-    if (!chapter) return null;
-
-    const formatActionError = (message: string) => {
-        if (message.includes('Parent chapter is archived')) {
-            return 'You can’t unarchive this while its parent is archived.';
-        }
-        if (message.includes('Root chapters cannot be')) {
-            return 'The first chapter cannot be archived or deleted.';
-        }
-        if (message.includes('Cannot delete a chapter that has children')) {
-            return 'This chapter has children. Archive it instead of deleting.';
-        }
-        if (message.includes('Archived chapters must be unarchived before promotion')) {
-            return 'Unarchive this episode before making it mainline.';
-        }
-        if (message.includes('Not authorized')) {
-            return 'You don’t have permission to do that.';
-        }
-        return message;
-    };
-
-    const handleArchive = async () => {
-        if (!canManageChapter || archiving) return;
-        setArchiving(true);
-        setActionError(null);
-        try {
-            const response = await fetch(`/api/chapters/${chapter._id}/archive`, {
-                method: 'POST',
-                credentials: 'include',
-            });
-            if (!response.ok) {
-                const data = await response.json().catch(() => ({}));
-                throw new Error(data.error || 'Failed to archive chapter');
-            }
-            startTransition(() => {
-                router.refresh();
-            });
-        } catch (error) {
-            const message = error instanceof Error ? error.message : 'Failed to archive chapter';
-            setActionError(formatActionError(message));
-        } finally {
-            setArchiving(false);
-        }
-    };
-
-    const handleUnarchive = async () => {
-        if (!canManageChapter || unarchiving) return;
-        setUnarchiving(true);
-        setActionError(null);
-        try {
-            const response = await fetch(`/api/chapters/${chapter._id}/unarchive`, {
-                method: 'POST',
-                credentials: 'include',
-            });
-            if (!response.ok) {
-                const data = await response.json().catch(() => ({}));
-                throw new Error(data.error || 'Failed to unarchive chapter');
-            }
-            startTransition(() => {
-                router.refresh();
-            });
-        } catch (error) {
-            const message = error instanceof Error ? error.message : 'Failed to unarchive chapter';
-            setActionError(formatActionError(message));
-        } finally {
-            setUnarchiving(false);
-        }
-    };
-
-    const handleDelete = async () => {
-        if (!canManageChapter || deleting) return;
-        setDeleting(true);
-        setActionError(null);
-        try {
-            const response = await fetch(`/api/chapters/${chapter._id}/delete`, {
-                method: 'POST',
-                credentials: 'include',
-            });
-            if (!response.ok) {
-                const data = await response.json().catch(() => ({}));
-                throw new Error(data.error || 'Failed to delete chapter');
-            }
-            onClose();
-            startTransition(() => {
-                router.push(`/stories/${storySlug}`);
-                router.refresh();
-            });
-        } catch (error) {
-            const message = error instanceof Error ? error.message : 'Failed to delete chapter';
-            setActionError(formatActionError(message));
-        } finally {
-            setDeleting(false);
-        }
-    };
-
-    const handlePromoteToCanon = async () => {
-        if (!canPromoteToCanon || promoting) return;
-        setPromoting(true);
-        setActionError(null);
-        try {
-            const response = await fetch(`/api/chapters/${chapter._id}/promote`, {
-                method: 'POST',
-                credentials: 'include',
-            });
-            if (!response.ok) {
-                const data = await response.json().catch(() => ({}));
-                throw new Error(data.error || 'Failed to promote chapter');
-            }
-            setPromoted(true);
-        } catch (error) {
-            const message = error instanceof Error ? error.message : 'Failed to promote chapter';
-            setActionError(formatActionError(message));
-        } finally {
-            setPromoting(false);
-        }
-    };
 
     // Prevent body scroll when sheet is open
     useEffect(() => {
@@ -209,10 +70,7 @@ export function NavigationBottomSheet({
 
     const visibleCanonical = isExpanded ? canonicalBranches : canonicalBranches.slice(0, 2);
     const remainingSlots = 2 - visibleCanonical.length;
-    const visibleFan =
-        isExpanded || remainingSlots <= 0
-            ? fanBranches
-            : fanBranches.slice(0, remainingSlots);
+    const visibleFan = isExpanded || remainingSlots <= 0 ? fanBranches : fanBranches.slice(0, remainingSlots);
 
     return (
         <>
@@ -253,7 +111,9 @@ export function NavigationBottomSheet({
                 </div>
 
                 {/* Content */}
-                <div className={`p-6 space-y-4 overflow-y-auto overscroll-contain flex-1 ${isOpen ? 'sheet-open' : ''}`}>
+                <div
+                    className={`p-6 space-y-4 overflow-y-auto overscroll-contain flex-1 ${isOpen ? 'sheet-open' : ''}`}
+                >
                     {(canPromoteToCanon || promoted) && (
                         <div className="bg-white/[0.03] border border-amber-500/20 rounded-2xl p-4">
                             <div className="text-[10px] font-bold text-white/40 uppercase tracking-wider mb-2">
@@ -267,9 +127,7 @@ export function NavigationBottomSheet({
                                 {promoting ? 'Promoting...' : promoted ? 'Canonized' : 'Accept as Canon'}
                             </Button>
                             {promoted && (
-                                <div className="mt-2 text-[11px] text-amber-300/80">
-                                    Episode made mainline.
-                                </div>
+                                <div className="mt-2 text-[11px] text-amber-300/80">Episode made mainline.</div>
                             )}
                         </div>
                     )}
@@ -310,7 +168,8 @@ export function NavigationBottomSheet({
                                             <DialogHeader>
                                                 <DialogTitle>Delete Episode</DialogTitle>
                                                 <DialogDescription>
-                                                    This will permanently delete the episode. This action cannot be undone.
+                                                    This will permanently delete the episode. This action cannot be
+                                                    undone.
                                                 </DialogDescription>
                                             </DialogHeader>
                                             <DialogFooter>
@@ -386,9 +245,7 @@ export function NavigationBottomSheet({
                                     </div>
                                     <div className="text-[10px] text-white/40">
                                         Ep {chapter.parentChapter.chapterNumber} •{' '}
-                                        {chapter.parentChapter.chapterNumber === '1'
-                                            ? 'Story Start'
-                                            : 'Previous'}
+                                        {chapter.parentChapter.chapterNumber === '1' ? 'Story Start' : 'Previous'}
                                     </div>
                                 </div>
                             </div>
@@ -398,13 +255,13 @@ export function NavigationBottomSheet({
                     {/* Next Options */}
                     {!isPendingChapter && totalBranches > 0 && (
                         <div className="space-y-3">
-
                             {/* Header */}
                             <div className="flex items-center justify-between">
                                 <div className="flex items-center gap-1.5">
                                     <GitBranch className="h-3.5 w-3.5 text-amber-500" />
                                     <h4 className="text-[10px] font-bold text-white/60 uppercase tracking-wider">
-                                        Next Paths • {canonicalBranches.length} Mainline • {fanBranches.length} Alternate
+                                        Next Paths • {canonicalBranches.length} Mainline • {fanBranches.length}{' '}
+                                        Alternate
                                     </h4>
                                 </div>
 
@@ -433,12 +290,10 @@ export function NavigationBottomSheet({
                                 <div className="space-y-2">
                                     <h5 className="flex items-center justify-between text-[9px] font-bold text-amber-400/80 uppercase tracking-wider">
                                         <span>Mainline Path</span>
-                                        <span className="text-white/40">
-                                            {canonicalBranches.length}
-                                        </span>
+                                        <span className="text-white/40">{canonicalBranches.length}</span>
                                     </h5>
 
-                                    {visibleCanonical.map((branch: any) => (
+                                    {visibleCanonical.map((branch) => (
                                         <Link
                                             key={branch._id}
                                             href={`/stories/${storySlug}/chapters/${branch.slug || branch._id}`}
@@ -462,20 +317,17 @@ export function NavigationBottomSheet({
                                                 <div className="flex items-center gap-1.5 text-[10px] text-white/40">
                                                     <span>Ep {branch.chapterNumber}</span>
                                                     <span>•</span>
-                                                    <span className="truncate">
-                                                        {branch.author.displayName}
-                                                    </span>
+                                                    <span className="truncate">{branch.author.displayName}</span>
                                                 </div>
                                             </div>
                                         </Link>
                                     ))}
 
-                                    {!isExpanded &&
-                                        canonicalBranches.length > visibleCanonical.length && (
-                                            <div className="text-[10px] text-white/40 pl-3">
-                                                +{canonicalBranches.length - visibleCanonical.length} more mainline paths
-                                            </div>
-                                        )}
+                                    {!isExpanded && canonicalBranches.length > visibleCanonical.length && (
+                                        <div className="text-[10px] text-white/40 pl-3">
+                                            +{canonicalBranches.length - visibleCanonical.length} more mainline paths
+                                        </div>
+                                    )}
                                 </div>
                             )}
 
@@ -484,12 +336,10 @@ export function NavigationBottomSheet({
                                 <div className="space-y-2">
                                     <h5 className="flex items-center justify-between text-[9px] font-bold text-purple-400/80 uppercase tracking-wider">
                                         <span>Fan Extended</span>
-                                        <span className="text-white/40">
-                                            {fanBranches.length}
-                                        </span>
+                                        <span className="text-white/40">{fanBranches.length}</span>
                                     </h5>
 
-                                    {visibleFan.map((branch: any) => (
+                                    {visibleFan.map((branch) => (
                                         <Link
                                             key={branch._id}
                                             href={`/stories/${storySlug}/chapters/${branch.slug || branch._id}`}
@@ -513,20 +363,17 @@ export function NavigationBottomSheet({
                                                 <div className="flex items-center gap-1.5 text-[10px] text-white/40">
                                                     <span>Ep {branch.chapterNumber}</span>
                                                     <span>•</span>
-                                                    <span className="truncate">
-                                                        {branch.author.displayName}
-                                                    </span>
+                                                    <span className="truncate">{branch.author.displayName}</span>
                                                 </div>
                                             </div>
                                         </Link>
                                     ))}
 
-                                    {!isExpanded &&
-                                        fanBranches.length > visibleFan.length && (
-                                            <div className="text-[10px] text-white/40 pl-3">
-                                                +{fanBranches.length - visibleFan.length} more alternate paths
-                                            </div>
-                                        )}
+                                    {!isExpanded && fanBranches.length > visibleFan.length && (
+                                        <div className="text-[10px] text-white/40 pl-3">
+                                            +{fanBranches.length - visibleFan.length} more alternate paths
+                                        </div>
+                                    )}
                                 </div>
                             )}
                         </div>
@@ -535,12 +382,8 @@ export function NavigationBottomSheet({
                     {/* No continuation message */}
                     {!isPendingChapter && totalBranches === 0 && (
                         <div className="text-center py-6 px-4 bg-white/[0.02] rounded-xl border border-white/5">
-                            <div className="text-sm text-white/40 mb-2">
-                                No continuation yet
-                            </div>
-                            <div className="text-[10px] text-white/30">
-                                Be the first to write the next chapter
-                            </div>
+                            <div className="text-sm text-white/40 mb-2">No continuation yet</div>
+                            <div className="text-[10px] text-white/30">Be the first to write the next chapter</div>
                         </div>
                     )}
 
@@ -552,7 +395,10 @@ export function NavigationBottomSheet({
                                     asChild
                                     className="w-full bg-amber-500 hover:bg-amber-600 text-black font-bold h-11 text-sm tracking-wide uppercase active:scale-[0.98] transition-transform"
                                 >
-                                    <Link href={`/stories/${storySlug}/contribute?from=${chapter._id}`} onClick={onClose}>
+                                    <Link
+                                        href={`/stories/${storySlug}/contribute?from=${chapter._id}`}
+                                        onClick={onClose}
+                                    >
                                         <GitBranch className="h-4 w-4 mr-2" />
                                         Write Next Episode
                                     </Link>

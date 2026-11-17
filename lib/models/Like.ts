@@ -26,7 +26,7 @@ const LikeSchema = new Schema<ILike>(
     },
     {
         timestamps: true,
-    }
+    },
 );
 
 // Compound unique index to prevent duplicate likes

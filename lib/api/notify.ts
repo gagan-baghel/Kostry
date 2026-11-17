@@ -1,5 +1,6 @@
 import type mongoose from 'mongoose';
 import { after } from 'next/server';
+import { log } from '@/lib/log';
 
 type NotificationDoc = {
     user: mongoose.Types.ObjectId;
@@ -23,20 +24,15 @@ type NotificationDoc = {
  * The model is imported lazily to keep the previous behaviour: these routes are
  * on the write path and the Notification model is not otherwise needed there.
  */
-export async function notifyBestEffort(
-    docs: NotificationDoc[],
-    context: string
-): Promise<void> {
+export async function notifyBestEffort(docs: NotificationDoc[], context: string): Promise<void> {
     if (docs.length === 0) return;
 
     try {
         const Notification = (await import('@/lib/models/Notification')).default;
-        await Notification.insertMany(
-            docs.map((doc) => ({ read: false, ...doc }))
-        );
+        await Notification.insertMany(docs.map((doc) => ({ read: false, ...doc })));
         pushSoon(docs.map((doc) => doc.user));
     } catch (error) {
-        console.error(`Failed to send notifications (${context}, non-blocking):`, error);
+        log.warn('notify.insert_failed', { context, error });
     }
 }
 
@@ -60,7 +56,7 @@ export async function notifyOncePerDay(doc: NotificationDoc, context: string): P
         };
         if (await Notification.exists(recent)) return;
     } catch (error) {
-        console.error(`Failed to check for a recent notification (${context}, non-blocking):`, error);
+        log.warn('notify.dedupe_check_failed', { context, error });
         return;
     }
     await notifyBestEffort([doc], context);
@@ -93,7 +89,7 @@ const ONE_HOUR_MS = 60 * 60 * 1000;
 export async function notifyFollowers(
     author: { _id: mongoose.Types.ObjectId; displayName?: string; username?: string },
     doc: Pick<NotificationDoc, 'type' | 'message' | 'metadata'>,
-    exclude: unknown[] = []
+    exclude: unknown[] = [],
 ): Promise<void> {
     try {
         const Notification = (await import('@/lib/models/Notification')).default;
@@ -127,9 +123,9 @@ export async function notifyFollowers(
                     message: doc.message,
                     metadata: { ...doc.metadata, fromUserId: author._id },
                 })),
-            `followers: ${doc.type}`
+            `followers: ${doc.type}`,
         );
     } catch (error) {
-        console.error(`Failed to notify followers (${doc.type}, non-blocking):`, error);
+        log.warn('notify.followers_failed', { type: doc.type, error });
     }
 }

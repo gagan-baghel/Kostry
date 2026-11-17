@@ -8,8 +8,8 @@ const state = vi.hoisted(() => ({
     disconnect: vi.fn(),
     renderButton: vi.fn(),
 }));
-vi.mock('react', async importOriginal => ({
-    ...await importOriginal<typeof import('react')>(),
+vi.mock('react', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('react')>()),
     useEffect: (effect: () => void | (() => void)) => state.effects.push(effect),
     useEffectEvent: (callback: unknown) => callback,
     useRef: () => ({ current: state.container }),
@@ -26,19 +26,33 @@ beforeEach(() => {
     state.effects = [];
     state.stateIndex = 0;
     state.container = { clientWidth: 260, innerHTML: '' };
-    vi.stubGlobal('window', { google: { accounts: { id: { initialize: vi.fn(), renderButton: state.renderButton } } } });
-    vi.stubGlobal('ResizeObserver', class {
-        constructor(callback: () => void) { state.resize = callback; }
-        observe() { return; }
-        disconnect() { state.disconnect(); }
+    vi.stubGlobal('window', {
+        google: { accounts: { id: { initialize: vi.fn(), renderButton: state.renderButton } } },
     });
+    vi.stubGlobal(
+        'ResizeObserver',
+        class {
+            constructor(callback: () => void) {
+                state.resize = callback;
+            }
+            observe() {
+                return;
+            }
+            disconnect() {
+                state.disconnect();
+            }
+        },
+    );
 });
 afterEach(() => vi.unstubAllGlobals());
 
-function findContainer(node: any): any {
+type TreeNode = { props?: { style?: { colorScheme?: string }; children?: unknown } } | null;
+
+function findContainer(node: unknown): TreeNode {
     if (!node || typeof node !== 'object') return null;
-    if (node.props?.style?.colorScheme) return node;
-    for (const child of [node.props?.children].flat()) {
+    const element = node as NonNullable<TreeNode>;
+    if (element.props?.style?.colorScheme) return element;
+    for (const child of [element.props?.children].flat()) {
         const match = findContainer(child);
         if (match) return match;
     }
@@ -48,9 +62,12 @@ function findContainer(node: any): any {
 describe('Google sign-in presentation', () => {
     it('isolates the iframe color scheme and uses the supported dark theme', () => {
         const tree = GoogleSignInButton({ clientId: 'test-client' });
-        expect(findContainer(tree)?.props.style.colorScheme).toBe('light');
+        expect(findContainer(tree)?.props?.style?.colorScheme).toBe('light');
         state.effects[0]();
-        expect(state.renderButton).toHaveBeenCalledWith(state.container, expect.objectContaining({ theme: 'filled_black', shape: 'pill', width: 260 }));
+        expect(state.renderButton).toHaveBeenCalledWith(
+            state.container,
+            expect.objectContaining({ theme: 'filled_black', shape: 'pill', width: 260 }),
+        );
     });
 
     it('resizes only when necessary, caps width, and cleans up on unmount', () => {

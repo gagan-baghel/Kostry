@@ -41,18 +41,21 @@ export interface Story {
     genre: string;
     tags: string[];
     coverImage?: string;
-    status: 'draft' | 'published' | 'archived';
-    collaborationSettings: {
+    /** Absent from feed responses, which only ever carry published stories. */
+    status?: 'draft' | 'published' | 'archived';
+    collaborationSettings?: {
         allowContributions: boolean;
         requireApproval: boolean;
         allowedContributors?: string[];
     };
     stats: StoryStats;
     createdAt: string;
-    updatedAt: string;
+    updatedAt?: string;
     isLiked?: boolean;
     isBookmarked?: boolean;
     reason?: FeedReason | null;
+    /** Set on chapter cards mixed into story lists (bookmarks, recent chapters). */
+    type?: 'story' | 'chapter';
 }
 
 /** Story data shape for StoryCard component */

@@ -1,5 +1,7 @@
 import { getGoogleClientId, isGoogleSwipeEnabled } from '@/lib/auth/google';
 import LoginPageClient from './LoginPageClient';
+import { log } from '@/lib/log';
+import { safeRedirectPath } from '@/lib/utils/safe-url';
 
 type LoginPageProps = {
     searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -7,13 +9,7 @@ type LoginPageProps = {
 
 function normalizeNext(searchParams: Record<string, string | string[] | undefined>) {
     const value = searchParams.next;
-    const nextUrl = Array.isArray(value) ? value[0] : value;
-
-    if (!nextUrl || !nextUrl.startsWith('/') || nextUrl.startsWith('//')) {
-        return '/';
-    }
-
-    return nextUrl;
+    return safeRedirectPath(Array.isArray(value) ? value[0] : value);
 }
 
 export default async function LoginPage({ searchParams }: LoginPageProps) {
@@ -22,8 +18,14 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
     try {
         googleClientId = getGoogleClientId();
     } catch (error) {
-        console.error('Google auth is not configured for the login page:', error);
+        log.error('login.google_not_configured', { error });
     }
 
-    return <LoginPageClient swipeEnabled={isGoogleSwipeEnabled()} googleClientId={googleClientId} nextUrl={normalizeNext(await searchParams)} />;
+    return (
+        <LoginPageClient
+            swipeEnabled={isGoogleSwipeEnabled()}
+            googleClientId={googleClientId}
+            nextUrl={normalizeNext(await searchParams)}
+        />
+    );
 }

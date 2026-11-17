@@ -12,22 +12,28 @@ vi.mock('@/lib/mongodb', () => ({ default: vi.fn() }));
 import { POST } from '@/app/api/auth/google/route';
 
 beforeEach(() => {
-    vi.clearAllMocks(); mocks.enabled = true;
+    vi.clearAllMocks();
+    mocks.enabled = true;
     mocks.verifyCode.mockResolvedValue({ emailVerified: false });
     mocks.verifyCredential.mockResolvedValue({ emailVerified: false });
     vi.spyOn(console, 'warn').mockImplementation(() => {});
 });
 afterEach(() => vi.restoreAllMocks());
-const request = (body: unknown, headers: Record<string, string> = {}) => new NextRequest('https://www.kostry.in/api/auth/google', {
-    method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body),
-});
+const request = (body: unknown, headers: Record<string, string> = {}) =>
+    new NextRequest('https://www.kostry.in/api/auth/google', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', ...headers },
+        body: JSON.stringify(body),
+    });
 const validHeaders = { origin: 'https://www.kostry.in', 'x-requested-with': 'XmlHttpRequest' };
 
 describe('authorization-code login request security', () => {
     it('requires both the origin and custom popup header before exchange', async () => {
         expect((await POST(request({ code: 'code' }))).status).toBe(403);
         expect((await POST(request({ code: 'code' }, { origin: validHeaders.origin }))).status).toBe(403);
-        expect((await POST(request({ code: 'code' }, { ...validHeaders, origin: 'https://attacker.invalid' }))).status).toBe(403);
+        expect(
+            (await POST(request({ code: 'code' }, { ...validHeaders, origin: 'https://attacker.invalid' }))).status,
+        ).toBe(403);
         expect(mocks.verifyCode).not.toHaveBeenCalled();
     });
     it('keeps the new flow disabled unless configured', async () => {

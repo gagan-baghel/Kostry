@@ -1,8 +1,7 @@
 'use client';
 
-import { startTransition, useMemo, useState } from 'react';
+import { useState } from 'react';
 import NextLink from 'next/link';
-import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -12,207 +11,49 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import {
-    GitBranch,
-    ArrowLeft,
-    ChevronDown,
-    ChevronUp,
-} from 'lucide-react';
-import { ChapterActions } from './ChapterActions';
+import { GitBranch, ArrowLeft, ChevronDown, ChevronUp } from 'lucide-react';
+import { ChapterActions, type ChapterActionHandlers, type ChapterActionStats } from './ChapterActions';
+import { useChapterManagement } from '@/hooks/useChapterManagement';
+import type { BranchSummary, ReaderChapter } from '@/lib/types';
 
 interface ChapterSidebarProps {
     storyId: string;
-    chapter: any;
-    branches: any[];
-    user: any;
-    actions: {
-        handleLike: () => void;
-        handleBookmark: () => void;
-        handleShare: () => void;
-        handleReport: () => void;
-    };
-    stats: {
-        likes: number;
-        liked: boolean;
-        bookmarked: boolean;
-        likeBurst?: number;
-        bookmarkBurst?: number;
-    };
+    chapter: ReaderChapter;
+    branches: BranchSummary[];
+    user: { _id: string } | null;
+    actions: ChapterActionHandlers;
+    stats: Omit<ChapterActionStats, 'comments'>;
 }
 
-export function ChapterSidebar({
-    storyId,
-    chapter,
-    branches,
-    user,
-    actions,
-    stats
-}: ChapterSidebarProps) {
-    const router = useRouter();
-
-    const canonicalBranches = useMemo(
-        () => branches.filter((b: any) => b.branchType === 'canonical'),
-        [branches]
-    );
-    const fanBranches = useMemo(
-        () => branches.filter((b: any) => b.branchType === 'fanfiction'),
-        [branches]
-    );
-
-    const totalBranches = canonicalBranches.length + fanBranches.length;
-
+export function ChapterSidebar({ storyId, chapter, branches, user, actions, stats }: ChapterSidebarProps) {
+    const {
+        canonicalBranches,
+        fanBranches,
+        totalBranches,
+        isPendingChapter,
+        isArchivedChapter,
+        canPromoteToCanon,
+        canManageChapter,
+        promoted,
+        promoting,
+        archiving,
+        unarchiving,
+        deleting,
+        actionError,
+        handleArchive,
+        handleUnarchive,
+        handleDelete,
+        handlePromoteToCanon,
+    } = useChapterManagement({ chapter, branches, user, storyPath: `/stories/${storyId}` });
     const [isExpanded, setIsExpanded] = useState(totalBranches <= 2);
-    const [promoting, setPromoting] = useState(false);
-    const [promoted, setPromoted] = useState(false);
-
-    const isStoryAuthor = user && chapter?.story?.author?._id
-        ? user._id?.toString() === chapter.story.author._id.toString()
-        : false;
-    const isChapterAuthor = user && chapter?.author?._id
-        ? user._id?.toString() === chapter.author._id.toString()
-        : false;
-
-    const isPendingChapter = chapter?.branchType === 'pending';
-    const isArchivedChapter = chapter?.isArchived;
-    const canPromoteToCanon = isStoryAuthor && chapter?.branchType === 'fanfiction' && !promoted && !isArchivedChapter;
-    const isRootChapter = !chapter?.parentChapter;
-    const canManageChapter =
-        !isRootChapter &&
-        ((chapter?.branchType === 'canonical' && isStoryAuthor) ||
-            (chapter?.branchType === 'fanfiction' && isChapterAuthor));
-
-    const [archiving, setArchiving] = useState(false);
-    const [unarchiving, setUnarchiving] = useState(false);
-    const [deleting, setDeleting] = useState(false);
     const [deleteOpen, setDeleteOpen] = useState(false);
-    const [actionError, setActionError] = useState<string | null>(null);
-
-    if (!chapter) return null;
-
-    const formatActionError = (message: string) => {
-        if (message.includes('Parent chapter is archived')) {
-            return 'You can’t unarchive this while its parent is archived.';
-        }
-        if (message.includes('Root chapters cannot be')) {
-            return 'The first chapter cannot be archived or deleted.';
-        }
-        if (message.includes('Cannot delete a chapter that has children')) {
-            return 'This chapter has children. Archive it instead of deleting.';
-        }
-        if (message.includes('Archived chapters must be unarchived before promotion')) {
-            return 'Unarchive this episode before making it mainline.';
-        }
-        if (message.includes('Not authorized')) {
-            return 'You don’t have permission to do that.';
-        }
-        return message;
-    };
-
-    const handleArchive = async () => {
-        if (!canManageChapter || archiving) return;
-        setArchiving(true);
-        setActionError(null);
-        try {
-            const response = await fetch(`/api/chapters/${chapter._id}/archive`, {
-                method: 'POST',
-                credentials: 'include',
-            });
-            if (!response.ok) {
-                const data = await response.json().catch(() => ({}));
-                throw new Error(data.error || 'Failed to archive chapter');
-            }
-            startTransition(() => {
-                router.refresh();
-            });
-        } catch (error) {
-            const message = error instanceof Error ? error.message : 'Failed to archive chapter';
-            setActionError(formatActionError(message));
-        } finally {
-            setArchiving(false);
-        }
-    };
-
-    const handleUnarchive = async () => {
-        if (!canManageChapter || unarchiving) return;
-        setUnarchiving(true);
-        setActionError(null);
-        try {
-            const response = await fetch(`/api/chapters/${chapter._id}/unarchive`, {
-                method: 'POST',
-                credentials: 'include',
-            });
-            if (!response.ok) {
-                const data = await response.json().catch(() => ({}));
-                throw new Error(data.error || 'Failed to unarchive chapter');
-            }
-            startTransition(() => {
-                router.refresh();
-            });
-        } catch (error) {
-            const message = error instanceof Error ? error.message : 'Failed to unarchive chapter';
-            setActionError(formatActionError(message));
-        } finally {
-            setUnarchiving(false);
-        }
-    };
-
-    const handleDelete = async () => {
-        if (!canManageChapter || deleting) return;
-        setDeleting(true);
-        setActionError(null);
-        try {
-            const response = await fetch(`/api/chapters/${chapter._id}/delete`, {
-                method: 'POST',
-                credentials: 'include',
-            });
-            if (!response.ok) {
-                const data = await response.json().catch(() => ({}));
-                throw new Error(data.error || 'Failed to delete chapter');
-            }
-            startTransition(() => {
-                router.push(`/stories/${storyId}`);
-                router.refresh();
-            });
-        } catch (error) {
-            const message = error instanceof Error ? error.message : 'Failed to delete chapter';
-            setActionError(formatActionError(message));
-        } finally {
-            setDeleting(false);
-        }
-    };
-
-    const handlePromoteToCanon = async () => {
-        if (!canPromoteToCanon || promoting) return;
-        setPromoting(true);
-        setActionError(null);
-        try {
-            const response = await fetch(`/api/chapters/${chapter._id}/promote`, {
-                method: 'POST',
-                credentials: 'include',
-            });
-            if (!response.ok) {
-                const data = await response.json().catch(() => ({}));
-                throw new Error(data.error || 'Failed to promote chapter');
-            }
-            setPromoted(true);
-        } catch (error) {
-            const message = error instanceof Error ? error.message : 'Failed to promote chapter';
-            setActionError(formatActionError(message));
-        } finally {
-            setPromoting(false);
-        }
-    };
 
     const visibleCanonical = isExpanded ? canonicalBranches : canonicalBranches.slice(0, 2);
     const remainingSlots = 2 - visibleCanonical.length;
-    const visibleFan =
-        isExpanded || remainingSlots <= 0
-            ? fanBranches
-            : fanBranches.slice(0, remainingSlots);
+    const visibleFan = isExpanded || remainingSlots <= 0 ? fanBranches : fanBranches.slice(0, remainingSlots);
 
     return (
         <div className="sticky top-4 space-y-6 pb-20">
-
             {/* Desktop Actions Panel */}
             {!isArchivedChapter && (
                 <ChapterActions
@@ -246,11 +87,7 @@ export function ChapterSidebar({
                     >
                         {promoting ? 'Promoting...' : promoted ? 'Canonized' : 'Accept as Canon'}
                     </Button>
-                    {promoted && (
-                        <div className="mt-2 text-[11px] text-primary/80">
-                            Episode made mainline.
-                        </div>
-                    )}
+                    {promoted && <div className="mt-2 text-[11px] text-primary/80">Episode made mainline.</div>}
                 </div>
             )}
 
@@ -323,22 +160,17 @@ export function ChapterSidebar({
 
             {/* Navigation Block */}
             <div className="bg-card/20 backdrop-blur-sm border border-border/60 rounded-2xl p-6 flex flex-col max-h-[70vh]">
-
                 {/* Header + Location */}
                 <div className="shrink-0">
                     <div className="flex items-center gap-2 mb-6">
                         <GitBranch className="h-4 w-4 text-primary" />
-                        <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
-                            Navigation
-                        </h3>
+                        <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Navigation</h3>
                     </div>
 
                     {chapter.parentChapter ? (
                         <div className="mb-6 pb-6 border-b border-border/60">
                             <h4 className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-3">
-                                {chapter.parentChapter.chapterNumber === '1'
-                                    ? 'Base Episode'
-                                    : 'Previous'}
+                                {chapter.parentChapter.chapterNumber === '1' ? 'Base Episode' : 'Previous'}
                             </h4>
 
                             <NextLink
@@ -371,12 +203,8 @@ export function ChapterSidebar({
                                     <GitBranch className="h-4 w-4" />
                                 </div>
                                 <div className="flex-1 min-w-0">
-                                    <div className="text-xs font-medium text-primary truncate">
-                                        Base Episode
-                                    </div>
-                                    <div className="text-[10px] text-muted-foreground">
-                                        Story Start
-                                    </div>
+                                    <div className="text-xs font-medium text-primary truncate">Base Episode</div>
+                                    <div className="text-[10px] text-muted-foreground">Story Start</div>
                                 </div>
                             </div>
                         </div>
@@ -416,19 +244,16 @@ export function ChapterSidebar({
                 {/* Scrollable Branch List */}
                 {!isPendingChapter && (
                     <div className="flex-1 overflow-y-auto pr-1 space-y-6">
-
                         {/* Canonical */}
                         {visibleCanonical.length > 0 && (
                             <div>
                                 <h4 className="flex items-center justify-between text-[10px] font-bold text-primary/80 uppercase tracking-wider mb-3">
                                     <span>Mainline Path</span>
-                                    <span className="text-muted-foreground">
-                                        {canonicalBranches.length}
-                                    </span>
+                                    <span className="text-muted-foreground">{canonicalBranches.length}</span>
                                 </h4>
 
                                 <div className="space-y-4">
-                                    {visibleCanonical.map((branch: any) => (
+                                    {visibleCanonical.map((branch) => (
                                         <NextLink
                                             key={branch._id}
                                             href={`/stories/${storyId}/chapters/${branch.slug || branch._id}`}
@@ -458,12 +283,11 @@ export function ChapterSidebar({
                                     ))}
                                 </div>
 
-                                {!isExpanded &&
-                                    canonicalBranches.length > visibleCanonical.length && (
-                                        <div className="text-[10px] text-muted-foreground pl-4 mt-2">
-                                            +{canonicalBranches.length - visibleCanonical.length} more mainline paths
-                                        </div>
-                                    )}
+                                {!isExpanded && canonicalBranches.length > visibleCanonical.length && (
+                                    <div className="text-[10px] text-muted-foreground pl-4 mt-2">
+                                        +{canonicalBranches.length - visibleCanonical.length} more mainline paths
+                                    </div>
+                                )}
                             </div>
                         )}
 
@@ -472,13 +296,11 @@ export function ChapterSidebar({
                             <div>
                                 <h4 className="flex items-center justify-between text-[10px] font-bold text-[rgb(var(--accent-fan-rgb))] uppercase tracking-wider mb-3">
                                     <span>Fan Extended</span>
-                                    <span className="text-muted-foreground">
-                                        {fanBranches.length}
-                                    </span>
+                                    <span className="text-muted-foreground">{fanBranches.length}</span>
                                 </h4>
 
                                 <div className="space-y-4">
-                                    {visibleFan.map((branch: any) => (
+                                    {visibleFan.map((branch) => (
                                         <NextLink
                                             key={branch._id}
                                             href={`/stories/${storyId}/chapters/${branch.slug || branch._id}`}
@@ -508,15 +330,13 @@ export function ChapterSidebar({
                                     ))}
                                 </div>
 
-                                {!isExpanded &&
-                                    fanBranches.length > visibleFan.length && (
-                                        <div className="text-[10px] text-muted-foreground pl-4 mt-2">
-                                            +{fanBranches.length - visibleFan.length} more alternate paths
-                                        </div>
-                                    )}
+                                {!isExpanded && fanBranches.length > visibleFan.length && (
+                                    <div className="text-[10px] text-muted-foreground pl-4 mt-2">
+                                        +{fanBranches.length - visibleFan.length} more alternate paths
+                                    </div>
+                                )}
                             </div>
                         )}
-
                     </div>
                 )}
 
@@ -548,9 +368,7 @@ export function ChapterSidebar({
                         This episode is archived. New continuations are disabled.
                     </div>
                 )}
-
             </div>
-
         </div>
     );
 }

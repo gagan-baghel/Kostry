@@ -6,13 +6,16 @@ import mongoose from 'mongoose';
 // guards can be raced, so the constraint lives in the unique partial index — if it
 // ever gets dropped, duplicate roots become possible again.
 describe('one root chapter per story', () => {
-    const rootIndex = () => Chapter.schema.indexes().find(
-        ([keys, options]) =>
-            Object.keys(keys).length === 1 &&
-            keys.story === 1 &&
-            options?.unique === true &&
-            options?.partialFilterExpression?.parentChapter === null
-    );
+    const rootIndex = () =>
+        Chapter.schema
+            .indexes()
+            .find(
+                ([keys, options]) =>
+                    Object.keys(keys).length === 1 &&
+                    keys.story === 1 &&
+                    options?.unique === true &&
+                    options?.partialFilterExpression?.parentChapter === null,
+            );
 
     it('declares a unique partial index on story for root chapters', () => {
         expect(rootIndex()).toBeDefined();
@@ -35,15 +38,25 @@ describe('one root chapter per story', () => {
             story: new mongoose.Types.ObjectId(),
             author: new mongoose.Types.ObjectId(),
             branchOwner: new mongoose.Types.ObjectId(),
-            title: 't', slug: 's', content: 'c', branchType: 'canonical',
+            title: 't',
+            slug: 's',
+            content: 'c',
+            branchType: 'canonical',
         };
         const check = (parentChapter: mongoose.Types.ObjectId | null, n: number) =>
-            new Chapter({ ...base, parentChapter, baseChapterNumber: n, chapterNumber: String(n), branchId: String(n) })
-                .validate();
+            new Chapter({
+                ...base,
+                parentChapter,
+                baseChapterNumber: n,
+                chapterNumber: String(n),
+                branchId: String(n),
+            }).validate();
 
         it('accepts a parentless chapter 1', () => expect(check(null, 1)).resolves.toBeUndefined());
-        it('accepts a child numbered 2', () => expect(check(new mongoose.Types.ObjectId(), 2)).resolves.toBeUndefined());
-        it('rejects a child numbered 1', () => expect(check(new mongoose.Types.ObjectId(), 1)).rejects.toThrow(/root chapter/));
+        it('accepts a child numbered 2', () =>
+            expect(check(new mongoose.Types.ObjectId(), 2)).resolves.toBeUndefined());
+        it('rejects a child numbered 1', () =>
+            expect(check(new mongoose.Types.ObjectId(), 1)).rejects.toThrow(/root chapter/));
         it('rejects a parentless chapter 2', () => expect(check(null, 2)).rejects.toThrow(/root chapter/));
     });
 });

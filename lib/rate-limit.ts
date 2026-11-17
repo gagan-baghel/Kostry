@@ -50,7 +50,10 @@ export function getClientIp(request: NextRequest): string {
 
     const forwardedFor = request.headers.get('x-forwarded-for');
     if (forwardedFor) {
-        const candidates = forwardedFor.split(',').map(part => part.trim()).filter(Boolean);
+        const candidates = forwardedFor
+            .split(',')
+            .map((part) => part.trim())
+            .filter(Boolean);
         // Use right-most hop to reduce spoofing from client-prepended values.
         for (let idx = candidates.length - 1; idx >= 0; idx -= 1) {
             const candidate = normalizeIp(candidates[idx]);
@@ -116,14 +119,16 @@ export async function checkRateLimit(request: NextRequest, config: RateLimitConf
     const inWindow = { $gt: ['$resetAt', now] };
     const doc = await RateLimit.collection.findOneAndUpdate(
         { key },
-        [{
-            $set: {
-                count: { $cond: [inWindow, { $add: ['$count', 1] }, 1] },
-                resetAt: { $cond: [inWindow, '$resetAt', windowEnd] },
-                expiresAt: { $cond: [inWindow, '$expiresAt', windowEnd] },
+        [
+            {
+                $set: {
+                    count: { $cond: [inWindow, { $add: ['$count', 1] }, 1] },
+                    resetAt: { $cond: [inWindow, '$resetAt', windowEnd] },
+                    expiresAt: { $cond: [inWindow, '$expiresAt', windowEnd] },
+                },
             },
-        }],
-        { upsert: true, returnDocument: 'after' }
+        ],
+        { upsert: true, returnDocument: 'after' },
     );
 
     const count: number = doc?.count ?? 1;
@@ -148,7 +153,7 @@ export async function checkRateLimit(request: NextRequest, config: RateLimitConf
 export async function rateLimitGuard(
     request: NextRequest,
     config: RateLimitConfig,
-    message: string
+    message: string,
 ): Promise<NextResponse | null> {
     const rate = await checkRateLimit(request, config);
     if (rate.allowed) {
@@ -156,8 +161,5 @@ export async function rateLimitGuard(
     }
 
     const retryAfter = Math.max(1, Math.ceil((rate.resetAt - Date.now()) / 1000));
-    return NextResponse.json(
-        { error: message },
-        { status: 429, headers: { 'Retry-After': String(retryAfter) } }
-    );
+    return NextResponse.json({ error: message }, { status: 429, headers: { 'Retry-After': String(retryAfter) } });
 }

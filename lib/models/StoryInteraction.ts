@@ -42,7 +42,7 @@ const StoryInteractionSchema = new Schema<IStoryInteraction>(
         lastServedAt: { type: Date, default: null },
         notInterestedAt: { type: Date, default: null },
     },
-    { timestamps: true }
+    { timestamps: true },
 );
 
 StoryInteractionSchema.index({ user: 1, story: 1 }, { unique: true });
@@ -53,7 +53,7 @@ StoryInteractionSchema.index({ user: 1, lastReadAt: -1 });
 // Stories the viewer dismissed, which every feed build filters out.
 StoryInteractionSchema.index(
     { user: 1, notInterestedAt: 1 },
-    { name: 'user_1_not_interested', partialFilterExpression: { notInterestedAt: { $type: 'date' } } }
+    { name: 'user_1_not_interested', partialFilterExpression: { notInterestedAt: { $type: 'date' } } },
 );
 
 const StoryInteraction: Model<IStoryInteraction> =

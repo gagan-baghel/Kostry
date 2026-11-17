@@ -5,8 +5,9 @@ import { EngagementService } from '@/lib/services/EngagementService';
 
 afterEach(() => vi.restoreAllMocks());
 
-function query(value: unknown): any {
-    return { select: () => ({ session: () => ({ lean: async () => value }) }) };
+/** A stand-in for `Model.findById(...).select().session().lean()`. */
+function query(value: unknown): never {
+    return { select: () => ({ session: () => ({ lean: async () => value }) }) } as never;
 }
 
 describe('shared interaction visibility', () => {
@@ -23,7 +24,9 @@ describe('shared interaction visibility', () => {
         expect(visibility).toHaveBeenCalledWith('hidden-story', 'viewer', undefined);
     });
     it('fails closed on a comment cycle', async () => {
-        const lookup = vi.spyOn(Comment, 'findById').mockReturnValue(query({ targetType: 'comment', targetId: 'cycle' }));
+        const lookup = vi
+            .spyOn(Comment, 'findById')
+            .mockReturnValue(query({ targetType: 'comment', targetId: 'cycle' }));
         expect(await EngagementService.ensureCommentThreadVisible('cycle', 'viewer')).toBe(false);
         expect(lookup).toHaveBeenCalledTimes(1);
     });

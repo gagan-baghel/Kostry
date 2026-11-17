@@ -32,9 +32,7 @@ export function HomeTabs({ userLoggedIn, authPending = false, onTabChange }: Hom
                 aria-label="View For You feed"
             >
                 <span>For you</span>
-                {activeTab === 'foryou' && (
-                    <Glide group="home-tabs" stretch className={TAB_UNDERLINE} />
-                )}
+                {activeTab === 'foryou' && <Glide group="home-tabs" stretch className={TAB_UNDERLINE} />}
             </button>
             {(userLoggedIn || authPending) && (
                 <button
@@ -44,9 +42,7 @@ export function HomeTabs({ userLoggedIn, authPending = false, onTabChange }: Hom
                     aria-label="View Following feed"
                 >
                     Following
-                    {activeTab === 'following' && (
-                        <Glide group="home-tabs" stretch className={TAB_UNDERLINE} />
-                    )}
+                    {activeTab === 'following' && <Glide group="home-tabs" stretch className={TAB_UNDERLINE} />}
                 </button>
             )}
         </div>

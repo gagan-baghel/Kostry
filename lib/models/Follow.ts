@@ -21,7 +21,7 @@ const FollowSchema = new Schema<IFollow>(
     },
     {
         timestamps: true,
-    }
+    },
 );
 
 // Compound unique index to prevent duplicate follows

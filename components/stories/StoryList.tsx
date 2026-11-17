@@ -8,6 +8,7 @@ import { WhoToFollow } from '@/components/explore/WhoToFollow';
 import { useAuth } from '@/lib/contexts/AuthContext';
 
 import type { FeedFeedbackKind, Story, StoryCardData } from '@/lib/types';
+import { apiFetch, errorMessage, isAbortError } from '@/lib/client/api';
 
 /** Where "Who to follow" is blended into the For You feed on small screens. */
 const WHO_TO_FOLLOW_SLOT = 4;
@@ -16,18 +17,9 @@ type Dismissal = { kind: FeedFeedbackKind; authorId?: string; label: string };
 
 async function sendFeedback(method: 'POST' | 'DELETE', kind: FeedFeedbackKind, storyId: string, authorId?: string) {
     const target: Record<string, string> = kind === 'mute_author' ? { authorId: authorId ?? '' } : { storyId };
-    const response = method === 'POST'
-        ? await fetch('/api/feed/feedback', {
-            method,
-            headers: { 'Content-Type': 'application/json' },
-            credentials: 'include',
-            body: JSON.stringify({ action: kind, ...target }),
-        })
-        : await fetch(`/api/feed/feedback?${new URLSearchParams(target)}`, {
-            method,
-            credentials: 'include',
-        });
-    if (!response.ok) throw new Error('Feedback failed');
+    await (method === 'POST'
+        ? apiFetch('/api/feed/feedback', { method, json: { action: kind, ...target } })
+        : apiFetch(`/api/feed/feedback?${new URLSearchParams(target)}`, { method }));
 }
 
 interface StoryListProps {
@@ -49,7 +41,7 @@ export function StoryList({
     limit = 10,
     initialStories,
     initialCursor,
-    variant = 'feed'
+    variant = 'feed',
 }: StoryListProps) {
     const hasInitial = Array.isArray(initialStories) && initialStories.length > 0;
     const [stories, setStories] = useState<Story[]>(initialStories || []);
@@ -69,77 +61,74 @@ export function StoryList({
     const userId = user?._id;
     // The server-rendered For You page is the public ranking; once we know who
     // is reading, fetch theirs. Other feeds are right from the first request.
-    const viewerKey = filter === 'foryou' ? userId ?? null : null;
+    const viewerKey = filter === 'foryou' ? (userId ?? null) : null;
     const [dismissed, setDismissed] = useState<Record<string, Dismissal>>({});
     const [mutedAuthors, setMutedAuthors] = useState<Set<string>>(() => new Set());
     // Whose feed `stories` holds: null for the public list.
     const [loadedFor, setLoadedFor] = useState<string | null>(null);
 
     // PERFORMANCE: Memoize fetchStories to prevent recreation on every render
-    const fetchStories = useCallback(async (opts?: { cursor?: string | null; append?: boolean }) => {
-        const requestSeq = ++requestSeqRef.current;
-        abortRef.current?.abort();
-        const controller = new AbortController();
-        abortRef.current = controller;
+    const fetchStories = useCallback(
+        async (opts?: { cursor?: string | null; append?: boolean }) => {
+            const requestSeq = ++requestSeqRef.current;
+            abortRef.current?.abort();
+            const controller = new AbortController();
+            abortRef.current = controller;
 
-        try {
-            const isAppend = opts?.append === true;
-            if (isAppend) {
-                setLoadingMore(true);
-            } else {
-                setLoading(true);
-                setError('');
-                setCursor(null);
-                setHasMore(true);
-            }
-            const params = new URLSearchParams();
-            const endpoint = filter === 'foryou' ? '/api/feed' : '/api/stories';
+            try {
+                const isAppend = opts?.append === true;
+                if (isAppend) {
+                    setLoadingMore(true);
+                } else {
+                    setLoading(true);
+                    setError('');
+                    setCursor(null);
+                    setHasMore(true);
+                }
+                const params = new URLSearchParams();
+                const endpoint = filter === 'foryou' ? '/api/feed' : '/api/stories';
 
-            if (filter !== 'foryou') {
-                if (filter) params.append('sort', filter);
-                if (genre) params.append('genre', genre);
-                if (authorId) params.append('author', authorId);
-                if (search) params.append('search', search);
-            }
-            if (opts?.cursor) params.append('cursor', opts.cursor);
-            params.append('limit', String(limit));
+                if (filter !== 'foryou') {
+                    if (filter) params.append('sort', filter);
+                    if (genre) params.append('genre', genre);
+                    if (authorId) params.append('author', authorId);
+                    if (search) params.append('search', search);
+                }
+                if (opts?.cursor) params.append('cursor', opts.cursor);
+                params.append('limit', String(limit));
 
-            const response = await fetch(`${endpoint}?${params.toString()}`, {
-                credentials: 'include',
-                signal: controller.signal,
-            });
-
-            if (!response.ok) {
-                throw new Error('Failed to fetch stories');
-            }
-
-            const data = await response.json();
-            const incoming = data.stories || [];
-            setStories(prev => {
-                const merged = isAppend ? [...prev, ...incoming] : incoming;
-                const seen = new Set<string>();
-                return merged.filter((story: Story) => {
-                    const id = story?._id?.toString?.() || story?._id;
-                    if (!id || seen.has(id)) return false;
-                    seen.add(id);
-                    return true;
+                const data = await apiFetch<{ stories?: Story[]; pagination?: { nextCursor?: string | null } }>(
+                    `${endpoint}?${params.toString()}`,
+                    { signal: controller.signal },
+                );
+                const incoming = data.stories || [];
+                setStories((prev) => {
+                    const merged = isAppend ? [...prev, ...incoming] : incoming;
+                    const seen = new Set<string>();
+                    return merged.filter((story) => {
+                        const id = story?._id;
+                        if (!id || seen.has(id)) return false;
+                        seen.add(id);
+                        return true;
+                    });
                 });
-            });
-            if (!isAppend) setLoadedFor(viewerKey);
-            const next = data.pagination?.nextCursor || null;
-            setCursor(next);
-            setHasMore(Boolean(next));
-        } catch (err: any) {
-            if (err?.name === 'AbortError') return;
-            setError(err.message);
-        } finally {
-            if (requestSeq === requestSeqRef.current) {
-                setLoading(false);
-                setLoadingMore(false);
+                if (!isAppend) setLoadedFor(viewerKey);
+                const next = data.pagination?.nextCursor || null;
+                setCursor(next);
+                setHasMore(Boolean(next));
+            } catch (err) {
+                if (isAbortError(err)) return;
+                setError(errorMessage(err, 'Failed to fetch stories'));
+            } finally {
+                if (requestSeq === requestSeqRef.current) {
+                    setLoading(false);
+                    setLoadingMore(false);
+                }
             }
-        }
-        // viewerKey only triggers the refetch; the cookie carries the identity.
-    }, [filter, genre, authorId, search, limit, viewerKey]);
+            // viewerKey only triggers the refetch; the cookie carries the identity.
+        },
+        [filter, genre, authorId, search, limit, viewerKey],
+    );
 
     useEffect(() => {
         if (hasInitial && !skippedInitialFetchRef.current) {
@@ -160,19 +149,23 @@ export function StoryList({
         if (!userId || !hasInitial || !initialStories) return;
         const ids = initialStories.map((s) => s._id).join(',');
         const controller = new AbortController();
-        fetch(`/api/engagement/flags?type=story&ids=${ids}`, { credentials: 'include', signal: controller.signal })
-            .then((res) => (res.ok ? res.json() : null))
-            .then((flags: { liked: string[]; bookmarked: string[] } | null) => {
-                if (!flags) return;
+        apiFetch<{ liked: string[]; bookmarked: string[] }>(`/api/engagement/flags?type=story&ids=${ids}`, {
+            signal: controller.signal,
+        })
+            .then((flags) => {
                 const liked = new Set(flags.liked);
                 const bookmarked = new Set(flags.bookmarked);
-                setStories((prev) => prev.map((s) => (
-                    initialStories.some((i) => i._id === s._id)
-                        ? { ...s, isLiked: liked.has(s._id), isBookmarked: bookmarked.has(s._id) }
-                        : s
-                )));
+                setStories((prev) =>
+                    prev.map((s) =>
+                        initialStories.some((i) => i._id === s._id)
+                            ? { ...s, isLiked: liked.has(s._id), isBookmarked: bookmarked.has(s._id) }
+                            : s,
+                    ),
+                );
             })
-            .catch(() => { /* flags are a nicety; the feed is already shown */ });
+            .catch(() => {
+                /* flags are a nicety; the feed is already shown */
+            });
         return () => controller.abort();
     }, [userId, hasInitial, initialStories]);
 
@@ -193,7 +186,7 @@ export function StoryList({
                     fetchStories({ cursor, append: true });
                 }
             },
-            { root, rootMargin: '200px' }
+            { root, rootMargin: '200px' },
         );
         observer.observe(el);
         return () => observer.disconnect();
@@ -309,19 +302,20 @@ export function StoryList({
                     const dateLabel = new Date(story.createdAt).toLocaleDateString('en-US', {
                         month: 'short',
                         day: 'numeric',
-                        year: 'numeric'
+                        year: 'numeric',
                     });
-                    const storyType = (story as any).type;
+                    const storyType = story.type;
                     const subtitle = isDuplicate
-                        ? (storyType === 'chapter'
+                        ? storyType === 'chapter'
                             ? `Published on ${dateLabel}`
                             : story.author?.username
-                                ? `by @${story.author.username}`
-                                : `by ${story.author?.displayName || 'Anonymous'}`)
+                              ? `by @${story.author.username}`
+                              : `by ${story.author?.displayName || 'Anonymous'}`
                         : undefined;
                     const key = `${story._id}-${storyType || 'story'}-${story.slug || ''}`;
                     const dismissal = dismissed[story._id];
-                    const hiddenByMute = !dismissal && !!story.author?._id && mutedAuthors.has(String(story.author._id));
+                    const hiddenByMute =
+                        !dismissal && !!story.author?._id && mutedAuthors.has(String(story.author._id));
                     return (
                         <Fragment key={key}>
                             {dismissal ? (
@@ -341,14 +335,20 @@ export function StoryList({
                                         Undo
                                     </button>
                                 </div>
-                            ) : !hiddenByMute && (
-                                <StoryCard
-                                    story={story}
-                                    index={index % limit}
-                                    variant={variant}
-                                    subtitle={subtitle}
-                                    onFeedback={feedbackEnabled && String(story.author?._id) !== String(userId) ? handleFeedback : undefined}
-                                />
+                            ) : (
+                                !hiddenByMute && (
+                                    <StoryCard
+                                        story={story}
+                                        index={index % limit}
+                                        variant={variant}
+                                        subtitle={subtitle}
+                                        onFeedback={
+                                            feedbackEnabled && String(story.author?._id) !== String(userId)
+                                                ? handleFeedback
+                                                : undefined
+                                        }
+                                    />
+                                )
                             )}
                             {/* The sidebar holds Who to follow on large screens; below that it
                                 is blended into the feed, as X does. */}
@@ -373,14 +373,17 @@ export function StoryList({
                         <StoryCardSkeleton count={2} />
                     </div>
                 )}
-                {hasMore && (
-                    <div ref={setSentinel} className="h-6" />
-                )}
+                {hasMore && <div ref={setSentinel} className="h-6" />}
                 {filter === 'foryou' && !hasMore && !loading && !loadingMore && (
                     <div className="py-10 px-6 text-center space-y-1.5">
                         <p className="text-sm font-semibold text-foreground">You’re all caught up</p>
-                        <p className="text-xs text-muted-foreground">New chapters land all the time. Check back soon, or keep exploring.</p>
-                        <Link href="/explore" className="inline-block pt-1 text-sm font-medium text-primary hover:underline">
+                        <p className="text-xs text-muted-foreground">
+                            New chapters land all the time. Check back soon, or keep exploring.
+                        </p>
+                        <Link
+                            href="/explore"
+                            className="inline-block pt-1 text-sm font-medium text-primary hover:underline"
+                        >
                             Explore stories
                         </Link>
                     </div>

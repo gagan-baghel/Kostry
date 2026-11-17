@@ -1,5 +1,6 @@
 import mongoose, { Schema, Document, Model } from 'mongoose';
 import { normalizeTitle } from '@/lib/utils/normalize-title';
+import type { ChapterAnonymization } from '@/lib/utils/anonymization';
 
 export interface IChapter extends Document {
     story: mongoose.Types.ObjectId;
@@ -22,12 +23,16 @@ export interface IChapter extends Document {
     canonicalBranchCounter: number; // Atomic counter for canonical children
     fanfictionBranchCounter: number; // Atomic counter for fan-fiction children
     stats: {
-
         likes: number;
         comments: number;
         reads: number;
         continuations: number;
     };
+    /**
+     * Not in the schema: written straight to the collection by the admin tool
+     * when an author asks to be anonymized. Lean reads still return it.
+     */
+    anonymization?: ChapterAnonymization;
     createdAt: Date;
     updatedAt: Date;
 }
@@ -162,7 +167,7 @@ const ChapterSchema = new Schema<IChapter>(
     },
     {
         timestamps: true,
-    }
+    },
 );
 
 // Indexes for efficient querying
@@ -190,14 +195,14 @@ ChapterSchema.index(
         name: 'story_1_root_unique',
         unique: true,
         partialFilterExpression: { parentChapter: null },
-    }
+    },
 );
 ChapterSchema.index(
     { story: 1, parentChapter: 1, titleNormalized: 1 },
     {
         unique: true,
         partialFilterExpression: { titleNormalized: { $type: 'string' } },
-    }
+    },
 ); // UNIQUE: Prevents duplicate titles under same parent
 ChapterSchema.index({ story: 1, baseChapterNumber: 1 });
 ChapterSchema.index({ story: 1, chapterNumber: 1 });
@@ -221,8 +226,10 @@ ChapterSchema.pre('save', function () {
 });
 
 ChapterSchema.pre('findOneAndUpdate', function () {
-    const update = this.getUpdate() as any;
-    if (!update) return;
+    // Only plain update objects can carry a title (a pipeline update cannot).
+    const raw = this.getUpdate();
+    if (!raw || Array.isArray(raw)) return;
+    const update = raw as { title?: unknown; $set?: { title?: unknown; titleNormalized?: string } };
 
     const directTitle = update.title;
     const setTitle = update.$set?.title;
@@ -248,8 +255,6 @@ ChapterSchema.methods.lock = async function () {
     this.isLocked = true;
     return this.save();
 };
-
-
 
 // Prevent overwrite err in dev mode
 if (process.env.NODE_ENV === 'development' && mongoose.models.Chapter) {

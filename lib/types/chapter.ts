@@ -62,3 +62,36 @@ export interface ChapterReaderProps {
 export interface ChapterNode extends ChapterSummary {
     children?: ChapterNode[];
 }
+
+/** A continuation listed under a chapter (no content). */
+export interface BranchSummary {
+    _id: string;
+    title: string;
+    slug: string;
+    chapterNumber: string;
+    branchType: BranchType;
+    isArchived?: boolean;
+    createdAt?: string;
+    author: Author;
+}
+
+/** The chapter as the reader page renders it, from the public cache or /api/chapters/[id]. */
+export interface ReaderChapter {
+    _id: string;
+    title: string;
+    slug: string;
+    content: string;
+    chapterNumber: string;
+    branchType: BranchType;
+    isArchived?: boolean;
+    createdAt: string;
+    /** Server-formatted date, so client and server render the same text. */
+    createdAtLabel?: string;
+    author: Author;
+    stats?: Partial<ChapterStats>;
+    parentChapter?: ParentChapterRef | null;
+    story?: { _id: string; title: string; slug: string; genre?: string; author?: Author | null };
+    hasChildren?: boolean;
+    isLiked?: boolean;
+    isBookmarked?: boolean;
+}

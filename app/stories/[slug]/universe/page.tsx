@@ -7,6 +7,8 @@ import { storyOgImage, withSiteUrl } from '@/lib/site';
 import { safeJsonLd } from '@/lib/utils/json-ld';
 import { breadcrumbNode, storyEntityId, chapterEntityId, WEBSITE_ID } from '@/lib/seo/schema';
 
+type UniverseChapter = NonNullable<Awaited<ReturnType<typeof getPublicUniverse>>>['chapters'][number];
+
 export const revalidate = 900;
 
 // No paths are built ahead of time; each story is rendered on first visit and
@@ -23,10 +25,7 @@ type UniversePageProps = {
 
 export async function generateMetadata({ params }: UniversePageProps): Promise<Metadata> {
     const { slug } = await params;
-    const [story, universe] = await Promise.all([
-        getPublicStory(slug),
-        getPublicUniverse(slug).catch(() => null),
-    ]);
+    const [story, universe] = await Promise.all([getPublicStory(slug), getPublicUniverse(slug).catch(() => null)]);
 
     if (!story) {
         return {
@@ -35,13 +34,14 @@ export async function generateMetadata({ params }: UniversePageProps): Promise<M
         };
     }
 
-    const canonicalCount = universe?.chapters.filter((c: any) => c.branchType === 'canonical').length ?? 0;
-    const alternateCount = universe?.chapters.filter((c: any) => c.branchType === 'fanfiction').length ?? 0;
+    const canonicalCount = universe?.chapters.filter((c) => c.branchType === 'canonical').length ?? 0;
+    const alternateCount = universe?.chapters.filter((c) => c.branchType === 'fanfiction').length ?? 0;
 
     const title = `${story.title} — branch map | Kostry`;
-    const description = alternateCount > 0
-        ? `The complete branch map of "${story.title}": ${canonicalCount} canonical mainline chapters and ${alternateCount} alternate paths written by readers. See every way this story can go.`
-        : `The complete branch map of "${story.title}": ${canonicalCount} chapters and every path through them. Any reader can write the next branch.`;
+    const description =
+        alternateCount > 0
+            ? `The complete branch map of "${story.title}": ${canonicalCount} canonical mainline chapters and ${alternateCount} alternate paths written by readers. See every way this story can go.`
+            : `The complete branch map of "${story.title}": ${canonicalCount} chapters and every path through them. Any reader can write the next branch.`;
     const canonical = withSiteUrl(`/stories/${story.slug || slug}/universe`);
 
     return {
@@ -54,9 +54,7 @@ export async function generateMetadata({ params }: UniversePageProps): Promise<M
             url: canonical,
             type: 'article',
             siteName: 'Kostry',
-            images: story.coverImage
-                ? [{ url: story.coverImage }]
-                : [storyOgImage(story.slug || slug, story.title)],
+            images: story.coverImage ? [{ url: story.coverImage }] : [storyOgImage(story.slug || slug, story.title)],
         },
         twitter: {
             card: 'summary_large_image',
@@ -94,8 +92,8 @@ export default async function StoryUniversePage({ params }: UniversePageProps) {
     }
 
     const { story, chapters } = universe;
-    const canonical = chapters.filter((chapter: any) => chapter.branchType === 'canonical');
-    const alternate = chapters.filter((chapter: any) => chapter.branchType === 'fanfiction');
+    const canonical = chapters.filter((chapter) => chapter.branchType === 'canonical');
+    const alternate = chapters.filter((chapter) => chapter.branchType === 'fanfiction');
     const storySlug = story.slug || slug;
 
     const stats = {
@@ -105,8 +103,7 @@ export default async function StoryUniversePage({ params }: UniversePageProps) {
         pending: 0,
     };
 
-    const chapterUrl = (chapter: any) =>
-        `/stories/${storySlug}/chapters/${chapter.slug || chapter._id}`;
+    const chapterUrl = (chapter: UniverseChapter) => `/stories/${storySlug}/chapters/${chapter.slug || chapter._id}`;
 
     const jsonLd = {
         '@context': 'https://schema.org',
@@ -122,7 +119,7 @@ export default async function StoryUniversePage({ params }: UniversePageProps) {
                 mainEntity: {
                     '@type': 'ItemList',
                     numberOfItems: chapters.length,
-                    itemListElement: chapters.map((chapter: any, index: number) => ({
+                    itemListElement: chapters.map((chapter, index) => ({
                         '@type': 'ListItem',
                         position: index + 1,
                         name: `${chapter.chapterNumber} — ${chapter.title}`,
@@ -140,13 +137,13 @@ export default async function StoryUniversePage({ params }: UniversePageProps) {
         ],
     };
 
-    const PathList = ({ items, label }: { items: any[]; label: string }) => (
+    const PathList = ({ items, label }: { items: UniverseChapter[]; label: string }) => (
         <div className="space-y-2">
             <h3 className="text-xs sm:text-sm font-black uppercase tracking-wider text-muted-foreground">
                 {label} ({items.length})
             </h3>
             <ol className="space-y-1.5">
-                {items.map((chapter: any) => (
+                {items.map((chapter) => (
                     <li key={chapter._id}>
                         <Link
                             href={chapterUrl(chapter)}
@@ -171,7 +168,7 @@ export default async function StoryUniversePage({ params }: UniversePageProps) {
     return (
         <>
             <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }} />
-            <UniverseClient initialChapters={chapters as any} initialStats={stats} />
+            <UniverseClient initialChapters={chapters} initialStats={stats} />
 
             {/* Complete, crawlable index of every path. Rendered by the server,
                 so it exists without JavaScript. */}
@@ -180,9 +177,7 @@ export default async function StoryUniversePage({ params }: UniversePageProps) {
                 className="mx-auto w-full sm:max-w-[600px] px-3 sm:px-4 pb-24 sm:pb-10 space-y-5"
             >
                 <div className="space-y-1.5 pt-2">
-                    <h2 className="text-base sm:text-lg font-black text-foreground">
-                        Every path in “{story.title}”
-                    </h2>
+                    <h2 className="text-base sm:text-lg font-black text-foreground">Every path in “{story.title}”</h2>
                     <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
                         {canonical.length} canonical mainline {canonical.length === 1 ? 'chapter' : 'chapters'}
                         {alternate.length > 0

@@ -10,7 +10,15 @@ beforeEach(() => revalidate.mockClear());
 describe('privacy-sensitive cache invalidation', () => {
     it('expires both ID and slug chapter/universe entries immediately', () => {
         revalidateChapter({ storyId: 'id', storySlug: 'slug', chapterSlug: 'chapter' });
-        for (const tag of ['chapter:id:chapter', 'chapter:slug:chapter', 'universe:id', 'universe:slug', 'story:id', 'story:slug', 'catalog']) {
+        for (const tag of [
+            'chapter:id:chapter',
+            'chapter:slug:chapter',
+            'universe:id',
+            'universe:slug',
+            'story:id',
+            'story:slug',
+            'catalog',
+        ]) {
             expect(revalidate).toHaveBeenCalledWith(tag, { expire: 0 });
         }
     });

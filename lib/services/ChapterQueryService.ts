@@ -1,10 +1,12 @@
 import { unstable_cache } from 'next/cache';
+import { isValidObjectId, type QueryFilter, type Types } from 'mongoose';
+import { toPlain } from '@/lib/utils/to-plain';
 import connectDB from '@/lib/mongodb';
-import Chapter from '@/lib/models/Chapter';
-import Story from '@/lib/models/Story';
+import Chapter, { type IChapter } from '@/lib/models/Chapter';
+import Story, { type IStory } from '@/lib/models/Story';
 // Registers the User schema so .populate('author') works in this module.
 import '@/lib/models/User';
-import { sanitizePublicAuthor } from '@/lib/utils/anonymization';
+import { PUBLIC_AUTHOR_SELECT, sanitizePublicAuthor } from '@/lib/utils/anonymization';
 import { chapterTag, universeTag, PUBLIC_IDENTITY_TAG } from '@/lib/cache-tags';
 import { hasArchivedAncestor } from '@/lib/utils/archive';
 
@@ -24,11 +26,11 @@ import { hasArchivedAncestor } from '@/lib/utils/archive';
  * to the authenticated path, which is the only one that needs a session.
  */
 
-const PUBLIC_AUTHOR_SELECT = 'username displayName avatar moderation role visibility';
 const REVALIDATE_SECONDS = 3600;
 
-function toPlain<T>(value: T): T {
-    return JSON.parse(JSON.stringify(value));
+/** Matches a story by slug, or by id when the value looks like one. */
+function storyFilter(storySlug: string): QueryFilter<IStory> {
+    return isValidObjectId(storySlug) ? { $or: [{ _id: storySlug }, { slug: storySlug }] } : { slug: storySlug };
 }
 
 /**
@@ -37,13 +39,7 @@ function toPlain<T>(value: T): T {
  */
 async function loadPublicChapter(storySlug: string, chapterSlug: string) {
     await connectDB();
-    const { isValidObjectId } = await import('mongoose');
-
-    const storyQuery = isValidObjectId(storySlug)
-        ? { $or: [{ _id: storySlug }, { slug: storySlug }] }
-        : { slug: storySlug };
-
-    const story: any = await Story.findOne(storyQuery as any)
+    const story = await Story.findOne(storyFilter(storySlug))
         .select('_id title slug status genre author')
         .populate('author', PUBLIC_AUTHOR_SELECT)
         .lean();
@@ -51,14 +47,18 @@ async function loadPublicChapter(storySlug: string, chapterSlug: string) {
     // Anonymous viewers only ever see published stories.
     if (!story || story.status !== 'published') return null;
 
-    const chapterQuery: any = isValidObjectId(chapterSlug)
+    const chapterQuery: QueryFilter<IChapter> = isValidObjectId(chapterSlug)
         ? { story: story._id, $or: [{ _id: chapterSlug }, { slug: chapterSlug }] }
         : { story: story._id, slug: chapterSlug };
 
-    const chapter: any = await Chapter.findOne(chapterQuery)
-        .select('story author parentChapter title slug content chapterNumber baseChapterNumber branchType stats createdAt updatedAt isArchived anonymization')
+    const chapter = await Chapter.findOne(chapterQuery)
+        .select(
+            'story author parentChapter title slug content chapterNumber baseChapterNumber branchType stats createdAt updatedAt isArchived anonymization',
+        )
         .populate('author', PUBLIC_AUTHOR_SELECT)
-        .populate('parentChapter', 'title slug chapterNumber')
+        .populate<{
+            parentChapter: { _id: Types.ObjectId; title: string; slug: string; chapterNumber: string } | null;
+        }>('parentChapter', 'title slug chapterNumber')
         .lean();
 
     if (!chapter) return null;
@@ -66,7 +66,7 @@ async function loadPublicChapter(storySlug: string, chapterSlug: string) {
     if (chapter.isArchived || chapter.branchType === 'pending') return null;
     if (await hasArchivedAncestor(chapter._id)) return null;
 
-    const children: any[] = await Chapter.find({
+    const children = await Chapter.find({
         parentChapter: chapter._id,
         branchType: { $in: ['canonical', 'fanfiction'] },
         isArchived: { $ne: true },
@@ -107,19 +107,11 @@ async function loadPublicChapter(storySlug: string, chapterSlug: string) {
 
 async function loadPublicUniverse(storySlug: string) {
     await connectDB();
-    const { isValidObjectId } = await import('mongoose');
-
-    const storyQuery = isValidObjectId(storySlug)
-        ? { $or: [{ _id: storySlug }, { slug: storySlug }] }
-        : { slug: storySlug };
-
-    const story: any = await Story.findOne(storyQuery as any)
-        .select('_id title slug description status genre')
-        .lean();
+    const story = await Story.findOne(storyFilter(storySlug)).select('_id title slug description status genre').lean();
 
     if (!story || story.status !== 'published') return null;
 
-    const chapters: any[] = await Chapter.find({
+    const chapters = await Chapter.find({
         story: story._id,
         isArchived: { $ne: true },
         branchType: { $in: ['canonical', 'fanfiction'] },
@@ -130,7 +122,13 @@ async function loadPublicUniverse(storySlug: string) {
         .lean();
 
     return toPlain({
-        story: { _id: story._id, title: story.title, slug: story.slug, description: story.description, genre: story.genre },
+        story: {
+            _id: story._id,
+            title: story.title,
+            slug: story.slug,
+            description: story.description,
+            genre: story.genre,
+        },
         chapters: chapters.map((chapter) => ({
             ...chapter,
             parentChapter: chapter.parentChapter ? String(chapter.parentChapter) : null,
@@ -147,15 +145,17 @@ export function getPublicChapter(storySlug: string, chapterSlug: string) {
         // The universe tag too: any write to the story (a new continuation,
         // an archive, a delete) changes some chapter's continuation list, and
         // the chapter tag alone only covers the chapter that was written.
-        { revalidate: REVALIDATE_SECONDS, tags: [chapterTag(storySlug, chapterSlug), universeTag(storySlug), PUBLIC_IDENTITY_TAG] }
+        {
+            revalidate: REVALIDATE_SECONDS,
+            tags: [chapterTag(storySlug, chapterSlug), universeTag(storySlug), PUBLIC_IDENTITY_TAG],
+        },
     )();
 }
 
 /** Cached full branch topology for a story, or null when not publicly visible. */
 export function getPublicUniverse(storySlug: string) {
-    return unstable_cache(
-        () => loadPublicUniverse(storySlug),
-        ['public-universe', storySlug],
-        { revalidate: REVALIDATE_SECONDS, tags: [universeTag(storySlug), PUBLIC_IDENTITY_TAG] }
-    )();
+    return unstable_cache(() => loadPublicUniverse(storySlug), ['public-universe', storySlug], {
+        revalidate: REVALIDATE_SECONDS,
+        tags: [universeTag(storySlug), PUBLIC_IDENTITY_TAG],
+    })();
 }

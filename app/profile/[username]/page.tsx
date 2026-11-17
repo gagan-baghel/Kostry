@@ -86,7 +86,7 @@ export default async function ProfilePage({ params }: ProfilePageProps) {
             {profile && (
                 <script
                     type="application/ld+json"
-                    dangerouslySetInnerHTML={{ __html: safeJsonLd(profileGraph(profile as any)) }}
+                    dangerouslySetInnerHTML={{ __html: safeJsonLd(profileGraph(profile)) }}
                 />
             )}
             <ProfileClient />

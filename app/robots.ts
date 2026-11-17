@@ -11,17 +11,17 @@ const PRIVATE_PATHS = ['/api/', '/login', '/signup', '/settings', '/dashboard', 
  * so they get an explicit allow rather than inheriting the wildcard.
  */
 const RETRIEVAL_AGENTS = [
-    'OAI-SearchBot',      // ChatGPT search index
-    'ChatGPT-User',       // ChatGPT browsing on a user's behalf
-    'Claude-User',        // Claude browsing on a user's behalf
-    'Claude-SearchBot',   // Claude search index
+    'OAI-SearchBot', // ChatGPT search index
+    'ChatGPT-User', // ChatGPT browsing on a user's behalf
+    'Claude-User', // Claude browsing on a user's behalf
+    'Claude-SearchBot', // Claude search index
     'PerplexityBot',
     'Perplexity-User',
-    'Google-Extended',    // Gemini grounding (does NOT affect Search ranking)
+    'Google-Extended', // Gemini grounding (does NOT affect Search ranking)
     'Applebot-Extended',
     'meta-externalagent',
     'DuckAssistBot',
-    'Bingbot',            // also feeds Copilot
+    'Bingbot', // also feeds Copilot
 ];
 
 /**
@@ -43,8 +43,7 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
     // hostname. Without this they served the same allow-all rules as production
     // and could be indexed, competing with the real site for the same content.
     const isProduction =
-        process.env.VERCEL_ENV === 'production' ||
-        (!process.env.VERCEL_ENV && process.env.NODE_ENV === 'production');
+        process.env.VERCEL_ENV === 'production' || (!process.env.VERCEL_ENV && process.env.NODE_ENV === 'production');
 
     if (!isProduction) {
         return {

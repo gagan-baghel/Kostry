@@ -11,7 +11,10 @@ const WORDS_PER_MINUTE = 220;
 
 export function countWords(text?: string | null): number {
     if (!text) return 0;
-    const plain = text.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    const plain = text
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
     return plain ? plain.split(' ').length : 0;
 }
 

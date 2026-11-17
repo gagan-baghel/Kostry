@@ -82,7 +82,9 @@ export default async function GenresPage() {
                         </Link>
                     </Button>
                     <div className="flex-1">
-                        <h1 className="text-base sm:text-lg font-bold text-foreground leading-tight">Browse by genre</h1>
+                        <h1 className="text-base sm:text-lg font-bold text-foreground leading-tight">
+                            Browse by genre
+                        </h1>
                         <p className="text-[10px] sm:text-xs text-muted-foreground">
                             {genres.length} {genres.length === 1 ? 'genre' : 'genres'} of branching fiction
                         </p>
@@ -99,7 +101,9 @@ export default async function GenresPage() {
                     {genres.length === 0 ? (
                         <div className="flex flex-col items-center justify-center py-16 border border-dashed border-border rounded-2xl bg-card/10 text-center px-4">
                             <Library className="h-9 w-9 text-muted-foreground/20 mb-3" />
-                            <p className="text-sm text-muted-foreground">No genres yet — the first published story creates the first one.</p>
+                            <p className="text-sm text-muted-foreground">
+                                No genres yet — the first published story creates the first one.
+                            </p>
                             <Button asChild variant="outline" size="sm" className="rounded-full mt-4">
                                 <Link href="/create">Start a story</Link>
                             </Button>
@@ -123,7 +127,9 @@ export default async function GenresPage() {
                                                 {genre.totalReads > 0 && ` · ${genre.totalReads} reads`}
                                             </p>
                                         </div>
-                                        <span className="text-muted-foreground group-hover:text-primary group-hover:translate-x-1 transition-[color,translate] duration-500 ease-spring flex-shrink-0">→</span>
+                                        <span className="text-muted-foreground group-hover:text-primary group-hover:translate-x-1 transition-[color,translate] duration-500 ease-spring flex-shrink-0">
+                                            →
+                                        </span>
                                     </div>
                                 </Link>
                             ))}

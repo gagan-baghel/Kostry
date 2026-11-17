@@ -85,13 +85,13 @@ describe('scoring', () => {
     const ctx = ctxFor([base]);
 
     it('scores a story liked by people you follow above the same story cold', () => {
-        expect(scoreStory(base, viewer({ followedLikers: 2 }), ctx))
-            .toBeGreaterThan(scoreStory(base, viewer(), ctx));
+        expect(scoreStory(base, viewer({ followedLikers: 2 }), ctx)).toBeGreaterThan(scoreStory(base, viewer(), ctx));
     });
 
     it('rewards matching the reader’s taste', () => {
-        expect(scoreStory(base, viewer({ affinity: 0.9 }), ctx))
-            .toBeGreaterThan(scoreStory(base, viewer({ affinity: 0 }), ctx));
+        expect(scoreStory(base, viewer({ affinity: 0.9 }), ctx)).toBeGreaterThan(
+            scoreStory(base, viewer({ affinity: 0 }), ctx),
+        );
     });
 
     it('demotes an already-read story unless it has new chapters', () => {
@@ -103,8 +103,7 @@ describe('scoring', () => {
     });
 
     it('fades stories the feed keeps showing without engagement', () => {
-        expect(scoreStory(base, viewer({ unengagedServes: 3 }), ctx))
-            .toBeLessThan(scoreStory(base, viewer(), ctx));
+        expect(scoreStory(base, viewer({ unengagedServes: 3 }), ctx)).toBeLessThan(scoreStory(base, viewer(), ctx));
     });
 
     it('prefers a story readers stay with over one they bounce off', () => {
@@ -124,10 +123,13 @@ describe('scoring', () => {
 
 describe('interest profile', () => {
     it('matches genres and tags the reader engaged with, and not ones they dismissed', () => {
-        const profile = buildInterestProfile([
-            { genre: 'Fantasy', tags: ['dragons'], authorId: 'a1', weight: 4, at: NOW },
-            { genre: 'Horror', tags: ['gore'], authorId: 'a2', weight: -4, at: NOW },
-        ], NOW);
+        const profile = buildInterestProfile(
+            [
+                { genre: 'Fantasy', tags: ['dragons'], authorId: 'a1', weight: 4, at: NOW },
+                { genre: 'Horror', tags: ['gore'], authorId: 'a2', weight: -4, at: NOW },
+            ],
+            NOW,
+        );
         const fantasy = affinity(profile, { genre: 'fantasy', tags: ['Dragons'], authorId: 'a9' });
         const horror = affinity(profile, { genre: 'Horror', tags: ['gore'], authorId: 'a2' });
         expect(fantasy).toBeGreaterThan(0.5);
@@ -136,19 +138,31 @@ describe('interest profile', () => {
 
     it('lets old engagement fade', () => {
         const recent = buildInterestProfile([{ genre: 'Fantasy', tags: [], authorId: 'a', weight: 3, at: NOW }], NOW);
-        const old = buildInterestProfile([{ genre: 'Fantasy', tags: [], authorId: 'a', weight: 3, at: NOW - 120 * DAY }], NOW);
+        const old = buildInterestProfile(
+            [{ genre: 'Fantasy', tags: [], authorId: 'a', weight: 3, at: NOW - 120 * DAY }],
+            NOW,
+        );
         expect(old.genres.get('fantasy')!).toBeLessThan(recent.genres.get('fantasy')! / 10);
     });
 });
 
 describe('diversify', () => {
-    const item = (id: string, authorId: string, score: number, genre = 'Fantasy') =>
-        ({ id, authorId, genre, tags: [], score, isTail: false });
+    const item = (id: string, authorId: string, score: number, genre = 'Fantasy') => ({
+        id,
+        authorId,
+        genre,
+        tags: [],
+        score,
+        isTail: false,
+    });
 
     it('does not stack one author when others are available', () => {
         const ranked = diversify([
-            item('a1', 'ana', 1.0), item('a2', 'ana', 0.99), item('a3', 'ana', 0.98),
-            item('b1', 'ben', 0.7, 'Sci-Fi'), item('c1', 'cy', 0.6, 'Mystery'),
+            item('a1', 'ana', 1.0),
+            item('a2', 'ana', 0.99),
+            item('a3', 'ana', 0.98),
+            item('b1', 'ben', 0.7, 'Sci-Fi'),
+            item('c1', 'cy', 0.6, 'Mystery'),
         ]);
         for (let i = 1; i < 3; i += 1) {
             expect(ranked[i].authorId === ranked[i - 1].authorId).toBe(false);
@@ -176,21 +190,32 @@ describe('diversify', () => {
 describe('reasons', () => {
     it('explains the most personal signal first', () => {
         const s = story({ recentChapters: 3 });
-        expect(pickReason({ story: s, viewer: viewer({ followedLikers: 3 }), now: NOW, likerName: 'ana' })?.text)
-            .toBe('Liked by @ana and 2 others you follow');
-        expect(pickReason({ story: s, viewer: viewer({ lastSeenAt: NOW - 5 * DAY }), now: NOW })?.kind).toBe('continue');
+        expect(pickReason({ story: s, viewer: viewer({ followedLikers: 3 }), now: NOW, likerName: 'ana' })?.text).toBe(
+            'Liked by @ana and 2 others you follow',
+        );
+        expect(pickReason({ story: s, viewer: viewer({ lastSeenAt: NOW - 5 * DAY }), now: NOW })?.kind).toBe(
+            'continue',
+        );
         expect(pickReason({ story: s, viewer: viewer(), now: NOW })?.kind).toBe('rising');
     });
 
     it('labels the reader’s own story instead of recommending it as someone else’s', () => {
-        expect(pickReason({ story: story({ recentChapters: 2 }), viewer: viewer({ followedLikers: 3 }), now: NOW, isOwn: true }))
-            .toEqual({ kind: 'own', text: 'Your story · 2 new chapters this week' });
+        expect(
+            pickReason({
+                story: story({ recentChapters: 2 }),
+                viewer: viewer({ followedLikers: 3 }),
+                now: NOW,
+                isOwn: true,
+            }),
+        ).toEqual({ kind: 'own', text: 'Your story · 2 new chapters this week' });
         expect(pickReason({ story: story(), viewer: viewer(), now: NOW, isOwn: true })?.text).toBe('Your story');
     });
 
     it('never names a hidden account', () => {
-        expect(pickReason({ story: story(), viewer: viewer({ followedContributors: 1 }), now: NOW, contributorName: null })?.text)
-            .toBe('Someone you follow wrote a branch');
+        expect(
+            pickReason({ story: story(), viewer: viewer({ followedContributors: 1 }), now: NOW, contributorName: null })
+                ?.text,
+        ).toBe('Someone you follow wrote a branch');
     });
 });
 

@@ -24,6 +24,7 @@ import {
 import { useAuth } from '@/lib/contexts/AuthContext';
 import { GENRES } from '@/lib/genres';
 import { cn } from '@/lib/utils';
+import { apiFetch, errorMessage } from '@/lib/client/api';
 
 type OwnedStory = {
     _id: string;
@@ -65,21 +66,20 @@ export function StoryOwnerMenu({ story }: { story: OwnedStory }) {
         setBusy(true);
         setError('');
         try {
-            const response = await fetch(`/api/stories/${story._id}`, {
+            await apiFetch(`/api/stories/${story._id}`, {
                 method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                credentials: 'include',
-                body: JSON.stringify({
+                json: {
                     ...form,
-                    tags: form.tags.split(',').map((tag) => tag.trim()).filter(Boolean),
-                }),
+                    tags: form.tags
+                        .split(',')
+                        .map((tag) => tag.trim())
+                        .filter(Boolean),
+                },
             });
-            const data = await response.json().catch(() => ({}));
-            if (!response.ok) throw new Error(data.error || 'Failed to save changes');
             setDialog(null);
             router.refresh();
         } catch (err) {
-            setError(err instanceof Error ? err.message : 'Failed to save changes');
+            setError(errorMessage(err, 'Failed to save changes'));
         } finally {
             setBusy(false);
         }
@@ -89,14 +89,12 @@ export function StoryOwnerMenu({ story }: { story: OwnedStory }) {
         setBusy(true);
         setError('');
         try {
-            const response = await fetch(`/api/stories/${story._id}`, { method: 'DELETE', credentials: 'include' });
-            const data = await response.json().catch(() => ({}));
-            if (!response.ok) throw new Error(data.error || 'Failed to delete story');
+            await apiFetch(`/api/stories/${story._id}`, { method: 'DELETE' });
             // Deleted or archived, this page no longer exists either way.
             router.push(`/profile/${user.username}`);
             router.refresh();
         } catch (err) {
-            setError(err instanceof Error ? err.message : 'Failed to delete story');
+            setError(errorMessage(err, 'Failed to delete story'));
             setBusy(false);
         }
     };
@@ -127,7 +125,9 @@ export function StoryOwnerMenu({ story }: { story: OwnedStory }) {
                 <DialogContent>
                     <DialogHeader>
                         <DialogTitle>Edit story details</DialogTitle>
-                        <DialogDescription>The story&rsquo;s link stays the same even if you rename it.</DialogDescription>
+                        <DialogDescription>
+                            The story&rsquo;s link stays the same even if you rename it.
+                        </DialogDescription>
                     </DialogHeader>
                     <form onSubmit={save} className="space-y-4">
                         <div className="space-y-2">
@@ -161,7 +161,10 @@ export function StoryOwnerMenu({ story }: { story: OwnedStory }) {
                                         size="sm"
                                         variant={form.genre === genre ? 'default' : 'outline'}
                                         onClick={() => setForm({ ...form, genre })}
-                                        className={cn('h-8 rounded-full px-4 text-xs', form.genre !== genre && 'text-muted-foreground')}
+                                        className={cn(
+                                            'h-8 rounded-full px-4 text-xs',
+                                            form.genre !== genre && 'text-muted-foreground',
+                                        )}
                                     >
                                         {genre}
                                     </Button>
@@ -196,8 +199,8 @@ export function StoryOwnerMenu({ story }: { story: OwnedStory }) {
                         <DialogTitle>Delete this story?</DialogTitle>
                         <DialogDescription>
                             A story with only its first episode is deleted for good, along with its comments. A story
-                            with more episodes is archived instead: hidden from readers, with every episode kept. You can
-                            restore it from your profile.
+                            with more episodes is archived instead: hidden from readers, with every episode kept. You
+                            can restore it from your profile.
                         </DialogDescription>
                     </DialogHeader>
                     {error && <p className="text-sm text-destructive">{error}</p>}

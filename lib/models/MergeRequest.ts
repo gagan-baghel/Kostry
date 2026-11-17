@@ -58,10 +58,12 @@ const MergeRequestSchema = new Schema<IMergeRequest>(
                 type: Number,
                 default: 0,
             },
-            voters: [{
-                type: Schema.Types.ObjectId,
-                ref: 'User',
-            }],
+            voters: [
+                {
+                    type: Schema.Types.ObjectId,
+                    ref: 'User',
+                },
+            ],
         },
         qualityScore: {
             type: Number,
@@ -74,7 +76,7 @@ const MergeRequestSchema = new Schema<IMergeRequest>(
     },
     {
         timestamps: true,
-    }
+    },
 );
 
 // Indexes
@@ -84,7 +86,7 @@ MergeRequestSchema.index({ targetParent: 1 });
 MergeRequestSchema.index({ status: 1, createdAt: -1 });
 MergeRequestSchema.index(
     { story: 1, targetParent: 1, submitter: 1 },
-    { unique: true, name: 'one_pending_submission_per_parent', partialFilterExpression: { status: 'pending' } }
+    { unique: true, name: 'one_pending_submission_per_parent', partialFilterExpression: { status: 'pending' } },
 );
 
 // Prevent overwrite err in dev mode

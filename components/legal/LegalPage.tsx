@@ -50,7 +50,9 @@ export function LegalSection({ n, title, children }: { n: number; title: string;
     return (
         <section className="bg-card/20 border border-border/50 p-4 sm:p-6 rounded-2xl space-y-3 text-sm text-muted-foreground leading-relaxed">
             <div className="flex items-center gap-2">
-                <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center text-xs sm:text-sm font-bold text-primary shrink-0">{n}</div>
+                <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center text-xs sm:text-sm font-bold text-primary shrink-0">
+                    {n}
+                </div>
                 <h2 className="text-base sm:text-lg font-bold text-foreground">{title}</h2>
             </div>
             {children}

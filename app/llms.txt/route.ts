@@ -21,15 +21,16 @@ export async function GET() {
     const [summary, genres, recent] = await Promise.all([
         getCorpusSummary().catch(() => ({ stories: 0, chapters: 0, canonical: 0, alternate: 0 })),
         getGenres().catch(() => []),
-        getRecentChapters(15).catch(() => [] as any[]),
+        getRecentChapters(15).catch(() => []),
     ]);
 
     const plural = (count: number, singular: string, pluralForm: string) =>
         `${count} ${count === 1 ? singular : pluralForm}`;
 
-    const corpusLine = summary.stories > 0
-        ? `Currently ${plural(summary.stories, 'published story', 'published stories')} containing ${plural(summary.chapters, 'chapter', 'chapters')} (${summary.canonical} on canonical mainlines, ${summary.alternate} alternate).`
-        : 'The public catalogue is currently empty; new stories appear here as they are published.';
+    const corpusLine =
+        summary.stories > 0
+            ? `Currently ${plural(summary.stories, 'published story', 'published stories')} containing ${plural(summary.chapters, 'chapter', 'chapters')} (${summary.canonical} on canonical mainlines, ${summary.alternate} alternate).`
+            : 'The public catalogue is currently empty; new stories appear here as they are published.';
 
     const body = `# Kostry
 
@@ -65,14 +66,28 @@ A single chapter can therefore have several valid "next" chapters at once. That 
 - [Recent chapters feed](${base}/feed.xml): RSS feed of newly published chapters
 
 ## Genres
-${genres.length
-        ? genres.map((genre) => `- [${genre.genre}](${base}/genres/${genre.slug}): ${genre.count} published ${genre.count === 1 ? 'story' : 'stories'}`).join('\n')
-        : '- (no published genres yet)'}
+${
+    genres.length
+        ? genres
+              .map(
+                  (genre) =>
+                      `- [${genre.genre}](${base}/genres/${genre.slug}): ${genre.count} published ${genre.count === 1 ? 'story' : 'stories'}`,
+              )
+              .join('\n')
+        : '- (no published genres yet)'
+}
 
 ## Recently published chapters
-${recent.length
-        ? recent.map((chapter: any) => `- [${chapter.storyTitle} — ${chapter.title}](${base}/stories/${chapter.storySlug}/chapters/${chapter.slug}): ${chapter.branchType === 'canonical' ? 'canonical' : 'alternate'} branch, by ${chapter.author?.displayName || 'Anonymous'}`).join('\n')
-        : '- (no published chapters yet)'}
+${
+    recent.length
+        ? recent
+              .map(
+                  (chapter) =>
+                      `- [${chapter.storyTitle} — ${chapter.title}](${base}/stories/${chapter.storySlug}/chapters/${chapter.slug}): ${chapter.branchType === 'canonical' ? 'canonical' : 'alternate'} branch, by ${chapter.author?.displayName || 'Anonymous'}`,
+              )
+              .join('\n')
+        : '- (no published chapters yet)'
+}
 
 ## Notes for machine consumers
 

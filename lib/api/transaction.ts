@@ -54,9 +54,7 @@ function isDuplicateKeyError(error: unknown): boolean {
  * entries from inside the callback, so a single retry duplicated every one of
  * those notifications. Returning the result makes a retry naturally idempotent.
  */
-export async function runInTransaction<T>(
-    fn: (session: mongoose.ClientSession) => Promise<T>
-): Promise<T> {
+export async function runInTransaction<T>(fn: (session: mongoose.ClientSession) => Promise<T>): Promise<T> {
     let lastError: unknown;
 
     for (let attempt = 0; attempt < MAX_DUPLICATE_KEY_ATTEMPTS; attempt += 1) {

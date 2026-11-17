@@ -1,3 +1,4 @@
+import { log } from '@/lib/log';
 /** Retrieval agents fetch at query time and cite; training crawlers ingest for weights. */
 const CRAWLERS: Array<{ pattern: RegExp; name: string; kind: 'retrieval' | 'training' | 'search' }> = [
     // Retrieval — these send referral traffic and are the ones worth optimising for.
@@ -66,5 +67,5 @@ export function normalizePath(pathname: string): string {
 
 export async function recordCrawlerVisit(hit: CrawlerHit, pathname: string): Promise<void> {
     if (process.env.CRAWLER_LOGGING !== '1') return;
-    console.warn(JSON.stringify({ event: 'crawler', ...hit, route: normalizePath(pathname), time: new Date().toISOString() }));
+    log.info('crawler', { ...hit, route: normalizePath(pathname) });
 }

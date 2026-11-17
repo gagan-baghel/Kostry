@@ -1,21 +1,34 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 
 type Entry = { count: number; expireAt: number };
+/** The slice of the limiter's update pipeline this fake store reads. */
+type RateLimitPipeline = [
+    {
+        $set: {
+            count: { $cond: [{ $gt: [unknown, Date] }, ...unknown[]] };
+            resetAt: { $cond: [unknown, unknown, Date] };
+        };
+    },
+];
 const store = new Map<string, Entry>();
 vi.mock('@/lib/mongodb', () => ({ default: vi.fn() }));
-vi.mock('@/lib/models/RateLimit', () => ({ default: { collection: {
-    findOneAndUpdate: vi.fn(async ({ key }: { key: string }, pipeline: any[]) => {
-        const now = pipeline[0].$set.count.$cond[0].$gt[1].getTime();
-        const resetAt = pipeline[0].$set.resetAt.$cond[2];
-        let entry = store.get(key);
-        if (!entry || entry.expireAt <= now) {
-            entry = { count: 0, expireAt: resetAt.getTime() };
-            store.set(key, entry);
-        }
-        entry.count += 1;
-        return { count: entry.count, resetAt: new Date(entry.expireAt) };
-    }),
-} } }));
+vi.mock('@/lib/models/RateLimit', () => ({
+    default: {
+        collection: {
+            findOneAndUpdate: vi.fn(async ({ key }: { key: string }, pipeline: RateLimitPipeline) => {
+                const now = pipeline[0].$set.count.$cond[0].$gt[1].getTime();
+                const resetAt = pipeline[0].$set.resetAt.$cond[2];
+                let entry = store.get(key);
+                if (!entry || entry.expireAt <= now) {
+                    entry = { count: 0, expireAt: resetAt.getTime() };
+                    store.set(key, entry);
+                }
+                entry.count += 1;
+                return { count: entry.count, resetAt: new Date(entry.expireAt) };
+            }),
+        },
+    },
+}));
 
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 
@@ -70,8 +83,12 @@ describe('checkRateLimit (Mongo fixed-window)', () => {
     });
 
     it('counts simultaneous requests in one atomic window', async () => {
-        const results = await Promise.all(Array.from({ length: 20 }, () => checkRateLimit(req('5.5.5.5'), { key: 'race', limit: 5, windowMs: 30_000 })));
-        expect(results.filter(result => result.allowed)).toHaveLength(5);
+        const results = await Promise.all(
+            Array.from({ length: 20 }, () =>
+                checkRateLimit(req('5.5.5.5'), { key: 'race', limit: 5, windowMs: 30_000 }),
+            ),
+        );
+        expect(results.filter((result) => result.allowed)).toHaveLength(5);
         expect(store.get('race:5.5.5.5')?.expireAt).toBeLessThan(Infinity);
     });
 
@@ -83,6 +100,10 @@ describe('checkRateLimit (Mongo fixed-window)', () => {
     it('on Vercel only trusts the provider IP header', () => {
         process.env.VERCEL = '1';
         expect(getClientIp(req('6.6.6.6'))).toBe('unknown');
-        expect(getClientIp({ headers: new Headers({ 'x-vercel-forwarded-for': '7.7.7.7', 'x-real-ip': '6.6.6.6' }) } as any)).toBe('7.7.7.7');
+        expect(
+            getClientIp({
+                headers: new Headers({ 'x-vercel-forwarded-for': '7.7.7.7', 'x-real-ip': '6.6.6.6' }),
+            } as never),
+        ).toBe('7.7.7.7');
     });
 });

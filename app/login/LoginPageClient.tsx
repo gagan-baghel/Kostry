@@ -61,7 +61,9 @@ export default function LoginPageClient({ googleClientId, nextUrl, swipeEnabled 
                                 priority
                             />
                         </Link>
-                        <h1 className="text-3xl font-black tracking-tight text-foreground animate-rise [animation-delay:120ms]">Continue with Google</h1>
+                        <h1 className="text-3xl font-black tracking-tight text-foreground animate-rise [animation-delay:120ms]">
+                            Continue with Google
+                        </h1>
                         {/* One door. Deliberately says nothing about "signing in"
                             vs "signing up" — the user should not have to know
                             which one they are doing, and the flow resolves it. */}
@@ -91,7 +93,8 @@ export default function LoginPageClient({ googleClientId, nextUrl, swipeEnabled 
 
                         {!googleClientId && (
                             <div className="rounded-xl border border-destructive/20 bg-destructive/10 p-3 text-sm font-medium text-destructive">
-                                Google sign-in is not configured. Add <code>GOOGLE_CLIENT_ID</code> to the server environment and reload this page.
+                                Google sign-in is not configured. Add <code>GOOGLE_CLIENT_ID</code> to the server
+                                environment and reload this page.
                             </div>
                         )}
                     </div>

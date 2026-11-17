@@ -13,19 +13,17 @@ import { ContributionCard } from '@/components/profile/ContributionCard';
 import { UserListModal } from '@/components/profile/UserListModal';
 import { ProfileHeaderSkeleton } from '@/components/skeletons/ProfileHeaderSkeleton';
 import { cn } from '@/lib/utils';
-import {
-    Calendar,
-    MapPin,
-    Link as LinkIcon,
-    ArrowLeft,
-    Flag
-} from 'lucide-react';
+import { Calendar, MapPin, Link as LinkIcon, ArrowLeft, Flag } from 'lucide-react';
 import { useAuth } from '@/lib/contexts/AuthContext';
 import { useFollowActions, useIsFollowing } from '@/lib/contexts/FollowContext';
 import { useReportDialog } from '@/components/reporting/ReportDialogProvider';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-
+import { apiFetch } from '@/lib/client/api';
+import { useFollowListModal } from '@/hooks/useFollowListModal';
+import { HiddenStoryRow } from '@/components/profile/HiddenStoryRow';
+import type { Story } from '@/lib/types';
+import { safeExternalUrl } from '@/lib/utils/safe-url';
 
 interface UserProfile {
     _id: string;
@@ -83,74 +81,6 @@ interface Contribution {
     } | null;
 }
 
-interface Story {
-    _id: string;
-    title: string;
-    description: string;
-    genre: string;
-    tags?: string[];
-    author: {
-        username: string;
-        displayName: string;
-    };
-    stats: {
-        totalChapters: number;
-        totalBranches: number;
-        totalReads: number;
-        totalLikes: number;
-    };
-    createdAt: string;
-    /** Only the owner's own list carries drafts and archived stories. */
-    status?: 'draft' | 'published' | 'archived';
-}
-
-/**
- * An unpublished story on its owner's profile. Its page 404s for everyone, so
- * there is no link, only the way back: publishing it again.
- */
-function HiddenStoryRow({ story, onRestored }: { story: Story; onRestored: (id: string) => void }) {
-    const [busy, setBusy] = useState(false);
-    const [error, setError] = useState('');
-
-    const restore = async () => {
-        setBusy(true);
-        setError('');
-        try {
-            const response = await fetch(`/api/stories/${story._id}`, {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                credentials: 'include',
-                body: JSON.stringify({ status: 'published' }),
-            });
-            const data = await response.json().catch(() => ({}));
-            if (!response.ok) throw new Error(data.error || 'Failed to restore story');
-            onRestored(story._id);
-        } catch (err) {
-            setError(err instanceof Error ? err.message : 'Failed to restore story');
-            setBusy(false);
-        }
-    };
-
-    return (
-        <div className="flex items-center gap-3 px-4 sm:px-5 py-3 border-b border-border/60 bg-muted/10">
-            <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                    <span className="shrink-0 rounded border border-border bg-muted/40 px-1.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-muted-foreground">
-                        {story.status === 'draft' ? 'Draft' : 'Archived'}
-                    </span>
-                    <span className="truncate text-[15px] font-semibold text-muted-foreground">{story.title}</span>
-                </div>
-                <p className="mt-0.5 text-[12px] text-muted-foreground">
-                    {error || 'Only you can see this. Readers can’t open it until you restore it.'}
-                </p>
-            </div>
-            <Button size="sm" variant="outline" className="shrink-0 rounded-full" onClick={restore} disabled={busy}>
-                {busy ? 'Restoring…' : 'Restore'}
-            </Button>
-        </div>
-    );
-}
-
 export default function ProfileClient() {
     const params = useParams();
     const router = useRouter();
@@ -168,22 +98,15 @@ export default function ProfileClient() {
     const [error, setError] = useState<string | null>(null);
     const [activeTab, setActiveTab] = useState('stories');
 
-    const [modalOpen, setModalOpen] = useState(false);
-    const [modalTitle, setModalTitle] = useState('');
-    const [modalUsers, setModalUsers] = useState<any[]>([]);
-    const [modalLoading, setModalLoading] = useState(false);
-    const [modalHasMore, setModalHasMore] = useState(false);
-    const [modalLoadingMore, setModalLoadingMore] = useState(false);
-    const [modalCursor, setModalCursor] = useState<string | null>(null);
-    const [modalType, setModalType] = useState<'followers' | 'following'>('followers');
+    const followList = useFollowListModal(username, setFollowStatus);
 
     const requestIdRef = useRef(0);
 
     const isFollowingProfile = useIsFollowing(profile?._id || '');
 
+    const websiteUrl = safeExternalUrl(profile?.website);
     const decodedUsername = decodeURIComponent(username);
-    const isOwnProfile =
-        currentUser?.username?.toLowerCase() === decodedUsername?.toLowerCase();
+    const isOwnProfile = currentUser?.username?.toLowerCase() === decodedUsername?.toLowerCase();
 
     useEffect(() => {
         const requestId = ++requestIdRef.current;
@@ -195,38 +118,27 @@ export default function ProfileClient() {
                 setStoriesLoading(true);
                 setError(null);
 
-                const profilePromise = fetch(`/api/users/${username}`, { credentials: 'include' });
-                const storiesPromise = fetch(`/api/stories?author=${username}`);
-
-                const profileRes = await profilePromise;
+                const storiesPromise = apiFetch<{ stories?: Story[] }>(`/api/stories?author=${username}`);
+                // Swallow its failure here; it is awaited (and handled) below.
+                storiesPromise.catch(() => undefined);
+                const profileData = await apiFetch<{ user: UserProfile & { isFollowing?: boolean } }>(
+                    `/api/users/${username}`,
+                );
 
                 if (cancelled || requestId !== requestIdRef.current) return;
 
-                if (!profileRes.ok) {
-                    throw new Error('Failed to load profile');
-                }
-
-                const profileData = await profileRes.json();
                 setProfile(profileData.user);
 
                 if (profileData.user?._id) {
-                    setFollowStatus(
-                        profileData.user._id,
-                        profileData.user.isFollowing || false
-                    );
+                    setFollowStatus(profileData.user._id, profileData.user.isFollowing || false);
                 }
 
                 setLoading(false);
 
                 try {
-                    const storiesRes = await storiesPromise;
+                    const data = await storiesPromise;
                     if (cancelled || requestId !== requestIdRef.current) return;
-                    if (storiesRes.ok) {
-                        const data = await storiesRes.json();
-                        setStories(data.stories || []);
-                    } else {
-                        setStories([]);
-                    }
+                    setStories(data.stories || []);
                 } catch {
                     if (!cancelled && requestId === requestIdRef.current) {
                         setStories([]);
@@ -236,7 +148,7 @@ export default function ProfileClient() {
                         setStoriesLoading(false);
                     }
                 }
-            } catch (err: any) {
+            } catch (err) {
                 if (cancelled) return;
                 console.error('Profile load error:', err);
                 setError('Failed to load profile');
@@ -259,9 +171,8 @@ export default function ProfileClient() {
     useEffect(() => {
         if (!profile) return;
         if (activeTab === 'contributions' && contributions.length === 0) {
-            fetch(`/api/users/${username}/contributions`)
-                .then(res => res.ok ? res.json() : null)
-                .then(data => {
+            apiFetch<{ contributions?: Contribution[] }>(`/api/users/${username}/contributions`)
+                .then((data) => {
                     if (data?.contributions) {
                         setContributions(data.contributions);
                     }
@@ -269,9 +180,8 @@ export default function ProfileClient() {
                 .catch(() => null);
         }
         if (activeTab === 'published' && publishedWorks.length === 0) {
-            fetch(`/api/users/${username}/published-works`)
-                .then(res => res.ok ? res.json() : null)
-                .then(data => {
+            apiFetch<{ publishedWorks?: Contribution[] }>(`/api/users/${username}/published-works`)
+                .then((data) => {
                     if (data?.publishedWorks) {
                         setPublishedWorks(data.publishedWorks);
                     }
@@ -288,26 +198,26 @@ export default function ProfileClient() {
                 setProfile((prev) =>
                     prev
                         ? {
-                            ...prev,
-                            socialStats: {
-                                ...prev.socialStats,
-                                followers: data.followersCount!
-                            }
-                        }
-                        : null
+                              ...prev,
+                              socialStats: {
+                                  ...prev.socialStats,
+                                  followers: data.followersCount!,
+                              },
+                          }
+                        : null,
                 );
             }
             if (typeof data.followingCount === 'number' && currentUser) {
                 setProfile((prev) =>
                     prev
                         ? {
-                            ...prev,
-                            socialStats: {
-                                ...prev.socialStats,
-                                following: isOwnProfile ? data.followingCount! : prev.socialStats.following
-                            }
-                        }
-                        : null
+                              ...prev,
+                              socialStats: {
+                                  ...prev.socialStats,
+                                  following: isOwnProfile ? data.followingCount! : prev.socialStats.following,
+                              },
+                          }
+                        : null,
                 );
             }
         });
@@ -325,71 +235,17 @@ export default function ProfileClient() {
         }
     };
 
-    const fetchFollowPage = async (type: 'followers' | 'following', cursor: string | null) => {
-        const url = cursor
-            ? `/api/users/${username}/${type}?cursor=${encodeURIComponent(cursor)}`
-            : `/api/users/${username}/${type}`;
-
-        const response = await fetch(url, { credentials: 'include' });
-        if (!response.ok) return null;
-
-        const data = await response.json();
-        const userList = data[type] || [];
-
-        userList.forEach((user: any) => {
-            if (typeof user.isFollowing === 'boolean') {
-                setFollowStatus(user._id, user.isFollowing);
-            }
-        });
-
-        setModalHasMore(Boolean(data.hasMore));
-        setModalCursor(data.nextCursor ?? null);
-        return userList;
-    };
-
-    const openFollowList = async (type: 'followers' | 'following') => {
-        setModalOpen(true);
-        setModalTitle(type === 'followers' ? 'Followers' : 'Following');
-        setModalType(type);
-        setModalLoading(true);
-        setModalUsers([]);
-        setModalHasMore(false);
-        setModalCursor(null);
-
-        try {
-            const userList = await fetchFollowPage(type, null);
-            if (userList) setModalUsers(userList);
-        } catch (error) {
-            console.error(`Failed to fetch ${type}:`, error);
-        } finally {
-            setModalLoading(false);
-        }
-    };
-
-    const loadMoreFollowList = async () => {
-        // No cursor means the server reported no further pages.
-        if (!modalCursor || modalLoadingMore) return;
-
-        setModalLoadingMore(true);
-        try {
-            const userList = await fetchFollowPage(modalType, modalCursor);
-            if (userList) setModalUsers(prev => [...prev, ...userList]);
-        } catch (error) {
-            console.error(`Failed to fetch more ${modalType}:`, error);
-        } finally {
-            setModalLoadingMore(false);
-        }
-    };
-
     const storyCards = useMemo(() => {
         if (stories.length === 0) return null;
         const markRestored = (id: string) =>
-            setStories(prev => prev.map(s => (s._id === id ? { ...s, status: 'published' } : s)));
-        return stories.map((story, i) => (
-            story.status && story.status !== 'published'
-                ? <HiddenStoryRow key={story._id} story={story} onRestored={markRestored} />
-                : <StoryCard key={story._id} story={story} variant="profile" index={i % 10} />
-        ));
+            setStories((prev) => prev.map((s) => (s._id === id ? { ...s, status: 'published' } : s)));
+        return stories.map((story, i) =>
+            story.status && story.status !== 'published' ? (
+                <HiddenStoryRow key={story._id} story={story} onRestored={markRestored} />
+            ) : (
+                <StoryCard key={story._id} story={story} variant="profile" index={i % 10} />
+            ),
+        );
     }, [stories]);
 
     const contributionCards = useMemo(() => {
@@ -401,9 +257,7 @@ export default function ProfileClient() {
 
     const publishedCards = useMemo(() => {
         if (publishedWorks.length === 0) return null;
-        return publishedWorks.map((work) => (
-            <ContributionCard key={work._id} contribution={work} />
-        ));
+        return publishedWorks.map((work) => <ContributionCard key={work._id} contribution={work} />);
     }, [publishedWorks]);
 
     if (loading) {
@@ -418,9 +272,7 @@ export default function ProfileClient() {
         return (
             <MainLayout>
                 <div className="p-8 text-center space-y-4">
-                    <h1 className="text-2xl font-bold text-foreground">
-                        {error || 'User not found'}
-                    </h1>
+                    <h1 className="text-2xl font-bold text-foreground">{error || 'User not found'}</h1>
                     <Button asChild variant="outline" className="border-border">
                         <Link href="/explore">Explore Stories</Link>
                     </Button>
@@ -446,7 +298,9 @@ export default function ProfileClient() {
                     </Button>
 
                     <div className="flex-1">
-                        <h1 className="text-base sm:text-lg font-bold text-foreground leading-tight">{profile.displayName}</h1>
+                        <h1 className="text-base sm:text-lg font-bold text-foreground leading-tight">
+                            {profile.displayName}
+                        </h1>
                         <p className="text-[10px] sm:text-xs text-muted-foreground">{stories.length} stories</p>
                     </div>
 
@@ -479,38 +333,50 @@ export default function ProfileClient() {
                                 </AvatarFallback>
                             </Avatar>
                             <div className="min-w-0">
-                                <h2 className="text-base sm:text-xl font-black text-foreground truncate">{profile.displayName || profile.username}</h2>
+                                <h2 className="text-base sm:text-xl font-black text-foreground truncate">
+                                    {profile.displayName || profile.username}
+                                </h2>
                                 <p className="text-xs sm:text-[15px] text-muted-foreground">@{profile.username}</p>
                             </div>
                         </div>
                         <div className="pt-0.5">
                             {isOwnProfile ? (
-                                <Button asChild variant="outline" className="rounded-full font-bold border-border text-foreground hover:bg-card/60 hover:text-foreground h-8 px-3 text-xs sm:h-9 sm:px-4 sm:text-sm">
-                                    <Link href="/settings/profile">
-                                        Edit profile
-                                    </Link>
+                                <Button
+                                    asChild
+                                    variant="outline"
+                                    className="rounded-full font-bold border-border text-foreground hover:bg-card/60 hover:text-foreground h-8 px-3 text-xs sm:h-9 sm:px-4 sm:text-sm"
+                                >
+                                    <Link href="/settings/profile">Edit profile</Link>
                                 </Button>
                             ) : (
                                 <div className="flex items-center gap-1">
-                                <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    onClick={() => openReportDialog({ subjectType: 'user', subjectId: profile._id, label: 'profile' })}
-                                    aria-label="Report profile"
-                                    className="rounded-full h-8 w-8 sm:h-9 sm:w-9 text-muted-foreground"
-                                >
-                                    <Flag className="h-4 w-4" />
-                                </Button>
-                                <Button
-                                    onClick={handleFollow}
-                                    disabled={!currentUser}
-                                    className={cn(
-                                        "rounded-full font-bold px-3 h-8 text-xs sm:h-9 sm:px-4 sm:text-sm",
-                                        isFollowingProfile ? "animate-boing bg-background border border-border text-foreground hover:border-destructive hover:text-destructive hover:bg-destructive/5" : "bg-foreground text-background hover:bg-foreground/90"
-                                    )}
-                                >
-                                    {!currentUser ? 'Login' : isFollowingProfile ? 'Following' : 'Follow'}
-                                </Button>
+                                    <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        onClick={() =>
+                                            openReportDialog({
+                                                subjectType: 'user',
+                                                subjectId: profile._id,
+                                                label: 'profile',
+                                            })
+                                        }
+                                        aria-label="Report profile"
+                                        className="rounded-full h-8 w-8 sm:h-9 sm:w-9 text-muted-foreground"
+                                    >
+                                        <Flag className="h-4 w-4" />
+                                    </Button>
+                                    <Button
+                                        onClick={handleFollow}
+                                        disabled={!currentUser}
+                                        className={cn(
+                                            'rounded-full font-bold px-3 h-8 text-xs sm:h-9 sm:px-4 sm:text-sm',
+                                            isFollowingProfile
+                                                ? 'animate-boing bg-background border border-border text-foreground hover:border-destructive hover:text-destructive hover:bg-destructive/5'
+                                                : 'bg-foreground text-background hover:bg-foreground/90',
+                                        )}
+                                    >
+                                        {!currentUser ? 'Login' : isFollowingProfile ? 'Following' : 'Follow'}
+                                    </Button>
                                 </div>
                             )}
                         </div>
@@ -531,24 +397,35 @@ export default function ProfileClient() {
                                     <span>{profile.location}</span>
                                 </div>
                             )}
-                            {profile.website && (
-                                <a href={profile.website} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-primary hover:underline">
+                            {websiteUrl && (
+                                <a
+                                    href={websiteUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="flex items-center gap-1 text-primary hover:underline"
+                                >
                                     <LinkIcon className="h-4 w-4" />
-                                    <span>{profile.website.replace(/^https?:\/\//, '')}</span>
+                                    <span>{websiteUrl.replace(/^https?:\/\//, '').replace(/\/$/, '')}</span>
                                 </a>
                             )}
                             <div className="flex items-center gap-1">
                                 <Calendar className="h-4 w-4" />
-                                <span>Joined {new Date(profile.createdAt).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</span>
+                                <span>
+                                    Joined{' '}
+                                    {new Date(profile.createdAt).toLocaleDateString('en-US', {
+                                        month: 'long',
+                                        year: 'numeric',
+                                    })}
+                                </span>
                             </div>
                         </div>
 
                         <div className="flex gap-4 text-xs sm:text-[15px]">
-                            <button onClick={() => openFollowList('following')} className="hover:underline">
+                            <button onClick={() => followList.openList('following')} className="hover:underline">
                                 <span className="font-bold text-foreground">{profile.socialStats.following}</span>
                                 <span className="text-muted-foreground ml-1">Following</span>
                             </button>
-                            <button onClick={() => openFollowList('followers')} className="hover:underline">
+                            <button onClick={() => followList.openList('followers')} className="hover:underline">
                                 <span className="font-bold text-foreground">{profile.socialStats.followers}</span>
                                 <span className="text-muted-foreground ml-1">Followers</span>
                             </button>
@@ -559,16 +436,17 @@ export default function ProfileClient() {
                 {/* Tabs */}
                 <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-1 w-full">
                     <TabsList className="bg-transparent border-b border-border w-full justify-start h-auto p-0 rounded-none overflow-x-auto no-scrollbar">
-                        {(isOwnProfile ? ['stories', 'contributions', 'activity'] : ['stories', 'published', 'activity']).map(tab => (
+                        {(isOwnProfile
+                            ? ['stories', 'contributions', 'activity']
+                            : ['stories', 'published', 'activity']
+                        ).map((tab) => (
                             <TabsTrigger
                                 key={tab}
                                 value={tab}
                                 className="flex-1 px-3 py-3 text-[13px] sm:text-[15px] font-bold capitalize transition-colors relative group data-[state=active]:bg-transparent dark:data-[state=active]:bg-transparent dark:data-[state=active]:border-transparent data-[state=active]:shadow-none data-[state=active]:text-foreground text-muted-foreground hover:bg-card/50"
                             >
                                 <span>{tab === 'published' ? 'Published Works' : tab}</span>
-                                {activeTab === tab && (
-                                    <Glide group="profile-tabs" stretch className={TAB_UNDERLINE} />
-                                )}
+                                {activeTab === tab && <Glide group="profile-tabs" stretch className={TAB_UNDERLINE} />}
                             </TabsTrigger>
                         ))}
                     </TabsList>
@@ -585,9 +463,7 @@ export default function ProfileClient() {
 
                     <TabsContent value="contributions" className="m-0 border-none">
                         {contributionCards ? (
-                            <div className="divide-y divide-border">
-                                {contributionCards}
-                            </div>
+                            <div className="divide-y divide-border">{contributionCards}</div>
                         ) : (
                             <div className="py-12 text-center text-muted-foreground">No contributions yet</div>
                         )}
@@ -595,9 +471,7 @@ export default function ProfileClient() {
 
                     <TabsContent value="published" className="m-0 border-none">
                         {publishedCards ? (
-                            <div className="divide-y divide-border">
-                                {publishedCards}
-                            </div>
+                            <div className="divide-y divide-border">{publishedCards}</div>
                         ) : (
                             <div className="py-12 text-center text-muted-foreground">No published works yet</div>
                         )}
@@ -609,17 +483,7 @@ export default function ProfileClient() {
                 </Tabs>
             </div>
 
-            <UserListModal
-                isOpen={modalOpen}
-                onClose={() => setModalOpen(false)}
-                title={modalTitle}
-                users={modalUsers}
-                loading={modalLoading}
-                hasMore={modalHasMore}
-                loadingMore={modalLoadingMore}
-                onLoadMore={loadMoreFollowList}
-            />
-
+            <UserListModal {...followList.modalProps} />
         </MainLayout>
     );
 }

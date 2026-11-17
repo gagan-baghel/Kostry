@@ -9,6 +9,7 @@ import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/lib/contexts/AuthContext';
 import { useFollowActions, useIsFollowing } from '@/lib/contexts/FollowContext';
+import { apiFetch, isAbortError } from '@/lib/client/api';
 
 interface SuggestedUser {
     _id: string;
@@ -38,61 +39,69 @@ export function WhoToFollow() {
         return null;
     }
 
-    const filterSuggested = (list: SuggestedUser[]) => list.filter((u) => {
-        if (!user?._id) return !u.isFollowing;
-        if (u._id === user._id) return false;
-        return !u.isFollowing;
-    });
+    const filterSuggested = (list: SuggestedUser[]) =>
+        list.filter((u) => {
+            if (!user?._id) return !u.isFollowing;
+            if (u._id === user._id) return false;
+            return !u.isFollowing;
+        });
 
-    const fetchSuggestedUsers = useCallback(async (opts?: { force?: boolean; signal?: AbortSignal }) => {
-        try {
-            setLoading(true);
-            setError(null);
+    const fetchSuggestedUsers = useCallback(
+        async (opts?: { force?: boolean; signal?: AbortSignal }) => {
+            try {
+                setLoading(true);
+                setError(null);
 
-            const force = opts?.force === true;
-            if (!force && user?._id && suggestedCache && suggestedCache.userId === user._id && Date.now() - suggestedCache.ts < SUGGESTED_CACHE_TTL_MS) {
-                const filtered = filterSuggested(suggestedCache.data);
+                const force = opts?.force === true;
+                if (
+                    !force &&
+                    user?._id &&
+                    suggestedCache &&
+                    suggestedCache.userId === user._id &&
+                    Date.now() - suggestedCache.ts < SUGGESTED_CACHE_TTL_MS
+                ) {
+                    const filtered = filterSuggested(suggestedCache.data);
+                    setUsers(filtered);
+                    suggestedCache.data.forEach((u) => {
+                        setFollowStatus(u._id, u.isFollowing || false);
+                    });
+                    setLoading(false);
+                    return;
+                }
+
+                const data = await apiFetch<{ users?: SuggestedUser[] }>('/api/users/suggested', {
+                    signal: opts?.signal,
+                });
+                const list = data.users || [];
+                const filtered = filterSuggested(list);
                 setUsers(filtered);
-                suggestedCache.data.forEach((u) => {
+                if (user?._id) {
+                    suggestedCache = { userId: user._id, ts: Date.now(), data: list };
+                }
+
+                // Initialize follow states in global context
+                list.forEach((u) => {
                     setFollowStatus(u._id, u.isFollowing || false);
                 });
+            } catch (err) {
+                if (isAbortError(err)) return;
+                console.error('Error fetching suggested users:', err);
+                setError('Unable to load suggestions.');
+            } finally {
                 setLoading(false);
-                return;
             }
-
-            const response = await fetch('/api/users/suggested', {
-                credentials: 'include',
-                signal: opts?.signal,
-            });
-
-            if (!response.ok) {
-                throw new Error('Failed to fetch suggested users');
-            }
-
-            const data = await response.json();
-            const list = data.users || [];
-            const filtered = filterSuggested(list);
-            setUsers(filtered);
-            if (user?._id) {
-                suggestedCache = { userId: user._id, ts: Date.now(), data: list };
-            }
-
-            // Initialize follow states in global context
-            list.forEach((u: SuggestedUser) => {
-                setFollowStatus(u._id, u.isFollowing || false);
-            });
-        } catch (err) {
-            if ((err as any)?.name === 'AbortError') return;
-            console.error('Error fetching suggested users:', err);
-            setError('Unable to load suggestions.');
-        } finally {
-            setLoading(false);
-        }
-    }, [setFollowStatus]);
+        },
+        [setFollowStatus],
+    );
 
     useEffect(() => {
         const controller = new AbortController();
-        if (user?._id && suggestedCache && suggestedCache.userId === user._id && Date.now() - suggestedCache.ts < SUGGESTED_CACHE_TTL_MS) {
+        if (
+            user?._id &&
+            suggestedCache &&
+            suggestedCache.userId === user._id &&
+            Date.now() - suggestedCache.ts < SUGGESTED_CACHE_TTL_MS
+        ) {
             setUsers(filterSuggested(suggestedCache.data));
             setLoading(false);
         }
@@ -104,7 +113,7 @@ export function WhoToFollow() {
         if (!name) return '??';
         return name
             .split(' ')
-            .map(n => n[0])
+            .map((n) => n[0])
             .join('')
             .toUpperCase()
             .slice(0, 2);
@@ -195,8 +204,8 @@ function SuggestedRow({
     return (
         <div
             className={cn(
-                "stagger-item grid transition-[grid-template-rows,opacity,translate] duration-500 ease-out-expo",
-                leaving ? "grid-rows-[0fr] opacity-0 translate-x-6" : "grid-rows-[1fr]"
+                'stagger-item grid transition-[grid-template-rows,opacity,translate] duration-500 ease-out-expo',
+                leaving ? 'grid-rows-[0fr] opacity-0 translate-x-6' : 'grid-rows-[1fr]',
             )}
             style={{ '--i': index } as React.CSSProperties}
             onTransitionEnd={(event) => {
@@ -206,10 +215,7 @@ function SuggestedRow({
             }}
         >
             <div className="min-h-0 overflow-hidden -m-1 p-1 flex items-center justify-between">
-                <Link
-                    href={`/profile/${user.username}`}
-                    className="flex items-center gap-3 flex-1 min-w-0 group"
-                >
+                <Link href={`/profile/${user.username}`} className="flex items-center gap-3 flex-1 min-w-0 group">
                     <Avatar className="h-10 w-10 bg-primary/20 flex-shrink-0 transition-[scale] duration-500 ease-spring group-hover:scale-110">
                         <AvatarFallback className="bg-primary/20 text-primary font-semibold">
                             {getInitials(user.displayName || user.username)}
@@ -219,14 +225,8 @@ function SuggestedRow({
                         <p className="text-sm font-semibold text-foreground group-hover:text-primary transition-colors truncate">
                             {user.displayName}
                         </p>
-                        <p className="text-xs text-muted-foreground truncate">
-                            @{user.username}
-                        </p>
-                        {user.reason && (
-                            <p className="text-[11px] text-muted-foreground/80 truncate">
-                                {user.reason}
-                            </p>
-                        )}
+                        <p className="text-xs text-muted-foreground truncate">@{user.username}</p>
+                        {user.reason && <p className="text-[11px] text-muted-foreground/80 truncate">{user.reason}</p>}
                     </div>
                 </Link>
                 <Button
@@ -248,7 +248,7 @@ function SuggestedRow({
 
 export function WhoToFollowSkeleton({ className }: { className?: string }) {
     return (
-        <Card className={cn("bg-card border-border", className)}>
+        <Card className={cn('bg-card border-border', className)}>
             <CardHeader>
                 <CardTitle className="text-lg font-bold text-foreground">Who to follow</CardTitle>
             </CardHeader>

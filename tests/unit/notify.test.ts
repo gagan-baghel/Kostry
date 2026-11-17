@@ -1,3 +1,4 @@
+import { Types } from 'mongoose';
 import { describe, expect, it, vi } from 'vitest';
 
 const insertMany = vi.fn();
@@ -15,7 +16,7 @@ describe('notifyBestEffort', () => {
         insertMany.mockRejectedValueOnce(new Error('mongo down'));
 
         await expect(
-            notifyBestEffort([{ user: 'u1' as any, type: 't', title: 'x', message: 'y' }], 'test')
+            notifyBestEffort([{ user: new Types.ObjectId(), type: 't', title: 'x', message: 'y' }], 'test'),
         ).resolves.toBeUndefined();
     });
 
@@ -27,23 +28,32 @@ describe('notifyBestEffort', () => {
 
     it('defaults every notification to unread', async () => {
         insertMany.mockClear().mockResolvedValueOnce([]);
-        await notifyBestEffort([{ user: 'u1' as any, type: 't', title: 'x', message: 'y' }], 'test');
+        await notifyBestEffort([{ user: new Types.ObjectId(), type: 't', title: 'x', message: 'y' }], 'test');
 
-        expect(insertMany).toHaveBeenCalledWith([
-            expect.objectContaining({ read: false }),
-        ]);
+        expect(insertMany).toHaveBeenCalledWith([expect.objectContaining({ read: false })]);
     });
 });
 
 describe('notifyOncePerDay', () => {
-    const like = { user: 'author' as any, type: 'chapter_liked', title: 'A', message: 'liked', metadata: { chapterId: 'c1', fromUserId: 'u1' } };
+    const like = {
+        user: new Types.ObjectId(),
+        type: 'chapter_liked',
+        title: 'A',
+        message: 'liked',
+        metadata: { chapterId: 'c1', fromUserId: 'u1' },
+    };
 
     it('does not ping again for like / unlike / like within a day', async () => {
         insertMany.mockClear();
         exists.mockResolvedValueOnce({ _id: 'n1' });
         await notifyOncePerDay(like, 'test');
         expect(insertMany).not.toHaveBeenCalled();
-        expect(exists.mock.calls[0][0]).toMatchObject({ user: 'author', type: 'chapter_liked', 'metadata.chapterId': 'c1', 'metadata.fromUserId': 'u1' });
+        expect(exists.mock.calls[0][0]).toMatchObject({
+            user: like.user,
+            type: 'chapter_liked',
+            'metadata.chapterId': 'c1',
+            'metadata.fromUserId': 'u1',
+        });
     });
 
     it('sends the first one, and never throws when the lookup fails', async () => {

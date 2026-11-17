@@ -8,19 +8,19 @@ import { getAuthUser } from '@/lib/middleware/auth';
 import { getForYouPage } from '@/lib/services/RecommendationService';
 import { handleApiError } from '@/lib/api/handle-api-error';
 import { rateLimitGuard } from '@/lib/rate-limit';
+import { clampInt } from '@/lib/api/paginate';
 
 export async function GET(request: NextRequest) {
     try {
         const limited = await rateLimitGuard(
             request,
             { key: 'feed:foryou', limit: 60, windowMs: 60_000 },
-            'Too many requests. Please slow down.'
+            'Too many requests. Please slow down.',
         );
         if (limited) return limited;
 
         const { searchParams } = new URL(request.url);
-        const requestedLimit = parseInt(searchParams.get('limit') || '10', 10);
-        const limit = Number.isFinite(requestedLimit) ? Math.min(Math.max(requestedLimit, 1), 30) : 10;
+        const limit = clampInt(searchParams.get('limit'), 1, 30, 10);
 
         const user = await getAuthUser(request);
         const { stories, nextCursor } = await getForYouPage(user, {
@@ -32,10 +32,9 @@ export async function GET(request: NextRequest) {
             { stories, pagination: { limit, nextCursor } },
             {
                 headers: { 'Cache-Control': 'private, no-store', Vary: 'Cookie' },
-            }
+            },
         );
-    } catch (error: any) {
-        console.error('For You feed error:', error);
+    } catch (error) {
         return handleApiError(error, 'Failed to load your feed');
     }
 }

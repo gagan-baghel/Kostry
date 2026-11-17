@@ -9,7 +9,8 @@ export function toast(message: string) {
     el.id = 'kostry-toast';
     el.setAttribute('role', 'status');
     el.textContent = message;
-    el.className = 'fixed bottom-24 left-1/2 -translate-x-1/2 z-[100] rounded-full bg-foreground text-background px-4 py-2 text-sm font-medium shadow-lg pointer-events-none';
+    el.className =
+        'fixed bottom-24 left-1/2 -translate-x-1/2 z-[100] rounded-full bg-foreground text-background px-4 py-2 text-sm font-medium shadow-lg pointer-events-none';
     document.body.appendChild(el);
     setTimeout(() => el.remove(), 2200);
 }

@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ requestCode: vi.fn(), initCodeClient: vi.fn(), googleLogin: vi.fn() }));
-vi.mock('react', async importOriginal => ({
-    ...await importOriginal<typeof import('react')>(),
+vi.mock('react', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('react')>()),
     useRef: (value: unknown) => ({ current: value }),
     useState: (value: unknown) => [value, vi.fn()],
 }));
@@ -23,7 +23,11 @@ function control(ready = true, onError = vi.fn(), onSuccess = vi.fn()) {
 }
 function pointer(clientX: number, clientY = 0) {
     return {
-        clientX, clientY, pointerId: 1, isPrimary: true, button: 0,
+        clientX,
+        clientY,
+        pointerId: 1,
+        isPrimary: true,
+        button: 0,
         target: { closest: () => true },
         currentTarget: { clientWidth: 320, setPointerCapture: vi.fn() },
     };
@@ -105,7 +109,9 @@ describe('remembered account on the slider', () => {
         const button = tree.props.children[0].props;
         expect(button['aria-label']).toBe('Continue as Gagan with Google');
         button.onClick({ detail: 0 });
-        expect(mocks.initCodeClient).toHaveBeenCalledWith(expect.objectContaining({ login_hint: 'reader@example.com' }));
+        expect(mocks.initCodeClient).toHaveBeenCalledWith(
+            expect.objectContaining({ login_hint: 'reader@example.com' }),
+        );
     });
 
     it('sends no hint for a first-time visitor', () => {

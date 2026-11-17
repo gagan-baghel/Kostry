@@ -2,14 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import React, {
-    createContext,
-    useCallback,
-    useContext,
-    useMemo,
-    useRef,
-    useState,
-} from 'react';
+import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -30,6 +23,7 @@ import {
     submitReport,
 } from '@/lib/reporting/client';
 import { cn } from '@/lib/utils';
+import { errorMessage as messageOf } from '@/lib/client/api';
 
 interface OpenReportDialogInput {
     subjectType: ReportSubjectType;
@@ -67,12 +61,15 @@ export function ReportDialogProvider({ children }: { children: React.ReactNode }
         setSuccessResult(null);
     }, []);
 
-    const resolveAndReset = useCallback((value: SubmitReportResult | null) => {
-        const resolver = resolverRef.current;
-        resolverRef.current = null;
-        resetDialogState();
-        resolver?.(value);
-    }, [resetDialogState]);
+    const resolveAndReset = useCallback(
+        (value: SubmitReportResult | null) => {
+            const resolver = resolverRef.current;
+            resolverRef.current = null;
+            resetDialogState();
+            resolver?.(value);
+        },
+        [resetDialogState],
+    );
 
     const openReportDialog = useCallback<OpenReportDialog>((input) => {
         if (resolverRef.current) {
@@ -95,39 +92,45 @@ export function ReportDialogProvider({ children }: { children: React.ReactNode }
         });
     }, []);
 
-    const handleOpenChange = useCallback((open: boolean) => {
-        if (open || submitting) {
-            return;
-        }
+    const handleOpenChange = useCallback(
+        (open: boolean) => {
+            if (open || submitting) {
+                return;
+            }
 
-        resolveAndReset(successResult);
-    }, [resolveAndReset, submitting, successResult]);
+            resolveAndReset(successResult);
+        },
+        [resolveAndReset, submitting, successResult],
+    );
 
-    const handleSubmit = useCallback(async (event: React.FormEvent<HTMLFormElement>) => {
-        event.preventDefault();
+    const handleSubmit = useCallback(
+        async (event: React.FormEvent<HTMLFormElement>) => {
+            event.preventDefault();
 
-        if (!activeRequest || !user || submitting) {
-            return;
-        }
+            if (!activeRequest || !user || submitting) {
+                return;
+            }
 
-        setSubmitting(true);
-        setErrorMessage('');
+            setSubmitting(true);
+            setErrorMessage('');
 
-        try {
-            const result = await submitReport({
-                subjectType: activeRequest.subjectType,
-                subjectId: activeRequest.subjectId,
-                reasonCode,
-                details: details.trim(),
-            });
+            try {
+                const result = await submitReport({
+                    subjectType: activeRequest.subjectType,
+                    subjectId: activeRequest.subjectId,
+                    reasonCode,
+                    details: details.trim(),
+                });
 
-            setSuccessResult(result);
-        } catch (error: any) {
-            setErrorMessage(error?.message || 'Unable to submit report right now.');
-        } finally {
-            setSubmitting(false);
-        }
-    }, [activeRequest, details, reasonCode, submitting, user]);
+                setSuccessResult(result);
+            } catch (error) {
+                setErrorMessage(messageOf(error, 'Unable to submit report right now.'));
+            } finally {
+                setSubmitting(false);
+            }
+        },
+        [activeRequest, details, reasonCode, submitting, user],
+    );
 
     const handleCancel = useCallback(() => {
         if (submitting) {
@@ -148,7 +151,10 @@ export function ReportDialogProvider({ children }: { children: React.ReactNode }
         <ReportDialogContext.Provider value={contextValue}>
             {children}
             <Dialog open={isOpen} onOpenChange={handleOpenChange}>
-                <DialogContent className="max-w-xl border-border/70 bg-background/98 p-0 sm:max-w-2xl" showCloseButton={!submitting}>
+                <DialogContent
+                    className="max-w-xl border-border/70 bg-background/98 p-0 sm:max-w-2xl"
+                    showCloseButton={!submitting}
+                >
                     {isLoginRequired ? (
                         <div className="space-y-6 p-6 sm:p-7">
                             <DialogHeader className="space-y-2 text-left">
@@ -162,14 +168,18 @@ export function ReportDialogProvider({ children }: { children: React.ReactNode }
                                     Close
                                 </Button>
                                 <Button asChild>
-                                    <Link href={loginHref} onClick={handleCancel}>Go to login</Link>
+                                    <Link href={loginHref} onClick={handleCancel}>
+                                        Go to login
+                                    </Link>
                                 </Button>
                             </DialogFooter>
                         </div>
                     ) : isSuccess ? (
                         <div className="space-y-6 p-6 sm:p-7">
                             <DialogHeader className="space-y-2 text-left">
-                                <DialogTitle>{successResult?.deduplicated ? 'Report already received' : 'Report submitted'}</DialogTitle>
+                                <DialogTitle>
+                                    {successResult?.deduplicated ? 'Report already received' : 'Report submitted'}
+                                </DialogTitle>
                                 <DialogDescription>
                                     {successResult?.message || `Our moderators will review this ${dialogLabel}.`}
                                 </DialogDescription>
@@ -204,12 +214,14 @@ export function ReportDialogProvider({ children }: { children: React.ReactNode }
                                                     'rounded-xl border px-4 py-3 text-left transition-colors',
                                                     selected
                                                         ? 'border-primary bg-primary/10 text-foreground'
-                                                        : 'border-border/70 bg-card/50 hover:border-primary/40 hover:bg-accent/40'
+                                                        : 'border-border/70 bg-card/50 hover:border-primary/40 hover:bg-accent/40',
                                                 )}
                                                 aria-pressed={selected}
                                             >
                                                 <div className="text-sm font-semibold">{option.label}</div>
-                                                <div className="mt-1 text-xs text-muted-foreground">{option.description}</div>
+                                                <div className="mt-1 text-xs text-muted-foreground">
+                                                    {option.description}
+                                                </div>
                                             </button>
                                         );
                                     })}
@@ -226,9 +238,7 @@ export function ReportDialogProvider({ children }: { children: React.ReactNode }
                                     maxLength={1500}
                                     className="min-h-28 resize-y"
                                 />
-                                <div className="text-xs text-muted-foreground">
-                                    {details.length}/1500
-                                </div>
+                                <div className="text-xs text-muted-foreground">{details.length}/1500</div>
                             </div>
 
                             {errorMessage ? (

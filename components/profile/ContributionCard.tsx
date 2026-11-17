@@ -80,12 +80,14 @@ export function ContributionCard({ contribution }: { contribution: Contribution 
 
                     {/* Contribution Details */}
                     <div className="flex items-center gap-2 flex-wrap">
-                        <span className={cn(
-                            "px-2 py-1 rounded-full text-xs font-bold border inline-flex items-center gap-1",
-                            config.bgColor,
-                            config.color,
-                            config.borderColor
-                        )}>
+                        <span
+                            className={cn(
+                                'px-2 py-1 rounded-full text-xs font-bold border inline-flex items-center gap-1',
+                                config.bgColor,
+                                config.color,
+                                config.borderColor,
+                            )}
+                        >
                             <span>{config.icon}</span>
                             <span>{config.label}</span>
                         </span>
@@ -94,9 +96,7 @@ export function ContributionCard({ contribution }: { contribution: Contribution 
                                 Archived
                             </span>
                         )}
-                        <span className="text-xs text-muted-foreground">
-                            Episode {contribution.chapterNumber}
-                        </span>
+                        <span className="text-xs text-muted-foreground">Episode {contribution.chapterNumber}</span>
                         {contribution.parentChapter && (
                             <span className="text-xs text-muted-foreground flex items-center gap-1">
                                 <GitBranch className="h-3 w-3" />

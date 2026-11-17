@@ -1,5 +1,5 @@
 'use client';
-//ham bug menu in mobile 
+//ham bug menu in mobile
 import { createContext, useContext, useState, ReactNode, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -16,7 +16,7 @@ import {
     Bell,
     GitBranch,
     Lock,
-    ChevronRight
+    ChevronRight,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -38,17 +38,16 @@ export function MobileMenuProvider({ children }: { children: ReactNode }) {
     const openMenu = useCallback(() => setIsOpen(true), []);
     const closeMenu = useCallback(() => setIsOpen(false), []);
 
-    const value = useMemo(() => ({
-        isOpen,
-        openMenu,
-        closeMenu,
-    }), [isOpen, openMenu, closeMenu]);
-
-    return (
-        <MobileMenuContext.Provider value={value}>
-            {children}
-        </MobileMenuContext.Provider>
+    const value = useMemo(
+        () => ({
+            isOpen,
+            openMenu,
+            closeMenu,
+        }),
+        [isOpen, openMenu, closeMenu],
     );
+
+    return <MobileMenuContext.Provider value={value}>{children}</MobileMenuContext.Provider>;
 }
 
 export function useMobileMenu() {
@@ -96,41 +95,56 @@ export function MobileMenu() {
     }, [logout, closeMenu]);
 
     // PERFORMANCE: Memoize menuSections to prevent recreation on every render
-    const menuSections = useMemo(() => [
-        {
-            title: 'Your account',
-            items: [
-                {
-                    label: 'Account Settings',
-                    icon: User,
-                    href: '/settings/profile',
-                    description: 'Password, security, personal details',
-                    requiresAuth: true
-                },
-            ]
-        },
-        {
-            title: 'How you use Kostry',
-            items: [
-                { label: 'Saved', icon: Bookmark, href: '/bookmarks', requiresAuth: true },
-                { label: 'Notifications', icon: Bell, href: '/notifications', requiresAuth: true },
-                { label: 'Dashboard', icon: GitBranch, href: '/dashboard/merge-requests', description: 'Pitches', requiresAuth: true },
-            ]
-        },
-        {
-            title: 'Who can see your content',
-            items: [
-                { label: 'Account privacy', icon: Lock, href: '/settings/profile', description: 'Manage privacy', requiresAuth: true },
-            ]
-        },
-        {
-            title: 'More info and support',
-            items: [
-                { label: 'Privacy Policy', icon: Shield, href: '/privacy', requiresAuth: false },
-                { label: 'Terms of Service', icon: FileText, href: '/terms', requiresAuth: false },
-            ]
-        }
-    ], []);
+    const menuSections = useMemo(
+        () => [
+            {
+                title: 'Your account',
+                items: [
+                    {
+                        label: 'Account Settings',
+                        icon: User,
+                        href: '/settings/profile',
+                        description: 'Password, security, personal details',
+                        requiresAuth: true,
+                    },
+                ],
+            },
+            {
+                title: 'How you use Kostry',
+                items: [
+                    { label: 'Saved', icon: Bookmark, href: '/bookmarks', requiresAuth: true },
+                    { label: 'Notifications', icon: Bell, href: '/notifications', requiresAuth: true },
+                    {
+                        label: 'Dashboard',
+                        icon: GitBranch,
+                        href: '/dashboard/merge-requests',
+                        description: 'Pitches',
+                        requiresAuth: true,
+                    },
+                ],
+            },
+            {
+                title: 'Who can see your content',
+                items: [
+                    {
+                        label: 'Account privacy',
+                        icon: Lock,
+                        href: '/settings/profile',
+                        description: 'Manage privacy',
+                        requiresAuth: true,
+                    },
+                ],
+            },
+            {
+                title: 'More info and support',
+                items: [
+                    { label: 'Privacy Policy', icon: Shield, href: '/privacy', requiresAuth: false },
+                    { label: 'Terms of Service', icon: FileText, href: '/terms', requiresAuth: false },
+                ],
+            },
+        ],
+        [],
+    );
 
     const filteredSections = useMemo(() => {
         const query = searchQuery.trim().toLowerCase();
@@ -150,11 +164,7 @@ export function MobileMenu() {
                 const items = section.items.filter((item) => {
                     const label = item.label.toLowerCase();
                     const description = item.description?.toLowerCase() || '';
-                    return (
-                        title.includes(query) ||
-                        label.includes(query) ||
-                        description.includes(query)
-                    );
+                    return title.includes(query) || label.includes(query) || description.includes(query);
                 });
                 return { ...section, items };
             })
@@ -204,12 +214,14 @@ export function MobileMenu() {
             {/* Menu Content */}
             <div className="px-4 py-4 space-y-6 pb-24">
                 {filteredSections.length === 0 && (
-                    <div className="text-center text-sm text-muted-foreground py-8">
-                        No results found
-                    </div>
+                    <div className="text-center text-sm text-muted-foreground py-8">No results found</div>
                 )}
                 {filteredSections.map((section, sectionIndex) => (
-                    <div key={section.title} className="stagger-item" style={{ '--i': sectionIndex + 1 } as React.CSSProperties}>
+                    <div
+                        key={section.title}
+                        className="stagger-item"
+                        style={{ '--i': sectionIndex + 1 } as React.CSSProperties}
+                    >
                         <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3 px-0">
                             {section.title}
                         </h3>
@@ -227,9 +239,9 @@ export function MobileMenu() {
                                             if (isActive) closeMenu();
                                         }}
                                         className={cn(
-                                            "group flex items-center justify-between py-3 transition-colors active:bg-card/60",
-                                            !isLast && "border-b border-border/50",
-                                            isActive && "text-primary"
+                                            'group flex items-center justify-between py-3 transition-colors active:bg-card/60',
+                                            !isLast && 'border-b border-border/50',
+                                            isActive && 'text-primary',
                                         )}
                                     >
                                         <div className="flex items-center gap-3 flex-1">
@@ -237,9 +249,7 @@ export function MobileMenu() {
                                                 <item.icon className="h-5 w-5" />
                                             </div>
                                             <div className="flex-1">
-                                                <div className="text-sm font-medium text-foreground">
-                                                    {item.label}
-                                                </div>
+                                                <div className="text-sm font-medium text-foreground">{item.label}</div>
                                                 {item.description && (
                                                     <div className="text-xs text-muted-foreground mt-0.5">
                                                         {item.description}

@@ -1,16 +1,21 @@
 import { base64UrlToBytes, toBufferSource } from '@/lib/auth/encoding';
+import { apiFetch } from '@/lib/client/api';
 
 export type PushState = 'unavailable' | 'blocked' | 'off' | 'on';
 
 function supported() {
     // iOS only exposes PushManager once the site is added to the Home Screen.
-    return typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+    return (
+        typeof window !== 'undefined' &&
+        'serviceWorker' in navigator &&
+        'PushManager' in window &&
+        'Notification' in window
+    );
 }
 
 async function serverKey(): Promise<string | null> {
     try {
-        const response = await fetch('/api/push');
-        return response.ok ? (await response.json()).publicKey ?? null : null;
+        return (await apiFetch<{ publicKey: string | null }>('/api/push')).publicKey ?? null;
     } catch {
         return null;
     }
@@ -22,12 +27,7 @@ async function currentSubscription() {
 }
 
 function save(endpoint: string) {
-    return fetch('/api/push', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ endpoint }),
-    });
+    return apiFetch('/api/push', { method: 'POST', json: { endpoint } });
 }
 
 /** Where this browser stands. Also re-binds an existing subscription to whoever is signed in now. */
@@ -53,8 +53,9 @@ export async function enablePush(): Promise<PushState> {
         userVisibleOnly: true,
         applicationServerKey: toBufferSource(base64UrlToBytes(publicKey)),
     });
-    const response = await save(subscription.endpoint);
-    if (!response.ok) {
+    try {
+        await save(subscription.endpoint);
+    } catch {
         await subscription.unsubscribe();
         return 'off';
     }
@@ -67,9 +68,8 @@ export async function disablePush(keepServerRow = false): Promise<PushState> {
     const subscription = await currentSubscription();
     if (subscription) {
         if (!keepServerRow) {
-            await fetch(`/api/push?endpoint=${encodeURIComponent(subscription.endpoint)}`, {
+            await apiFetch(`/api/push?endpoint=${encodeURIComponent(subscription.endpoint)}`, {
                 method: 'DELETE',
-                credentials: 'include',
             }).catch(() => undefined);
         }
         await subscription.unsubscribe();

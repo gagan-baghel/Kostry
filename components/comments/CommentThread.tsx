@@ -46,7 +46,7 @@ export function CommentThread({ targetType, targetId }: CommentThreadProps) {
             setError('');
             const data = await loadComments<Comment>(
                 `/api/comments?targetType=${targetType}&targetId=${targetId}&limit=100`,
-                controller.signal
+                controller.signal,
             );
             if (!controller.signal.aborted) setComments(data);
         } catch (error) {
@@ -69,12 +69,12 @@ export function CommentThread({ targetType, targetId }: CommentThreadProps) {
         const rootComments: Comment[] = [];
 
         // First pass: create map with replies array
-        comments.forEach(comment => {
+        comments.forEach((comment) => {
             commentMap.set(comment._id, { ...comment, replies: [] });
         });
 
         // Second pass: build tree structure
-        comments.forEach(comment => {
+        comments.forEach((comment) => {
             const commentWithReplies = commentMap.get(comment._id)!;
             if (comment.parentComment) {
                 const parent = commentMap.get(comment.parentComment);
@@ -100,11 +100,7 @@ export function CommentThread({ targetType, targetId }: CommentThreadProps) {
 
             {/* Comment form */}
             <div className="mb-6">
-                <CommentForm
-                    targetType={targetType}
-                    targetId={targetId}
-                    onCommentAdded={fetchComments}
-                />
+                <CommentForm targetType={targetType} targetId={targetId} onCommentAdded={fetchComments} />
             </div>
 
             {/* Comments */}
@@ -113,9 +109,7 @@ export function CommentThread({ targetType, targetId }: CommentThreadProps) {
                     <CommentSkeleton count={3} />
                 </div>
             ) : error ? (
-                <div className="text-center py-8 text-sm text-muted-foreground">
-                    {error}
-                </div>
+                <div className="text-center py-8 text-sm text-muted-foreground">{error}</div>
             ) : commentTree.length === 0 ? (
                 <div className="text-center py-8 text-sm text-muted-foreground">
                     No comments yet. Be the first to comment!

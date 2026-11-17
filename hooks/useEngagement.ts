@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/contexts/AuthContext';
 import { toast } from '@/lib/client/toast';
+import { ApiError, apiFetch } from '@/lib/client/api';
 
 /** Target type for engagement actions */
 export type EngagementTarget = 'story' | 'chapter';
@@ -40,14 +41,7 @@ export interface UseEngagementReturn {
  * Supports both story and chapter targets with optimistic updates and rollback
  */
 export function useEngagement(props: UseEngagementProps & { skipInitialFetch?: boolean }): UseEngagementReturn {
-    const {
-        targetType,
-        targetId,
-        initialLikeCount = 0,
-        skipInitialFetch = false,
-        shareUrl,
-        shareTitle,
-    } = props;
+    const { targetType, targetId, initialLikeCount = 0, skipInitialFetch = false, shareUrl, shareTitle } = props;
     const initialLiked = props.initialLiked ?? false;
     const initialBookmarked = props.initialBookmarked ?? false;
     const hasEngagementData = props.initialLiked !== undefined && props.initialBookmarked !== undefined;
@@ -73,13 +67,8 @@ export function useEngagement(props: UseEngagementProps & { skipInitialFetch?: b
     const checkLikeStatus = useCallback(async () => {
         if (!targetId || !user) return;
         try {
-            const response = await fetch(`/api/likes/check?${targetParam}`, {
-                credentials: 'include',
-            });
-            if (response.ok) {
-                const data = await response.json();
-                setLikedOverride(data.liked);
-            }
+            const data = await apiFetch<{ liked: boolean }>(`/api/likes/check?${targetParam}`);
+            setLikedOverride(data.liked);
         } catch (error) {
             console.error('Failed to check like status:', error);
         }
@@ -89,13 +78,8 @@ export function useEngagement(props: UseEngagementProps & { skipInitialFetch?: b
     const checkBookmarkStatus = useCallback(async () => {
         if (!targetId || !user) return;
         try {
-            const response = await fetch(`/api/bookmarks/check?${targetParam}`, {
-                credentials: 'include',
-            });
-            if (response.ok) {
-                const data = await response.json();
-                setBookmarkedOverride(data.bookmarked);
-            }
+            const data = await apiFetch<{ bookmarked: boolean }>(`/api/bookmarks/check?${targetParam}`);
+            setBookmarkedOverride(data.bookmarked);
         } catch (error) {
             console.error('Failed to check bookmark status:', error);
         }
@@ -133,148 +117,126 @@ export function useEngagement(props: UseEngagementProps & { skipInitialFetch?: b
     }, [targetId, targetType, user?._id]);
 
     // Handle like action with optimistic update
-    const handleLike = useCallback(async (e?: React.MouseEvent) => {
-        e?.stopPropagation();
+    const handleLike = useCallback(
+        async (e?: React.MouseEvent) => {
+            e?.stopPropagation();
 
-        // Only bounce to login once auth state has actually resolved. While it is
-        // still loading, fall through and let the server authorize via the session
-        // cookie — otherwise a fast click on page load redirects an authenticated
-        // user to /login and silently drops the like (a race on mount).
-        if (!user && !authLoading) {
-            router.push('/login');
-            return;
-        }
+            // Only bounce to login once auth state has actually resolved. While it is
+            // still loading, fall through and let the server authorize via the session
+            // cookie — otherwise a fast click on page load redirects an authenticated
+            // user to /login and silently drops the like (a race on mount).
+            if (!user && !authLoading) {
+                router.push('/login');
+                return;
+            }
 
-        // Optimistic update
-        const previousLiked = liked;
-        const previousCount = likeCount;
+            // Optimistic update
+            const previousLiked = liked;
+            const previousCount = likeCount;
 
-        setLikedOverride(!previousLiked);
-        setLikeCountOverride(Math.max(0, previousLiked ? likeCount - 1 : likeCount + 1));
-        if (!previousLiked) setLikeBurst((n) => n + 1);
+            setLikedOverride(!previousLiked);
+            setLikeCountOverride(Math.max(0, previousLiked ? likeCount - 1 : likeCount + 1));
+            if (!previousLiked) setLikeBurst((n) => n + 1);
 
-        try {
-            const body = targetType === 'story'
-                ? { storyId: targetId }
-                : { chapterId: targetId };
+            try {
+                const body = targetType === 'story' ? { storyId: targetId } : { chapterId: targetId };
 
-            const response = await fetch('/api/likes', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                credentials: 'include',
-                body: JSON.stringify({ ...body, liked: !previousLiked }),
-            });
-
-            if (response.ok) {
-                const data = await response.json();
+                const data = await apiFetch<{ liked: boolean }>('/api/likes', {
+                    method: 'POST',
+                    json: { ...body, liked: !previousLiked },
+                });
+                // The count is not taken from the response, to avoid UI jitter.
                 setLikedOverride(data.liked);
-                // Don't update likeCount from response to avoid UI jitter
-            } else {
-                // Rollback on error
+            } catch (error) {
+                // Roll back the optimistic update.
                 setLikedOverride(previousLiked);
                 setLikeCountOverride(previousCount);
                 // The cookie wasn't a valid session after all — send them to login.
-                if (response.status === 401) {
-                    router.push('/login');
-                }
+                if (error instanceof ApiError && error.status === 401) router.push('/login');
+                else console.error('Failed to toggle like:', error);
             }
-        } catch (error) {
-            console.error('Failed to toggle like:', error);
-            // Rollback on error
-            setLikedOverride(previousLiked);
-            setLikeCountOverride(previousCount);
-        }
-    }, [user, authLoading, router, liked, likeCount, targetType, targetId]);
+        },
+        [user, authLoading, router, liked, likeCount, targetType, targetId],
+    );
 
     // Handle bookmark action
-    const handleBookmark = useCallback(async (e?: React.MouseEvent) => {
-        e?.stopPropagation();
+    const handleBookmark = useCallback(
+        async (e?: React.MouseEvent) => {
+            e?.stopPropagation();
 
-        // See handleLike: defer the login redirect until auth has resolved so a
-        // fast click on mount isn't misread as an anonymous action.
-        if (!user && !authLoading) {
-            router.push('/login');
-            return;
-        }
-
-        // Optimistic update
-        const previousBookmarked = bookmarked;
-        setBookmarkedOverride(!previousBookmarked);
-        if (!previousBookmarked) setBookmarkBurst((n) => n + 1);
-
-        try {
-            const body = targetType === 'story'
-                ? { storyId: targetId }
-                : { chapterId: targetId };
-
-            const response = await fetch('/api/bookmarks', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                credentials: 'include',
-                // The desired state, not a toggle, so a retry can't flip it back.
-                body: JSON.stringify({ ...body, bookmarked: !previousBookmarked }),
-            });
-
-            if (response.ok) {
-                const data = await response.json();
-                setBookmarkedOverride(data.bookmarked);
-            } else {
-                // Rollback on error
-                setBookmarkedOverride(previousBookmarked);
-                if (response.status === 401) {
-                    router.push('/login');
-                }
+            // See handleLike: defer the login redirect until auth has resolved so a
+            // fast click on mount isn't misread as an anonymous action.
+            if (!user && !authLoading) {
+                router.push('/login');
+                return;
             }
-        } catch (error) {
-            console.error('Failed to toggle bookmark:', error);
-            // Rollback on error
-            setBookmarkedOverride(previousBookmarked);
-        }
-    }, [user, authLoading, router, bookmarked, targetType, targetId]);
+
+            // Optimistic update
+            const previousBookmarked = bookmarked;
+            setBookmarkedOverride(!previousBookmarked);
+            if (!previousBookmarked) setBookmarkBurst((n) => n + 1);
+
+            try {
+                const body = targetType === 'story' ? { storyId: targetId } : { chapterId: targetId };
+
+                const data = await apiFetch<{ bookmarked: boolean }>('/api/bookmarks', {
+                    method: 'POST',
+                    // The desired state, not a toggle, so a retry can't flip it back.
+                    json: { ...body, bookmarked: !previousBookmarked },
+                });
+                setBookmarkedOverride(data.bookmarked);
+            } catch (error) {
+                // Roll back the optimistic update.
+                setBookmarkedOverride(previousBookmarked);
+                if (error instanceof ApiError && error.status === 401) router.push('/login');
+                else console.error('Failed to toggle bookmark:', error);
+            }
+        },
+        [user, authLoading, router, bookmarked, targetType, targetId],
+    );
 
     // Handle share action
-    const handleShare = useCallback(async (e?: React.MouseEvent) => {
-        e?.stopPropagation();
+    const handleShare = useCallback(
+        async (e?: React.MouseEvent) => {
+            e?.stopPropagation();
 
-        const url = shareUrl ? new URL(shareUrl, window.location.origin).href : window.location.href;
+            const url = shareUrl ? new URL(shareUrl, window.location.origin).href : window.location.href;
 
-        if (navigator.share) {
-            try {
-                await navigator.share({
-                    title: shareTitle || document.title,
-                    ...(shareTitle ? { text: `Read "${shareTitle}" on Kostry` } : {}),
-                    url: url,
-                });
-            } catch (err) {
-                // User cancelled or share failed - not an error
-                if ((err as Error).name !== 'AbortError') {
-                    console.error('Share failed:', err);
+            if (navigator.share) {
+                try {
+                    await navigator.share({
+                        title: shareTitle || document.title,
+                        ...(shareTitle ? { text: `Read "${shareTitle}" on Kostry` } : {}),
+                        url: url,
+                    });
+                } catch (err) {
+                    // User cancelled or share failed - not an error
+                    if ((err as Error).name !== 'AbortError') {
+                        console.error('Share failed:', err);
+                    }
                 }
+            } else {
+                // Fallback to clipboard with proper error handling
+                try {
+                    await navigator.clipboard.writeText(url);
+                } catch {
+                    // Clipboard API failed (likely on mobile without HTTPS)
+                    // Fallback: create a temporary input and copy
+                    const input = document.createElement('input');
+                    input.value = url;
+                    input.style.position = 'fixed';
+                    input.style.opacity = '0';
+                    document.body.appendChild(input);
+                    input.select();
+                    document.execCommand('copy');
+                    document.body.removeChild(input);
+                }
+                // Copying is silent; without this the button looks broken on desktop.
+                toast('Link copied');
             }
-        } else {
-            // Fallback to clipboard with proper error handling
-            try {
-                await navigator.clipboard.writeText(url);
-            } catch {
-                // Clipboard API failed (likely on mobile without HTTPS)
-                // Fallback: create a temporary input and copy
-                const input = document.createElement('input');
-                input.value = url;
-                input.style.position = 'fixed';
-                input.style.opacity = '0';
-                document.body.appendChild(input);
-                input.select();
-                document.execCommand('copy');
-                document.body.removeChild(input);
-            }
-            // Copying is silent; without this the button looks broken on desktop.
-            toast('Link copied');
-        }
-    }, [shareUrl, shareTitle]);
+        },
+        [shareUrl, shareTitle],
+    );
 
     return {
         liked,

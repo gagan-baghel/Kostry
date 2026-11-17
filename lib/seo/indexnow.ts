@@ -1,4 +1,5 @@
 import { getSiteUrl } from '@/lib/site';
+import { log } from '@/lib/log';
 
 /**
  * IndexNow: push newly published URLs instead of waiting to be crawled.
@@ -47,7 +48,9 @@ export async function pingIndexNow(paths: string[]): Promise<void> {
         return;
     }
 
-    const urlList = unique.map((path) => (path.startsWith('http') ? path : `${siteUrl}${path.startsWith('/') ? path : `/${path}`}`));
+    const urlList = unique.map((path) =>
+        path.startsWith('http') ? path : `${siteUrl}${path.startsWith('/') ? path : `/${path}`}`,
+    );
 
     try {
         const response = await fetch(ENDPOINT, {
@@ -65,9 +68,9 @@ export async function pingIndexNow(paths: string[]): Promise<void> {
         });
 
         if (!response.ok) {
-            console.error(`IndexNow ping returned ${response.status} for ${urlList.length} URL(s)`);
+            log.warn('indexnow.ping_rejected', { status: response.status, urls: urlList.length });
         }
     } catch (error) {
-        console.error('IndexNow ping failed (non-blocking):', error);
+        log.warn('indexnow.ping_failed', { error });
     }
 }

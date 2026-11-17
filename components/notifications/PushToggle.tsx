@@ -12,7 +12,9 @@ export function PushToggle() {
     const [busy, setBusy] = useState(false);
 
     useEffect(() => {
-        getPushState().then(setState).catch(() => undefined);
+        getPushState()
+            .then(setState)
+            .catch(() => undefined);
     }, []);
 
     if (state === 'unavailable') return null;
@@ -38,8 +40,8 @@ export function PushToggle() {
                 {state === 'on'
                     ? 'Push notifications are on for this device.'
                     : state === 'blocked'
-                        ? 'Notifications are blocked for Kostry in your browser settings.'
-                        : 'Know the moment someone continues, likes or replies to your story.'}
+                      ? 'Notifications are blocked for Kostry in your browser settings.'
+                      : 'Know the moment someone continues, likes or replies to your story.'}
             </p>
             {state !== 'blocked' && (
                 <Button

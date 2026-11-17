@@ -1,8 +1,9 @@
 import { OAuth2Client, TokenPayload } from 'google-auth-library';
 import User from '@/lib/models/User';
 import { buildCaseInsensitiveUsernameRegex } from '@/lib/api/user-lookup';
+import { log } from '@/lib/log';
 
-type VerifiedGoogleUser = {
+export type VerifiedGoogleUser = {
     googleId: string;
     email: string;
     emailVerified: boolean;
@@ -21,7 +22,9 @@ export function getGoogleClientId() {
     const publicClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID?.trim();
     if (publicClientId) {
         if (process.env.NODE_ENV !== 'test') {
-            console.warn('[auth] GOOGLE_CLIENT_ID is not set; falling back to NEXT_PUBLIC_GOOGLE_CLIENT_ID for server-side verification. Set GOOGLE_CLIENT_ID in your server environment.');
+            log.warn('auth.google_client_id_fallback', {
+                note: 'GOOGLE_CLIENT_ID is not set; using NEXT_PUBLIC_GOOGLE_CLIENT_ID for server-side verification.',
+            });
         }
         return publicClientId;
     }
@@ -116,8 +119,7 @@ const MAX_USERNAME_PROBES = 10;
 export async function ensureUniqueUsername(baseInput: string) {
     const base = slugifyBaseUsername(baseInput);
 
-    const withSuffix = (suffixText: string) =>
-        `${base.slice(0, Math.max(3, 30 - suffixText.length))}${suffixText}`;
+    const withSuffix = (suffixText: string) => `${base.slice(0, Math.max(3, 30 - suffixText.length))}${suffixText}`;
 
     let candidate = base;
     for (let suffix = 1; suffix <= MAX_USERNAME_PROBES; suffix += 1) {

@@ -11,6 +11,7 @@ import { Bell, Trash2, ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { formatDistanceToNow } from 'date-fns';
+import { apiFetch } from '@/lib/client/api';
 
 interface Notification {
     _id: string;
@@ -45,55 +46,52 @@ export default function NotificationsPage() {
     const [hasMore, setHasMore] = useState(true);
     const sentinelRef = useRef<HTMLDivElement | null>(null);
 
-    const fetchNotifications = useCallback(async (opts?: { append?: boolean }) => {
-        if (!currentUser) return;
-        try {
-            const isAppend = opts?.append === true;
-            if (isAppend) {
-                setLoadingMore(true);
-            } else {
-                setLoading(true);
-                setNotifications([]);
-                setCursor(null);
-                setHasMore(true);
-            }
-            const params = new URLSearchParams();
-            params.append('limit', '10');
-            if (isAppend && cursor) params.append('cursor', cursor);
+    const fetchNotifications = useCallback(
+        async (opts?: { append?: boolean }) => {
+            if (!currentUser) return;
+            try {
+                const isAppend = opts?.append === true;
+                if (isAppend) {
+                    setLoadingMore(true);
+                } else {
+                    setLoading(true);
+                    setNotifications([]);
+                    setCursor(null);
+                    setHasMore(true);
+                }
+                const params = new URLSearchParams();
+                params.append('limit', '10');
+                if (isAppend && cursor) params.append('cursor', cursor);
 
-            const response = await fetch(`/api/notifications?${params.toString()}`, {
-                credentials: 'include'
-            });
-
-            if (response.ok) {
-                const data = await response.json();
-                setNotifications((prev) => isAppend ? [...prev, ...(data.notifications || [])] : (data.notifications || []));
+                const data = await apiFetch<{
+                    notifications?: Notification[];
+                    pagination?: { nextCursor?: string | null };
+                }>(`/api/notifications?${params.toString()}`);
+                setNotifications((prev) =>
+                    isAppend ? [...prev, ...(data.notifications || [])] : data.notifications || [],
+                );
                 const next = data.pagination?.nextCursor || null;
                 setCursor(next);
                 setHasMore(Boolean(next));
                 // The server just marked everything read: clear the nav badge.
                 if (!isAppend && currentUser.unreadNotifications) refreshUser();
+            } catch (error) {
+                console.error('Failed to fetch notifications:', error);
+            } finally {
+                setLoading(false);
+                setLoadingMore(false);
             }
-        } catch (error) {
-            console.error('Failed to fetch notifications:', error);
-        } finally {
-            setLoading(false);
-            setLoadingMore(false);
-        }
-    }, [currentUser, cursor, refreshUser]);
+        },
+        [currentUser, cursor, refreshUser],
+    );
 
     const clearNotifications = async () => {
         if (!currentUser) return;
         try {
-            const response = await fetch('/api/notifications', {
-                method: 'DELETE',
-                credentials: 'include',
-            });
-            if (response.ok) {
-                setNotifications([]);
-                setCursor(null);
-                setHasMore(false);
-            }
+            await apiFetch('/api/notifications', { method: 'DELETE' });
+            setNotifications([]);
+            setCursor(null);
+            setHasMore(false);
         } catch (error) {
             console.error('Failed to clear notifications:', error);
         }
@@ -118,7 +116,7 @@ export default function NotificationsPage() {
                     fetchNotifications({ append: true });
                 }
             },
-            { rootMargin: '200px' }
+            { rootMargin: '200px' },
         );
         observer.observe(el);
         return () => observer.disconnect();
@@ -135,10 +133,11 @@ export default function NotificationsPage() {
                     <p className="text-muted-foreground max-w-sm">
                         Join the community to get updates on your stories and when people follow you.
                     </p>
-                    <Button asChild className="rounded-full px-8 bg-primary hover:bg-primary/90 text-primary-foreground font-bold">
-                        <Link href="/login">
-                            Continue with Google
-                        </Link>
+                    <Button
+                        asChild
+                        className="rounded-full px-8 bg-primary hover:bg-primary/90 text-primary-foreground font-bold"
+                    >
+                        <Link href="/login">Continue with Google</Link>
                     </Button>
                 </div>
             </MainLayout>
@@ -178,7 +177,6 @@ export default function NotificationsPage() {
                                 <Trash2 className="h-4 w-4 sm:h-5 sm:w-5" />
                             </Button>
                         )}
-
                     </div>
                 </header>
 
@@ -195,16 +193,18 @@ export default function NotificationsPage() {
                             {notifications.map((notification, index) => {
                                 const cascade = { '--i': index % 10 } as React.CSSProperties;
                                 const storyRef = notification.metadata?.storySlug || notification.metadata?.storyId;
-                                const chapterRef = notification.metadata?.chapterSlug || notification.metadata?.chapterId;
-                                const href = notification.type === 'new_follower' && notification.from?.username
-                                    ? `/profile/${notification.from.username}`
-                                    : notification.type === 'merge_request_received'
-                                    ? '/dashboard/merge-requests'
-                                    : chapterRef && storyRef
-                                        ? `/stories/${storyRef}/chapters/${chapterRef}`
-                                        : storyRef
-                                            ? `/stories/${storyRef}`
-                                            : undefined;
+                                const chapterRef =
+                                    notification.metadata?.chapterSlug || notification.metadata?.chapterId;
+                                const href =
+                                    notification.type === 'new_follower' && notification.from?.username
+                                        ? `/profile/${notification.from.username}`
+                                        : notification.type === 'merge_request_received'
+                                          ? '/dashboard/merge-requests'
+                                          : chapterRef && storyRef
+                                            ? `/stories/${storyRef}/chapters/${chapterRef}`
+                                            : storyRef
+                                              ? `/stories/${storyRef}`
+                                              : undefined;
 
                                 const content = (
                                     <div className="flex gap-4">
@@ -229,9 +229,7 @@ export default function NotificationsPage() {
                                                         <span className="font-bold text-foreground">
                                                             {notification.from.displayName}
                                                         </span>
-                                                        <span className="text-muted-foreground">
-                                                            followed you
-                                                        </span>
+                                                        <span className="text-muted-foreground">followed you</span>
                                                     </>
                                                 ) : (
                                                     <>
@@ -247,7 +245,9 @@ export default function NotificationsPage() {
                                                 )}
                                             </div>
                                             <p className="text-xs text-muted-foreground">
-                                                {formatDistanceToNow(new Date(notification.createdAt), { addSuffix: true })}
+                                                {formatDistanceToNow(new Date(notification.createdAt), {
+                                                    addSuffix: true,
+                                                })}
                                             </p>
                                         </div>
                                     </div>
@@ -259,22 +259,22 @@ export default function NotificationsPage() {
                                             key={notification._id}
                                             href={href}
                                             style={cascade}
+                                            className={`stagger-item block p-3 sm:p-4 hover:bg-card/50 transition-colors ${notification.read ? '' : 'bg-primary/5'}`}
+                                        >
+                                            {content}
+                                        </Link>
+                                    );
+                                }
+
+                                return (
+                                    <div
+                                        key={notification._id}
+                                        style={cascade}
                                         className={`stagger-item block p-3 sm:p-4 hover:bg-card/50 transition-colors ${notification.read ? '' : 'bg-primary/5'}`}
                                     >
                                         {content}
-                                    </Link>
+                                    </div>
                                 );
-                            }
-
-                            return (
-                                <div
-                                    key={notification._id}
-                                    style={cascade}
-                                    className={`stagger-item block p-3 sm:p-4 hover:bg-card/50 transition-colors ${notification.read ? '' : 'bg-primary/5'}`}
-                                >
-                                    {content}
-                                </div>
-                            );
                             })}
                             {loadingMore && (
                                 <div className="divide-y divide-border">

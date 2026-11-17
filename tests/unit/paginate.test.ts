@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { takePage } from '@/lib/api/paginate';
 
-const rows = (n: number, offset = 0) =>
-    Array.from({ length: n }, (_, i) => ({ _id: `id${i + offset}` }));
+const rows = (n: number, offset = 0) => Array.from({ length: n }, (_, i) => ({ _id: `id${i + offset}` }));
 
 describe('takePage', () => {
     it('reports no further pages when the probe row never arrived', () => {
@@ -44,12 +43,12 @@ describe('takePage', () => {
         // Mimics the route: fetch pageSize + 1 starting after the cursor.
         for (let guard = 0; guard < 10; guard += 1) {
             const page = takePage(all.slice(offset, offset + 51), 50);
-            seen.push(...page.pageDocs.map(d => d._id));
+            seen.push(...page.pageDocs.map((d) => d._id));
             if (!page.hasMore) break;
-            offset = all.findIndex(d => d._id === page.nextCursor) + 1;
+            offset = all.findIndex((d) => d._id === page.nextCursor) + 1;
         }
 
-        expect(seen).toEqual(all.map(d => d._id));
+        expect(seen).toEqual(all.map((d) => d._id));
         expect(new Set(seen).size).toBe(120);
     });
 });

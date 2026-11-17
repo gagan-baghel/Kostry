@@ -1,5 +1,6 @@
 import { base64UrlToBytes, bytesToBase64Url, encodeUtf8, stringToBase64Url, toBufferSource } from '@/lib/auth/encoding';
 import { getSiteUrl } from '@/lib/site';
+import { log } from '@/lib/log';
 
 /**
  * Web Push, the free browser-native kind: no vendor, no SDK, no account. The
@@ -28,7 +29,7 @@ export function isAllowedPushEndpoint(endpoint: unknown): endpoint is string {
         const url = new URL(endpoint);
         if (url.protocol !== 'https:' || url.port || url.username || url.password) return false;
         return PUSH_HOST_SUFFIXES.some((suffix) =>
-            suffix.startsWith('.') ? url.hostname.endsWith(suffix) : url.hostname === suffix
+            suffix.startsWith('.') ? url.hostname.endsWith(suffix) : url.hostname === suffix,
         );
     } catch {
         return false;
@@ -58,16 +59,22 @@ export async function vapidAuthorization(audience: string, publicKey: string, pr
         },
         { name: 'ECDSA', namedCurve: 'P-256' },
         false,
-        ['sign']
+        ['sign'],
     );
-    const unsigned = `${stringToBase64Url(JSON.stringify({ typ: 'JWT', alg: 'ES256' }))}.${stringToBase64Url(JSON.stringify({
-        aud: audience,
-        exp: Math.floor(Date.now() / 1000) + 12 * 60 * 60,
-        // Push services contact this if the sender misbehaves; must be a URL or mailto.
-        sub: getSiteUrl(),
-    }))}`;
+    const unsigned = `${stringToBase64Url(JSON.stringify({ typ: 'JWT', alg: 'ES256' }))}.${stringToBase64Url(
+        JSON.stringify({
+            aud: audience,
+            exp: Math.floor(Date.now() / 1000) + 12 * 60 * 60,
+            // Push services contact this if the sender misbehaves; must be a URL or mailto.
+            sub: getSiteUrl(),
+        }),
+    )}`;
     // WebCrypto already emits the raw r|s form that JWS wants (no DER unwrapping).
-    const signature = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, toBufferSource(encodeUtf8(unsigned)));
+    const signature = await crypto.subtle.sign(
+        { name: 'ECDSA', hash: 'SHA-256' },
+        key,
+        toBufferSource(encodeUtf8(unsigned)),
+    );
     return `vapid t=${unsigned}.${bytesToBase64Url(new Uint8Array(signature))}, k=${publicKey}`;
 }
 
@@ -86,40 +93,39 @@ export async function pushToUsers(userIds: unknown[]): Promise<void> {
     try {
         const PushSubscription = (await import('@/lib/models/PushSubscription')).default;
         const filter: Record<string, unknown> = { user: { $in: userIds } };
-        const subscriptions = await PushSubscription.find(filter)
-            .select('endpoint')
-            .limit(MAX_PUSHES_PER_CALL)
-            .lean();
+        const subscriptions = await PushSubscription.find(filter).select('endpoint').limit(MAX_PUSHES_PER_CALL).lean();
 
         const privateKey = process.env.VAPID_PRIVATE_KEY!.trim();
         const authorizations = new Map<string, Promise<string>>();
         const gone: string[] = [];
 
-        await Promise.allSettled(subscriptions.map(async ({ endpoint }) => {
-            if (!isAllowedPushEndpoint(endpoint)) return;
-            const audience = new URL(endpoint).origin;
-            if (!authorizations.has(audience)) {
-                authorizations.set(audience, vapidAuthorization(audience, publicKey, privateKey));
-            }
-            const response = await fetch(endpoint, {
-                method: 'POST',
-                headers: {
-                    Authorization: await authorizations.get(audience)!,
-                    // Hold it for a day if the device is offline, then drop it.
-                    TTL: '86400',
-                    'Content-Length': '0',
-                },
-                redirect: 'error',
-                signal: AbortSignal.timeout(5000),
-            });
-            // The browser unsubscribed or the subscription expired.
-            if (response.status === 404 || response.status === 410) gone.push(endpoint);
-        }));
+        await Promise.allSettled(
+            subscriptions.map(async ({ endpoint }) => {
+                if (!isAllowedPushEndpoint(endpoint)) return;
+                const audience = new URL(endpoint).origin;
+                if (!authorizations.has(audience)) {
+                    authorizations.set(audience, vapidAuthorization(audience, publicKey, privateKey));
+                }
+                const response = await fetch(endpoint, {
+                    method: 'POST',
+                    headers: {
+                        Authorization: await authorizations.get(audience)!,
+                        // Hold it for a day if the device is offline, then drop it.
+                        TTL: '86400',
+                        'Content-Length': '0',
+                    },
+                    redirect: 'error',
+                    signal: AbortSignal.timeout(5000),
+                });
+                // The browser unsubscribed or the subscription expired.
+                if (response.status === 404 || response.status === 410) gone.push(endpoint);
+            }),
+        );
 
         if (gone.length > 0) {
             await PushSubscription.deleteMany({ endpoint: { $in: gone } });
         }
     } catch (error) {
-        console.error('Failed to send push notifications (non-blocking):', error);
+        log.warn('push.send_failed', { error });
     }
 }

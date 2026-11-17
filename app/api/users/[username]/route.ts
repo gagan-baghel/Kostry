@@ -1,164 +1,29 @@
 // File: app/api/users/[username]/route.ts
-// Purpose: Retrieves a user's profile and activity stats.
-// Working: Finds the user by username or ID, gathers their stories, chapters, and social stats, and determines follow status.
-// Used by: Frontend user profile pages to display user information and engagement metrics.
+// Purpose: A public profile (by username or id) with activity and social stats, and whether the viewer follows it.
+// Used by: Profile pages.
 
 import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
-import Story from '@/lib/models/Story';
-import Chapter from '@/lib/models/Chapter';
 import { getAuthUser } from '@/lib/middleware/auth';
-import Follow from '@/lib/models/Follow';
-import { findUserByUsernameOrId } from '@/lib/api/user-lookup';
 import { handleApiError } from '@/lib/api/handle-api-error';
-import { shouldHideUserFromPublic } from '@/lib/utils/anonymization';
 import { rateLimitGuard } from '@/lib/rate-limit';
+import { getPublicProfile } from '@/lib/services/UserQueryService';
 
-export async function GET(
-    request: NextRequest,
-    context: { params: Promise<{ username: string }> }
-) {
+export async function GET(request: NextRequest, context: { params: Promise<{ username: string }> }) {
     try {
         const limited = await rateLimitGuard(
             request,
             { key: 'users:profile', limit: 120, windowMs: 60_000 },
-            'Too many requests. Please slow down.'
+            'Too many requests. Please slow down.',
         );
         if (limited) return limited;
 
         await connectDB();
-
-        const params = await context.params;
-        let { username } = params;
-        username = decodeURIComponent(username).trim();
-
-        // One `$or` query instead of the exact-match / case-insensitive / by-id
-        // ladder this used to walk, which cost three round trips on every miss.
-        // The anchored case-insensitive regex subsumes the exact match, and
-        // new usernames cannot differ only by case (signup and PUT /api/auth/me both check),
-        // so no candidate is lost. Same helper the sibling profile routes use.
-        const user: any = await findUserByUsernameOrId(username);
-
-        if (!user) {
-            return NextResponse.json(
-                { error: 'User not found' },
-                { status: 404 }
-            );
-        }
-
-        if (shouldHideUserFromPublic(user)) {
-            return NextResponse.json(
-                { error: 'User not found' },
-                { status: 404 }
-            );
-        }
-
-        // Get current authenticated user to determine follow status
-        const currentUser = await getAuthUser(request);
-        const currentUserId = currentUser?._id?.toString();
-
-        // PERFORMANCE: Use Aggregation instead of finding all documents
-        // This avoids fetching thousands of documents into memory just to count them.
-        const [storyStats, chapterStats, canonicalContributionStats] = await Promise.all([
-            Story.aggregate([
-                { $match: { author: user._id } },
-                {
-                    $group: {
-                        _id: null,
-                        count: { $sum: 1 },
-                        totalLikes: { $sum: "$stats.totalLikes" },
-                        totalReads: { $sum: "$stats.totalReads" }
-                    }
-                }
-            ]),
-            Chapter.aggregate([
-                { $match: { author: user._id, isArchived: { $ne: true } } },
-                {
-                    $group: {
-                        _id: null,
-                        count: { $sum: 1 },
-                        totalLikes: { $sum: "$stats.likes" },
-                        branchesCreated: {
-                            $sum: { $cond: [{ $eq: ["$branchType", "fanfiction"] }, 1, 0] }
-                        }
-                    }
-                }
-            ]),
-            Chapter.aggregate([
-                { $match: { author: user._id, branchType: 'canonical', isArchived: { $ne: true } } },
-                {
-                    $lookup: {
-                        from: 'stories',
-                        localField: 'story',
-                        foreignField: '_id',
-                        as: 'storyDoc',
-                    }
-                },
-                { $unwind: '$storyDoc' },
-                { $match: { $expr: { $ne: ['$storyDoc.author', '$author'] } } },
-                { $count: 'count' }
-            ])
-        ]);
-
-        const sStats = storyStats[0] || { count: 0, totalLikes: 0, totalReads: 0 };
-        const cStats = chapterStats[0] || { count: 0, totalLikes: 0, branchesCreated: 0 };
-        const canonicalContribs = canonicalContributionStats[0]?.count || 0;
-
-        // Calculate stats
-        const stats = {
-            storiesCreated: sStats.count,
-            chaptersWritten: cStats.count,
-            totalLikes: (sStats.totalLikes || 0) + (cStats.totalLikes || 0),
-            totalReads: sStats.totalReads || 0,
-            branchesCreated: cStats.branchesCreated,
-            canonicalContributions: canonicalContribs,
-        };
-
-        // Social stats
-        const [followersCount, followingCount] = await Promise.all([
-            Follow.countDocuments({ following: user._id }),
-            Follow.countDocuments({ follower: user._id })
-        ]);
-
-        const socialStats = {
-            followers: followersCount,
-            following: followingCount,
-        };
-
-        // Determine if current user is following this profile
-        const isFollowing = currentUserId
-            ? !!(await Follow.exists({ follower: currentUserId, following: user._id }))
-            : false;
-
-        // SECURITY: Determine if viewing own profile
-        const isOwnProfile = currentUserId && currentUserId === user._id.toString();
-
-        return NextResponse.json({
-            user: {
-                _id: user._id,
-                username: user.username,
-                displayName: user.displayName,
-                email: isOwnProfile ? user.email : undefined, // SECURITY: Only expose email to owner
-                role: user.role,
-                bio: user.bio,
-                avatar: user.avatar,
-                location: user.location,
-                website: user.website,
-                achievements: user.achievements || [],
-                stats,
-                socialStats,
-                createdAt: user.createdAt,
-                isFollowing,
-            },
-        }, {
-            headers: {
-                // Private: carries the viewer's follow state, and their own email on their own profile.
-                'Cache-Control': 'private, no-store',
-                'Vary': 'Cookie',
-            },
-        });
-    } catch (error: unknown) {
-        console.error('Get user profile error:', error);
-        return handleApiError(error as any, 'Failed to get user profile');
+        const username = decodeURIComponent((await context.params).username).trim();
+        const user = await getPublicProfile(username, await getAuthUser(request));
+        // Private: carries the viewer's follow state, and their own email on their own profile.
+        return NextResponse.json({ user }, { headers: { 'Cache-Control': 'private, no-store', Vary: 'Cookie' } });
+    } catch (error) {
+        return handleApiError(error, 'Failed to get user profile');
     }
 }

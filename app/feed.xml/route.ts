@@ -1,6 +1,7 @@
 import { getRecentChapters } from '@/lib/services/CatalogQueryService';
 import { getSiteUrl } from '@/lib/site';
 import { appMetadata } from '@/lib/theme/branding';
+import { log } from '@/lib/log';
 
 export const runtime = 'nodejs';
 export const revalidate = 900;
@@ -16,7 +17,10 @@ function escapeXml(value: string): string {
 
 function excerpt(content: string | undefined, max = 400): string {
     if (!content) return '';
-    const text = content.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    const text = content
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
     return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
 
@@ -32,20 +36,18 @@ function excerpt(content: string | undefined, max = 400): string {
 export async function GET() {
     const base = getSiteUrl();
 
-    let chapters: any[] = [];
+    let chapters: Awaited<ReturnType<typeof getRecentChapters>> = [];
     try {
         chapters = await getRecentChapters(50);
     } catch (error) {
-        console.error('feed generation failed:', error);
+        log.error('feed_xml.generation_failed', { error });
         return new Response('Feed temporarily unavailable', {
             status: 503,
             headers: { 'Retry-After': '300' },
         });
     }
 
-    const lastBuild = chapters[0]?.createdAt
-        ? new Date(chapters[0].createdAt).toUTCString()
-        : new Date().toUTCString();
+    const lastBuild = chapters[0]?.createdAt ? new Date(chapters[0].createdAt).toUTCString() : new Date().toUTCString();
 
     const items = chapters.map((chapter) => {
         const url = `${base}/stories/${chapter.storySlug}/chapters/${chapter.slug}`;

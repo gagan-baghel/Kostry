@@ -6,15 +6,19 @@ import { useAuth } from '@/lib/contexts/AuthContext';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { ChapterContentClient } from './ChapterContentClient';
 import { ChapterSidebarClient } from './ChapterSidebarClient';
+import type { BranchSummary, ReaderChapter } from '@/lib/types';
+import { apiFetch } from '@/lib/client/api';
 
 type LoadState =
     | { status: 'loading' }
     | { status: 'missing' }
-    | { status: 'ready'; chapter: any; branches: any[] };
+    | { status: 'ready'; chapter: ReaderChapter; branches: BranchSummary[] };
 
 const dateLabel = (value?: string) =>
     value
-        ? new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(new Date(value))
+        ? new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(
+              new Date(value),
+          )
         : '';
 
 /**
@@ -36,11 +40,10 @@ export function PrivateChapterClient({ storySlug, chapterSlug }: { storySlug: st
         }
 
         let cancelled = false;
-        fetch(`/api/chapters/${encodeURIComponent(chapterSlug)}?story=${encodeURIComponent(storySlug)}`, {
-            credentials: 'include',
-            cache: 'no-store',
-        })
-            .then((res) => (res.ok ? res.json() : null))
+        apiFetch<{ chapter?: ReaderChapter; children?: BranchSummary[] }>(
+            `/api/chapters/${encodeURIComponent(chapterSlug)}?story=${encodeURIComponent(storySlug)}`,
+            { cache: 'no-store' },
+        )
             .then((data) => {
                 if (cancelled) return;
                 if (!data?.chapter) {
@@ -78,7 +81,9 @@ export function PrivateChapterClient({ storySlug, chapterSlug }: { storySlug: st
 
     return (
         <MainLayout
-            rightSidebar={<ChapterSidebarClient storyId={storySlug} chapter={state.chapter} branches={state.branches} />}
+            rightSidebar={
+                <ChapterSidebarClient storyId={storySlug} chapter={state.chapter} branches={state.branches} />
+            }
         >
             <div className="container mx-auto px-2 sm:px-4 py-4 sm:py-8">
                 <ChapterContentClient chapter={state.chapter} branches={state.branches} storySlug={storySlug} />

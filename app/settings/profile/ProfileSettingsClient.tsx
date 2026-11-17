@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import type { CSSProperties } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
@@ -11,7 +11,20 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/lib/contexts/AuthContext';
 import {
-    ArrowLeft, AtSign, Cake, Check, ChevronRight, Link as LinkIcon, Loader2, MapPin, Pencil, Quote, ShieldCheck, Sparkles, User, X,
+    ArrowLeft,
+    AtSign,
+    Cake,
+    Check,
+    ChevronRight,
+    Link as LinkIcon,
+    Loader2,
+    MapPin,
+    Pencil,
+    Quote,
+    ShieldCheck,
+    Sparkles,
+    User,
+    X,
 } from 'lucide-react';
 import Link from 'next/link';
 import { formatDobForInput } from '@/lib/utils/age';
@@ -20,6 +33,8 @@ import { MainLayout } from '@/components/layout/MainLayout';
 import { MutedAuthors } from '@/components/settings/MutedAuthors';
 import { DeleteAccount } from '@/components/settings/DeleteAccount';
 import { SettingsSection } from '@/components/settings/SettingsSection';
+import { apiFetch, errorMessage } from '@/lib/client/api';
+import { useUsernameAvailability } from '@/hooks/useUsernameAvailability';
 
 type FieldName = 'username' | 'displayName' | 'bio' | 'location' | 'website' | 'dob';
 
@@ -55,10 +70,7 @@ type ProfileSettingsClientProps = {
     nextUrl: string;
 };
 
-export default function ProfileSettingsClient({
-    onboardingMode,
-    nextUrl,
-}: ProfileSettingsClientProps) {
+export default function ProfileSettingsClient({ onboardingMode, nextUrl }: ProfileSettingsClientProps) {
     const router = useRouter();
     const { user, loading: authLoading, refreshUser } = useAuth();
     const [loading, setLoading] = useState(false);
@@ -120,57 +132,10 @@ export default function ProfileSettingsClient({
         setFormData((prev) => ({ ...prev, [name]: value }));
     };
 
-    const usernameCache = useRef<Map<string, { available: boolean; suggestions: string[] }>>(new Map());
-    const [usernameChecking, setUsernameChecking] = useState(false);
-    const [usernameStatus, setUsernameStatus] = useState<{ available: boolean | null; suggestions: string[]; message: string }>({
-        available: null,
-        suggestions: [],
-        message: '',
-    });
-
-    const normalizedUsername = useMemo(() => formData.username.trim(), [formData.username]);
-
-    useEffect(() => {
-        const value = normalizedUsername;
-        if (!value || value.length < 3 || value === initialFormData.username) {
-            setUsernameStatus({ available: null, suggestions: [], message: '' });
-            return;
-        }
-
-        const cached = usernameCache.current.get(value.toLowerCase());
-        if (cached) {
-            setUsernameStatus({
-                available: cached.available,
-                suggestions: cached.suggestions,
-                message: cached.available ? 'Username available.' : 'Username already taken.',
-            });
-            return;
-        }
-
-        setUsernameChecking(true);
-        const timer = setTimeout(async () => {
-            try {
-                const res = await fetch(`/api/users/username-check?username=${encodeURIComponent(value)}`);
-                if (!res.ok) {
-                    setUsernameStatus({ available: null, suggestions: [], message: '' });
-                    return;
-                }
-                const data = await res.json();
-                usernameCache.current.set(value.toLowerCase(), data);
-                setUsernameStatus({
-                    available: data.available,
-                    suggestions: data.suggestions || [],
-                    message: data.available ? 'Username available.' : 'Username already taken.',
-                });
-            } catch {
-                setUsernameStatus({ available: null, suggestions: [], message: '' });
-            } finally {
-                setUsernameChecking(false);
-            }
-        }, 450);
-
-        return () => clearTimeout(timer);
-    }, [initialFormData.username, normalizedUsername]);
+    const { checking: usernameChecking, status: usernameStatus } = useUsernameAvailability(
+        formData.username,
+        initialFormData.username,
+    );
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -179,23 +144,10 @@ export default function ProfileSettingsClient({
         setSuccess('');
 
         try {
-            const response = await fetch('/api/auth/me', {
+            await apiFetch('/api/auth/me', {
                 method: 'PUT',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                credentials: 'include',
-                body: JSON.stringify({
-                    ...formData,
-                    dob: formData.dob === '' ? null : formData.dob,
-                }),
+                json: { ...formData, dob: formData.dob === '' ? null : formData.dob },
             });
-
-            const data = await response.json();
-
-            if (!response.ok) {
-                throw new Error(data.error || 'Failed to update profile');
-            }
 
             await refreshUser();
             setSuccess(onboardingMode ? 'Profile completed' : 'Changes saved');
@@ -210,8 +162,8 @@ export default function ProfileSettingsClient({
             setTimeout(() => {
                 router.refresh();
             }, 1000);
-        } catch (err: any) {
-            setError(err.message);
+        } catch (err) {
+            setError(errorMessage(err, 'Failed to update profile'));
         } finally {
             setLoading(false);
         }
@@ -289,7 +241,11 @@ export default function ProfileSettingsClient({
     }
 
     // Staff and system accounts have no public profile page to link to.
-    const canViewProfile = !(user.role === 'admin' || user.visibility === 'staff-private' || user.visibility === 'system');
+    const canViewProfile = !(
+        user.role === 'admin' ||
+        user.visibility === 'staff-private' ||
+        user.visibility === 'system'
+    );
     const initial = (formData.displayName || formData.username || '?').charAt(0).toUpperCase();
 
     return (
@@ -301,7 +257,10 @@ export default function ProfileSettingsClient({
                     {onboardingMode && (
                         <div className="animate-rise flex items-start gap-3 rounded-2xl border border-primary/25 bg-primary/10 p-4 text-sm text-foreground">
                             <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                            <p>Your Google account is connected. Review your username and add any extra profile details before continuing.</p>
+                            <p>
+                                Your Google account is connected. Review your username and add any extra profile details
+                                before continuing.
+                            </p>
                         </div>
                     )}
 
@@ -313,7 +272,10 @@ export default function ProfileSettingsClient({
                     >
                         <div className="aurora -z-10 opacity-70" aria-hidden="true" />
                         {success && (
-                            <span role="status" className="animate-pop absolute right-4 top-4 inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-1 text-xs font-semibold text-emerald-400">
+                            <span
+                                role="status"
+                                className="animate-pop absolute right-4 top-4 inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-1 text-xs font-semibold text-emerald-400"
+                            >
                                 <Check className="h-3.5 w-3.5" />
                                 {success}
                             </span>
@@ -321,17 +283,23 @@ export default function ProfileSettingsClient({
                         <div className="flex items-center gap-4">
                             <Avatar className="h-16 w-16 shrink-0 ring-2 ring-primary/40 ring-offset-2 ring-offset-background animate-[pop_0.7s_var(--ease-bounce)_backwards]">
                                 <AvatarImage src={user.avatar || undefined} alt="" />
-                                <AvatarFallback className="bg-primary/15 text-2xl font-black text-primary">{initial}</AvatarFallback>
+                                <AvatarFallback className="bg-primary/15 text-2xl font-black text-primary">
+                                    {initial}
+                                </AvatarFallback>
                             </Avatar>
                             <div className="min-w-0 flex-1">
                                 <p className="truncate text-lg font-black leading-tight text-foreground">
                                     {formData.displayName || 'Your name'}
                                 </p>
-                                <p className="truncate text-sm text-muted-foreground">@{formData.username || 'username'}</p>
+                                <p className="truncate text-sm text-muted-foreground">
+                                    @{formData.username || 'username'}
+                                </p>
                             </div>
                         </div>
                         {formData.bio && (
-                            <p className="mt-3 line-clamp-3 whitespace-pre-wrap text-sm leading-relaxed text-foreground/80">{formData.bio}</p>
+                            <p className="mt-3 line-clamp-3 whitespace-pre-wrap text-sm leading-relaxed text-foreground/80">
+                                {formData.bio}
+                            </p>
                         )}
                         {!onboardingMode && !isEditing && (
                             <div className="mt-4 flex gap-2 animate-[fade_0.4s_var(--ease-out-expo)_backwards]">
@@ -350,9 +318,14 @@ export default function ProfileSettingsClient({
 
                     <SettingsSection title={onboardingMode ? 'Your profile' : 'Public profile'} index={1}>
                         {isEditing ? (
-                            <form onSubmit={handleSubmit} className="space-y-4 p-4 animate-[rise_0.4s_var(--ease-out-expo)_backwards]">
+                            <form
+                                onSubmit={handleSubmit}
+                                className="space-y-4 p-4 animate-[rise_0.4s_var(--ease-out-expo)_backwards]"
+                            >
                                 <div className="space-y-1.5">
-                                    <Label htmlFor="displayName" className="text-sm font-semibold">Display name</Label>
+                                    <Label htmlFor="displayName" className="text-sm font-semibold">
+                                        Display name
+                                    </Label>
                                     <Input
                                         id="displayName"
                                         name="displayName"
@@ -365,7 +338,9 @@ export default function ProfileSettingsClient({
                                 </div>
 
                                 <div className="space-y-1.5">
-                                    <Label htmlFor="username" className="text-sm font-semibold">Username</Label>
+                                    <Label htmlFor="username" className="text-sm font-semibold">
+                                        Username
+                                    </Label>
                                     <div className="relative">
                                         <AtSign className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                                         <Input
@@ -392,7 +367,12 @@ export default function ProfileSettingsClient({
                                     </div>
                                     <div id="username-status" aria-live="polite" className="space-y-1.5">
                                         {usernameStatus.message && (
-                                            <p className={cn('text-xs animate-fade', usernameStatus.available ? 'text-emerald-400' : 'text-destructive')}>
+                                            <p
+                                                className={cn(
+                                                    'text-xs animate-fade',
+                                                    usernameStatus.available ? 'text-emerald-400' : 'text-destructive',
+                                                )}
+                                            >
                                                 {usernameStatus.message}
                                             </p>
                                         )}
@@ -403,7 +383,9 @@ export default function ProfileSettingsClient({
                                                     <button
                                                         key={suggestion}
                                                         type="button"
-                                                        onClick={() => setFormData((prev) => ({ ...prev, username: suggestion }))}
+                                                        onClick={() =>
+                                                            setFormData((prev) => ({ ...prev, username: suggestion }))
+                                                        }
                                                         className="animate-pop rounded-full border border-border px-2.5 py-0.5 text-xs text-foreground transition-colors hover:border-primary/50 hover:text-primary"
                                                         style={{ animationDelay: `${i * 50}ms` }}
                                                     >
@@ -417,8 +399,12 @@ export default function ProfileSettingsClient({
 
                                 <div className="space-y-1.5">
                                     <div className="flex items-baseline justify-between">
-                                        <Label htmlFor="bio" className="text-sm font-semibold">Bio</Label>
-                                        <span className="text-[11px] tabular-nums text-muted-foreground">{formData.bio.length}/500</span>
+                                        <Label htmlFor="bio" className="text-sm font-semibold">
+                                            Bio
+                                        </Label>
+                                        <span className="text-[11px] tabular-nums text-muted-foreground">
+                                            {formData.bio.length}/500
+                                        </span>
                                     </div>
                                     <Textarea
                                         id="bio"
@@ -433,7 +419,9 @@ export default function ProfileSettingsClient({
                                 </div>
 
                                 <div className="space-y-1.5">
-                                    <Label htmlFor="location" className="text-sm font-semibold">Location</Label>
+                                    <Label htmlFor="location" className="text-sm font-semibold">
+                                        Location
+                                    </Label>
                                     <Input
                                         id="location"
                                         name="location"
@@ -445,7 +433,9 @@ export default function ProfileSettingsClient({
                                 </div>
 
                                 <div className="space-y-1.5">
-                                    <Label htmlFor="website" className="text-sm font-semibold">Website</Label>
+                                    <Label htmlFor="website" className="text-sm font-semibold">
+                                        Website
+                                    </Label>
                                     <Input
                                         id="website"
                                         name="website"
@@ -458,7 +448,8 @@ export default function ProfileSettingsClient({
 
                                 <div className="space-y-1.5">
                                     <Label htmlFor="dob" className="text-sm font-semibold">
-                                        Date of birth <span className="font-normal text-muted-foreground">(optional)</span>
+                                        Date of birth{' '}
+                                        <span className="font-normal text-muted-foreground">(optional)</span>
                                     </Label>
                                     <Input
                                         id="dob"
@@ -472,21 +463,33 @@ export default function ProfileSettingsClient({
                                 </div>
 
                                 {error && (
-                                    <div role="alert" className="animate-rise rounded-xl border border-destructive/20 bg-destructive/10 p-3 text-sm font-medium text-destructive">
+                                    <div
+                                        role="alert"
+                                        className="animate-rise rounded-xl border border-destructive/20 bg-destructive/10 p-3 text-sm font-medium text-destructive"
+                                    >
                                         {error}
                                     </div>
                                 )}
 
                                 <div className="grid grid-cols-2 gap-2 pt-1">
                                     {!onboardingMode && (
-                                        <Button type="button" variant="outline" className="h-11 rounded-full font-bold" onClick={cancelEditing}>
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            className="h-11 rounded-full font-bold"
+                                            onClick={cancelEditing}
+                                        >
                                             Cancel
                                         </Button>
                                     )}
                                     <Button
                                         type="submit"
                                         // Onboarding completes on any save, so keeping the suggested details must be allowed.
-                                        disabled={loading || (!onboardingMode && !isDirty) || usernameStatus.available === false}
+                                        disabled={
+                                            loading ||
+                                            (!onboardingMode && !isDirty) ||
+                                            usernameStatus.available === false
+                                        }
                                         className={cn('h-11 rounded-full font-bold', onboardingMode && 'col-span-2')}
                                     >
                                         {loading ? (
@@ -494,7 +497,11 @@ export default function ProfileSettingsClient({
                                                 <Loader2 className="h-4 w-4 animate-spin" />
                                                 Saving…
                                             </>
-                                        ) : onboardingMode ? 'Finish setup' : 'Save changes'}
+                                        ) : onboardingMode ? (
+                                            'Finish setup'
+                                        ) : (
+                                            'Save changes'
+                                        )}
                                     </Button>
                                 </div>
                             </form>
@@ -517,8 +524,12 @@ export default function ProfileSettingsClient({
                                                     <span
                                                         className={cn(
                                                             'block text-sm',
-                                                            name === 'bio' ? 'line-clamp-2 whitespace-pre-wrap' : 'truncate',
-                                                            value ? 'font-medium text-foreground' : 'text-muted-foreground/60'
+                                                            name === 'bio'
+                                                                ? 'line-clamp-2 whitespace-pre-wrap'
+                                                                : 'truncate',
+                                                            value
+                                                                ? 'font-medium text-foreground'
+                                                                : 'text-muted-foreground/60',
                                                         )}
                                                     >
                                                         {value || empty}
