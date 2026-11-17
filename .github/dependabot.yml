@@ -7,6 +7,12 @@ updates:
       interval: weekly
     open-pull-requests-limit: 5
     groups:
+      # ESLint's packages declare peer ranges on each other (@eslint/js 10 needs
+      # eslint 10), so they must move in one PR. Bumped one at a time, npm
+      # install fails with ERESOLVE and the Vercel preview build errors out.
+      # Listed first: Dependabot puts a package in the first group it matches.
+      eslint:
+        patterns: ['eslint', '@eslint/*', 'typescript-eslint', '@typescript-eslint/*']
       minor-and-patch:
         update-types: [minor, patch]
   - package-ecosystem: github-actions
