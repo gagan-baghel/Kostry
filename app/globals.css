@@ -925,14 +925,8 @@
     }
 }
 
-/* Sign-in hint. While the session check is in flight, auth-dependent UI
-   renders a signed-in and a signed-out variant; this keeps only the one that
-   matches the hint set before first paint in app/layout.tsx. No hint (no JS,
-   crawlers) means signed out. */
-:root[data-auth='in'] .auth-out,
-:root:not([data-auth='in']) .auth-in {
-    display: none !important;
-}
+/* Sign-in hint: the rule hiding the non-matching .auth-in / .auth-out variant
+   is injected as <style id="auth-hint"> by app/layout.tsx (lib/client/auth-hint.ts). */
 
 /* Tactile buttons. Deliberately unlayered so it outranks the per-call-site
    `transition-colors` / `duration-*` utilities: every button presses and

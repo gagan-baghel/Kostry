@@ -14,6 +14,7 @@ import type { AuthUserResponse } from '@/lib/auth/user';
 import { clearLocalAccountData } from '@/lib/auth/client-cleanup';
 import { rememberAccount } from '@/lib/client/remembered-account';
 import { ApiError, apiFetch } from '@/lib/client/api';
+import { applyAuthHint } from '@/lib/client/auth-hint';
 
 type User = AuthUserResponse;
 type GoogleLoginResult = {
@@ -100,7 +101,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // after sign-in, sign-out, or a hint left behind by an expired session.
     useEffect(() => {
         if (loading) return;
-        document.documentElement.dataset.auth = user ? 'in' : 'out';
+        applyAuthHint(!!user);
     }, [user, loading]);
 
     useEffect(() => {
