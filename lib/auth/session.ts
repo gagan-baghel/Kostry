@@ -103,3 +103,40 @@ export function clearAuthCookie(response: NextResponse) {
     });
     setAuthHint(response, false);
 }
+
+export type SessionState = 'valid' | 'none' | 'invalid' | 'unknown';
+
+/**
+ * What the session cookie on this request amounts to, from the token alone
+ * (signature and expiry, no database): `invalid` is a cookie that is expired or
+ * tampered with; `unknown` means it could not be checked (signing secret not
+ * configured), in which case callers should change nothing.
+ */
+export async function readSessionState(request: NextRequest): Promise<SessionState> {
+    const token = getSessionCookie(request);
+    if (!token) return 'none';
+    try {
+        return (await readSessionToken(token)) ? 'valid' : 'invalid';
+    } catch {
+        return 'unknown';
+    }
+}
+
+/**
+ * Make the sign-in hint on `response` agree with the session, so the very
+ * first paint of the page is right. Set-Cookie is applied before the page's
+ * pre-paint script runs, so a missing, expired or leftover hint is corrected in
+ * the same response instead of flashing the wrong UI until /api/auth/me answers.
+ * Only writes when something is wrong, so a correct request gets no Set-Cookie.
+ */
+export function syncAuthHint(request: NextRequest, response: NextResponse, state: SessionState) {
+    if (state === 'unknown') return;
+    if (state === 'invalid') {
+        // A dead session cookie only causes failed requests; drop it with its hint.
+        clearAuthCookie(response);
+        return;
+    }
+    const signedIn = state === 'valid';
+    const hinted = request.cookies.get(AUTH_HINT_COOKIE_NAME)?.value === '1';
+    if (hinted !== signedIn) setAuthHint(response, signedIn);
+}

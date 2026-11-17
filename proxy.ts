@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse, type NextFetchEvent } from 'next/server';
-import { clearAuthCookie, getSessionCookie, readSessionToken } from '@/lib/auth/session';
+import { clearAuthCookie, getSessionCookie, readSessionState, syncAuthHint } from '@/lib/auth/session';
 import { identifyCrawler, recordCrawlerVisit } from '@/lib/seo/crawler-analytics';
 import { mutationGuard } from '@/lib/api/request-security';
 
@@ -20,23 +20,14 @@ function isProtectedPage(pathname: string) {
     return protectedPagePatterns.some((pattern) => pattern.test(pathname));
 }
 
-async function ensureAuthenticated(req: NextRequest) {
-    const token = getSessionCookie(req);
-    const session = await readSessionToken(token);
-    if (session) {
-        return null;
-    }
-
+function loginRedirect(req: NextRequest) {
     const loginUrl = new URL('/login', req.url);
     const nextPath = `${req.nextUrl.pathname}${req.nextUrl.search}`;
     if (nextPath && nextPath !== '/login') {
         loginUrl.searchParams.set('next', nextPath);
     }
-
     const redirect = NextResponse.redirect(loginUrl, 307);
-    if (token) {
-        clearAuthCookie(redirect);
-    }
+    if (getSessionCookie(req)) clearAuthCookie(redirect);
     return redirect;
 }
 
@@ -53,11 +44,11 @@ export default async function proxy(req: NextRequest, event: NextFetchEvent) {
         event.waitUntil(recordCrawlerVisit(crawler, req.nextUrl.pathname));
     }
 
-    if (isProtectedPage(req.nextUrl.pathname)) {
-        const redirect = await ensureAuthenticated(req);
-        if (redirect) {
-            return redirect;
-        }
+    // Read once per page request; drives both the protected-page guard and the
+    // sign-in hint the page's first paint is based on.
+    const session = await readSessionState(req);
+    if (isProtectedPage(req.nextUrl.pathname) && session !== 'valid') {
+        return loginRedirect(req);
     }
 
     const host = (req.headers.get('host') || '').toLowerCase().split(':')[0];
@@ -78,6 +69,7 @@ export default async function proxy(req: NextRequest, event: NextFetchEvent) {
     if (process.env.NODE_ENV === 'production') {
         response.headers.set('Strict-Transport-Security', HSTS_VALUE);
     }
+    syncAuthHint(req, response, session);
     return response;
 }
 

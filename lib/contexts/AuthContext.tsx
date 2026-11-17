@@ -44,6 +44,9 @@ const fallbackAuthContext: AuthContextType = {
     isAuthenticated: false,
 };
 
+/** Waits before re-checking the session after a failed (non-401) attempt. */
+const SESSION_CHECK_RETRIES = [500, 1500, 4000];
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
     const [user, setUser] = useState<User | null>(null);
     const [loading, setLoading] = useState(true);
@@ -51,17 +54,41 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const refreshUser = useCallback(async () => {
         const revision = ++authRevision.current;
+        // Only an answer counts. A 401 means signed out; a network error,
+        // timeout or 5xx means "not known yet" and is retried. Treating those as
+        // signed out painted the whole signed-out page for a signed-in reader
+        // whenever /api/auth/me hiccuped (a cold start, a flaky connection).
         let next: User | null = null;
-        try {
-            next = (await apiFetch<{ user: User }>('/api/auth/me')).user;
-        } catch (error) {
-            // A 401 just means signed out; anything else is worth a console line.
-            if (!(error instanceof ApiError && error.status === 401)) console.error('Failed to fetch user:', error);
+        let answered = false;
+        for (let attempt = 0; attempt <= SESSION_CHECK_RETRIES.length; attempt += 1) {
+            try {
+                next = (await apiFetch<{ user: User }>('/api/auth/me')).user;
+                answered = true;
+                break;
+            } catch (error) {
+                if (error instanceof ApiError && error.status === 401) {
+                    answered = true;
+                    break;
+                }
+                if (attempt === SESSION_CHECK_RETRIES.length) {
+                    console.error('Session check failed:', error);
+                    break;
+                }
+                await new Promise((resolve) => setTimeout(resolve, SESSION_CHECK_RETRIES[attempt]));
+                if (revision !== authRevision.current) return;
+            }
+        }
+        if (revision !== authRevision.current) return;
+        // Still no answer: keep whoever is already signed in rather than signing
+        // them out on screen. On first load that is nobody, so the page settles
+        // on signed out (the API is down, so nothing personal would work anyway).
+        if (!answered) {
+            startTransition(() => setLoading(false));
+            return;
         }
         // One update. `loading` used to flip at normal priority while `user`
         // waited in a transition, so for one render the app looked finished
         // loading with nobody signed in and painted the signed-out UI.
-        if (revision !== authRevision.current) return;
         rememberAccount(next);
         startTransition(() => {
             setUser(next);
