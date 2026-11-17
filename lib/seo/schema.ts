@@ -36,7 +36,16 @@ export const storyEntityId = (slug: string) => withSiteUrl(`/stories/${slug}`) +
 export const chapterEntityId = (storySlug: string, chapterSlug: string) =>
     withSiteUrl(`/stories/${storySlug}/chapters/${chapterSlug}`) + '#chapter';
 
-type Author = { username?: string | null; displayName?: string | null; avatar?: string | null; bio?: string | null; website?: string | null } | null | undefined;
+type Author =
+    | {
+          username?: string | null;
+          displayName?: string | null;
+          avatar?: string | null;
+          bio?: string | null;
+          website?: string | null;
+      }
+    | null
+    | undefined;
 
 /**
  * An author node, or a plain name when the author is anonymized/hidden.
@@ -68,9 +77,10 @@ export function personNode(profile: {
     website?: string | null;
     createdAt?: string | Date | null;
 }) {
-    const sameAs = typeof profile.website === 'string' && /^https?:\/\//i.test(profile.website.trim())
-        ? [profile.website.trim()]
-        : undefined;
+    const sameAs =
+        typeof profile.website === 'string' && /^https?:\/\//i.test(profile.website.trim())
+            ? [profile.website.trim()]
+            : undefined;
 
     return prune({
         '@type': 'Person',
@@ -196,15 +206,17 @@ export function storyGraph(story: StoryLike, chapters: ChapterLike[]) {
     const storyUrl = withSiteUrl(`/stories/${slug}`);
     const totalLikes = story.stats?.totalLikes ?? 0;
 
-    const parts = chapters.slice(0, 100).map((chapter, index) => prune({
-        '@type': 'Chapter',
-        '@id': chapterEntityId(slug, chapter.slug || chapter._id),
-        name: chapter.title,
-        url: withSiteUrl(`/stories/${slug}/chapters/${chapter.slug || chapter._id}`),
-        position: chapter.baseChapterNumber ?? index + 1,
-        author: authorNode(chapter.author),
-        datePublished: chapter.createdAt,
-    }));
+    const parts = chapters.slice(0, 100).map((chapter, index) =>
+        prune({
+            '@type': 'Chapter',
+            '@id': chapterEntityId(slug, chapter.slug || chapter._id),
+            name: chapter.title,
+            url: withSiteUrl(`/stories/${slug}/chapters/${chapter.slug || chapter._id}`),
+            position: chapter.baseChapterNumber ?? index + 1,
+            author: authorNode(chapter.author),
+            datePublished: chapter.createdAt,
+        }),
+    );
 
     return {
         '@context': 'https://schema.org',
@@ -233,11 +245,14 @@ export function storyGraph(story: StoryLike, chapters: ChapterLike[]) {
                 // asserted in prose that a language model can read directly.
                 abstract: branchingAbstract(story, chapters),
                 hasPart: parts.length ? parts : undefined,
-                interactionStatistic: totalLikes > 0 ? {
-                    '@type': 'InteractionCounter',
-                    interactionType: 'https://schema.org/LikeAction',
-                    userInteractionCount: totalLikes,
-                } : undefined,
+                interactionStatistic:
+                    totalLikes > 0
+                        ? {
+                              '@type': 'InteractionCounter',
+                              interactionType: 'https://schema.org/LikeAction',
+                              userInteractionCount: totalLikes,
+                          }
+                        : undefined,
             }),
             breadcrumbNode([
                 { name: 'Home', path: '/' },
@@ -395,7 +410,9 @@ function branchingAbstract(story: StoryLike, chapters: ChapterLike[]): string {
             : 'It has no published chapters yet',
     ];
     if (alternate > 0) {
-        parts.push(`and ${alternate} alternate chapter${alternate === 1 ? '' : 's'} written by other readers as competing continuations`);
+        parts.push(
+            `and ${alternate} alternate chapter${alternate === 1 ? '' : 's'} written by other readers as competing continuations`,
+        );
     }
     return `${parts.join(' ')}. Any reader can write the next chapter from any existing one; the story's author decides which continuation becomes canon.`;
 }
@@ -403,7 +420,11 @@ function branchingAbstract(story: StoryLike, chapters: ChapterLike[]): string {
 function chapterAbstract(chapter: ChapterLike, branches: ChapterLike[], storyTitle: string): string {
     const canonical = branches.filter((b) => b.branchType === 'canonical').length;
     const alternate = branches.filter((b) => b.branchType === 'fanfiction').length;
-    const base = `Chapter ${chapter.chapterNumber || ''} of "${storyTitle}", a branching collaborative story on Kostry.`.replace(/\s+/g, ' ');
+    const base =
+        `Chapter ${chapter.chapterNumber || ''} of "${storyTitle}", a branching collaborative story on Kostry.`.replace(
+            /\s+/g,
+            ' ',
+        );
 
     if (branches.length === 0) {
         return `${base} This path has no continuation yet — it is an open ending any reader can write from.`;

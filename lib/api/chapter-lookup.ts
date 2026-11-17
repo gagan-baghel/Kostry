@@ -22,7 +22,7 @@ import { isValidObjectId } from '@/lib/api/validation';
  */
 export async function resolveChapterFilter(
     idOrSlug: string,
-    options: { storyId?: string | null; session?: mongoose.ClientSession } = {}
+    options: { storyId?: string | null; session?: mongoose.ClientSession } = {},
 ): Promise<Record<string, unknown>> {
     const { storyId = null, session } = options;
 

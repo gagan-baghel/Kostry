@@ -10,7 +10,7 @@ export async function recordReadSignal(userId: unknown, storyId: unknown, kind: 
     await StoryInteraction.updateOne(
         { user: oid(userId), story: oid(storyId) },
         { $inc: { [field]: 1 }, $set: { lastReadAt: new Date() } },
-        { upsert: true }
+        { upsert: true },
     );
 }
 
@@ -18,6 +18,6 @@ export async function setNotInterested(userId: unknown, storyId: unknown, value:
     await StoryInteraction.updateOne(
         { user: oid(userId), story: oid(storyId) },
         { $set: { notInterestedAt: value ? new Date() : null } },
-        { upsert: value }
+        { upsert: value },
     );
 }

@@ -2,7 +2,22 @@ import mongoose, { Schema, Document, Model } from 'mongoose';
 
 export interface INotification extends Document {
     user: mongoose.Types.ObjectId;
-    type: 'chapter_promoted' | 'chapter_archived' | 'chapter_unarchived' | 'chapter_deleted' | 'merge_request_accepted' | 'merge_request_rejected' | 'new_follower' | 'chapter_liked' | 'story_liked' | 'comment_reply' | 'new_comment' | 'merge_request_received' | 'new_branch' | 'new_story' | 'new_chapter';
+    type:
+        | 'chapter_promoted'
+        | 'chapter_archived'
+        | 'chapter_unarchived'
+        | 'chapter_deleted'
+        | 'merge_request_accepted'
+        | 'merge_request_rejected'
+        | 'new_follower'
+        | 'chapter_liked'
+        | 'story_liked'
+        | 'comment_reply'
+        | 'new_comment'
+        | 'merge_request_received'
+        | 'new_branch'
+        | 'new_story'
+        | 'new_chapter';
     title: string;
     message: string;
     read: boolean;
@@ -27,7 +42,23 @@ const NotificationSchema = new Schema<INotification>(
         },
         type: {
             type: String,
-            enum: ['chapter_promoted', 'chapter_archived', 'chapter_unarchived', 'chapter_deleted', 'merge_request_accepted', 'merge_request_rejected', 'new_follower', 'chapter_liked', 'story_liked', 'comment_reply', 'new_comment', 'merge_request_received', 'new_branch', 'new_story', 'new_chapter'],
+            enum: [
+                'chapter_promoted',
+                'chapter_archived',
+                'chapter_unarchived',
+                'chapter_deleted',
+                'merge_request_accepted',
+                'merge_request_rejected',
+                'new_follower',
+                'chapter_liked',
+                'story_liked',
+                'comment_reply',
+                'new_comment',
+                'merge_request_received',
+                'new_branch',
+                'new_story',
+                'new_chapter',
+            ],
             required: true,
         },
         title: {
@@ -70,7 +101,7 @@ const NotificationSchema = new Schema<INotification>(
     },
     {
         timestamps: true,
-    }
+    },
 );
 
 // Compound indexes for efficient querying

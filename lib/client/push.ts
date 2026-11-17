@@ -5,7 +5,12 @@ export type PushState = 'unavailable' | 'blocked' | 'off' | 'on';
 
 function supported() {
     // iOS only exposes PushManager once the site is added to the Home Screen.
-    return typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+    return (
+        typeof window !== 'undefined' &&
+        'serviceWorker' in navigator &&
+        'PushManager' in window &&
+        'Notification' in window
+    );
 }
 
 async function serverKey(): Promise<string | null> {
@@ -63,8 +68,9 @@ export async function disablePush(keepServerRow = false): Promise<PushState> {
     const subscription = await currentSubscription();
     if (subscription) {
         if (!keepServerRow) {
-            await apiFetch(`/api/push?endpoint=${encodeURIComponent(subscription.endpoint)}`, { method: 'DELETE' })
-                .catch(() => undefined);
+            await apiFetch(`/api/push?endpoint=${encodeURIComponent(subscription.endpoint)}`, {
+                method: 'DELETE',
+            }).catch(() => undefined);
         }
         await subscription.unsubscribe();
     }

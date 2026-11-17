@@ -11,14 +11,15 @@ import { notifyOncePerDay } from '@/lib/api/notify';
 
 type TargetType = 'story' | 'chapter';
 
-type StatField =
-    | 'stats.totalLikes'
-    | 'stats.totalReads'
-    | 'stats.likes'
-    | 'stats.reads'
-    | 'stats.comments';
+type StatField = 'stats.totalLikes' | 'stats.totalReads' | 'stats.likes' | 'stats.reads' | 'stats.comments';
 
-async function safeDecrement(model: typeof Story | typeof Chapter, id: string, field: StatField, amount: number, session?: ClientSession) {
+async function safeDecrement(
+    model: typeof Story | typeof Chapter,
+    id: string,
+    field: StatField,
+    amount: number,
+    session?: ClientSession,
+) {
     if (amount >= 0) return;
     await (model as typeof Story).findOneAndUpdate(
         { _id: id },
@@ -29,10 +30,7 @@ async function safeDecrement(model: typeof Story | typeof Chapter, id: string, f
                         $max: [
                             0,
                             {
-                                $add: [
-                                    { $ifNull: [`$${field}`, 0] },
-                                    amount,
-                                ],
+                                $add: [{ $ifNull: [`$${field}`, 0] }, amount],
                             },
                         ],
                     },
@@ -42,13 +40,16 @@ async function safeDecrement(model: typeof Story | typeof Chapter, id: string, f
         // Mongoose 9 no longer auto-detects aggregation-pipeline updates; without
         // this flag it throws "Cannot pass an array to query updates". This path
         // powers every stat decrement (unlike, un-bookmark, un-read, etc.).
-        { updatePipeline: true, session }
+        { updatePipeline: true, session },
     );
 }
 
 export class EngagementService {
     static async ensureStoryExists(storyId: string, viewerId?: string | null, session?: ClientSession) {
-        const story = await Story.findById(storyId).select('_id author status stats.totalReads').session(session ?? null).lean();
+        const story = await Story.findById(storyId)
+            .select('_id author status stats.totalReads')
+            .session(session ?? null)
+            .lean();
         if (!story) return null;
         if (story.status !== 'published') {
             const viewer = viewerId ? viewerId.toString() : null;
@@ -60,19 +61,22 @@ export class EngagementService {
     }
 
     static async ensureChapterExists(chapterId: string, viewerId?: string | null, session?: ClientSession) {
-        const chapter = await Chapter.findById(chapterId).select('_id story author isArchived branchType stats.reads').session(session ?? null).lean();
+        const chapter = await Chapter.findById(chapterId)
+            .select('_id story author isArchived branchType stats.reads')
+            .session(session ?? null)
+            .lean();
         // Pending submissions are unpublished drafts under review: nobody can
         // like, bookmark or comment on them.
         if (!chapter || chapter.isArchived || chapter.branchType === 'pending') return null;
         if (await hasArchivedAncestor(chapter._id, session)) return null;
-        const story = await Story.findById(chapter.story).select('_id author status').session(session ?? null).lean();
+        const story = await Story.findById(chapter.story)
+            .select('_id author status')
+            .session(session ?? null)
+            .lean();
         if (!story) return null;
         if (story.status !== 'published') {
             const viewer = viewerId ? viewerId.toString() : null;
-            const canView = !!viewer && (
-                story.author?.toString() === viewer ||
-                chapter.author?.toString() === viewer
-            );
+            const canView = !!viewer && (story.author?.toString() === viewer || chapter.author?.toString() === viewer);
             if (!canView) {
                 return null;
             }
@@ -86,13 +90,16 @@ export class EngagementService {
         while (currentId && visited.size < 100) {
             if (visited.has(currentId)) return false;
             visited.add(currentId);
-            const comment = await Comment.findById(currentId).select('targetType targetId').session(session ?? null).lean();
+            const comment = await Comment.findById(currentId)
+                .select('targetType targetId')
+                .session(session ?? null)
+                .lean();
             if (!comment) return false;
             if (comment.targetType === 'story') {
-                return !!await this.ensureStoryExists(String(comment.targetId), viewerId, session);
+                return !!(await this.ensureStoryExists(String(comment.targetId), viewerId, session));
             }
             if (comment.targetType === 'chapter') {
-                return !!await this.ensureChapterExists(String(comment.targetId), viewerId, session);
+                return !!(await this.ensureChapterExists(String(comment.targetId), viewerId, session));
             }
             if (comment.targetType !== 'comment') return false;
             currentId = String(comment.targetId);
@@ -102,9 +109,10 @@ export class EngagementService {
 
     static async setLike(userId: string, targetType: TargetType, targetId: string, desired?: boolean) {
         return runInTransaction(async (session) => {
-            const target = targetType === 'story'
-                ? await this.ensureStoryExists(targetId, userId, session)
-                : await this.ensureChapterExists(targetId, userId, session);
+            const target =
+                targetType === 'story'
+                    ? await this.ensureStoryExists(targetId, userId, session)
+                    : await this.ensureChapterExists(targetId, userId, session);
             if (!target) throw new HttpError(404, 'Content not found');
             const filter = { user: userId, targetType, target: targetId };
             const existing = await Like.findOne(filter).session(session);
@@ -117,7 +125,9 @@ export class EngagementService {
                 await Like.deleteOne({ _id: existing!._id }).session(session);
             }
             const field = targetType === 'story' ? 'stats.totalLikes' : 'stats.likes';
-            const update = [{ $set: { [field]: { $max: [0, { $add: [{ $ifNull: [`$${field}`, 0] }, liked ? 1 : -1] }] } } }];
+            const update = [
+                { $set: { [field]: { $max: [0, { $add: [{ $ifNull: [`$${field}`, 0] }, liked ? 1 : -1] }] } } },
+            ];
             const options = { session, updatePipeline: true };
             if (targetType === 'story') {
                 await Story.updateOne({ _id: targetId }, update, options);
@@ -177,11 +187,16 @@ export class EngagementService {
     static async withFlags<T extends { _id: { toString(): string } }>(
         viewerId: string | null | undefined,
         targetType: TargetType,
-        items: T[]
+        items: T[],
     ): Promise<(T & { isLiked: boolean; isBookmarked: boolean })[]> {
-        const flags = viewerId && items.length > 0
-            ? await EngagementService.getEngagementFlags(viewerId, targetType, items.map((item) => item._id.toString()))
-            : null;
+        const flags =
+            viewerId && items.length > 0
+                ? await EngagementService.getEngagementFlags(
+                      viewerId,
+                      targetType,
+                      items.map((item) => item._id.toString()),
+                  )
+                : null;
         return items.map((item) => ({
             ...item,
             isLiked: flags?.liked.has(item._id.toString()) ?? false,
@@ -201,9 +216,10 @@ export function parseTarget(chapterId: unknown, storyId: unknown): EngagementTar
 
 /** 404 unless the viewer may see (and so engage with) the target. */
 export async function requireVisibleTarget({ targetType, targetId }: EngagementTarget, viewerId: string) {
-    const found = targetType === 'chapter'
-        ? await EngagementService.ensureChapterExists(targetId, viewerId)
-        : await EngagementService.ensureStoryExists(targetId, viewerId);
+    const found =
+        targetType === 'chapter'
+            ? await EngagementService.ensureChapterExists(targetId, viewerId)
+            : await EngagementService.ensureStoryExists(targetId, viewerId);
     if (!found) throw new HttpError(404, targetType === 'chapter' ? 'Chapter not found' : 'Story not found');
 }
 
@@ -211,7 +227,11 @@ export async function requireVisibleTarget({ targetType, targetId }: EngagementT
  * Whether the viewer has liked or bookmarked one story (id or slug) or chapter.
  * Answers `false` rather than erroring for anything the viewer cannot see.
  */
-export async function hasEngaged(kind: 'like' | 'bookmark', viewer: AuthUser, target: EngagementTarget): Promise<boolean> {
+export async function hasEngaged(
+    kind: 'like' | 'bookmark',
+    viewer: AuthUser,
+    target: EngagementTarget,
+): Promise<boolean> {
     let resolvedId: string | null = target.targetId;
     if (!isValidObjectId(resolvedId)) {
         if (target.targetType === 'chapter') return false;
@@ -221,13 +241,18 @@ export async function hasEngaged(kind: 'like' | 'bookmark', viewer: AuthUser, ta
     }
 
     const viewerId = viewer._id.toString();
-    const visible = target.targetType === 'chapter'
-        ? await EngagementService.ensureChapterExists(resolvedId, viewerId)
-        : await EngagementService.ensureStoryExists(resolvedId, viewerId);
+    const visible =
+        target.targetType === 'chapter'
+            ? await EngagementService.ensureChapterExists(resolvedId, viewerId)
+            : await EngagementService.ensureStoryExists(resolvedId, viewerId);
     if (!visible) return false;
 
     const Model = kind === 'like' ? Like : Bookmark;
-    return !!await (Model as typeof Like).exists({ user: viewer._id, targetType: target.targetType, target: resolvedId });
+    return !!(await (Model as typeof Like).exists({
+        user: viewer._id,
+        targetType: target.targetType,
+        target: resolvedId,
+    }));
 }
 
 /** Tells the author someone liked their work. Never for your own, and once a day per liker. */
@@ -237,15 +262,18 @@ export async function notifyLike(user: AuthUser, target: EngagementTarget) {
         ? await Chapter.findById(target.targetId).select('author title story').lean()
         : await Story.findById(target.targetId).select('author title').lean();
     if (!liked || String(liked.author) === String(user._id)) return;
-    await notifyOncePerDay({
-        user: liked.author,
-        type: isChapter ? 'chapter_liked' : 'story_liked',
-        title: user.displayName || user.username || 'Someone',
-        message: `liked your ${target.targetType} "${liked.title}".`,
-        metadata: {
-            storyId: 'story' in liked ? liked.story : liked._id,
-            ...(isChapter ? { chapterId: liked._id } : {}),
-            fromUserId: user._id,
+    await notifyOncePerDay(
+        {
+            user: liked.author,
+            type: isChapter ? 'chapter_liked' : 'story_liked',
+            title: user.displayName || user.username || 'Someone',
+            message: `liked your ${target.targetType} "${liked.title}".`,
+            metadata: {
+                storyId: 'story' in liked ? liked.story : liked._id,
+                ...(isChapter ? { chapterId: liked._id } : {}),
+                fromUserId: user._id,
+            },
         },
-    }, 'like');
+        'like',
+    );
 }

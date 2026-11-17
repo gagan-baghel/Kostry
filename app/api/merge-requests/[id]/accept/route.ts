@@ -15,7 +15,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
         const limited = await rateLimitGuard(
             request,
             { key: 'merge-requests:accept', limit: 30, windowMs: 60_000 },
-            'Too many merge actions. Please slow down.'
+            'Too many merge actions. Please slow down.',
         );
         if (limited) return limited;
 

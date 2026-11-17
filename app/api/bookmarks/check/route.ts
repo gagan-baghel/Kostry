@@ -18,7 +18,7 @@ export async function GET(request: NextRequest) {
         const limited = await rateLimitGuard(
             request,
             { key: 'bookmarksheck', limit: 120, windowMs: 60_000 },
-            'Too many requests. Please slow down.'
+            'Too many requests. Please slow down.',
         );
         if (limited) return limited;
 

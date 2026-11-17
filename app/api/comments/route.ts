@@ -21,17 +21,25 @@ export async function GET(request: NextRequest) {
         const limited = await rateLimitGuard(
             request,
             { key: 'comments:read', limit: 120, windowMs: 60_000 },
-            'Too many requests. Please slow down.'
+            'Too many requests. Please slow down.',
         );
         if (limited) return limited;
 
         await connectDB();
         const { searchParams } = new URL(request.url);
-        const target = parseCommentTarget(searchParams.get('targetType'), searchParams.get('targetId'), searchParams.get('parentComment'));
-        const result = await listComments(target, {
-            limit: clampInt(searchParams.get('limit'), 1, 100, 50),
-            cursor: searchParams.get('cursor'),
-        }, await getAuthUser(request));
+        const target = parseCommentTarget(
+            searchParams.get('targetType'),
+            searchParams.get('targetId'),
+            searchParams.get('parentComment'),
+        );
+        const result = await listComments(
+            target,
+            {
+                limit: clampInt(searchParams.get('limit'), 1, 100, 50),
+                cursor: searchParams.get('cursor'),
+            },
+            await getAuthUser(request),
+        );
         return NextResponse.json(result);
     } catch (error) {
         return handleApiError(error, 'Failed to get comments');
@@ -43,7 +51,7 @@ export async function POST(request: NextRequest) {
         const limited = await rateLimitGuard(
             request,
             { key: 'comments:create', limit: 30, windowMs: 60_000 },
-            'Too many comments. Please slow down.'
+            'Too many comments. Please slow down.',
         );
         if (limited) return limited;
 
@@ -53,7 +61,7 @@ export async function POST(request: NextRequest) {
         const target = parseCommentTarget(body.targetType, body.targetId, body.parentComment);
         const content = validateStringField(
             typeof body.content === 'string' ? normalizeUnicode(body.content) : body.content,
-            { field: 'Content', max: COMMENT_MAX_LENGTH }
+            { field: 'Content', max: COMMENT_MAX_LENGTH },
         );
         if (!content.ok) throw new HttpError(400, content.error);
 
@@ -69,7 +77,7 @@ export async function DELETE(request: NextRequest) {
         const limited = await rateLimitGuard(
             request,
             { key: 'comments:delete', limit: 30, windowMs: 60_000 },
-            'Too many requests. Please slow down.'
+            'Too many requests. Please slow down.',
         );
         if (limited) return limited;
 

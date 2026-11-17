@@ -14,7 +14,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
         const limited = await rateLimitGuard(
             request,
             { key: 'chapters:promote', limit: 20, windowMs: 60_000 },
-            'Too many promotion requests. Please slow down.'
+            'Too many promotion requests. Please slow down.',
         );
         if (limited) return limited;
 

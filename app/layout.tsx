@@ -1,25 +1,25 @@
-import type { Metadata, Viewport } from 'next'
-import { Geist, Geist_Mono } from 'next/font/google'
-import { AppProviders } from '@/components/providers/AppProviders'
-import { PWARegistration } from '@/components/providers/PWARegistration'
-import { AppShell } from '@/components/layout/AppShell'
-import { appMetadata, themeMetadata } from '@/lib/theme/branding'
-import { getSiteUrl } from '@/lib/site'
-import { safeJsonLd } from '@/lib/utils/json-ld'
-import { siteEntityGraph } from '@/lib/seo/schema'
-import './globals.css'
+import type { Metadata, Viewport } from 'next';
+import { Geist, Geist_Mono } from 'next/font/google';
+import { AppProviders } from '@/components/providers/AppProviders';
+import { PWARegistration } from '@/components/providers/PWARegistration';
+import { AppShell } from '@/components/layout/AppShell';
+import { appMetadata, themeMetadata } from '@/lib/theme/branding';
+import { getSiteUrl } from '@/lib/site';
+import { safeJsonLd } from '@/lib/utils/json-ld';
+import { siteEntityGraph } from '@/lib/seo/schema';
+import './globals.css';
 
 const geistSans = Geist({
-    variable: "--font-geist-sans",
-    subsets: ["latin"],
+    variable: '--font-geist-sans',
+    subsets: ['latin'],
     display: 'swap',
     preload: true,
     adjustFontFallback: true,
 });
 
 const geistMono = Geist_Mono({
-    variable: "--font-geist-mono",
-    subsets: ["latin"],
+    variable: '--font-geist-mono',
+    subsets: ['latin'],
     display: 'swap',
     preload: true,
     adjustFontFallback: true,
@@ -56,9 +56,7 @@ export const metadata: Metadata = {
             { url: '/icon-192.png', sizes: '192x192', type: 'image/png' },
             { url: '/icon-512.png', sizes: '512x512', type: 'image/png' },
         ],
-        apple: [
-            { url: '/apple-icon.png', sizes: '180x180', type: 'image/png' },
-        ],
+        apple: [{ url: '/apple-icon.png', sizes: '180x180', type: 'image/png' }],
         shortcut: ['/favicon.ico', '/icon-192.png'],
     },
     appleWebApp: {
@@ -78,22 +76,20 @@ export const metadata: Metadata = {
     // Google's.
     verification: {
         google: process.env.GOOGLE_SITE_VERIFICATION || undefined,
-        other: process.env.BING_SITE_VERIFICATION
-            ? { 'msvalidate.01': process.env.BING_SITE_VERIFICATION }
-            : undefined,
+        other: process.env.BING_SITE_VERIFICATION ? { 'msvalidate.01': process.env.BING_SITE_VERIFICATION } : undefined,
     },
-}
+};
 
 export const viewport: Viewport = {
     themeColor: themeMetadata.themeColor,
     width: 'device-width',
     initialScale: 1,
-}
+};
 
 export default function RootLayout({
     children,
 }: Readonly<{
-    children: React.ReactNode
+    children: React.ReactNode;
 }>) {
     return (
         <html lang="en" className="dark" style={{ colorScheme: 'dark' }} suppressHydrationWarning>
@@ -109,7 +105,10 @@ export default function RootLayout({
                     }}
                 />
             </head>
-            <body className={`${geistSans.variable} ${geistMono.variable} font-sans antialiased bg-background text-foreground`} suppressHydrationWarning>
+            <body
+                className={`${geistSans.variable} ${geistMono.variable} font-sans antialiased bg-background text-foreground`}
+                suppressHydrationWarning
+            >
                 {/* Root entity graph, emitted on every page.
                     Kostry previously appeared nowhere on its own site as a typed,
                     named thing — only as a title-tag string. Without a root
@@ -126,5 +125,5 @@ export default function RootLayout({
                 </AppProviders>
             </body>
         </html>
-    )
+    );
 }

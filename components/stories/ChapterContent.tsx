@@ -33,16 +33,15 @@ export function ChapterContent({
     branches = [],
     user,
     stats,
-    actions
+    actions,
 }: ChapterContentProps) {
     const [isNavOpen, setIsNavOpen] = useState(false);
 
     if (!chapter) return null;
 
     const authorName = chapter.author?.displayName || chapter.author?.username || 'Anonymous';
-    const authorUsername = typeof chapter.author?.username === 'string' && chapter.author.username.trim()
-        ? chapter.author.username
-        : null;
+    const authorUsername =
+        typeof chapter.author?.username === 'string' && chapter.author.username.trim() ? chapter.author.username : null;
 
     // Inline branch surfacing: the moment a reader finishes a chapter is the
     // highest-intent point to show where the story forks (and to convert a
@@ -65,7 +64,10 @@ export function ChapterContent({
             <header className="mb-4 sm:mb-8 pt-2 sm:pt-4">
                 {/* Back Button - Desktop only */}
                 <Link href={`/stories/${storySlug}`} className="hidden sm:block">
-                    <Button variant="ghost" className="mb-4 pl-0 hover:bg-transparent hover:text-amber-500 transition-colors">
+                    <Button
+                        variant="ghost"
+                        className="mb-4 pl-0 hover:bg-transparent hover:text-amber-500 transition-colors"
+                    >
                         <ArrowLeft className="h-4 w-4 mr-2" />
                         Back to Story
                     </Button>
@@ -80,16 +82,25 @@ export function ChapterContent({
                             </AvatarFallback>
                         </Avatar>
                         <div className="flex items-center gap-1.5 flex-wrap min-w-0 flex-1">
-                            <Badge variant="outline" className="border-white/10 text-white/60 bg-white/5 px-1.5 py-0.5 text-[9px] flex-shrink-0">
+                            <Badge
+                                variant="outline"
+                                className="border-white/10 text-white/60 bg-white/5 px-1.5 py-0.5 text-[9px] flex-shrink-0"
+                            >
                                 Episode {chapter.chapterNumber}
                             </Badge>
                             {chapter.branchType === 'fanfiction' && (
-                                <Badge variant="outline" className="border-[rgb(var(--accent-fan-rgb)/0.35)] text-[rgb(var(--accent-fan-rgb))] bg-[rgb(var(--accent-fan-rgb)/0.08)] px-1.5 py-0.5 text-[9px] flex-shrink-0">
+                                <Badge
+                                    variant="outline"
+                                    className="border-[rgb(var(--accent-fan-rgb)/0.35)] text-[rgb(var(--accent-fan-rgb))] bg-[rgb(var(--accent-fan-rgb)/0.08)] px-1.5 py-0.5 text-[9px] flex-shrink-0"
+                                >
                                     Alternate
                                 </Badge>
                             )}
                             {chapter.isArchived && (
-                                <Badge variant="outline" className="border-border text-muted-foreground bg-muted/30 px-1.5 py-0.5 text-[9px] flex-shrink-0">
+                                <Badge
+                                    variant="outline"
+                                    className="border-border text-muted-foreground bg-muted/30 px-1.5 py-0.5 text-[9px] flex-shrink-0"
+                                >
                                     Archived
                                 </Badge>
                             )}
@@ -106,32 +117,37 @@ export function ChapterContent({
                     </div>
                     <div className="text-[11px] text-white/70 mb-1">
                         <span className="font-semibold">{authorName}</span>
-                        {authorUsername && (
-                            <span className="text-white/40 ml-1">@{authorUsername}</span>
-                        )}
+                        {authorUsername && <span className="text-white/40 ml-1">@{authorUsername}</span>}
                     </div>
                 </div>
 
                 {/* Desktop: Original layout */}
                 <div className="hidden sm:block">
                     <div className="flex items-center gap-3 justify-center md:justify-start mb-4 text-xs font-bold tracking-wider uppercase flex-wrap">
-                        <Badge variant="outline" className="border-white/10 text-white/60 bg-white/5 hover:bg-white/10 px-2.5 py-1 text-xs">
+                        <Badge
+                            variant="outline"
+                            className="border-white/10 text-white/60 bg-white/5 hover:bg-white/10 px-2.5 py-1 text-xs"
+                        >
                             Episode {chapter.chapterNumber}
                         </Badge>
                         {chapter.branchType === 'fanfiction' && (
-                            <Badge variant="outline" className="border-[rgb(var(--accent-fan-rgb)/0.35)] text-[rgb(var(--accent-fan-rgb))] bg-[rgb(var(--accent-fan-rgb)/0.08)] px-2.5 py-1 text-xs">
+                            <Badge
+                                variant="outline"
+                                className="border-[rgb(var(--accent-fan-rgb)/0.35)] text-[rgb(var(--accent-fan-rgb))] bg-[rgb(var(--accent-fan-rgb)/0.08)] px-2.5 py-1 text-xs"
+                            >
                                 Alternate
                             </Badge>
                         )}
                         {chapter.isArchived && (
-                            <Badge variant="outline" className="border-border text-muted-foreground bg-muted/30 px-2.5 py-1 text-xs">
+                            <Badge
+                                variant="outline"
+                                className="border-border text-muted-foreground bg-muted/30 px-2.5 py-1 text-xs"
+                            >
                                 Archived
                             </Badge>
                         )}
                         <span className="text-white/20">•</span>
-                        <span className="text-white/40 text-xs">
-                            {chapter.createdAtLabel || chapter.createdAt}
-                        </span>
+                        <span className="text-white/40 text-xs">{chapter.createdAtLabel || chapter.createdAt}</span>
                         <span className="text-white/20">•</span>
                         <span className="flex items-center gap-1.5 text-white/40 text-xs normal-case">
                             <Eye className="h-3.5 w-3.5" />
@@ -139,7 +155,6 @@ export function ChapterContent({
                         </span>
                     </div>
                 </div>
-
 
                 <h1 className="text-[20px] leading-snug sm:text-2xl md:text-3xl lg:text-4xl font-sans font-semibold text-white mb-3 sm:mb-6">
                     {chapter.title}
@@ -154,14 +169,8 @@ export function ChapterContent({
                         </AvatarFallback>
                     </Avatar>
                     <div className="text-left">
-                        <div className="text-sm font-semibold text-white/90">
-                            {authorName}
-                        </div>
-                        {authorUsername && (
-                            <div className="text-xs text-white/40">
-                                @{authorUsername}
-                            </div>
-                        )}
+                        <div className="text-sm font-semibold text-white/90">{authorName}</div>
+                        {authorUsername && <div className="text-xs text-white/40">@{authorUsername}</div>}
                     </div>
                 </div>
 
@@ -178,19 +187,21 @@ export function ChapterContent({
 
             <div className="relative">
                 {/* Reading Content */}
-                <article className={`
+                <article
+                    className={`
                     prose prose-invert max-w-none 
                     ${fontSize} leading-normal
                     prose-headings:font-serif prose-headings:font-normal prose-headings:text-white/90
                     prose-p:text-white/80 prose-p:font-light prose-p:my-4 sm:prose-p:my-5
                     prose-strong:text-white/90 prose-strong:font-medium
                     prose-blockquote:border-l-amber-500/50 prose-blockquote:bg-white/[0.02] prose-blockquote:py-2 prose-blockquote:pl-6
-                `}>
-                    {chapter.content.split('\n').map((paragraph: string, idx: number) => (
-                        paragraph.trim()
-                            ? <p key={idx}>{paragraph}</p>
-                            : <span key={idx} className="block h-3" />
-                    ))}
+                `}
+                >
+                    {chapter.content
+                        .split('\n')
+                        .map((paragraph: string, idx: number) =>
+                            paragraph.trim() ? <p key={idx}>{paragraph}</p> : <span key={idx} className="block h-3" />,
+                        )}
                 </article>
 
                 {/* Divider */}
@@ -209,11 +220,13 @@ export function ChapterContent({
                     all; this section is what covers that gap. */}
                 {!isPending && hasBranches && (
                     <section aria-label="Where this path goes" className="my-6 sm:my-10 lg:hidden">
-                        {(
+                        {
                             <>
                                 <div className="flex items-center gap-2 mb-3 sm:mb-4">
                                     <GitBranch className="h-4 w-4 text-amber-500" />
-                                    <h3 className="text-base sm:text-lg font-serif text-white/90">Where this path goes</h3>
+                                    <h3 className="text-base sm:text-lg font-serif text-white/90">
+                                        Where this path goes
+                                    </h3>
                                     <span className="text-[11px] text-white/40">
                                         {canonicalBranches.length} mainline · {fanBranches.length} alternate
                                     </span>
@@ -228,16 +241,29 @@ export function ChapterContent({
                                                 className={`reveal block rounded-xl border bg-white/[0.02] p-3 sm:p-4 transition-[background-color,border-color,translate,scale] duration-500 ease-spring hover:bg-white/[0.05] hover:-translate-y-0.5 active:scale-[0.98] ${isCanonical ? 'border-amber-500/25 hover:border-amber-500/60' : 'border-purple-400/20 hover:border-purple-400/50'}`}
                                             >
                                                 <div className="flex items-center gap-2 flex-wrap">
-                                                    <span className={`text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${isCanonical ? 'bg-amber-500/20 text-amber-300' : 'bg-purple-500/20 text-purple-300'}`}>
+                                                    <span
+                                                        className={`text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${isCanonical ? 'bg-amber-500/20 text-amber-300' : 'bg-purple-500/20 text-purple-300'}`}
+                                                    >
                                                         {isCanonical ? 'Mainline' : 'Alternate'}
                                                     </span>
-                                                    <span className="text-[10px] text-white/40">Ep {branch.chapterNumber}</span>
+                                                    <span className="text-[10px] text-white/40">
+                                                        Ep {branch.chapterNumber}
+                                                    </span>
                                                     {branch.isArchived && (
-                                                        <span className="text-[9px] px-2 py-0.5 rounded-full bg-white/10 text-white/50 border border-white/10">Archived</span>
+                                                        <span className="text-[9px] px-2 py-0.5 rounded-full bg-white/10 text-white/50 border border-white/10">
+                                                            Archived
+                                                        </span>
                                                     )}
                                                 </div>
-                                                <div className="mt-1.5 text-sm sm:text-base font-medium text-white/85 line-clamp-2">{branch.title}</div>
-                                                <div className="mt-0.5 text-[11px] text-white/40 truncate">by {branch.author?.displayName || branch.author?.username || 'Anonymous'}</div>
+                                                <div className="mt-1.5 text-sm sm:text-base font-medium text-white/85 line-clamp-2">
+                                                    {branch.title}
+                                                </div>
+                                                <div className="mt-0.5 text-[11px] text-white/40 truncate">
+                                                    by{' '}
+                                                    {branch.author?.displayName ||
+                                                        branch.author?.username ||
+                                                        'Anonymous'}
+                                                </div>
                                             </Link>
                                         );
                                     })}
@@ -245,21 +271,29 @@ export function ChapterContent({
                                 {!isArchived && (
                                     <div className="mt-4">
                                         {user ? (
-                                            <Button asChild variant="outline" className="border-amber-500/30 text-amber-300 hover:bg-amber-500/10 hover:text-amber-200">
+                                            <Button
+                                                asChild
+                                                variant="outline"
+                                                className="border-amber-500/30 text-amber-300 hover:bg-amber-500/10 hover:text-amber-200"
+                                            >
                                                 <Link href={contributeHref}>
                                                     <GitBranch className="h-4 w-4 mr-2" />
                                                     Add your own path
                                                 </Link>
                                             </Button>
                                         ) : (
-                                            <Button asChild variant="outline" className="border-white/10 text-white/60 hover:text-white hover:bg-white/5">
+                                            <Button
+                                                asChild
+                                                variant="outline"
+                                                className="border-white/10 text-white/60 hover:text-white hover:bg-white/5"
+                                            >
                                                 <Link href="/login">Log in to add a path</Link>
                                             </Button>
                                         )}
                                     </div>
                                 )}
                             </>
-                        )}
+                        }
                     </section>
                 )}
 
@@ -269,27 +303,31 @@ export function ChapterContent({
                     reader the story stops here and they can continue it. */}
                 {!isPending && !hasBranches && !isArchived && (
                     <section aria-label="Where this path goes" className="reveal my-6 sm:my-10">
-                            {/* The outline keeps marching: a path waiting to be written. */}
-                            <div className="relative rounded-2xl bg-amber-500/[0.04] p-6 text-center text-amber-500/40">
-                                <MarchingBorder />
-                                <GitBranch className="h-6 w-6 text-amber-500/70 mx-auto mb-3" />
-                                <h3 className="text-base sm:text-lg font-serif text-white/90 mb-1">This path ends here</h3>
-                                <p className="text-xs sm:text-sm text-white/50 mb-4 max-w-sm mx-auto">
-                                    No one has written what happens next. Be the first to continue the story.
-                                </p>
-                                {user ? (
-                                    <Button asChild className="bg-amber-500 hover:bg-amber-600 text-black font-bold">
-                                        <Link href={contributeHref}>
-                                            <GitBranch className="h-4 w-4 mr-2" />
-                                            Write the next episode
-                                        </Link>
-                                    </Button>
-                                ) : (
-                                    <Button asChild variant="outline" className="border-white/10 text-white/70 hover:text-white hover:bg-white/5">
-                                        <Link href="/login">Log in to continue this story</Link>
-                                    </Button>
-                                )}
-                            </div>
+                        {/* The outline keeps marching: a path waiting to be written. */}
+                        <div className="relative rounded-2xl bg-amber-500/[0.04] p-6 text-center text-amber-500/40">
+                            <MarchingBorder />
+                            <GitBranch className="h-6 w-6 text-amber-500/70 mx-auto mb-3" />
+                            <h3 className="text-base sm:text-lg font-serif text-white/90 mb-1">This path ends here</h3>
+                            <p className="text-xs sm:text-sm text-white/50 mb-4 max-w-sm mx-auto">
+                                No one has written what happens next. Be the first to continue the story.
+                            </p>
+                            {user ? (
+                                <Button asChild className="bg-amber-500 hover:bg-amber-600 text-black font-bold">
+                                    <Link href={contributeHref}>
+                                        <GitBranch className="h-4 w-4 mr-2" />
+                                        Write the next episode
+                                    </Link>
+                                </Button>
+                            ) : (
+                                <Button
+                                    asChild
+                                    variant="outline"
+                                    className="border-white/10 text-white/70 hover:text-white hover:bg-white/5"
+                                >
+                                    <Link href="/login">Log in to continue this story</Link>
+                                </Button>
+                            )}
+                        </div>
                     </section>
                 )}
 
@@ -308,9 +346,7 @@ export function ChapterContent({
                 {/* Comments Section */}
                 <div id="comments" className="mt-6 sm:mt-12">
                     <h3 className="text-lg sm:text-xl font-serif text-white/90 mb-4 sm:mb-6">Discussion</h3>
-                    {!chapter.isArchived && (
-                        <CommentThread targetType="chapter" targetId={chapter._id} />
-                    )}
+                    {!chapter.isArchived && <CommentThread targetType="chapter" targetId={chapter._id} />}
                     {chapter.isArchived && (
                         <div className="text-xs text-muted-foreground">
                             Comments are disabled for archived chapters.
@@ -320,10 +356,7 @@ export function ChapterContent({
             </div>
 
             {/* Mobile Navigation FAB + Bottom Sheet */}
-            <NavigationFAB
-                onClick={() => setIsNavOpen(true)}
-                branchCount={branches.length}
-            />
+            <NavigationFAB onClick={() => setIsNavOpen(true)} branchCount={branches.length} />
 
             <NavigationBottomSheet
                 isOpen={isNavOpen}

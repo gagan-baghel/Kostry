@@ -9,7 +9,13 @@ import Comment from '@/lib/models/Comment';
 import Follow from '@/lib/models/Follow';
 import Report from '@/lib/models/Report';
 import StoryInteraction from '@/lib/models/StoryInteraction';
-import { buildInterestProfile, normalizeKey, topInterests, type EngagementEntry, type InterestProfile } from '@/lib/utils/feed-ranking';
+import {
+    buildInterestProfile,
+    normalizeKey,
+    topInterests,
+    type EngagementEntry,
+    type InterestProfile,
+} from '@/lib/utils/feed-ranking';
 import { MAX_FOLLOWING, oid, str, type FeedViewer } from './shared';
 
 export interface ViewerContext {
@@ -33,20 +39,46 @@ export interface ViewerContext {
 
 export async function loadViewerContext(viewer: FeedViewer, now: number): Promise<ViewerContext> {
     const id = oid(viewer._id);
-    const [follows, storyLikes, chapterLikes, bookmarks, reads, dismissed, reports, comments, written] = await Promise.all([
-        Follow.find({ follower: id }).select('following').limit(MAX_FOLLOWING).lean(),
-        Like.find({ user: id, targetType: 'story' }).sort({ createdAt: -1 }).limit(100).select('target createdAt').lean(),
-        Like.find({ user: id, targetType: 'chapter' }).sort({ createdAt: -1 }).limit(100).select('target createdAt').lean(),
-        Bookmark.find({ user: id, targetType: 'story' }).sort({ createdAt: -1 }).limit(100).select('target createdAt').lean(),
-        StoryInteraction.find({ user: id, lastReadAt: { $ne: null } })
-            .sort({ lastReadAt: -1 }).limit(100).select('story lastReadAt chapterReads dwells').lean(),
-        StoryInteraction.find({ user: id, notInterestedAt: { $type: 'date' } })
-            .sort({ notInterestedAt: -1 }).limit(500).select('story notInterestedAt').lean(),
-        Report.find({ reporterUserId: id, subjectType: 'story' }).sort({ createdAt: -1 }).limit(500).select('subjectId').lean(),
-        Comment.find({ author: id, targetType: { $in: ['story', 'chapter'] } })
-            .sort({ createdAt: -1 }).limit(50).select('targetType targetId createdAt').lean(),
-        Chapter.find({ author: id }).sort({ createdAt: -1 }).limit(50).select('story createdAt').lean(),
-    ]);
+    const [follows, storyLikes, chapterLikes, bookmarks, reads, dismissed, reports, comments, written] =
+        await Promise.all([
+            Follow.find({ follower: id }).select('following').limit(MAX_FOLLOWING).lean(),
+            Like.find({ user: id, targetType: 'story' })
+                .sort({ createdAt: -1 })
+                .limit(100)
+                .select('target createdAt')
+                .lean(),
+            Like.find({ user: id, targetType: 'chapter' })
+                .sort({ createdAt: -1 })
+                .limit(100)
+                .select('target createdAt')
+                .lean(),
+            Bookmark.find({ user: id, targetType: 'story' })
+                .sort({ createdAt: -1 })
+                .limit(100)
+                .select('target createdAt')
+                .lean(),
+            StoryInteraction.find({ user: id, lastReadAt: { $ne: null } })
+                .sort({ lastReadAt: -1 })
+                .limit(100)
+                .select('story lastReadAt chapterReads dwells')
+                .lean(),
+            StoryInteraction.find({ user: id, notInterestedAt: { $type: 'date' } })
+                .sort({ notInterestedAt: -1 })
+                .limit(500)
+                .select('story notInterestedAt')
+                .lean(),
+            Report.find({ reporterUserId: id, subjectType: 'story' })
+                .sort({ createdAt: -1 })
+                .limit(500)
+                .select('subjectId')
+                .lean(),
+            Comment.find({ author: id, targetType: { $in: ['story', 'chapter'] } })
+                .sort({ createdAt: -1 })
+                .limit(50)
+                .select('targetType targetId createdAt')
+                .lean(),
+            Chapter.find({ author: id }).sort({ createdAt: -1 }).limit(50).select('story createdAt').lean(),
+        ]);
 
     // Chapter-level signals count toward the story they belong to.
     const chapterIds = [
@@ -55,7 +87,9 @@ export async function loadViewerContext(viewer: FeedViewer, now: number): Promis
     ];
     const chapterStory = new Map<string, string>();
     if (chapterIds.length > 0) {
-        const rows = await Chapter.find({ _id: { $in: chapterIds } }).select('story').lean();
+        const rows = await Chapter.find({ _id: { $in: chapterIds } })
+            .select('story')
+            .lean();
         for (const row of rows) chapterStory.set(str(row._id), str(row.story));
     }
 
@@ -85,15 +119,24 @@ export async function loadViewerContext(viewer: FeedViewer, now: number): Promis
 
     // Genre, tags and author of everything engaged with, to build the profile.
     const engagedIds = [...new Set([...signals, ...negative].map((s) => s.story))];
-    const engagedStories = engagedIds.length > 0
-        ? await Story.find({ _id: { $in: engagedIds.map(oid) } }).select('genre tags author').lean()
-        : [];
+    const engagedStories =
+        engagedIds.length > 0
+            ? await Story.find({ _id: { $in: engagedIds.map(oid) } })
+                  .select('genre tags author')
+                  .lean()
+            : [];
     const meta = new Map(engagedStories.map((s) => [str(s._id), s]));
     const entries: EngagementEntry[] = [];
     for (const s of [...signals, ...negative]) {
         const story = meta.get(s.story);
         if (!story) continue;
-        entries.push({ genre: story.genre || '', tags: story.tags || [], authorId: str(story.author), weight: s.weight, at: s.at });
+        entries.push({
+            genre: story.genre || '',
+            tags: story.tags || [],
+            authorId: str(story.author),
+            weight: s.weight,
+            at: s.at,
+        });
     }
     const profile = buildInterestProfile(entries, now);
     const top = topInterests(profile);

@@ -28,7 +28,6 @@ import { hasArchivedAncestor } from '@/lib/utils/archive';
 
 const REVALIDATE_SECONDS = 3600;
 
-
 /** Matches a story by slug, or by id when the value looks like one. */
 function storyFilter(storySlug: string): QueryFilter<IStory> {
     return isValidObjectId(storySlug) ? { $or: [{ _id: storySlug }, { slug: storySlug }] } : { slug: storySlug };
@@ -53,9 +52,13 @@ async function loadPublicChapter(storySlug: string, chapterSlug: string) {
         : { story: story._id, slug: chapterSlug };
 
     const chapter = await Chapter.findOne(chapterQuery)
-        .select('story author parentChapter title slug content chapterNumber baseChapterNumber branchType stats createdAt updatedAt isArchived anonymization')
+        .select(
+            'story author parentChapter title slug content chapterNumber baseChapterNumber branchType stats createdAt updatedAt isArchived anonymization',
+        )
         .populate('author', PUBLIC_AUTHOR_SELECT)
-        .populate<{ parentChapter: { _id: Types.ObjectId; title: string; slug: string; chapterNumber: string } | null }>('parentChapter', 'title slug chapterNumber')
+        .populate<{
+            parentChapter: { _id: Types.ObjectId; title: string; slug: string; chapterNumber: string } | null;
+        }>('parentChapter', 'title slug chapterNumber')
         .lean();
 
     if (!chapter) return null;
@@ -104,9 +107,7 @@ async function loadPublicChapter(storySlug: string, chapterSlug: string) {
 
 async function loadPublicUniverse(storySlug: string) {
     await connectDB();
-    const story = await Story.findOne(storyFilter(storySlug))
-        .select('_id title slug description status genre')
-        .lean();
+    const story = await Story.findOne(storyFilter(storySlug)).select('_id title slug description status genre').lean();
 
     if (!story || story.status !== 'published') return null;
 
@@ -121,7 +122,13 @@ async function loadPublicUniverse(storySlug: string) {
         .lean();
 
     return toPlain({
-        story: { _id: story._id, title: story.title, slug: story.slug, description: story.description, genre: story.genre },
+        story: {
+            _id: story._id,
+            title: story.title,
+            slug: story.slug,
+            description: story.description,
+            genre: story.genre,
+        },
         chapters: chapters.map((chapter) => ({
             ...chapter,
             parentChapter: chapter.parentChapter ? String(chapter.parentChapter) : null,
@@ -138,15 +145,17 @@ export function getPublicChapter(storySlug: string, chapterSlug: string) {
         // The universe tag too: any write to the story (a new continuation,
         // an archive, a delete) changes some chapter's continuation list, and
         // the chapter tag alone only covers the chapter that was written.
-        { revalidate: REVALIDATE_SECONDS, tags: [chapterTag(storySlug, chapterSlug), universeTag(storySlug), PUBLIC_IDENTITY_TAG] }
+        {
+            revalidate: REVALIDATE_SECONDS,
+            tags: [chapterTag(storySlug, chapterSlug), universeTag(storySlug), PUBLIC_IDENTITY_TAG],
+        },
     )();
 }
 
 /** Cached full branch topology for a story, or null when not publicly visible. */
 export function getPublicUniverse(storySlug: string) {
-    return unstable_cache(
-        () => loadPublicUniverse(storySlug),
-        ['public-universe', storySlug],
-        { revalidate: REVALIDATE_SECONDS, tags: [universeTag(storySlug), PUBLIC_IDENTITY_TAG] }
-    )();
+    return unstable_cache(() => loadPublicUniverse(storySlug), ['public-universe', storySlug], {
+        revalidate: REVALIDATE_SECONDS,
+        tags: [universeTag(storySlug), PUBLIC_IDENTITY_TAG],
+    })();
 }

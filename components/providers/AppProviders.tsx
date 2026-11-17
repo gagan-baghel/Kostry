@@ -14,9 +14,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
             <AuthProvider>
                 <FollowProvider>
                     <MobileMenuProvider>
-                        <ReportDialogProvider>
-                            {children}
-                        </ReportDialogProvider>
+                        <ReportDialogProvider>{children}</ReportDialogProvider>
                     </MobileMenuProvider>
                 </FollowProvider>
             </AuthProvider>

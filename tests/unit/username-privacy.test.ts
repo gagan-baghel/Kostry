@@ -33,15 +33,26 @@ beforeEach(() => {
 describe('new account username', () => {
     it('comes from the display name, never the email', async () => {
         mocks.verifyCredential.mockResolvedValue({
-            googleId: 'g1', email: 'private.address@gmail.com', emailVerified: true, displayName: 'Jane Doe',
+            googleId: 'g1',
+            email: 'private.address@gmail.com',
+            emailVerified: true,
+            displayName: 'Jane Doe',
         });
         mocks.findOne.mockResolvedValue(null);
         mocks.ensureUniqueUsername.mockResolvedValue('jane_doe');
-        mocks.create.mockImplementation(async (doc: Record<string, unknown>) => ({ ...doc, _id: '0'.repeat(24), tokenVersion: 0 }));
-
-        const response = await login(new NextRequest('https://www.kostry.in/api/auth/google', {
-            method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ credential: 'id-token' }),
+        mocks.create.mockImplementation(async (doc: Record<string, unknown>) => ({
+            ...doc,
+            _id: '0'.repeat(24),
+            tokenVersion: 0,
         }));
+
+        const response = await login(
+            new NextRequest('https://www.kostry.in/api/auth/google', {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ credential: 'id-token' }),
+            }),
+        );
 
         expect(response.status).toBe(200);
         expect(mocks.ensureUniqueUsername).toHaveBeenCalledWith('Jane Doe');
@@ -50,7 +61,8 @@ describe('new account username', () => {
 });
 
 describe('GET /api/users/username-check', () => {
-    const check = (name: string) => checkUsername(new NextRequest(`https://www.kostry.in/api/users/username-check?username=${name}`));
+    const check = (name: string) =>
+        checkUsername(new NextRequest(`https://www.kostry.in/api/users/username-check?username=${name}`));
 
     it('suggests a free name, not other members’ taken ones', async () => {
         mocks.findOne.mockReturnValue(lean({ _id: 'someone-else' }));

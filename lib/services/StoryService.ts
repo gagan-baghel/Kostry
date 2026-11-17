@@ -49,9 +49,8 @@ const SORT_ORDERS: Record<string, SortOrder> = {
 const DEFAULT_SORT: SortOrder = { createdAt: -1, _id: -1 };
 
 function isSelf(viewer: AuthUser | null, author: string): viewer is AuthUser {
-    return !!viewer && (
-        author === viewer._id.toString() ||
-        author.toLowerCase() === String(viewer.username).toLowerCase()
+    return (
+        !!viewer && (author === viewer._id.toString() || author.toLowerCase() === String(viewer.username).toLowerCase())
     );
 }
 
@@ -72,7 +71,9 @@ async function applyAuthorFilter(query: StoryFilter, author: string, viewer: Aut
         return;
     }
 
-    const authorUser = await User.findOne({ ...getPublicUserVisibilityFilter(), $or: lookups }).select('_id').lean();
+    const authorUser = await User.findOne({ ...getPublicUserVisibilityFilter(), $or: lookups })
+        .select('_id')
+        .lean();
     if (authorUser?._id) query.author = authorUser._id;
     else query._id = MATCH_NOTHING;
 }
@@ -114,11 +115,12 @@ function buildCursorFilter(cursor: ReturnType<typeof parseStoryCursor>, sortFiel
     for (const { field, dir } of sortFields) {
         if (!(field in values)) return null;
         const raw = values[field];
-        const value = field === 'createdAt' && typeof raw === 'string'
-            ? new Date(raw)
-            : field === '_id' && typeof raw === 'string'
-                ? new Types.ObjectId(raw)
-                : raw;
+        const value =
+            field === 'createdAt' && typeof raw === 'string'
+                ? new Date(raw)
+                : field === '_id' && typeof raw === 'string'
+                  ? new Types.ObjectId(raw)
+                  : raw;
         or.push({ ...prefix, [field]: { [dir === -1 ? '$lt' : '$gt']: value } });
         prefix = { ...prefix, [field]: value };
     }
@@ -135,21 +137,25 @@ export async function listStories(params: ListStoriesParams, viewer: AuthUser | 
 
     const sortOrder = SORT_ORDERS[params.sort ?? ''] ?? DEFAULT_SORT;
     const sortFields: SortField[] = Object.entries(sortOrder).map(([field, dir]) => ({ field, dir }));
-    const cursor = parseStoryCursor(params.cursor, sortFields.map(({ field }) => field));
+    const cursor = parseStoryCursor(
+        params.cursor,
+        sortFields.map(({ field }) => field),
+    );
     const cursorFilter = buildCursorFilter(cursor, sortFields);
     const skip = cursor ? 0 : (params.page - 1) * params.limit;
 
     // $and so the cursor never clobbers an existing $or (search fallback).
-    const run = (base: StoryFilter) => Promise.all([
-        Story.find(cursorFilter ? { $and: [base, cursorFilter] } : base)
-            .select(LIST_SELECT)
-            .populate('author', PUBLIC_AUTHOR_SELECT)
-            .sort(sortOrder)
-            .skip(skip)
-            .limit(params.limit)
-            .lean(),
-        Story.countDocuments(base),
-    ]);
+    const run = (base: StoryFilter) =>
+        Promise.all([
+            Story.find(cursorFilter ? { $and: [base, cursorFilter] } : base)
+                .select(LIST_SELECT)
+                .populate('author', PUBLIC_AUTHOR_SELECT)
+                .sort(sortOrder)
+                .skip(skip)
+                .limit(params.limit)
+                .lean(),
+            Story.countDocuments(base),
+        ]);
 
     let [stories, total] = await run(query);
     if (stories.length === 0 && fallbackQuery) {
@@ -159,7 +165,7 @@ export async function listStories(params: ListStoriesParams, viewer: AuthUser | 
     const items = await EngagementService.withFlags(
         viewer?._id.toString(),
         'story',
-        stories.map((story) => ({ ...story, author: sanitizePublicAuthor(story.author) }))
+        stories.map((story) => ({ ...story, author: sanitizePublicAuthor(story.author) })),
     );
 
     const last = items.length === params.limit ? items[items.length - 1] : null;
@@ -205,31 +211,41 @@ export async function createStory(input: CreateStoryInput, author: AuthUser): Pr
                 const existing = await Story.findOne({ slug: storySlug }).select('_id').session(session).lean();
                 if (existing) throw Object.assign(new Error('Story slug already exists'), { code: 'SLUG_EXISTS' });
 
-                const [story] = await Story.create([{
-                    title: input.title,
-                    slug: storySlug,
-                    description: input.description,
-                    author: author._id,
-                    genre: input.genre || 'General',
-                    coverImage: input.coverImage,
-                    status: 'published',
-                    tags: input.tags ?? [],
-                    stats: { totalChapters: 1, totalBranches: 1, totalReads: 0, totalLikes: 0 },
-                }], { session });
+                const [story] = await Story.create(
+                    [
+                        {
+                            title: input.title,
+                            slug: storySlug,
+                            description: input.description,
+                            author: author._id,
+                            genre: input.genre || 'General',
+                            coverImage: input.coverImage,
+                            status: 'published',
+                            tags: input.tags ?? [],
+                            stats: { totalChapters: 1, totalBranches: 1, totalReads: 0, totalLikes: 0 },
+                        },
+                    ],
+                    { session },
+                );
 
-                await Chapter.create([{
-                    story: story._id,
-                    author: author._id,
-                    title: input.chapterTitle,
-                    slug: `${storySlug}-${baseChapterSlug}`,
-                    content: input.chapterContent,
-                    chapterNumber: '1',
-                    baseChapterNumber: 1,
-                    branchId: '1',
-                    branchType: 'canonical',
-                    branchOwner: author._id,
-                    parentChapter: null,
-                }], { session });
+                await Chapter.create(
+                    [
+                        {
+                            story: story._id,
+                            author: author._id,
+                            title: input.chapterTitle,
+                            slug: `${storySlug}-${baseChapterSlug}`,
+                            content: input.chapterContent,
+                            chapterNumber: '1',
+                            baseChapterNumber: 1,
+                            branchId: '1',
+                            branchType: 'canonical',
+                            branchOwner: author._id,
+                            parentChapter: null,
+                        },
+                    ],
+                    { session },
+                );
 
                 return story._id as Types.ObjectId;
             });
@@ -257,7 +273,6 @@ export async function findStoryByIdOrSlug(idOrSlug: string, select = DETAIL_SELE
     }
     return Story.findOne({ slug: idOrSlug }).select(select).populate('author', PUBLIC_AUTHOR_SELECT).lean();
 }
-
 
 /**
  * A story and its root chapter as `viewer` may see them: drafts and archived
@@ -334,8 +349,9 @@ export function deleteOrArchiveStory(storyId: string, user: AuthUser) {
             };
         }
 
-        const chapterIds = (await Chapter.find({ story: story._id }).select('_id').session(session).lean())
-            .map((chapter) => chapter._id);
+        const chapterIds = (await Chapter.find({ story: story._id }).select('_id').session(session).lean()).map(
+            (chapter) => chapter._id,
+        );
         const commentFilter = {
             $or: [
                 { targetType: 'story' as const, targetId: story._id },
@@ -348,8 +364,9 @@ export function deleteOrArchiveStory(storyId: string, user: AuthUser) {
                 { targetType: 'chapter' as const, target: { $in: chapterIds } },
             ],
         };
-        const commentIds = (await Comment.find(commentFilter).select('_id').session(session).lean())
-            .map((comment) => comment._id);
+        const commentIds = (await Comment.find(commentFilter).select('_id').session(session).lean()).map(
+            (comment) => comment._id,
+        );
         if (commentIds.length > 0) {
             await CommentVote.deleteMany({ comment: { $in: commentIds } }).session(session);
         }

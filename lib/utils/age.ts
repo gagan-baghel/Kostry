@@ -13,11 +13,7 @@ export function parseDobInput(input: unknown): Date | null {
         }
         if (month < 1 || month > 12 || day < 1 || day > 31) return null;
         const date = new Date(year, month - 1, day);
-        if (
-            date.getFullYear() !== year ||
-            date.getMonth() !== month - 1 ||
-            date.getDate() !== day
-        ) {
+        if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) {
             return null;
         }
         return date;
@@ -31,7 +27,7 @@ export function parseDobInput(input: unknown): Date | null {
 }
 
 export function calculateAgeFromDob(input: Date | string | null | undefined): number | null {
-    const dob = parseDobInput(input instanceof Date ? input : input ?? null);
+    const dob = parseDobInput(input instanceof Date ? input : (input ?? null));
     if (!dob) return null;
 
     const today = new Date();
@@ -44,7 +40,7 @@ export function calculateAgeFromDob(input: Date | string | null | undefined): nu
 }
 
 export function formatDobForInput(input: Date | string | null | undefined): string {
-    const dob = parseDobInput(input instanceof Date ? input : input ?? null);
+    const dob = parseDobInput(input instanceof Date ? input : (input ?? null));
     if (!dob) return '';
     const year = dob.getFullYear();
     const month = String(dob.getMonth() + 1).padStart(2, '0');

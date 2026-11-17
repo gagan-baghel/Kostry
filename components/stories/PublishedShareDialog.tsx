@@ -34,10 +34,16 @@ export function PublishedShareDialog({ work, onDone }: { work: PublishedWork | n
     };
     const nativeShare = () => navigator.share({ title: work.title, text, url }).catch(() => undefined);
 
-    const linkClass = 'inline-flex h-10 items-center justify-center rounded-full border border-border px-4 text-sm font-medium text-foreground hover:bg-card transition-colors';
+    const linkClass =
+        'inline-flex h-10 items-center justify-center rounded-full border border-border px-4 text-sm font-medium text-foreground hover:bg-card transition-colors';
 
     return (
-        <Dialog open onOpenChange={(open) => { if (!open) onDone(work.path); }}>
+        <Dialog
+            open
+            onOpenChange={(open) => {
+                if (!open) onDone(work.path);
+            }}
+        >
             <DialogContent className="z-[90]">
                 <DialogHeader>
                     <DialogTitle>Your {work.kind} is live</DialogTitle>

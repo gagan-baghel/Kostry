@@ -34,10 +34,7 @@ export async function createSessionToken(userId: string, tokenVersion = 0) {
  * generation 0 — tokens minted before revocation existed stay valid until the
  * first bump, which then invalidates them along with everything else.
  */
-export function isSessionGenerationCurrent(
-    session: { v?: number } | null,
-    user: { tokenVersion?: number } | null
-) {
+export function isSessionGenerationCurrent(session: { v?: number } | null, user: { tokenVersion?: number } | null) {
     if (!session || !user) return false;
     return (session.v ?? 0) === (user.tokenVersion ?? 0);
 }

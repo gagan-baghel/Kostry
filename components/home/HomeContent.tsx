@@ -45,9 +45,9 @@ export function HomeContent({ initialStories, initialCursor }: HomeContentProps)
             {!user && hero !== 'gone' && (
                 <div
                     className={cn(
-                        "grid transition-[grid-template-rows,opacity] duration-500 ease-out-expo",
-                        hero === 'closing' ? "grid-rows-[0fr] opacity-0" : "grid-rows-[1fr]",
-                        authPending && 'auth-out'
+                        'grid transition-[grid-template-rows,opacity] duration-500 ease-out-expo',
+                        hero === 'closing' ? 'grid-rows-[0fr] opacity-0' : 'grid-rows-[1fr]',
+                        authPending && 'auth-out',
                     )}
                     onTransitionEnd={(event) => {
                         if (event.target === event.currentTarget && hero === 'closing') setHero('gone');
@@ -70,14 +70,20 @@ export function HomeContent({ initialStories, initialCursor }: HomeContentProps)
                             <div className="space-y-3 sm:space-y-4 max-w-[27rem]">
                                 <div className="animate-rise inline-flex items-center gap-2 bg-primary/10 border border-primary/20 rounded-full px-2.5 sm:px-3 py-1 backdrop-blur-sm">
                                     <Sparkles className="h-3 w-3 text-primary animate-[spin-in_1s_var(--ease-bounce)_0.2s_backwards]" />
-                                    <span className="text-[10px] sm:text-xs font-medium text-primary uppercase tracking-wider">Join the Universe</span>
+                                    <span className="text-[10px] sm:text-xs font-medium text-primary uppercase tracking-wider">
+                                        Join the Universe
+                                    </span>
                                 </div>
                                 <h2 className="text-2xl sm:text-3xl font-black text-foreground tracking-tight">
                                     {HERO_WORDS.map((word, i) => (
                                         <Fragment key={word}>
                                             {i > 0 && ' '}
                                             <span className="word-in" style={{ '--i': i } as React.CSSProperties}>
-                                                {i >= HERO_WORDS.length - 2 ? <span className="text-shimmer">{word}</span> : word}
+                                                {i >= HERO_WORDS.length - 2 ? (
+                                                    <span className="text-shimmer">{word}</span>
+                                                ) : (
+                                                    word
+                                                )}
                                             </span>
                                         </Fragment>
                                     ))}
@@ -86,15 +92,18 @@ export function HomeContent({ initialStories, initialCursor }: HomeContentProps)
                                     Every reader becomes a co-author. Create, branch, and explore stories together.
                                 </p>
                                 <div className="flex gap-2 sm:gap-3 pt-2">
-                                    <Button asChild className="sheen sheen-idle animate-rise [animation-delay:560ms] bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-full text-sm sm:text-base shadow-lg shadow-primary/25 hover:shadow-primary/40">
-                                        <Link href="/explore">
-                                            Explore Now
-                                        </Link>
+                                    <Button
+                                        asChild
+                                        className="sheen sheen-idle animate-rise [animation-delay:560ms] bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-full text-sm sm:text-base shadow-lg shadow-primary/25 hover:shadow-primary/40"
+                                    >
+                                        <Link href="/explore">Explore Now</Link>
                                     </Button>
-                                    <Button asChild variant="outline" className="animate-rise [animation-delay:640ms] border-border rounded-full font-bold text-sm sm:text-base backdrop-blur-sm">
-                                        <Link href="/create">
-                                            Start Creating
-                                        </Link>
+                                    <Button
+                                        asChild
+                                        variant="outline"
+                                        className="animate-rise [animation-delay:640ms] border-border rounded-full font-bold text-sm sm:text-base backdrop-blur-sm"
+                                    >
+                                        <Link href="/create">Start Creating</Link>
                                     </Button>
                                 </div>
                             </div>
@@ -107,7 +116,7 @@ export function HomeContent({ initialStories, initialCursor }: HomeContentProps)
 
             {/* Composer */}
             {(user || authPending) && (
-                <div className={cn("p-3 sm:p-4 border-b border-border", authPending && 'auth-in')}>
+                <div className={cn('p-3 sm:p-4 border-b border-border', authPending && 'auth-in')}>
                     <div
                         className="group rounded-2xl border border-border bg-card/30 p-3 sm:p-4 cursor-pointer transition-[background-color,border-color,box-shadow] duration-300 hover:bg-card/50 hover:border-primary/30 hover:shadow-[0_0_0_4px_rgb(255_107_53/0.06)]"
                         role="button"
@@ -124,7 +133,7 @@ export function HomeContent({ initialStories, initialCursor }: HomeContentProps)
                         <div className="flex gap-3">
                             <div className="shrink-0">
                                 <div className="h-10 w-10 rounded-full border border-primary/20 bg-primary/10 flex items-center justify-center text-sm font-black text-primary">
-                                    {user ? (user.displayName?.charAt(0) || user.username?.charAt(0) || 'U') : ''}
+                                    {user ? user.displayName?.charAt(0) || user.username?.charAt(0) || 'U' : ''}
                                 </div>
                             </div>
                             <div className="flex-1">
@@ -135,7 +144,10 @@ export function HomeContent({ initialStories, initialCursor }: HomeContentProps)
                                     <div className="text-[10px] sm:text-xs text-muted-foreground">
                                         Start with a title and a hook.
                                     </div>
-                                    <Button asChild className="h-8 sm:h-9 rounded-full font-bold text-xs sm:text-sm px-4">
+                                    <Button
+                                        asChild
+                                        className="h-8 sm:h-9 rounded-full font-bold text-xs sm:text-sm px-4"
+                                    >
                                         <Link href="/create">
                                             <Feather className="h-3.5 w-3.5 mr-1.5 transition-[rotate] duration-500 ease-spring group-hover:-rotate-12" />
                                             Create
@@ -152,12 +164,18 @@ export function HomeContent({ initialStories, initialCursor }: HomeContentProps)
             <div className="flex-1">
                 <div className="px-3 sm:px-4 py-3 border-b border-border bg-card/20">
                     <h2 className="text-sm sm:text-base font-black text-foreground flex items-center gap-2">
-                        {activeTab !== 'foryou' ? 'From Authors You Follow' : authPending ? (
+                        {activeTab !== 'foryou' ? (
+                            'From Authors You Follow'
+                        ) : authPending ? (
                             <>
                                 <span className="auth-out">Popular right now</span>
                                 <span className="auth-in">Picked for you</span>
                             </>
-                        ) : user ? 'Picked for you' : 'Popular right now'}
+                        ) : user ? (
+                            'Picked for you'
+                        ) : (
+                            'Popular right now'
+                        )}
                     </h2>
                 </div>
                 <div className={activeTab === 'foryou' ? 'block' : 'hidden'}>
@@ -169,10 +187,7 @@ export function HomeContent({ initialStories, initialCursor }: HomeContentProps)
                     />
                 </div>
                 <div className={activeTab === 'following' ? 'block' : 'hidden'}>
-                    <StoryList
-                        filter="following"
-                        limit={6}
-                    />
+                    <StoryList filter="following" limit={6} />
                 </div>
             </div>
         </>

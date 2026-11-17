@@ -45,7 +45,7 @@ export function useUsernameAvailability(username: string, currentUsername: strin
         const timer = setTimeout(async () => {
             try {
                 const data = await apiFetch<Availability>(
-                    `/api/users/username-check?username=${encodeURIComponent(value)}`
+                    `/api/users/username-check?username=${encodeURIComponent(value)}`,
                 );
                 usernameCache.current.set(value.toLowerCase(), data);
                 setUsernameStatus({

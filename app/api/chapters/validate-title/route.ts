@@ -18,7 +18,7 @@ export async function GET(request: NextRequest) {
         const limited = await rateLimitGuard(
             request,
             { key: 'chapters:validate-title', limit: 60, windowMs: 60_000 },
-            'Too many title checks. Please slow down.'
+            'Too many title checks. Please slow down.',
         );
         if (limited) return limited;
 
@@ -34,7 +34,8 @@ export async function GET(request: NextRequest) {
             throw new HttpError(400, 'Story ID and title are required');
         }
         if (!isValidObjectId(storyId)) throw new HttpError(400, 'Story ID is invalid');
-        if (parentChapterId && !isValidObjectId(parentChapterId)) throw new HttpError(400, 'Parent chapter ID is invalid');
+        if (parentChapterId && !isValidObjectId(parentChapterId))
+            throw new HttpError(400, 'Parent chapter ID is invalid');
 
         await assertTitleAvailable(storyId, parentChapterId || null, title);
         return NextResponse.json({ ok: true });

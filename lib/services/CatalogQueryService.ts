@@ -25,7 +25,6 @@ import { CATALOG_TAG } from '@/lib/cache-tags';
 const CATALOG_REVALIDATE = 900;
 export const SITEMAP_PAGE_SIZE = 5000;
 
-
 function cachedCatalog<T>(keyParts: string[], loader: () => Promise<T>) {
     return unstable_cache(loader, ['catalog', ...keyParts], {
         revalidate: CATALOG_REVALIDATE,
@@ -39,7 +38,11 @@ function cachedCatalog<T>(keyParts: string[], loader: () => Promise<T>) {
 
 /** Slugified genre, so `/genres/science-fiction` resolves `Science Fiction`. */
 export function genreSlug(genre: string): string {
-    return genre.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+    return genre
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '');
 }
 
 export function getGenres() {
@@ -67,7 +70,7 @@ export function getGenres() {
                     count: row.count,
                     totalReads: row.totalReads || 0,
                     lastUpdated: row.lastUpdated || null,
-                }))
+                })),
         );
     });
 }
@@ -144,7 +147,13 @@ export function getSitemapStories(page: number) {
 export function getSitemapChapters(page: number) {
     return cachedCatalog(['sitemap-chapters', String(page)], async () => {
         await connectDB();
-        const rows = await Chapter.aggregate<{ _id: Types.ObjectId; slug: string; updatedAt: Date; createdAt: Date; storySlug: string }>([
+        const rows = await Chapter.aggregate<{
+            _id: Types.ObjectId;
+            slug: string;
+            updatedAt: Date;
+            createdAt: Date;
+            storySlug: string;
+        }>([
             { $match: { branchType: { $in: ['canonical', 'fanfiction'] }, isArchived: { $ne: true } } },
             { $sort: { _id: 1 } },
             { $skip: page * SITEMAP_PAGE_SIZE },
@@ -213,14 +222,23 @@ export function getRecentChapters(limit = 50) {
                     from: 'users',
                     localField: 'author',
                     foreignField: '_id',
-                    pipeline: [{ $project: { username: 1, displayName: 1, avatar: 1, moderation: 1, role: 1, visibility: 1 } }],
+                    pipeline: [
+                        { $project: { username: 1, displayName: 1, avatar: 1, moderation: 1, role: 1, visibility: 1 } },
+                    ],
                     as: 'authorDoc',
                 },
             },
             {
                 $project: {
-                    title: 1, slug: 1, content: 1, chapterNumber: 1, branchType: 1, createdAt: 1,
-                    storySlug: '$storyDoc.slug', storyTitle: '$storyDoc.title', storyGenre: '$storyDoc.genre',
+                    title: 1,
+                    slug: 1,
+                    content: 1,
+                    chapterNumber: 1,
+                    branchType: 1,
+                    createdAt: 1,
+                    storySlug: '$storyDoc.slug',
+                    storyTitle: '$storyDoc.title',
+                    storyGenre: '$storyDoc.genre',
                     author: { $arrayElemAt: ['$authorDoc', 0] },
                     anonymization: 1,
                 },
@@ -231,7 +249,7 @@ export function getRecentChapters(limit = 50) {
             rows.map((row) => ({
                 ...row,
                 author: sanitizePublicAuthor(row.author, row.anonymization),
-            }))
+            })),
         );
     });
 }

@@ -25,7 +25,9 @@ describe('auth primitives', () => {
     });
 
     it.each([null, [], true, 'payload'])('rejects malformed payload %j without throwing', async (payload) => {
-        await expect(readSessionToken(`${encode({ alg: 'HS256', typ: 'JWT' })}.${encode(payload)}.AAAA`)).resolves.toBeNull();
+        await expect(
+            readSessionToken(`${encode({ alg: 'HS256', typ: 'JWT' })}.${encode(payload)}.AAAA`),
+        ).resolves.toBeNull();
     });
 
     it('rejects invalid subjects and fractional generations even when signed', async () => {

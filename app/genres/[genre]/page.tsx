@@ -44,7 +44,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
         title,
         description,
         alternates: { canonical },
-        openGraph: { title, description, url: canonical, type: 'website', siteName: 'Kostry', images: [DEFAULT_OG_IMAGE] },
+        openGraph: {
+            title,
+            description,
+            url: canonical,
+            type: 'website',
+            siteName: 'Kostry',
+            images: [DEFAULT_OG_IMAGE],
+        },
         twitter: { card: 'summary_large_image', title, description },
     };
 }
@@ -83,7 +90,9 @@ export default async function GenrePage({ params }: Props) {
                         </Link>
                     </Button>
                     <div className="flex-1 min-w-0">
-                        <h1 className="text-base sm:text-lg font-bold text-foreground leading-tight truncate">{genre}</h1>
+                        <h1 className="text-base sm:text-lg font-bold text-foreground leading-tight truncate">
+                            {genre}
+                        </h1>
                         <p className="text-[10px] sm:text-xs text-muted-foreground">
                             {stories.length} branching {stories.length === 1 ? 'story' : 'stories'}
                         </p>
@@ -125,7 +134,12 @@ export default async function GenrePage({ params }: Props) {
                                             {story.description}
                                         </p>
                                         <div className="flex items-center gap-3 text-[10px] sm:text-xs text-muted-foreground pt-0.5">
-                                            <span>by <span className="text-foreground font-bold">{story.author?.displayName || 'Anonymous'}</span></span>
+                                            <span>
+                                                by{' '}
+                                                <span className="text-foreground font-bold">
+                                                    {story.author?.displayName || 'Anonymous'}
+                                                </span>
+                                            </span>
                                             <span>{story.stats?.totalReads ?? 0} reads</span>
                                             {branches > 0 && (
                                                 <span className="flex items-center gap-1">

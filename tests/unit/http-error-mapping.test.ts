@@ -16,7 +16,10 @@ describe('handleApiError', () => {
     });
 
     it('maps a duplicate-title conflict to 409, not 400 or 500', async () => {
-        const res = handleApiError(new HttpError(409, 'A chapter with this title already exists under the same parent'), 'fallback');
+        const res = handleApiError(
+            new HttpError(409, 'A chapter with this title already exists under the same parent'),
+            'fallback',
+        );
 
         expect(res.status).toBe(409);
     });

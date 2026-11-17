@@ -2,12 +2,16 @@ import { useEffect, useEffectEvent } from 'react';
 import { apiFetch } from '@/lib/client/api';
 
 function sessionStorageAction(action: (storage: Storage) => unknown) {
-    try { return action(window.sessionStorage); } catch { return undefined; }
+    try {
+        return action(window.sessionStorage);
+    } catch {
+        return undefined;
+    }
 }
 
 /**
  * Hook to track read events atomically with session-based deduplication
- * 
+ *
  * @param targetType - Type of content being read ('story' or 'chapter')
  * @param targetId - ID of the story or chapter
  * @param enabled - Whether tracking is enabled (default: true)
@@ -16,7 +20,7 @@ export function useReadTracking(
     targetType: 'story' | 'chapter' | null,
     targetId: string | null,
     enabled: boolean = true,
-    onTracked?: (reads?: number) => void
+    onTracked?: (reads?: number) => void,
 ) {
     const notifyTracked = useEffectEvent((reads?: number) => onTracked?.(reads));
     useEffect(() => {
@@ -26,12 +30,12 @@ export function useReadTracking(
 
         const sessionKey = `read:${targetType}:${targetId}`;
 
-        if (sessionStorageAction(storage => storage.getItem(sessionKey))) return;
+        if (sessionStorageAction((storage) => storage.getItem(sessionKey))) return;
 
         // Track the read asynchronously (fire and forget)
         const trackRead = async () => {
             try {
-                sessionStorageAction(storage => storage.setItem(sessionKey, '1'));
+                sessionStorageAction((storage) => storage.setItem(sessionKey, '1'));
                 const data = await apiFetch<{ reads?: number }>('/api/reads', {
                     method: 'POST',
                     json: { targetType, targetId },
@@ -39,7 +43,7 @@ export function useReadTracking(
                 notifyTracked(typeof data?.reads === 'number' ? data.reads : undefined);
             } catch {
                 // Never blocks the UI; forget the key so the next visit retries.
-                sessionStorageAction(storage => storage.removeItem(sessionKey));
+                sessionStorageAction((storage) => storage.removeItem(sessionKey));
             }
         };
 
@@ -62,7 +66,7 @@ export function useDwellTracking(chapterId: string | null, enabled: boolean = tr
     useEffect(() => {
         if (!enabled || !chapterId || typeof window === 'undefined') return;
         const sessionKey = `dwell:chapter:${chapterId}`;
-        if (sessionStorageAction(storage => storage.getItem(sessionKey))) return;
+        if (sessionStorageAction((storage) => storage.getItem(sessionKey))) return;
 
         let visibleMs = 0;
         let visibleSince: number | null = document.visibilityState === 'visible' ? Date.now() : null;
@@ -80,13 +84,13 @@ export function useDwellTracking(chapterId: string | null, enabled: boolean = tr
             const total = visibleMs + (visibleSince !== null ? Date.now() - visibleSince : 0);
             if (total < DWELL_MS) return;
             clearInterval(timer);
-            sessionStorageAction(storage => storage.setItem(sessionKey, '1'));
+            sessionStorageAction((storage) => storage.setItem(sessionKey, '1'));
             apiFetch('/api/reads', {
                 method: 'POST',
                 keepalive: true,
                 json: { targetType: 'chapter', targetId: chapterId, event: 'dwell' },
             }).catch(() => {
-                sessionStorageAction(storage => storage.removeItem(sessionKey));
+                sessionStorageAction((storage) => storage.removeItem(sessionKey));
             });
         }, 5_000);
 

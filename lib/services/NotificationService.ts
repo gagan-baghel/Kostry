@@ -12,7 +12,10 @@ type Actor = { _id: Types.ObjectId; username?: string; displayName?: string; ava
 
 async function slugsById(model: typeof Story | typeof Chapter, ids: string[]): Promise<Map<string, string>> {
     if (ids.length === 0) return new Map();
-    const docs = await (model as typeof Story).find({ _id: { $in: ids } }).select('_id slug').lean();
+    const docs = await (model as typeof Story)
+        .find({ _id: { $in: ids } })
+        .select('_id slug')
+        .lean();
     return new Map(docs.map((doc) => [doc._id.toString(), doc.slug]));
 }
 
@@ -24,7 +27,10 @@ async function slugsById(model: typeof Story | typeof Chapter, ids: string[]): P
  * the returned rows keep their old `read` value so the page can highlight what
  * is new. `peek` (the service worker fetching text for a push) is not a read.
  */
-export async function listNotifications(user: AuthUser, params: { limit: number; cursor: string | null; peek: boolean }) {
+export async function listNotifications(
+    user: AuthUser,
+    params: { limit: number; cursor: string | null; peek: boolean },
+) {
     const query: Record<string, unknown> = { user: user._id };
     const cursor = parseDateCursor(params.cursor);
     if (cursor) {
@@ -34,7 +40,9 @@ export async function listNotifications(user: AuthUser, params: { limit: number;
 
     const notifications = await Notification.find(query)
         .select('type title message read createdAt metadata')
-        .populate<{ metadata?: { promotedBy?: Actor; fromUserId?: Actor; storyId?: Types.ObjectId; chapterId?: Types.ObjectId } }>([
+        .populate<{
+            metadata?: { promotedBy?: Actor; fromUserId?: Actor; storyId?: Types.ObjectId; chapterId?: Types.ObjectId };
+        }>([
             { path: 'metadata.promotedBy', select: 'username displayName avatar' },
             { path: 'metadata.fromUserId', select: 'username displayName avatar' },
         ])
@@ -47,14 +55,20 @@ export async function listNotifications(user: AuthUser, params: { limit: number;
         await Notification.updateMany({ user: user._id, read: false }, { $set: { read: true } }, { timestamps: false });
     }
 
-    const idsOf = (pick: (n: typeof notifications[number]) => unknown) =>
+    const idsOf = (pick: (n: (typeof notifications)[number]) => unknown) =>
         notifications.map(pick).filter(Boolean).map(String);
-    const actorOf = (n: typeof notifications[number]) => n.metadata?.fromUserId || n.metadata?.promotedBy || null;
+    const actorOf = (n: (typeof notifications)[number]) => n.metadata?.fromUserId || n.metadata?.promotedBy || null;
     const actorIds = idsOf((n) => actorOf(n)?._id);
 
     const [storySlugs, chapterSlugs, following] = await Promise.all([
-        slugsById(Story, idsOf((n) => n.metadata?.storyId)),
-        slugsById(Chapter, idsOf((n) => n.metadata?.chapterId)),
+        slugsById(
+            Story,
+            idsOf((n) => n.metadata?.storyId),
+        ),
+        slugsById(
+            Chapter,
+            idsOf((n) => n.metadata?.chapterId),
+        ),
         getFollowingSet(user._id, actorIds),
     ]);
 

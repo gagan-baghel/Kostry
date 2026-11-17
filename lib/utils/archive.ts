@@ -10,7 +10,7 @@ import Chapter from '@/lib/models/Chapter';
  */
 export async function hasArchivedAncestor(
     chapterId: mongoose.Types.ObjectId,
-    session?: mongoose.ClientSession
+    session?: mongoose.ClientSession,
 ): Promise<boolean> {
     const [result] = await Chapter.aggregate<{ archived: boolean }>([
         // Aggregation does not cast, so the id must already be an ObjectId.
@@ -40,7 +40,7 @@ export async function hasArchivedAncestor(
 export async function collectSubtreeIds(
     rootId: mongoose.Types.ObjectId,
     session?: mongoose.ClientSession,
-    options: { skipExplicitlyArchived?: boolean } = {}
+    options: { skipExplicitlyArchived?: boolean } = {},
 ): Promise<mongoose.Types.ObjectId[]> {
     const ids: mongoose.Types.ObjectId[] = [];
     const queue: mongoose.Types.ObjectId[] = [rootId];
@@ -67,36 +67,28 @@ export async function collectSubtreeIds(
 export async function archiveSubtree(
     rootId: mongoose.Types.ObjectId,
     userId: mongoose.Types.ObjectId,
-    session?: mongoose.ClientSession
+    session?: mongoose.ClientSession,
 ): Promise<mongoose.Types.ObjectId[]> {
     const ids = await collectSubtreeIds(rootId, session);
     await Chapter.updateMany(
         { _id: { $in: ids } },
         { $set: { isArchived: true, archivedAt: new Date(), archivedBy: userId } },
-        { session }
+        { session },
     );
-    await Chapter.updateOne(
-        { _id: rootId },
-        { $set: { archivedExplicit: true } },
-        { session }
-    );
+    await Chapter.updateOne({ _id: rootId }, { $set: { archivedExplicit: true } }, { session });
     return ids;
 }
 
 export async function unarchiveSubtree(
     rootId: mongoose.Types.ObjectId,
-    session?: mongoose.ClientSession
+    session?: mongoose.ClientSession,
 ): Promise<mongoose.Types.ObjectId[]> {
     const ids = await collectSubtreeIds(rootId, session, { skipExplicitlyArchived: true });
-    await Chapter.updateOne(
-        { _id: rootId },
-        { $set: { archivedExplicit: false } },
-        { session }
-    );
+    await Chapter.updateOne({ _id: rootId }, { $set: { archivedExplicit: false } }, { session });
     await Chapter.updateMany(
         { _id: { $in: ids }, archivedExplicit: { $ne: true } },
         { $set: { isArchived: false, archivedAt: null, archivedBy: null } },
-        { session }
+        { session },
     );
     return ids;
 }

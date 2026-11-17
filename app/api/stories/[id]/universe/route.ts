@@ -14,7 +14,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
         const limited = await rateLimitGuard(
             request,
             { key: 'stories:universe', limit: 60, windowMs: 60_000 },
-            'Too many requests. Please slow down.'
+            'Too many requests. Please slow down.',
         );
         if (limited) return limited;
 

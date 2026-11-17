@@ -58,9 +58,12 @@ export function DeleteAccount({ index }: { index?: number }) {
                     <div className="min-w-0">
                         <p className="text-sm font-semibold text-foreground">Delete account</p>
                         <p className="mt-0.5 text-sm leading-relaxed text-muted-foreground">
-                            Erases your profile, email, bookmarks, reading history and follows, and signs you out everywhere.
-                            Stories, chapters and comments you published stay online as &ldquo;Anonymous&rdquo;.{' '}
-                            <Link href="/privacy" className="text-primary hover:underline">Details</Link>
+                            Erases your profile, email, bookmarks, reading history and follows, and signs you out
+                            everywhere. Stories, chapters and comments you published stay online as
+                            &ldquo;Anonymous&rdquo;.{' '}
+                            <Link href="/privacy" className="text-primary hover:underline">
+                                Details
+                            </Link>
                         </p>
                     </div>
                 </div>
@@ -86,7 +89,8 @@ export function DeleteAccount({ index }: { index?: number }) {
                     <DialogHeader>
                         <DialogTitle>Delete your account?</DialogTitle>
                         <DialogDescription>
-                            This can&rsquo;t be undone. Type <strong className="text-foreground">{user.username}</strong> to confirm.
+                            This can&rsquo;t be undone. Type{' '}
+                            <strong className="text-foreground">{user.username}</strong> to confirm.
                         </DialogDescription>
                     </DialogHeader>
                     <Input

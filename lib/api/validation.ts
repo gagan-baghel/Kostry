@@ -12,7 +12,10 @@ export function isValidObjectId(value: unknown): boolean {
     return typeof value === 'string' && mongoose.Types.ObjectId.isValid(value);
 }
 
-export function validateStringField(value: unknown, opts: StringFieldOptions): { ok: true; value: string } | { ok: false; error: string } {
+export function validateStringField(
+    value: unknown,
+    opts: StringFieldOptions,
+): { ok: true; value: string } | { ok: false; error: string } {
     const { field, min = 1, max, trim = true, allowEmpty = false } = opts;
 
     if (typeof value !== 'string') {
@@ -38,7 +41,7 @@ export function escapeRegExp(value: string): string {
 
 export function normalizeOptionalString(
     value: unknown,
-    options?: { max?: number; trim?: boolean }
+    options?: { max?: number; trim?: boolean },
 ): string | undefined {
     if (value === undefined || value === null) {
         return undefined;

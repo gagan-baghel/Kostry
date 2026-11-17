@@ -37,35 +37,39 @@ export default function BookmarksPage() {
         }
     }, [user]);
 
-    const fetchBookmarks = useCallback(async (opts?: { append?: boolean }) => {
-        try {
-            const isAppend = opts?.append === true;
-            if (isAppend) {
-                setLoadingMore(true);
-            } else {
-                setLoading(true);
-                setBookmarks([]);
-                setCursor(null);
-                setHasMore(true);
-            }
-            const params = new URLSearchParams();
-            params.append('limit', '10');
-            if (isAppend && cursor) params.append('cursor', cursor);
+    const fetchBookmarks = useCallback(
+        async (opts?: { append?: boolean }) => {
+            try {
+                const isAppend = opts?.append === true;
+                if (isAppend) {
+                    setLoadingMore(true);
+                } else {
+                    setLoading(true);
+                    setBookmarks([]);
+                    setCursor(null);
+                    setHasMore(true);
+                }
+                const params = new URLSearchParams();
+                params.append('limit', '10');
+                if (isAppend && cursor) params.append('cursor', cursor);
 
-            const data = await apiFetch<{ bookmarks?: BookmarkItem[]; pagination?: { nextCursor?: string | null } }>(
-                `/api/bookmarks?${params.toString()}`
-            );
-            setBookmarks((prev) => isAppend ? [...prev, ...(data.bookmarks || [])] : (data.bookmarks || []));
-            const next = data.pagination?.nextCursor || null;
-            setCursor(next);
-            setHasMore(Boolean(next));
-        } catch (error) {
-            console.error('Failed to fetch bookmarks:', error);
-        } finally {
-            setLoading(false);
-            setLoadingMore(false);
-        }
-    }, [cursor]);
+                const data = await apiFetch<{
+                    bookmarks?: BookmarkItem[];
+                    pagination?: { nextCursor?: string | null };
+                }>(`/api/bookmarks?${params.toString()}`);
+                setBookmarks((prev) => (isAppend ? [...prev, ...(data.bookmarks || [])] : data.bookmarks || []));
+                const next = data.pagination?.nextCursor || null;
+                setCursor(next);
+                setHasMore(Boolean(next));
+            } catch (error) {
+                console.error('Failed to fetch bookmarks:', error);
+            } finally {
+                setLoading(false);
+                setLoadingMore(false);
+            }
+        },
+        [cursor],
+    );
 
     useEffect(() => {
         if (!sentinelRef.current || loading || loadingMore || !hasMore) return;
@@ -76,7 +80,7 @@ export default function BookmarksPage() {
                     fetchBookmarks({ append: true });
                 }
             },
-            { rootMargin: '200px' }
+            { rootMargin: '200px' },
         );
         observer.observe(el);
         return () => observer.disconnect();
@@ -109,7 +113,8 @@ export default function BookmarksPage() {
                     <div className="space-y-2">
                         <h1 className="text-2xl font-bold text-foreground">Save stories for later</h1>
                         <p className="text-muted-foreground max-w-xs mx-auto">
-                            Don't let a good story get away. Log in to bookmark your favorite branches and keep track of them here.
+                            Don't let a good story get away. Log in to bookmark your favorite branches and keep track of
+                            them here.
                         </p>
                     </div>
                     <div className="flex gap-4">
@@ -142,28 +147,26 @@ export default function BookmarksPage() {
                         <h1 className="text-base sm:text-lg font-bold text-foreground leading-tight">Bookmarks</h1>
                         <p className="text-[10px] sm:text-xs text-muted-foreground">@{user.username}</p>
                     </div>
-
                 </header>
 
                 <div className="flex-1">
                     {bookmarks.length > 0 ? (
                         <>
-                            {bookmarks.map((b, i) => (
-                                b.target && <StoryCard key={b._id} story={b.target} variant="bookmarks" index={i % 10} />
-                            ))}
+                            {bookmarks.map(
+                                (b, i) =>
+                                    b.target && (
+                                        <StoryCard key={b._id} story={b.target} variant="bookmarks" index={i % 10} />
+                                    ),
+                            )}
                             {loadingMore && <StoryCardSkeleton count={2} />}
                             {hasMore && <div ref={sentinelRef} className="h-6" />}
                         </>
                     ) : (
                         <div className="p-12 text-center space-y-4 max-w-sm mx-auto mt-10">
                             <h2 className="text-2xl font-bold text-foreground">No bookmarks yet</h2>
-                            <p className="text-muted-foreground">
-                                When you bookmark stories, they'll show up here.
-                            </p>
+                            <p className="text-muted-foreground">When you bookmark stories, they'll show up here.</p>
                             <Button asChild variant="outline" className="mt-4 rounded-full border-border">
-                                <Link href="/explore">
-                                    Explore Stories
-                                </Link>
+                                <Link href="/explore">Explore Stories</Link>
                             </Button>
                         </div>
                     )}

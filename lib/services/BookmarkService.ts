@@ -39,7 +39,11 @@ export async function setBookmark(user: AuthUser, target: EngagementTarget, desi
 /** Removes a bookmark; 404 when there was none. */
 export async function removeBookmark(user: AuthUser, target: EngagementTarget) {
     await requireVisibleTarget(target, user._id.toString());
-    const removed = await Bookmark.findOneAndDelete({ user: user._id, targetType: target.targetType, target: target.targetId });
+    const removed = await Bookmark.findOneAndDelete({
+        user: user._id,
+        targetType: target.targetType,
+        target: target.targetId,
+    });
     if (!removed) throw new HttpError(404, 'Bookmark not found');
 }
 
@@ -47,7 +51,10 @@ export async function removeBookmark(user: AuthUser, target: EngagementTarget) {
  * The viewer's bookmarks, newest first, each with its target shaped as a card.
  * Targets the viewer can no longer see (unpublished, archived, deleted) are dropped.
  */
-export async function listBookmarks(user: AuthUser, params: { type: 'story' | 'chapter' | null; limit: number; cursor: string | null }) {
+export async function listBookmarks(
+    user: AuthUser,
+    params: { type: 'story' | 'chapter' | null; limit: number; cursor: string | null },
+) {
     const query: Record<string, unknown> = { user: user._id };
     if (params.type) query.targetType = params.type;
     const cursor = parseDateCursor(params.cursor);
@@ -70,7 +77,15 @@ export async function listBookmarks(user: AuthUser, params: { type: 'story' | 'c
         Chapter.find({ _id: { $in: chapterIds } })
             .select('title slug chapterNumber author story stats createdAt isArchived anonymization')
             .populate('author', PUBLIC_AUTHOR_SELECT)
-            .populate<{ story: { _id: Types.ObjectId; title: string; slug: string; author: Types.ObjectId; status: string } | null }>('story', 'title slug author status')
+            .populate<{
+                story: {
+                    _id: Types.ObjectId;
+                    title: string;
+                    slug: string;
+                    author: Types.ObjectId;
+                    status: string;
+                } | null;
+            }>('story', 'title slug author status')
             .lean(),
         Like.find({
             user: user._id,
@@ -78,7 +93,9 @@ export async function listBookmarks(user: AuthUser, params: { type: 'story' | 'c
                 { targetType: 'story', target: { $in: storyIds } },
                 { targetType: 'chapter', target: { $in: chapterIds } },
             ],
-        }).select('target targetType').lean(),
+        })
+            .select('target targetType')
+            .lean(),
     ]);
 
     const storyMap = new Map(stories.map((s) => [s._id.toString(), s]));
@@ -105,7 +122,8 @@ export async function listBookmarks(user: AuthUser, params: { type: 'story' | 'c
         }
         const c = chapterMap.get(id);
         if (!c || c.isArchived || !c.slug || !c.story?.slug) return null;
-        const canView = c.story.status === 'published' || sameId(c.story.author, user._id) || sameId(c.author, user._id);
+        const canView =
+            c.story.status === 'published' || sameId(c.story.author, user._id) || sameId(c.author, user._id);
         return canView ? { ...toChapterCard(c), ...flags } : null;
     };
 

@@ -25,7 +25,7 @@ export async function POST(request: NextRequest) {
         const limited = await rateLimitGuard(
             request,
             { key: 'comments:vote', limit: 60, windowMs: 60_000 },
-            'Too many votes. Please slow down.'
+            'Too many votes. Please slow down.',
         );
         if (limited) return limited;
 
@@ -34,7 +34,8 @@ export async function POST(request: NextRequest) {
         if (!user) throw new HttpError(401, 'You must be logged in to vote.');
 
         const { commentId, value } = await readJsonObject(request);
-        if (typeof commentId !== 'string' || !isValidObjectId(commentId)) throw new HttpError(400, 'Comment ID is invalid.');
+        if (typeof commentId !== 'string' || !isValidObjectId(commentId))
+            throw new HttpError(400, 'Comment ID is invalid.');
         const vote = parseVoteValue(value);
         if (!vote) throw new HttpError(400, 'Vote value must be up or down.');
 

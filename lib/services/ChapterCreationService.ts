@@ -24,7 +24,6 @@ import {
     promotionNotifications,
 } from '@/lib/utils/branching';
 
-
 export interface CreateChapterInput {
     storyId: string;
     parentChapterId: string;
@@ -40,11 +39,16 @@ export interface CreatedChapter {
     extra: Record<string, unknown>;
 }
 
-async function ensureUniqueTitleUnderParent(storyId: string, parentChapterId: string, title: string, session: mongoose.ClientSession) {
+async function ensureUniqueTitleUnderParent(
+    storyId: string,
+    parentChapterId: string,
+    title: string,
+    session: mongoose.ClientSession,
+) {
     const existing = await Chapter.findOne(
         { story: storyId, parentChapter: parentChapterId, titleNormalized: normalizeTitle(title) },
         undefined,
-        { session }
+        { session },
     ).lean();
     if (existing) {
         // 409, not 400: the request is well-formed, it lost a race for a name.
@@ -60,7 +64,7 @@ async function ensureUniqueTitleUnderParent(storyId: string, parentChapterId: st
 async function loadContinuableParent(parentChapterId: string, session: mongoose.ClientSession) {
     const parent = await Chapter.findById(parentChapterId).session(session);
     if (!parent) throw new HttpError(404, 'Parent chapter not found');
-    if (parent.isArchived || await hasArchivedAncestor(parent._id, session)) {
+    if (parent.isArchived || (await hasArchivedAncestor(parent._id, session))) {
         throw new HttpError(409, 'Parent chapter is archived');
     }
     return parent;
@@ -80,21 +84,38 @@ async function insertPublishedChild(params: {
     content: string;
 }) {
     const { session } = params;
-    const slug = await buildUniqueSlug({ storyId: params.storyId, baseSlug: `${params.slugPrefix}-${slugify(params.title)}`, session });
-    const [created] = await Chapter.create([{
-        story: params.storyId,
-        author: params.author,
-        title: params.title,
-        slug,
-        content: params.content,
-        ...params.branchInfo,
-        parentChapter: params.parentId,
-        branchType: params.branchType,
-        branchOwner: params.branchOwner,
-    }], { session });
+    const slug = await buildUniqueSlug({
+        storyId: params.storyId,
+        baseSlug: `${params.slugPrefix}-${slugify(params.title)}`,
+        session,
+    });
+    const [created] = await Chapter.create(
+        [
+            {
+                story: params.storyId,
+                author: params.author,
+                title: params.title,
+                slug,
+                content: params.content,
+                ...params.branchInfo,
+                parentChapter: params.parentId,
+                branchType: params.branchType,
+                branchOwner: params.branchOwner,
+            },
+        ],
+        { session },
+    );
 
-    await Chapter.findByIdAndUpdate(params.parentId, { $inc: { 'stats.continuations': 1 }, $set: { isLocked: true } }, { session });
-    await Story.findByIdAndUpdate(params.storyId, { $inc: { 'stats.totalChapters': 1, 'stats.totalBranches': 1 } }, { session });
+    await Chapter.findByIdAndUpdate(
+        params.parentId,
+        { $inc: { 'stats.continuations': 1 }, $set: { isLocked: true } },
+        { session },
+    );
+    await Story.findByIdAndUpdate(
+        params.storyId,
+        { $inc: { 'stats.totalChapters': 1, 'stats.totalBranches': 1 } },
+        { session },
+    );
     return created._id as Types.ObjectId;
 }
 
@@ -116,7 +137,7 @@ async function loadCreationTargets(input: CreateChapterInput, user: AuthUser) {
     if (parent.branchType === 'pending') {
         throw new HttpError(409, 'That chapter is still waiting for review and cannot be continued yet');
     }
-    if (parent.isArchived || await hasArchivedAncestor(parent._id)) {
+    if (parent.isArchived || (await hasArchivedAncestor(parent._id))) {
         throw new HttpError(409, 'Cannot create a chapter under an archived path');
     }
     return { story, parent, isStoryAuthor };
@@ -126,7 +147,12 @@ type StoryDoc = mongoose.HydratedDocument<IStory>;
 type ParentChapter = mongoose.HydratedDocument<IChapter>;
 
 /** Story author: straight into canon. Extending a fan-fiction path adopts that path into canon first. */
-async function createCanonicalChapter(input: CreateChapterInput, user: AuthUser, story: StoryDoc, parent: ParentChapter) {
+async function createCanonicalChapter(
+    input: CreateChapterInput,
+    user: AuthUser,
+    story: StoryDoc,
+    parent: ParentChapter,
+) {
     const { chapterId, promoted } = await runInTransaction(async (session) => {
         await loadContinuableParent(input.parentChapterId, session);
         await ensureUniqueTitleUnderParent(input.storyId, input.parentChapterId, input.title, session);
@@ -148,7 +174,7 @@ async function createCanonicalChapter(input: CreateChapterInput, user: AuthUser,
 
     await notifyBestEffort(
         promotionNotifications(promoted, { storyId: input.storyId, storyTitle: story.title, promotedBy: user._id }),
-        'chapter create: adopted into canon'
+        'chapter create: adopted into canon',
     );
     await notifyFollowers(user, {
         type: 'new_chapter',
@@ -163,13 +189,19 @@ async function createPitch(input: CreateChapterInput, user: AuthUser, story: Sto
     // Fan-fiction paths are their own timelines; only the story author can
     // bring one into canon (by extending or promoting it).
     if (parent.branchType === 'fanfiction') {
-        throw new HttpError(400, 'Chapters that continue an alternate path cannot be submitted to the main story. Publish it as an alternate instead.');
+        throw new HttpError(
+            400,
+            'Chapters that continue an alternate path cannot be submitted to the main story. Publish it as an alternate instead.',
+        );
     }
     // Pitches are reviewed by the story author. A deleted or banned author can
     // never decide one, so it would wait forever.
     const storyAuthor = await User.findById(story.author).select('moderation').lean();
     if (isUserAccessBlocked(storyAuthor)) {
-        throw new HttpError(409, 'This story’s author is no longer active, so pitches can’t be reviewed. Publish it as an alternate branch instead.');
+        throw new HttpError(
+            409,
+            'This story’s author is no longer active, so pitches can’t be reviewed. Publish it as an alternate branch instead.',
+        );
     }
     const existingRequest = await MergeRequest.exists({
         story: input.storyId,
@@ -184,43 +216,62 @@ async function createPitch(input: CreateChapterInput, user: AuthUser, story: Sto
     const { chapterId, mergeRequest } = await runInTransaction(async (session) => {
         const fresh = await loadContinuableParent(input.parentChapterId, session);
         await ensureUniqueTitleUnderParent(input.storyId, input.parentChapterId, input.title, session);
-        const slug = await buildUniqueSlug({ storyId: input.storyId, baseSlug: `${slugify(input.title)}-pending`, session });
+        const slug = await buildUniqueSlug({
+            storyId: input.storyId,
+            baseSlug: `${slugify(input.title)}-pending`,
+            session,
+        });
         const baseChapterNumber = childBaseNumber(fresh);
 
         // Placeholder numbers: the real ones are claimed when the author
         // accepts (canonical) or rejects (fan-fiction) the submission.
-        const [created] = await Chapter.create([{
-            story: input.storyId,
-            author: user._id,
-            title: input.title,
-            slug,
-            content: input.content,
-            chapterNumber: `${baseChapterNumber}-pending`,
-            baseChapterNumber,
-            branchId: `${fresh.branchId}-pending-${new mongoose.Types.ObjectId()}`,
-            parentChapter: fresh._id,
-            branchType: 'pending',
-            branchOwner: fresh.branchOwner, // The parent's owner reviews it
-        }], { session });
+        const [created] = await Chapter.create(
+            [
+                {
+                    story: input.storyId,
+                    author: user._id,
+                    title: input.title,
+                    slug,
+                    content: input.content,
+                    chapterNumber: `${baseChapterNumber}-pending`,
+                    baseChapterNumber,
+                    branchId: `${fresh.branchId}-pending-${new mongoose.Types.ObjectId()}`,
+                    parentChapter: fresh._id,
+                    branchType: 'pending',
+                    branchOwner: fresh.branchOwner, // The parent's owner reviews it
+                },
+            ],
+            { session },
+        );
 
-        const [mergeRequest] = await MergeRequest.create([{
-            story: input.storyId,
-            chapter: created._id,
-            targetParent: fresh._id,
-            submitter: user._id,
-            status: 'pending',
-        }], { session });
+        const [mergeRequest] = await MergeRequest.create(
+            [
+                {
+                    story: input.storyId,
+                    chapter: created._id,
+                    targetParent: fresh._id,
+                    submitter: user._id,
+                    status: 'pending',
+                },
+            ],
+            { session },
+        );
         return { chapterId: created._id as Types.ObjectId, mergeRequest };
     });
 
     // The reviewer used to find out only by opening the dashboard.
-    await notifyBestEffort([{
-        user: parent.branchOwner,
-        type: 'merge_request_received',
-        title: user.displayName || user.username,
-        message: `pitched a chapter, "${input.title}", for "${story.title}". Review it in your dashboard.`,
-        metadata: { storyId: story._id, mergeRequestId: mergeRequest._id, fromUserId: user._id },
-    }], 'chapter create: pitch received');
+    await notifyBestEffort(
+        [
+            {
+                user: parent.branchOwner,
+                type: 'merge_request_received',
+                title: user.displayName || user.username,
+                message: `pitched a chapter, "${input.title}", for "${story.title}". Review it in your dashboard.`,
+                metadata: { storyId: story._id, mergeRequestId: mergeRequest._id, fromUserId: user._id },
+            },
+        ],
+        'chapter create: pitch received',
+    );
 
     return { chapterId, extra: { mergeRequest, message: 'Chapter submitted for review' } };
 }
@@ -246,9 +297,7 @@ async function createFanfiction(input: CreateChapterInput, user: AuthUser, story
 
     // "Someone continued your story" is the moment that brings authors back.
     const branchAudience = new Map(
-        [story.author, parent.author]
-            .filter((id) => !sameId(id, user._id))
-            .map((id) => [id.toString(), id])
+        [story.author, parent.author].filter((id) => !sameId(id, user._id)).map((id) => [id.toString(), id]),
     );
     await notifyBestEffort(
         Array.from(branchAudience.values()).map((recipient) => ({
@@ -258,14 +307,18 @@ async function createFanfiction(input: CreateChapterInput, user: AuthUser, story
             message: `continued "${story.title}" with an alternate chapter, "${input.title}".`,
             metadata: { storyId: story._id, chapterId, fromUserId: user._id },
         })),
-        'chapter create: new branch'
+        'chapter create: new branch',
     );
     // Their own followers too, minus anyone just told above.
-    await notifyFollowers(user, {
-        type: 'new_chapter',
-        message: `continued "${story.title}" with "${input.title}".`,
-        metadata: { storyId: story._id, chapterId },
-    }, Array.from(branchAudience.keys()));
+    await notifyFollowers(
+        user,
+        {
+            type: 'new_chapter',
+            message: `continued "${story.title}" with "${input.title}".`,
+            metadata: { storyId: story._id, chapterId },
+        },
+        Array.from(branchAudience.keys()),
+    );
 
     return { chapterId, extra: {} };
 }
@@ -281,7 +334,7 @@ export async function createChapter(input: CreateChapterInput, user: AuthUser): 
     const storyRef = { _id: story._id as Types.ObjectId, slug: story.slug };
 
     if (isStoryAuthor) {
-        return { story: storyRef, ...await createCanonicalChapter(input, user, story, parent) };
+        return { story: storyRef, ...(await createCanonicalChapter(input, user, story, parent)) };
     }
 
     const settings = story.collaborationSettings || {};
@@ -292,12 +345,12 @@ export async function createChapter(input: CreateChapterInput, user: AuthUser): 
     }
 
     if (input.submitForMerge) {
-        return { story: storyRef, ...await createPitch(input, user, story, parent) };
+        return { story: storyRef, ...(await createPitch(input, user, story, parent)) };
     }
     if (settings.requireApproval && input.branchType !== 'fanfiction') {
         throw new HttpError(400, 'This story requires approval for contributions. Please submit for review.');
     }
-    return { story: storyRef, ...await createFanfiction(input, user, story, parent) };
+    return { story: storyRef, ...(await createFanfiction(input, user, story, parent)) };
 }
 
 export function getChapterWithAuthor(chapterId: Types.ObjectId | string) {

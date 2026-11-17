@@ -1,6 +1,6 @@
 /**
  * Branding Configuration
- * 
+ *
  * Centralized branding assets and metadata for the application.
  */
 

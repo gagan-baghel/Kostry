@@ -5,7 +5,12 @@ import { apiFetch } from '@/lib/client/api';
 import type { UserPreview } from '@/components/profile/UserListModal';
 
 type ListType = 'followers' | 'following';
-type FollowPage = { followers?: UserPreview[]; following?: UserPreview[]; hasMore?: boolean; nextCursor?: string | null };
+type FollowPage = {
+    followers?: UserPreview[];
+    following?: UserPreview[];
+    hasMore?: boolean;
+    nextCursor?: string | null;
+};
 
 /**
  * State for the followers / following modal on a profile: opens on the first

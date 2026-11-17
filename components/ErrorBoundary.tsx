@@ -88,7 +88,7 @@ export class ErrorBoundary extends Component<Props, State> {
                                 Try Again
                             </button>
                             <button
-                                onClick={() => window.location.href = '/'}
+                                onClick={() => (window.location.href = '/')}
                                 className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
                             >
                                 Go Home

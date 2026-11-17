@@ -1,11 +1,6 @@
 'use client';
 
-import {
-    Dialog,
-    DialogContent,
-    DialogHeader,
-    DialogTitle
-} from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { useAuth } from '@/lib/contexts/AuthContext';
@@ -32,7 +27,16 @@ interface UserListModalProps {
     onLoadMore?: () => void;
 }
 
-export function UserListModal({ isOpen, onClose, title, users, loading, hasMore, loadingMore, onLoadMore }: UserListModalProps) {
+export function UserListModal({
+    isOpen,
+    onClose,
+    title,
+    users,
+    loading,
+    hasMore,
+    loadingMore,
+    onLoadMore,
+}: UserListModalProps) {
     const { user: currentUser } = useAuth();
     const { toggleFollow } = useFollowActions();
 
@@ -119,8 +123,8 @@ function UserRow({
                     onClick={handleFollow}
                     className={
                         isFollowing
-                            ? "h-8 text-xs bg-transparent border-white/10 text-white/60 hover:text-white hover:bg-white/5 rounded-full"
-                            : "h-8 text-xs bg-white/10 border-white/20 text-white hover:bg-white/20 rounded-full"
+                            ? 'h-8 text-xs bg-transparent border-white/10 text-white/60 hover:text-white hover:bg-white/5 rounded-full'
+                            : 'h-8 text-xs bg-white/10 border-white/20 text-white hover:bg-white/20 rounded-full'
                     }
                 >
                     {isFollowing ? 'Following' : 'Follow'}

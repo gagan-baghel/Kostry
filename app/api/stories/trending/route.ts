@@ -17,12 +17,16 @@ export async function GET(request: NextRequest) {
         const limited = await rateLimitGuard(
             request,
             { key: 'stories:trending', limit: 120, windowMs: 60_000 },
-            'Too many requests. Please slow down.'
+            'Too many requests. Please slow down.',
         );
         if (limited) return limited;
 
         const user = await getAuthUser(request);
-        const stories = await EngagementService.withFlags(user?._id.toString(), 'story', await getSidebarTrendingStories());
+        const stories = await EngagementService.withFlags(
+            user?._id.toString(),
+            'story',
+            await getSidebarTrendingStories(),
+        );
 
         return NextResponse.json({ stories }, { headers: { 'Cache-Control': 'private, no-store', Vary: 'Cookie' } });
     } catch (error) {

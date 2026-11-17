@@ -16,7 +16,9 @@ type LoadState =
 
 const dateLabel = (value?: string) =>
     value
-        ? new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(new Date(value))
+        ? new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(
+              new Date(value),
+          )
         : '';
 
 /**
@@ -40,7 +42,7 @@ export function PrivateChapterClient({ storySlug, chapterSlug }: { storySlug: st
         let cancelled = false;
         apiFetch<{ chapter?: ReaderChapter; children?: BranchSummary[] }>(
             `/api/chapters/${encodeURIComponent(chapterSlug)}?story=${encodeURIComponent(storySlug)}`,
-            { cache: 'no-store' }
+            { cache: 'no-store' },
         )
             .then((data) => {
                 if (cancelled) return;
@@ -79,7 +81,9 @@ export function PrivateChapterClient({ storySlug, chapterSlug }: { storySlug: st
 
     return (
         <MainLayout
-            rightSidebar={<ChapterSidebarClient storyId={storySlug} chapter={state.chapter} branches={state.branches} />}
+            rightSidebar={
+                <ChapterSidebarClient storyId={storySlug} chapter={state.chapter} branches={state.branches} />
+            }
         >
             <div className="container mx-auto px-2 sm:px-4 py-4 sm:py-8">
                 <ChapterContentClient chapter={state.chapter} branches={state.branches} storySlug={storySlug} />

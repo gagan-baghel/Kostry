@@ -33,7 +33,7 @@ export async function DELETE(request: NextRequest) {
         const limited = await rateLimitGuard(
             request,
             { key: 'notifications:clear', limit: 20, windowMs: 60_000 },
-            'Too many clear requests. Please slow down.'
+            'Too many clear requests. Please slow down.',
         );
         if (limited) return limited;
 

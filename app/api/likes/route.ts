@@ -14,11 +14,17 @@ import { log } from '@/lib/log';
 
 async function updateLike(request: NextRequest, remove = false) {
     try {
-        const limited = await rateLimitGuard(request, { key: 'likes:toggle', limit: 60, windowMs: 60_000 }, 'Too many like requests. Please slow down.');
+        const limited = await rateLimitGuard(
+            request,
+            { key: 'likes:toggle', limit: 60, windowMs: 60_000 },
+            'Too many like requests. Please slow down.',
+        );
         if (limited) return limited;
 
         const user = await requireAuthUser(request);
-        const body: Record<string, unknown> = remove ? Object.fromEntries(request.nextUrl.searchParams) : await readJsonObject(request);
+        const body: Record<string, unknown> = remove
+            ? Object.fromEntries(request.nextUrl.searchParams)
+            : await readJsonObject(request);
         const { chapterId, storyId } = body;
         const targetId = chapterId || storyId;
         if (!!chapterId === !!storyId || typeof targetId !== 'string' || !isValidObjectId(targetId)) {
@@ -28,8 +34,13 @@ async function updateLike(request: NextRequest, remove = false) {
             throw new HttpError(400, 'liked must be a boolean');
         }
 
-        const target = { targetType: chapterId ? 'chapter' as const : 'story' as const, targetId };
-        const liked = await EngagementService.setLike(String(user._id), target.targetType, targetId, remove ? false : body.liked as boolean | undefined);
+        const target = { targetType: chapterId ? ('chapter' as const) : ('story' as const), targetId };
+        const liked = await EngagementService.setLike(
+            String(user._id),
+            target.targetType,
+            targetId,
+            remove ? false : (body.liked as boolean | undefined),
+        );
         if (liked) {
             // Best-effort: a failed lookup must not turn a saved like into a 500.
             await notifyLike(user, target).catch((error) => log.warn('likes.notify_failed', { error }));

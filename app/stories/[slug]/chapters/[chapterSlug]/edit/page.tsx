@@ -35,7 +35,7 @@ export default function EditChapterPage() {
             try {
                 // Scoped to the story: chapter slugs are only unique within one.
                 const data = await apiFetch<{ chapter: EditableChapter }>(
-                    `/api/chapters/${encodeURIComponent(chapterSlug)}?story=${encodeURIComponent(storySlug)}`
+                    `/api/chapters/${encodeURIComponent(chapterSlug)}?story=${encodeURIComponent(storySlug)}`,
                 );
                 if (cancelled) return;
                 setChapter(data.chapter);
@@ -95,7 +95,9 @@ export default function EditChapterPage() {
                     ) : (
                         <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-6">
                             <div className="space-y-2">
-                                <Label htmlFor="title" className="text-[13px] font-bold text-muted-foreground ml-1">EPISODE NAME</Label>
+                                <Label htmlFor="title" className="text-[13px] font-bold text-muted-foreground ml-1">
+                                    EPISODE NAME
+                                </Label>
                                 <Input
                                     id="title"
                                     value={title}
@@ -106,7 +108,9 @@ export default function EditChapterPage() {
                                 />
                             </div>
                             <div className="space-y-2">
-                                <Label htmlFor="content" className="text-[13px] font-bold text-muted-foreground ml-1">EPISODE CONTENT</Label>
+                                <Label htmlFor="content" className="text-[13px] font-bold text-muted-foreground ml-1">
+                                    EPISODE CONTENT
+                                </Label>
                                 <div className="relative">
                                     <Textarea
                                         id="content"

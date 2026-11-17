@@ -13,8 +13,7 @@ export const metadata: Metadata = {
     alternates: { canonical: '/explore' },
     openGraph: {
         title: 'Explore stories — Kostry',
-        description:
-            'Browse collaborative stories on Kostry and follow the branches readers have written.',
+        description: 'Browse collaborative stories on Kostry and follow the branches readers have written.',
         url: '/explore',
         type: 'website',
         siteName: 'Kostry',
@@ -23,15 +22,12 @@ export const metadata: Metadata = {
     twitter: {
         card: 'summary_large_image',
         title: 'Explore stories — Kostry',
-        description:
-            'Browse collaborative stories on Kostry and follow the branches readers have written.',
+        description: 'Browse collaborative stories on Kostry and follow the branches readers have written.',
     },
 };
 
 export default async function ExplorePage() {
     const { stories, nextCursor } = await getTrendingFeedPage(10);
 
-    return (
-        <ExploreClient initialStories={stories} initialCursor={nextCursor} />
-    );
+    return <ExploreClient initialStories={stories} initialCursor={nextCursor} />;
 }

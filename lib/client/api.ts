@@ -99,9 +99,10 @@ export async function apiFetch<T = unknown>(url: string, options: ApiRequest = {
 
     const data = await readBody(response);
     if (!response.ok) {
-        const message = data && typeof data === 'object' && typeof (data as { error?: unknown }).error === 'string'
-            ? (data as { error: string }).error
-            : `Request failed (${response.status})`;
+        const message =
+            data && typeof data === 'object' && typeof (data as { error?: unknown }).error === 'string'
+                ? (data as { error: string }).error
+                : `Request failed (${response.status})`;
         throw new ApiError(message, response.status);
     }
     return data as T;

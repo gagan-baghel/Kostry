@@ -28,7 +28,7 @@ export async function POST(request: NextRequest) {
         const limited = await rateLimitGuard(
             request,
             { key: 'reports:create', limit: 20, windowMs: 60_000 },
-            'Too many reports submitted. Please wait a moment and try again.'
+            'Too many reports submitted. Please wait a moment and try again.',
         );
         if (limited) return limited;
 
@@ -50,7 +50,11 @@ export async function POST(request: NextRequest) {
         });
 
         return deduplicated
-            ? NextResponse.json({ message: 'You already submitted a report for this item recently.', reportId, deduplicated: true })
+            ? NextResponse.json({
+                  message: 'You already submitted a report for this item recently.',
+                  reportId,
+                  deduplicated: true,
+              })
             : NextResponse.json({ message: 'Report submitted successfully', reportId }, { status: 201 });
     } catch (error) {
         return handleApiError(error, 'Failed to submit report');

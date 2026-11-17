@@ -77,13 +77,9 @@ describe('branch numbering rules', () => {
     });
 
     it('canonical and fanfiction children never produce the same label for the same parent', () => {
-        const canonicals = new Set(
-            Array.from({ length: 10 }, (_, i) => canonicalChapterNumber('1', 1, i + 1))
-        );
-        const fanfictions = new Set(
-            Array.from({ length: 10 }, (_, i) => fanfictionChapterNumber('1', 1, i + 1))
-        );
-        const intersection = [...canonicals].filter(x => fanfictions.has(x));
+        const canonicals = new Set(Array.from({ length: 10 }, (_, i) => canonicalChapterNumber('1', 1, i + 1)));
+        const fanfictions = new Set(Array.from({ length: 10 }, (_, i) => fanfictionChapterNumber('1', 1, i + 1)));
+        const intersection = [...canonicals].filter((x) => fanfictions.has(x));
         expect(intersection).toHaveLength(0);
     });
 });

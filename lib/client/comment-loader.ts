@@ -8,7 +8,7 @@ export async function loadComments<T extends { _id: string }>(url: string, signa
     do {
         const data: CommentPage<T> | null = await apiFetch<CommentPage<T> | null>(
             `${url}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`,
-            { signal }
+            { signal },
         );
         if (!data || !Array.isArray(data.comments)) throw new Error('Invalid comments response');
         for (const comment of data.comments as T[]) comments.set(comment._id, comment);

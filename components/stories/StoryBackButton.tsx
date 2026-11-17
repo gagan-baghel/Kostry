@@ -10,10 +10,7 @@ type StoryBackButtonProps = {
     ariaLabel?: string;
 };
 
-export function StoryBackButton({
-    fallbackHref = '/explore',
-    ariaLabel = 'Go back',
-}: StoryBackButtonProps) {
+export function StoryBackButton({ fallbackHref = '/explore', ariaLabel = 'Go back' }: StoryBackButtonProps) {
     const router = useRouter();
 
     const onBack = useCallback(() => {
@@ -36,4 +33,3 @@ export function StoryBackButton({
         </Button>
     );
 }
-

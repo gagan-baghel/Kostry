@@ -48,7 +48,9 @@ export async function pingIndexNow(paths: string[]): Promise<void> {
         return;
     }
 
-    const urlList = unique.map((path) => (path.startsWith('http') ? path : `${siteUrl}${path.startsWith('/') ? path : `/${path}`}`));
+    const urlList = unique.map((path) =>
+        path.startsWith('http') ? path : `${siteUrl}${path.startsWith('/') ? path : `/${path}`}`,
+    );
 
     try {
         const response = await fetch(ENDPOINT, {

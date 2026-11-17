@@ -21,7 +21,7 @@ export function SettingsSection({
             <h2
                 className={cn(
                     'px-1 text-[11px] font-bold uppercase tracking-[0.14em]',
-                    tone === 'danger' ? 'text-destructive/80' : 'text-muted-foreground'
+                    tone === 'danger' ? 'text-destructive/80' : 'text-muted-foreground',
                 )}
             >
                 {title}
@@ -29,7 +29,7 @@ export function SettingsSection({
             <div
                 className={cn(
                     'overflow-hidden rounded-2xl border bg-card/30',
-                    tone === 'danger' ? 'border-destructive/25' : 'border-border'
+                    tone === 'danger' ? 'border-destructive/25' : 'border-border',
                 )}
             >
                 {children}

@@ -19,8 +19,10 @@ const FALLBACK: Record<Action, string> = {
 function friendlyError(message: string): string {
     if (message.includes('Parent chapter is archived')) return 'You can’t unarchive this while its parent is archived.';
     if (message.includes('Root chapters cannot be')) return 'The first chapter cannot be archived or deleted.';
-    if (message.includes('Cannot delete a chapter that has children')) return 'This chapter has children. Archive it instead of deleting.';
-    if (message.includes('Archived chapters must be unarchived before promotion')) return 'Unarchive this episode before making it mainline.';
+    if (message.includes('Cannot delete a chapter that has children'))
+        return 'This chapter has children. Archive it instead of deleting.';
+    if (message.includes('Archived chapters must be unarchived before promotion'))
+        return 'Unarchive this episode before making it mainline.';
     if (message.includes('Not authorized')) return 'You don’t have permission to do that.';
     return message;
 }
@@ -55,10 +57,10 @@ export function useChapterManagement(params: {
     const isArchivedChapter = !!chapter.isArchived;
     const canPromoteToCanon = isStoryAuthor && chapter.branchType === 'fanfiction' && !promoted && !isArchivedChapter;
     // Canonical chapters are managed by the story author, fan-fiction by its own author; the root by nobody.
-    const canManageChapter = !!chapter.parentChapter && (
-        (chapter.branchType === 'canonical' && isStoryAuthor) ||
-        (chapter.branchType === 'fanfiction' && isChapterAuthor)
-    );
+    const canManageChapter =
+        !!chapter.parentChapter &&
+        ((chapter.branchType === 'canonical' && isStoryAuthor) ||
+            (chapter.branchType === 'fanfiction' && isChapterAuthor));
 
     const run = async (action: Action) => {
         const allowed = action === 'promote' ? canPromoteToCanon : canManageChapter;

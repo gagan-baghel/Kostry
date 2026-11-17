@@ -26,5 +26,11 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
         log.error('login.google_not_configured', { error });
     }
 
-    return <LoginPageClient swipeEnabled={isGoogleSwipeEnabled()} googleClientId={googleClientId} nextUrl={normalizeNext(await searchParams)} />;
+    return (
+        <LoginPageClient
+            swipeEnabled={isGoogleSwipeEnabled()}
+            googleClientId={googleClientId}
+            nextUrl={normalizeNext(await searchParams)}
+        />
+    );
 }

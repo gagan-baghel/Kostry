@@ -22,12 +22,11 @@ const TRENDING_SORT_FIELDS: SortField[] = [
 const SIDEBAR_TRENDING_COUNT = 4;
 const STORY_REVALIDATE_SECONDS = 120;
 
-
 async function loadPublicStory(idOrSlug: string) {
     await connectDB();
     const story = await findStoryByIdOrSlug(
         idOrSlug,
-        'title slug description genre tags stats coverImage createdAt updatedAt author status'
+        'title slug description genre tags stats coverImage createdAt updatedAt author status',
     );
     // Anonymous viewers only ever see published stories (drafts 404), matching
     // the API route's visibility rule for an unauthenticated request.
@@ -56,26 +55,24 @@ async function loadPublicStoryChapters(storyId: string) {
         chaptersRaw.map((chapter) => ({
             ...chapter,
             author: sanitizePublicAuthor(chapter.author, chapter.anonymization),
-        }))
+        })),
     );
 }
 
 /** Cached public story document, or null if not found / not published. */
 export function getPublicStory(idOrSlug: string) {
-    return unstable_cache(
-        () => loadPublicStory(idOrSlug),
-        ['public-story', idOrSlug],
-        { revalidate: STORY_REVALIDATE_SECONDS, tags: [`story:${idOrSlug}`, PUBLIC_IDENTITY_TAG] }
-    )();
+    return unstable_cache(() => loadPublicStory(idOrSlug), ['public-story', idOrSlug], {
+        revalidate: STORY_REVALIDATE_SECONDS,
+        tags: [`story:${idOrSlug}`, PUBLIC_IDENTITY_TAG],
+    })();
 }
 
 /** Cached canonical chapter list for a story id. Throws on DB failure (not cached). */
 export function getPublicStoryChapters(storyId: string) {
-    return unstable_cache(
-        () => loadPublicStoryChapters(storyId),
-        ['public-story-chapters', storyId],
-        { revalidate: STORY_REVALIDATE_SECONDS, tags: [`story-chapters:${storyId}`, PUBLIC_IDENTITY_TAG] }
-    )();
+    return unstable_cache(() => loadPublicStoryChapters(storyId), ['public-story-chapters', storyId], {
+        revalidate: STORY_REVALIDATE_SECONDS,
+        tags: [`story-chapters:${storyId}`, PUBLIC_IDENTITY_TAG],
+    })();
 }
 
 /**
@@ -121,18 +118,22 @@ export function getTrendingFeedPage(limit: number) {
  * banned or disabled authors: a recommendation surface shouldn't amplify them
  * (the same rule the For You engine applies). Direct links still work.
  */
-export const getSidebarTrendingStories = unstable_cache(async () => {
-    await connectDB();
-    const fetched = await Story.find({ status: 'published' })
-        .select('title stats slug genre author')
-        .populate('author', PUBLIC_AUTHOR_SELECT)
-        .sort({ 'stats.totalLikes': -1, 'stats.totalReads': -1, 'stats.totalChapters': -1, createdAt: -1 })
-        .limit(SIDEBAR_TRENDING_COUNT * 3)
-        .lean();
-    return toPlain(
-        fetched
-            .filter((story) => story.author && !shouldHideUserFromPublic(story.author))
-            .slice(0, SIDEBAR_TRENDING_COUNT)
-            .map((story) => ({ ...story, author: sanitizePublicAuthor(story.author) }))
-    );
-}, ['trending-stories-v2'], { revalidate: 60, tags: [CATALOG_TAG, PUBLIC_IDENTITY_TAG] });
+export const getSidebarTrendingStories = unstable_cache(
+    async () => {
+        await connectDB();
+        const fetched = await Story.find({ status: 'published' })
+            .select('title stats slug genre author')
+            .populate('author', PUBLIC_AUTHOR_SELECT)
+            .sort({ 'stats.totalLikes': -1, 'stats.totalReads': -1, 'stats.totalChapters': -1, createdAt: -1 })
+            .limit(SIDEBAR_TRENDING_COUNT * 3)
+            .lean();
+        return toPlain(
+            fetched
+                .filter((story) => story.author && !shouldHideUserFromPublic(story.author))
+                .slice(0, SIDEBAR_TRENDING_COUNT)
+                .map((story) => ({ ...story, author: sanitizePublicAuthor(story.author) })),
+        );
+    },
+    ['trending-stories-v2'],
+    { revalidate: 60, tags: [CATALOG_TAG, PUBLIC_IDENTITY_TAG] },
+);

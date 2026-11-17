@@ -35,7 +35,7 @@ export async function PUT(request: NextRequest, context: Context) {
         const limited = await rateLimitGuard(
             request,
             { key: 'stories:update', limit: 20, windowMs: 60_000 },
-            'Too many story updates. Please slow down.'
+            'Too many story updates. Please slow down.',
         );
         if (limited) return limited;
 
@@ -63,7 +63,7 @@ export async function DELETE(request: NextRequest, context: Context) {
         const limited = await rateLimitGuard(
             request,
             { key: 'stories:delete', limit: 10, windowMs: 60_000 },
-            'Too many delete requests. Please slow down.'
+            'Too many delete requests. Please slow down.',
         );
         if (limited) return limited;
 

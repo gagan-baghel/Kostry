@@ -14,17 +14,20 @@ export async function GET(request: NextRequest) {
         const limited = await rateLimitGuard(
             request,
             { key: 'chapters:recent', limit: 120, windowMs: 60_000 },
-            'Too many requests. Please slow down.'
+            'Too many requests. Please slow down.',
         );
         if (limited) return limited;
 
         await connectDB();
         const { searchParams } = new URL(request.url);
-        const result = await listRecentChapters({
-            limit: clampInt(searchParams.get('limit'), 1, 20, 6),
-            cursor: searchParams.get('cursor'),
-            followingOnly: searchParams.get('following') === '1',
-        }, await getAuthUser(request));
+        const result = await listRecentChapters(
+            {
+                limit: clampInt(searchParams.get('limit'), 1, 20, 6),
+                cursor: searchParams.get('cursor'),
+                followingOnly: searchParams.get('following') === '1',
+            },
+            await getAuthUser(request),
+        );
 
         return NextResponse.json(result, { headers: { 'Cache-Control': 'private, no-store', Vary: 'Cookie' } });
     } catch (error) {

@@ -25,8 +25,8 @@ export default function PrivacyPage() {
             icon={Shield}
             intro={
                 <p>
-                    This policy explains what Kostry collects when you read, write and sign in, why we collect it,
-                    who we share it with, and the choices you have. Kostry is run by the Kostry team (&ldquo;we&rdquo;).
+                    This policy explains what Kostry collects when you read, write and sign in, why we collect it, who
+                    we share it with, and the choices you have. Kostry is run by the Kostry team (&ldquo;we&rdquo;).
                     Questions go to <ContactLink />.
                 </p>
             }
@@ -34,12 +34,32 @@ export default function PrivacyPage() {
             <LegalSection n={1} title="What we collect">
                 <LegalList
                     items={[
-                        <><strong className="text-foreground">From Google when you sign in:</strong> your name, email address, profile photo and Google account ID. We never see your Google password.</>,
-                        <><strong className="text-foreground">Profile details you add:</strong> username, display name, bio, location, website and, if you choose to give it, your date of birth.</>,
-                        <><strong className="text-foreground">What you publish:</strong> stories, chapters, comments, and pitches (chapters you submit to someone else&rsquo;s story).</>,
-                        <><strong className="text-foreground">Your activity:</strong> likes, bookmarks, follows, comment votes, reports you file, which stories and chapters you open and how long you read, and feed feedback such as &ldquo;not interested&rdquo; or muting an author.</>,
-                        <><strong className="text-foreground">Technical data:</strong> IP address, browser and device type, and request logs. We use IP addresses to stop abuse (rate limiting), and our host keeps short-lived server logs.</>,
-                        <><strong className="text-foreground">Analytics:</strong> aggregate page-view statistics from Vercel Web Analytics, which uses no cookies and does not identify you.</>,
+                        <>
+                            <strong className="text-foreground">From Google when you sign in:</strong> your name, email
+                            address, profile photo and Google account ID. We never see your Google password.
+                        </>,
+                        <>
+                            <strong className="text-foreground">Profile details you add:</strong> username, display
+                            name, bio, location, website and, if you choose to give it, your date of birth.
+                        </>,
+                        <>
+                            <strong className="text-foreground">What you publish:</strong> stories, chapters, comments,
+                            and pitches (chapters you submit to someone else&rsquo;s story).
+                        </>,
+                        <>
+                            <strong className="text-foreground">Your activity:</strong> likes, bookmarks, follows,
+                            comment votes, reports you file, which stories and chapters you open and how long you read,
+                            and feed feedback such as &ldquo;not interested&rdquo; or muting an author.
+                        </>,
+                        <>
+                            <strong className="text-foreground">Technical data:</strong> IP address, browser and device
+                            type, and request logs. We use IP addresses to stop abuse (rate limiting), and our host
+                            keeps short-lived server logs.
+                        </>,
+                        <>
+                            <strong className="text-foreground">Analytics:</strong> aggregate page-view statistics from
+                            Vercel Web Analytics, which uses no cookies and does not identify you.
+                        </>,
                     ]}
                 />
             </LegalSection>
@@ -64,19 +84,32 @@ export default function PrivacyPage() {
             <LegalSection n={3} title="What is public">
                 <p>
                     Your username, display name, profile photo, bio, location, website, join date, and everything you
-                    publish can be seen by anyone, including search engines and AI search tools that index public
-                    pages. People who follow you may also see stories you liked, shown as &ldquo;Liked by
-                    @you&rdquo; in their For You feed. Your email address and date of birth are never shown publicly.
+                    publish can be seen by anyone, including search engines and AI search tools that index public pages.
+                    People who follow you may also see stories you liked, shown as &ldquo;Liked by @you&rdquo; in their
+                    For You feed. Your email address and date of birth are never shown publicly.
                 </p>
             </LegalSection>
 
             <LegalSection n={4} title="Who we share it with">
                 <LegalList
                     items={[
-                        <><strong className="text-foreground">Service providers</strong> that run Kostry for us and may use the data only to provide their service: Vercel (hosting), MongoDB Atlas (database) and Google (sign-in).</>,
-                        <><strong className="text-foreground">Other people</strong> see what you publish, as described above.</>,
-                        <><strong className="text-foreground">Authorities</strong>, when the law or a valid legal order requires it, or when needed to protect someone&rsquo;s safety.</>,
-                        <><strong className="text-foreground">A new owner</strong>, if Kostry is ever merged or sold. This policy would continue to apply and we would tell you first.</>,
+                        <>
+                            <strong className="text-foreground">Service providers</strong> that run Kostry for us and
+                            may use the data only to provide their service: Vercel (hosting), MongoDB Atlas (database)
+                            and Google (sign-in).
+                        </>,
+                        <>
+                            <strong className="text-foreground">Other people</strong> see what you publish, as described
+                            above.
+                        </>,
+                        <>
+                            <strong className="text-foreground">Authorities</strong>, when the law or a valid legal
+                            order requires it, or when needed to protect someone&rsquo;s safety.
+                        </>,
+                        <>
+                            <strong className="text-foreground">A new owner</strong>, if Kostry is ever merged or sold.
+                            This policy would continue to apply and we would tell you first.
+                        </>,
                     ]}
                 />
                 <p>Our providers may store and process data in countries other than yours.</p>
@@ -86,7 +119,10 @@ export default function PrivacyPage() {
                 <p>
                     We use two cookies, both needed for signing in, and no advertising or tracking cookies. Unsent
                     drafts are kept in your browser so a closed tab doesn&rsquo;t lose your writing. Details are in our{' '}
-                    <Link href="/cookies" className="text-primary hover:underline font-medium">Cookie Policy</Link>.
+                    <Link href="/cookies" className="text-primary hover:underline font-medium">
+                        Cookie Policy
+                    </Link>
+                    .
                 </p>
             </LegalSection>
 
@@ -105,20 +141,32 @@ export default function PrivacyPage() {
 
             <LegalSection n={7} title="Deleting your account">
                 <p>
-                    Go to <Link href="/settings/profile" className="text-primary hover:underline font-medium">Settings</Link>{' '}
+                    Go to{' '}
+                    <Link href="/settings/profile" className="text-primary hover:underline font-medium">
+                        Settings
+                    </Link>{' '}
                     and choose <strong className="text-foreground">Delete account</strong>. It takes effect immediately:
                 </p>
                 <LegalList
                     items={[
-                        <><strong className="text-foreground">Erased:</strong> your Google ID, email address, name, photo, bio, location, website and date of birth, plus your bookmarks, reading history, follows and notifications. You are signed out everywhere.</>,
-                        <><strong className="text-foreground">Kept without your name:</strong> stories, chapters and comments you published stay online and are shown as &ldquo;Anonymous&rdquo;, because other writers&rsquo; chapters build on them. Likes and votes you gave remain in the counts but are no longer linked to anything that identifies you.</>,
+                        <>
+                            <strong className="text-foreground">Erased:</strong> your Google ID, email address, name,
+                            photo, bio, location, website and date of birth, plus your bookmarks, reading history,
+                            follows and notifications. You are signed out everywhere.
+                        </>,
+                        <>
+                            <strong className="text-foreground">Kept without your name:</strong> stories, chapters and
+                            comments you published stay online and are shown as &ldquo;Anonymous&rdquo;, because other
+                            writers&rsquo; chapters build on them. Likes and votes you gave remain in the counts but are
+                            no longer linked to anything that identifies you.
+                        </>,
                     ]}
                 />
                 <p>
-                    Pages that were cached before you deleted your account refresh within an hour. If you want
-                    something gone for good, delete it before you delete your account (a chapter that others have
-                    continued can be archived instead), or email us. You can sign up again later with the same Google
-                    account; you will start with a fresh profile.
+                    Pages that were cached before you deleted your account refresh within an hour. If you want something
+                    gone for good, delete it before you delete your account (a chapter that others have continued can be
+                    archived instead), or email us. You can sign up again later with the same Google account; you will
+                    start with a fresh profile.
                 </p>
             </LegalSection>
 
@@ -127,7 +175,10 @@ export default function PrivacyPage() {
                     items={[
                         'See and correct your profile at any time in Settings.',
                         'Delete your account as described above.',
-                        <>Ask for a copy of your data, or make any other privacy request, by emailing <ContactLink />. We reply within 30 days.</>,
+                        <>
+                            Ask for a copy of your data, or make any other privacy request, by emailing <ContactLink />.
+                            We reply within 30 days.
+                        </>,
                         'Depending on where you live (for example under India’s Digital Personal Data Protection Act, 2023 or the EU/UK GDPR), you may have further rights, including the right to complain to a data protection authority.',
                     ]}
                 />
@@ -158,9 +209,9 @@ export default function PrivacyPage() {
 
             <LegalSection n={12} title="Contact and Grievance Officer">
                 <p>
-                    For privacy questions, requests and complaints, including complaints under India&rsquo;s
-                    Information Technology (Intermediary Guidelines and Digital Media Ethics Code) Rules, 2021, write to
-                    our Grievance Officer at <ContactLink />. We acknowledge complaints within 24 hours and resolve them
+                    For privacy questions, requests and complaints, including complaints under India&rsquo;s Information
+                    Technology (Intermediary Guidelines and Digital Media Ethics Code) Rules, 2021, write to our
+                    Grievance Officer at <ContactLink />. We acknowledge complaints within 24 hours and resolve them
                     within 15 days.
                 </p>
             </LegalSection>

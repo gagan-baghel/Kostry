@@ -31,9 +31,7 @@ export type PublicProfileMetadata = {
  * `null` is returned rather than a partial record, letting the caller emit
  * noindex instead of confirming the handle exists.
  */
-export async function getPublicProfileForMetadata(
-    username: string
-): Promise<PublicProfileMetadata | null> {
+export async function getPublicProfileForMetadata(username: string): Promise<PublicProfileMetadata | null> {
     const normalized = username?.trim();
     if (!normalized) return null;
 
@@ -70,9 +68,14 @@ export async function getFollowedIds(userId: Types.ObjectId | string, limit?: nu
 }
 
 /** Which of `ids` the viewer follows, as a set of id strings. Empty for anonymous viewers. */
-export async function getFollowingSet(viewerId: Types.ObjectId | string | null | undefined, ids: (Types.ObjectId | string)[]): Promise<Set<string>> {
+export async function getFollowingSet(
+    viewerId: Types.ObjectId | string | null | undefined,
+    ids: (Types.ObjectId | string)[],
+): Promise<Set<string>> {
     if (!viewerId || ids.length === 0) return new Set();
-    const docs = await Follow.find({ follower: viewerId, following: { $in: ids } }).select('following').lean();
+    const docs = await Follow.find({ follower: viewerId, following: { $in: ids } })
+        .select('following')
+        .lean();
     return new Set(docs.map((doc) => doc.following.toString()));
 }
 
@@ -93,7 +96,14 @@ export async function getPublicProfile(usernameOrId: string, viewer: AuthUser | 
     const [storyStats, chapterStats, canonicalContributions, followers, following, isFollowing] = await Promise.all([
         Story.aggregate<{ count: number; totalLikes: number; totalReads: number }>([
             { $match: { author: user._id } },
-            { $group: { _id: null, count: { $sum: 1 }, totalLikes: { $sum: '$stats.totalLikes' }, totalReads: { $sum: '$stats.totalReads' } } },
+            {
+                $group: {
+                    _id: null,
+                    count: { $sum: 1 },
+                    totalLikes: { $sum: '$stats.totalLikes' },
+                    totalReads: { $sum: '$stats.totalReads' },
+                },
+            },
         ]),
         Chapter.aggregate<{ count: number; totalLikes: number; branchesCreated: number }>([
             { $match: { author: user._id, isArchived: { $ne: true } } },
@@ -158,10 +168,16 @@ const FOLLOW_CARD_SELECT = 'username displayName avatar bio moderation role visi
 type FollowCard = { _id: Types.ObjectId; username: string; displayName: string; avatar?: string; bio?: string };
 
 /** A page of who `username` follows (`following`) or is followed by (`followers`). */
-export async function listFollowConnections(username: string, direction: 'followers' | 'following', cursor: string | null, viewer: AuthUser | null) {
+export async function listFollowConnections(
+    username: string,
+    direction: 'followers' | 'following',
+    cursor: string | null,
+    viewer: AuthUser | null,
+) {
     const user = await requirePublicUser(username, '_id moderation role visibility');
     // followers: rows where they are followed, showing the follower; following: the reverse.
-    const [matchField, showField] = direction === 'followers' ? ['following', 'follower'] as const : ['follower', 'following'] as const;
+    const [matchField, showField] =
+        direction === 'followers' ? (['following', 'follower'] as const) : (['follower', 'following'] as const);
 
     const query: Record<string, unknown> = { [matchField]: user._id };
     if (cursor) query._id = { $lt: cursor };
@@ -175,7 +191,10 @@ export async function listFollowConnections(username: string, direction: 'follow
     const people = pageDocs
         .map((doc) => doc[showField] as unknown as FollowCard)
         .filter((person) => !shouldHideUserFromPublic(person));
-    const followed = await getFollowingSet(viewer?._id, people.map((person) => person._id.toString()));
+    const followed = await getFollowingSet(
+        viewer?._id,
+        people.map((person) => person._id.toString()),
+    );
 
     return {
         [direction]: people.map((person) => ({
@@ -202,7 +221,16 @@ type WorkChapter = {
     parentChapter: unknown;
     isArchived?: boolean;
     createdAt: Date;
-    story: { _id: Types.ObjectId; title: string; description: string; genre: string; tags: string[]; stats: unknown; slug: string; status: string } | null;
+    story: {
+        _id: Types.ObjectId;
+        title: string;
+        description: string;
+        genre: string;
+        tags: string[];
+        stats: unknown;
+        slug: string;
+        status: string;
+    } | null;
 };
 
 function toWork(chapter: WorkChapter, includeArchived: boolean) {
@@ -217,7 +245,15 @@ function toWork(chapter: WorkChapter, includeArchived: boolean) {
         ...(includeArchived ? { isArchived: chapter.isArchived } : {}),
         createdAt: chapter.createdAt,
         story: story
-            ? { _id: story._id, title: story.title, description: story.description, genre: story.genre, tags: story.tags, stats: story.stats, slug: story.slug }
+            ? {
+                  _id: story._id,
+                  title: story.title,
+                  description: story.description,
+                  genre: story.genre,
+                  tags: story.tags,
+                  stats: story.stats,
+                  slug: story.slug,
+              }
             : null,
     };
 }
@@ -254,7 +290,8 @@ export async function listUserWorks(username: string, mode: 'contributions' | 'p
     return chapters
         .filter((chapter) => {
             if (!chapter.story) return false;
-            if (mode === 'published') return chapter.story.status === 'published' && !own.has(String(chapter.story._id));
+            if (mode === 'published')
+                return chapter.story.status === 'published' && !own.has(String(chapter.story._id));
             return canViewPrivate || chapter.story.status === 'published';
         })
         .map((chapter) => toWork(chapter, mode === 'contributions'));
@@ -271,7 +308,10 @@ export async function searchUsers(q: string, limit: number, viewer: AuthUser | n
     if (viewer) query._id = { $ne: viewer._id };
 
     const users = await User.find(query).select('_id username displayName avatar').limit(limit).lean();
-    const followed = await getFollowingSet(viewer?._id, users.map((u) => u._id));
+    const followed = await getFollowingSet(
+        viewer?._id,
+        users.map((u) => u._id),
+    );
     return users.map((u) => ({
         _id: u._id.toString(),
         username: u.username,
@@ -283,7 +323,9 @@ export async function searchUsers(q: string, limit: number, viewer: AuthUser | n
 
 /** Whether `username` is free for the viewer (case-insensitive, any account), with one free alternative when not. */
 export async function checkUsername(username: string, viewer: AuthUser | null) {
-    const owner = await User.findOne({ username: { $regex: buildCaseInsensitiveUsernameRegex(username) } }).select('_id').lean();
+    const owner = await User.findOne({ username: { $regex: buildCaseInsensitiveUsernameRegex(username) } })
+        .select('_id')
+        .lean();
     if (!owner || sameId(owner._id, viewer?._id)) return { available: true, suggestions: [] };
     const free = await ensureUniqueUsername(username);
     return { available: false, suggestions: free.toLowerCase() === username.toLowerCase() ? [] : [free] };
@@ -300,11 +342,18 @@ export async function toggleFollow(currentUser: AuthUser, targetUsername: string
     if (isInternalOnlyUser(currentUser)) throw new HttpError(403, 'This account cannot use public social features');
 
     const { notified, ...result } = await runInTransaction(async (session) => {
-        const target = await User.findOne({ username: { $regex: buildCaseInsensitiveUsernameRegex(targetUsername) } }, null, { session });
+        const target = await User.findOne(
+            { username: { $regex: buildCaseInsensitiveUsernameRegex(targetUsername) } },
+            null,
+            { session },
+        );
         if (!target || shouldHideUserFromPublic(target)) throw new HttpError(404, 'User not found');
         if (currentUser._id.equals(target._id)) throw new HttpError(400, 'Cannot follow yourself');
 
-        const existing = await Follow.findOneAndDelete({ follower: currentUser._id, following: target._id }, { session });
+        const existing = await Follow.findOneAndDelete(
+            { follower: currentUser._id, following: target._id },
+            { session },
+        );
         let notified: Types.ObjectId | null = null;
         if (!existing) {
             try {
@@ -321,14 +370,19 @@ export async function toggleFollow(currentUser: AuthUser, targetUsername: string
             }).session(session);
             if (!alreadyNotified) {
                 notified = target._id;
-                await Notification.create([{
-                    user: target._id,
-                    type: 'new_follower',
-                    title: 'New follower',
-                    message: `${currentUser.displayName || currentUser.username} started following you.`,
-                    read: false,
-                    metadata: { fromUserId: currentUser._id },
-                }], { session });
+                await Notification.create(
+                    [
+                        {
+                            user: target._id,
+                            type: 'new_follower',
+                            title: 'New follower',
+                            message: `${currentUser.displayName || currentUser.username} started following you.`,
+                            read: false,
+                            metadata: { fromUserId: currentUser._id },
+                        },
+                    ],
+                    { session },
+                );
             }
         }
 

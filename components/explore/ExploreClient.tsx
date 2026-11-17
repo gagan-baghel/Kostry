@@ -34,10 +34,10 @@ export default function ExploreClient({ initialStories, initialCursor }: Explore
     const { user } = useAuth();
     const { toggleFollow, setFollowStatus } = useFollowActions();
     const [selectedGenre, setSelectedGenre] = useState('All');
-    const [selectedSort, setSelectedSort] = useState<typeof SORT_OPTIONS[number]>('Hot');
+    const [selectedSort, setSelectedSort] = useState<(typeof SORT_OPTIONS)[number]>('Hot');
     const [searchQuery, setSearchQuery] = useState('');
     const [searchExpanded, setSearchExpanded] = useState(false);
-    const [searchTab, setSearchTab] = useState<typeof SEARCH_TABS[number]>('Stories');
+    const [searchTab, setSearchTab] = useState<(typeof SEARCH_TABS)[number]>('Stories');
     const [people, setPeople] = useState<PersonResult[]>([]);
     const [peopleLoading, setPeopleLoading] = useState(false);
     const [peopleError, setPeopleError] = useState<string | null>(null);
@@ -106,8 +106,10 @@ export default function ExploreClient({ initialStories, initialCursor }: Explore
                         <div className="flex sm:hidden items-center justify-between gap-2 px-4 h-14">
                             <h1
                                 className={cn(
-                                    "text-xl font-bold text-foreground transition-all duration-300 ease-in-out",
-                                    searchExpanded ? "opacity-0 w-0 -translate-x-4 overflow-hidden" : "opacity-100 w-auto translate-x-0"
+                                    'text-xl font-bold text-foreground transition-all duration-300 ease-in-out',
+                                    searchExpanded
+                                        ? 'opacity-0 w-0 -translate-x-4 overflow-hidden'
+                                        : 'opacity-100 w-auto translate-x-0',
                                 )}
                             >
                                 Explore
@@ -115,8 +117,8 @@ export default function ExploreClient({ initialStories, initialCursor }: Explore
 
                             <div
                                 className={cn(
-                                    "flex items-center transition-all duration-300 ease-in-out",
-                                    searchExpanded ? "flex-1" : "w-10 justify-end"
+                                    'flex items-center transition-all duration-300 ease-in-out',
+                                    searchExpanded ? 'flex-1' : 'w-10 justify-end',
                                 )}
                             >
                                 {!searchExpanded ? (
@@ -160,7 +162,12 @@ export default function ExploreClient({ initialStories, initialCursor }: Explore
                         <div className="hidden sm:flex flex-col px-4 py-3 space-y-4">
                             <div className="flex items-center justify-between">
                                 <h1 className="text-xl font-bold text-foreground">Explore</h1>
-                                <Button variant="ghost" size="icon" className="rounded-full h-10 w-10" aria-label="Explore settings">
+                                <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="rounded-full h-10 w-10"
+                                    aria-label="Explore settings"
+                                >
                                     <Settings2 className="h-5 w-5" />
                                 </Button>
                             </div>
@@ -187,7 +194,13 @@ export default function ExploreClient({ initialStories, initialCursor }: Explore
                                     onClick={() => setSelectedSort(option)}
                                     className="flex-1 px-3 sm:px-4 py-3 sm:py-4 text-sm sm:text-[15px] font-bold transition-colors relative group min-w-[80px]"
                                 >
-                                    <span className={selectedSort === option ? 'text-foreground' : 'text-muted-foreground group-hover:text-foreground'}>
+                                    <span
+                                        className={
+                                            selectedSort === option
+                                                ? 'text-foreground'
+                                                : 'text-muted-foreground group-hover:text-foreground'
+                                        }
+                                    >
                                         {option}
                                     </span>
                                     {selectedSort === option && (
@@ -206,7 +219,13 @@ export default function ExploreClient({ initialStories, initialCursor }: Explore
                                     onClick={() => setSearchTab(option)}
                                     className="flex-1 px-3 sm:px-4 py-3 sm:py-4 text-sm sm:text-[15px] font-bold transition-colors relative group min-w-[80px]"
                                 >
-                                    <span className={searchTab === option ? 'text-foreground' : 'text-muted-foreground group-hover:text-foreground'}>
+                                    <span
+                                        className={
+                                            searchTab === option
+                                                ? 'text-foreground'
+                                                : 'text-muted-foreground group-hover:text-foreground'
+                                        }
+                                    >
                                         {option}
                                     </span>
                                     {searchTab === option && (
@@ -254,22 +273,13 @@ export default function ExploreClient({ initialStories, initialCursor }: Explore
 
                     {searchActive && searchTab === 'People' && (
                         <div className="p-4 space-y-3">
-                            {peopleLoading && (
-                                <div className="text-sm text-muted-foreground">Searching...</div>
-                            )}
-                            {peopleError && (
-                                <div className="text-sm text-destructive">{peopleError}</div>
-                            )}
+                            {peopleLoading && <div className="text-sm text-muted-foreground">Searching...</div>}
+                            {peopleError && <div className="text-sm text-destructive">{peopleError}</div>}
                             {!peopleLoading && !peopleError && people.length === 0 && (
                                 <div className="text-sm text-muted-foreground">No users found.</div>
                             )}
                             {people.map((u) => (
-                                <PersonRow
-                                    key={u._id}
-                                    user={u}
-                                    currentUser={user}
-                                    onToggle={toggleFollow}
-                                />
+                                <PersonRow key={u._id} user={u} currentUser={user} onToggle={toggleFollow} />
                             ))}
                         </div>
                     )}
@@ -280,7 +290,13 @@ export default function ExploreClient({ initialStories, initialCursor }: Explore
 }
 
 /** A row of /api/users/search. */
-type PersonResult = { _id: string; username: string; displayName: string; avatar?: string | null; isFollowing: boolean };
+type PersonResult = {
+    _id: string;
+    username: string;
+    displayName: string;
+    avatar?: string | null;
+    isFollowing: boolean;
+};
 
 function PersonRow({
     user,

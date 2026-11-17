@@ -8,11 +8,11 @@ export function slugify(text: string, fallback = 'untitled'): string {
         .toString()
         .toLowerCase()
         .trim()
-        .replace(/\s+/g, '-')        // Replace spaces with -
-        .replace(/[^\w-]+/g, '')    // Remove all non-word chars
-        .replace(/_+/g, '-')         // Underscores read as separators
-        .replace(/--+/g, '-')      // Replace multiple - with single -
-        .replace(/^-+/, '')          // Trim - from start of text
-        .replace(/-+$/, '');         // Trim - from end of text
+        .replace(/\s+/g, '-') // Replace spaces with -
+        .replace(/[^\w-]+/g, '') // Remove all non-word chars
+        .replace(/_+/g, '-') // Underscores read as separators
+        .replace(/--+/g, '-') // Replace multiple - with single -
+        .replace(/^-+/, '') // Trim - from start of text
+        .replace(/-+$/, ''); // Trim - from end of text
     return slug || fallback;
 }

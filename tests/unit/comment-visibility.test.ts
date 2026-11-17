@@ -24,7 +24,9 @@ describe('shared interaction visibility', () => {
         expect(visibility).toHaveBeenCalledWith('hidden-story', 'viewer', undefined);
     });
     it('fails closed on a comment cycle', async () => {
-        const lookup = vi.spyOn(Comment, 'findById').mockReturnValue(query({ targetType: 'comment', targetId: 'cycle' }));
+        const lookup = vi
+            .spyOn(Comment, 'findById')
+            .mockReturnValue(query({ targetType: 'comment', targetId: 'cycle' }));
         expect(await EngagementService.ensureCommentThreadVisible('cycle', 'viewer')).toBe(false);
         expect(lookup).toHaveBeenCalledTimes(1);
     });

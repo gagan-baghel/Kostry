@@ -53,10 +53,12 @@ const StorySchema = new Schema<IStory>(
             required: true,
             trim: true,
         },
-        tags: [{
-            type: String,
-            trim: true,
-        }],
+        tags: [
+            {
+                type: String,
+                trim: true,
+            },
+        ],
         coverImage: {
             type: String,
         },
@@ -74,10 +76,12 @@ const StorySchema = new Schema<IStory>(
                 type: Boolean,
                 default: true,
             },
-            allowedContributors: [{
-                type: Schema.Types.ObjectId,
-                ref: 'User',
-            }],
+            allowedContributors: [
+                {
+                    type: Schema.Types.ObjectId,
+                    ref: 'User',
+                },
+            ],
         },
         stats: {
             totalChapters: {
@@ -104,7 +108,7 @@ const StorySchema = new Schema<IStory>(
     },
     {
         timestamps: true,
-    }
+    },
 );
 
 // Indexes for efficient querying

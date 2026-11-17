@@ -14,7 +14,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
         const limited = await rateLimitGuard(
             request,
             { key: 'chapters:archive', limit: 20, windowMs: 60_000 },
-            'Too many archive requests. Please slow down.'
+            'Too many archive requests. Please slow down.',
         );
         if (limited) return limited;
 

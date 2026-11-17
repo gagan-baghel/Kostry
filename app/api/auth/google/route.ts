@@ -25,20 +25,28 @@ export async function POST(request: NextRequest) {
         const limited = await rateLimitGuard(
             request,
             { key: 'auth:google', limit: 20, windowMs: 60_000 },
-            'Too many login attempts. Please slow down.'
+            'Too many login attempts. Please slow down.',
         );
         if (limited) return limited;
 
         const body = await readJsonObject(request);
         const credential = typeof body.credential === 'string' ? body.credential.trim() : '';
         const code = typeof body.code === 'string' ? body.code.trim() : '';
-        if ((!credential && !code) || (credential && code) || credential.length > MAX_CREDENTIAL_LENGTH || code.length > MAX_CODE_LENGTH) {
+        if (
+            (!credential && !code) ||
+            (credential && code) ||
+            credential.length > MAX_CREDENTIAL_LENGTH ||
+            code.length > MAX_CODE_LENGTH
+        ) {
             throw new HttpError(400, 'Provide exactly one valid Google credential or authorization code');
         }
 
         if (code) {
             if (!isGoogleSwipeEnabled()) throw new HttpError(503, 'Google swipe login is not configured');
-            if (request.headers.get('origin') !== request.nextUrl.origin || request.headers.get('x-requested-with') !== 'XmlHttpRequest') {
+            if (
+                request.headers.get('origin') !== request.nextUrl.origin ||
+                request.headers.get('x-requested-with') !== 'XmlHttpRequest'
+            ) {
                 throw new HttpError(403, 'Invalid authorization-code request');
             }
         }
@@ -52,7 +60,9 @@ export async function POST(request: NextRequest) {
                 ? await verifyGoogleAuthorizationCode(code, request.nextUrl.origin)
                 : await verifyGoogleCredential(credential);
         } catch (error) {
-            log.warn('auth.google_credential_rejected', { reason: error instanceof Error ? error.message : String(error) });
+            log.warn('auth.google_credential_rejected', {
+                reason: error instanceof Error ? error.message : String(error),
+            });
             throw new HttpError(401, 'Google sign-in failed or expired. Please try again.');
         }
         if (!googleUser.emailVerified) throw new HttpError(403, 'Google account email is not verified');

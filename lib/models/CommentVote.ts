@@ -28,7 +28,7 @@ const CommentVoteSchema = new Schema<ICommentVote>(
     },
     {
         timestamps: true,
-    }
+    },
 );
 
 CommentVoteSchema.index({ user: 1, comment: 1 }, { unique: true });

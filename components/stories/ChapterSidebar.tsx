@@ -11,12 +11,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import {
-    GitBranch,
-    ArrowLeft,
-    ChevronDown,
-    ChevronUp,
-} from 'lucide-react';
+import { GitBranch, ArrowLeft, ChevronDown, ChevronUp } from 'lucide-react';
 import { ChapterActions, type ChapterActionHandlers, type ChapterActionStats } from './ChapterActions';
 import { useChapterManagement } from '@/hooks/useChapterManagement';
 import type { BranchSummary, ReaderChapter } from '@/lib/types';
@@ -30,14 +25,7 @@ interface ChapterSidebarProps {
     stats: Omit<ChapterActionStats, 'comments'>;
 }
 
-export function ChapterSidebar({
-    storyId,
-    chapter,
-    branches,
-    user,
-    actions,
-    stats
-}: ChapterSidebarProps) {
+export function ChapterSidebar({ storyId, chapter, branches, user, actions, stats }: ChapterSidebarProps) {
     const {
         canonicalBranches,
         fanBranches,
@@ -62,14 +50,10 @@ export function ChapterSidebar({
 
     const visibleCanonical = isExpanded ? canonicalBranches : canonicalBranches.slice(0, 2);
     const remainingSlots = 2 - visibleCanonical.length;
-    const visibleFan =
-        isExpanded || remainingSlots <= 0
-            ? fanBranches
-            : fanBranches.slice(0, remainingSlots);
+    const visibleFan = isExpanded || remainingSlots <= 0 ? fanBranches : fanBranches.slice(0, remainingSlots);
 
     return (
         <div className="sticky top-4 space-y-6 pb-20">
-
             {/* Desktop Actions Panel */}
             {!isArchivedChapter && (
                 <ChapterActions
@@ -103,11 +87,7 @@ export function ChapterSidebar({
                     >
                         {promoting ? 'Promoting...' : promoted ? 'Canonized' : 'Accept as Canon'}
                     </Button>
-                    {promoted && (
-                        <div className="mt-2 text-[11px] text-primary/80">
-                            Episode made mainline.
-                        </div>
-                    )}
+                    {promoted && <div className="mt-2 text-[11px] text-primary/80">Episode made mainline.</div>}
                 </div>
             )}
 
@@ -180,22 +160,17 @@ export function ChapterSidebar({
 
             {/* Navigation Block */}
             <div className="bg-card/20 backdrop-blur-sm border border-border/60 rounded-2xl p-6 flex flex-col max-h-[70vh]">
-
                 {/* Header + Location */}
                 <div className="shrink-0">
                     <div className="flex items-center gap-2 mb-6">
                         <GitBranch className="h-4 w-4 text-primary" />
-                        <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
-                            Navigation
-                        </h3>
+                        <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Navigation</h3>
                     </div>
 
                     {chapter.parentChapter ? (
                         <div className="mb-6 pb-6 border-b border-border/60">
                             <h4 className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-3">
-                                {chapter.parentChapter.chapterNumber === '1'
-                                    ? 'Base Episode'
-                                    : 'Previous'}
+                                {chapter.parentChapter.chapterNumber === '1' ? 'Base Episode' : 'Previous'}
                             </h4>
 
                             <NextLink
@@ -228,12 +203,8 @@ export function ChapterSidebar({
                                     <GitBranch className="h-4 w-4" />
                                 </div>
                                 <div className="flex-1 min-w-0">
-                                    <div className="text-xs font-medium text-primary truncate">
-                                        Base Episode
-                                    </div>
-                                    <div className="text-[10px] text-muted-foreground">
-                                        Story Start
-                                    </div>
+                                    <div className="text-xs font-medium text-primary truncate">Base Episode</div>
+                                    <div className="text-[10px] text-muted-foreground">Story Start</div>
                                 </div>
                             </div>
                         </div>
@@ -273,15 +244,12 @@ export function ChapterSidebar({
                 {/* Scrollable Branch List */}
                 {!isPendingChapter && (
                     <div className="flex-1 overflow-y-auto pr-1 space-y-6">
-
                         {/* Canonical */}
                         {visibleCanonical.length > 0 && (
                             <div>
                                 <h4 className="flex items-center justify-between text-[10px] font-bold text-primary/80 uppercase tracking-wider mb-3">
                                     <span>Mainline Path</span>
-                                    <span className="text-muted-foreground">
-                                        {canonicalBranches.length}
-                                    </span>
+                                    <span className="text-muted-foreground">{canonicalBranches.length}</span>
                                 </h4>
 
                                 <div className="space-y-4">
@@ -315,12 +283,11 @@ export function ChapterSidebar({
                                     ))}
                                 </div>
 
-                                {!isExpanded &&
-                                    canonicalBranches.length > visibleCanonical.length && (
-                                        <div className="text-[10px] text-muted-foreground pl-4 mt-2">
-                                            +{canonicalBranches.length - visibleCanonical.length} more mainline paths
-                                        </div>
-                                    )}
+                                {!isExpanded && canonicalBranches.length > visibleCanonical.length && (
+                                    <div className="text-[10px] text-muted-foreground pl-4 mt-2">
+                                        +{canonicalBranches.length - visibleCanonical.length} more mainline paths
+                                    </div>
+                                )}
                             </div>
                         )}
 
@@ -329,9 +296,7 @@ export function ChapterSidebar({
                             <div>
                                 <h4 className="flex items-center justify-between text-[10px] font-bold text-[rgb(var(--accent-fan-rgb))] uppercase tracking-wider mb-3">
                                     <span>Fan Extended</span>
-                                    <span className="text-muted-foreground">
-                                        {fanBranches.length}
-                                    </span>
+                                    <span className="text-muted-foreground">{fanBranches.length}</span>
                                 </h4>
 
                                 <div className="space-y-4">
@@ -365,15 +330,13 @@ export function ChapterSidebar({
                                     ))}
                                 </div>
 
-                                {!isExpanded &&
-                                    fanBranches.length > visibleFan.length && (
-                                        <div className="text-[10px] text-muted-foreground pl-4 mt-2">
-                                            +{fanBranches.length - visibleFan.length} more alternate paths
-                                        </div>
-                                    )}
+                                {!isExpanded && fanBranches.length > visibleFan.length && (
+                                    <div className="text-[10px] text-muted-foreground pl-4 mt-2">
+                                        +{fanBranches.length - visibleFan.length} more alternate paths
+                                    </div>
+                                )}
                             </div>
                         )}
-
                     </div>
                 )}
 
@@ -405,9 +368,7 @@ export function ChapterSidebar({
                         This episode is archived. New continuations are disabled.
                     </div>
                 )}
-
             </div>
-
         </div>
     );
 }

@@ -81,9 +81,14 @@ export function MutedAuthors({ index }: { index?: number }) {
                                     {(author.displayName || author.username || '?').charAt(0).toUpperCase()}
                                 </span>
                                 <div className="min-w-0">
-                                    <p className="truncate text-sm font-semibold text-foreground">{author.displayName}</p>
+                                    <p className="truncate text-sm font-semibold text-foreground">
+                                        {author.displayName}
+                                    </p>
                                     {author.username ? (
-                                        <Link href={`/profile/${author.username}`} className="text-xs text-muted-foreground hover:underline">
+                                        <Link
+                                            href={`/profile/${author.username}`}
+                                            className="text-xs text-muted-foreground hover:underline"
+                                        >
                                             @{author.username}
                                         </Link>
                                     ) : null}

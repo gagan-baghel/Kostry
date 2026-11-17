@@ -1,13 +1,7 @@
 'use client';
 
 import React, { useCallback } from 'react';
-import {
-    Heart,
-    MessageCircle,
-    Bookmark,
-    Flag,
-    Share2,
-} from 'lucide-react';
+import { Heart, MessageCircle, Bookmark, Flag, Share2 } from 'lucide-react';
 import { ActionButton } from './ActionButton';
 
 export interface ChapterActionStats {
@@ -32,7 +26,11 @@ interface ChapterActionsProps {
     actions: ChapterActionHandlers;
 }
 
-export const ChapterActions = React.memo(function ChapterActions({ variant = 'desktop', stats, actions }: ChapterActionsProps) {
+export const ChapterActions = React.memo(function ChapterActions({
+    variant = 'desktop',
+    stats,
+    actions,
+}: ChapterActionsProps) {
     const handleScrollToComments = useCallback(() => {
         document.getElementById('comments')?.scrollIntoView({ behavior: 'smooth' });
     }, []);

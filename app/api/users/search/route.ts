@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
         const limited = await rateLimitGuard(
             request,
             { key: 'users:search', limit: 30, windowMs: 60_000 },
-            'Too many searches. Please slow down.'
+            'Too many searches. Please slow down.',
         );
         if (limited) return limited;
 

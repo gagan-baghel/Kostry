@@ -8,8 +8,8 @@ const state = vi.hoisted(() => ({
     disconnect: vi.fn(),
     renderButton: vi.fn(),
 }));
-vi.mock('react', async importOriginal => ({
-    ...await importOriginal<typeof import('react')>(),
+vi.mock('react', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('react')>()),
     useEffect: (effect: () => void | (() => void)) => state.effects.push(effect),
     useEffectEvent: (callback: unknown) => callback,
     useRef: () => ({ current: state.container }),
@@ -26,12 +26,23 @@ beforeEach(() => {
     state.effects = [];
     state.stateIndex = 0;
     state.container = { clientWidth: 260, innerHTML: '' };
-    vi.stubGlobal('window', { google: { accounts: { id: { initialize: vi.fn(), renderButton: state.renderButton } } } });
-    vi.stubGlobal('ResizeObserver', class {
-        constructor(callback: () => void) { state.resize = callback; }
-        observe() { return; }
-        disconnect() { state.disconnect(); }
+    vi.stubGlobal('window', {
+        google: { accounts: { id: { initialize: vi.fn(), renderButton: state.renderButton } } },
     });
+    vi.stubGlobal(
+        'ResizeObserver',
+        class {
+            constructor(callback: () => void) {
+                state.resize = callback;
+            }
+            observe() {
+                return;
+            }
+            disconnect() {
+                state.disconnect();
+            }
+        },
+    );
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -53,7 +64,10 @@ describe('Google sign-in presentation', () => {
         const tree = GoogleSignInButton({ clientId: 'test-client' });
         expect(findContainer(tree)?.props?.style?.colorScheme).toBe('light');
         state.effects[0]();
-        expect(state.renderButton).toHaveBeenCalledWith(state.container, expect.objectContaining({ theme: 'filled_black', shape: 'pill', width: 260 }));
+        expect(state.renderButton).toHaveBeenCalledWith(
+            state.container,
+            expect.objectContaining({ theme: 'filled_black', shape: 'pill', width: 260 }),
+        );
     });
 
     it('resizes only when necessary, caps width, and cleans up on unmount', () => {

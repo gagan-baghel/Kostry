@@ -78,7 +78,7 @@ export function deleteAccount(id: Types.ObjectId) {
                 $unset: { googleId: 1, dob: 1, bio: 1, avatar: 1, location: 1, website: 1 },
                 // Revokes every session on every device.
                 $inc: { tokenVersion: 1 },
-            }
+            },
         ).session(session);
         await Bookmark.deleteMany({ user: id }).session(session);
         await StoryInteraction.deleteMany({ user: id }).session(session);
@@ -97,12 +97,15 @@ export function deleteAccount(id: Types.ObjectId) {
  * rather than for the rest of its 7-day expiry. Tokens without `v` are generation 0.
  */
 export async function revokeSessionGeneration(userId: string, version = 0) {
-    await User.updateOne({
-        _id: userId,
-        ...(version === 0
-            ? { $or: [{ tokenVersion: 0 }, { tokenVersion: { $exists: false } }] }
-            : { tokenVersion: version }),
-    }, { $inc: { tokenVersion: 1 } });
+    await User.updateOne(
+        {
+            _id: userId,
+            ...(version === 0
+                ? { $or: [{ tokenVersion: 0 }, { tokenVersion: { $exists: false } }] }
+                : { tokenVersion: version }),
+        },
+        { $inc: { tokenVersion: 1 } },
+    );
 }
 
 /**
@@ -132,9 +135,18 @@ export async function findOrCreateGoogleUser(googleUser: VerifiedGoogleUser) {
         throw new HttpError(409, 'This email is already linked to a different Google account.');
     }
     let changed = false;
-    if (!existing.googleId) { existing.googleId = googleUser.googleId; changed = true; }
-    if (!existing.avatar && googleUser.avatar) { existing.avatar = googleUser.avatar; changed = true; }
-    if (!existing.displayName && googleUser.displayName) { existing.displayName = googleUser.displayName; changed = true; }
+    if (!existing.googleId) {
+        existing.googleId = googleUser.googleId;
+        changed = true;
+    }
+    if (!existing.avatar && googleUser.avatar) {
+        existing.avatar = googleUser.avatar;
+        changed = true;
+    }
+    if (!existing.displayName && googleUser.displayName) {
+        existing.displayName = googleUser.displayName;
+        changed = true;
+    }
     if (changed) await existing.save();
     return { user: existing, wasCreated: false };
 }

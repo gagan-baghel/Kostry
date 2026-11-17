@@ -11,7 +11,8 @@ export const metadata = {
         siteName: 'Kostry',
         url: '/cookies',
         title: 'Cookie Policy | Kostry',
-        description: 'The two cookies Kostry uses, what else is stored on your device, and why there is no cookie banner.',
+        description:
+            'The two cookies Kostry uses, what else is stored on your device, and why there is no cookie banner.',
         images: [DEFAULT_OG_IMAGE],
     },
 };
@@ -32,8 +33,16 @@ export default function CookiesPage() {
             <LegalSection n={1} title="Cookies we set">
                 <LegalList
                     items={[
-                        <><code className="text-foreground">kostry_session</code> keeps you signed in. Scripts on the page can&rsquo;t read it, it is only sent to Kostry, and it expires after 7 days or when you sign out.</>,
-                        <><code className="text-foreground">kostry_signed_in</code> holds only the value &ldquo;1&rdquo; while you are signed in, so pages can show your signed-in view before they finish loading. It contains no personal data and expires with your session.</>,
+                        <>
+                            <code className="text-foreground">kostry_session</code> keeps you signed in. Scripts on the
+                            page can&rsquo;t read it, it is only sent to Kostry, and it expires after 7 days or when you
+                            sign out.
+                        </>,
+                        <>
+                            <code className="text-foreground">kostry_signed_in</code> holds only the value
+                            &ldquo;1&rdquo; while you are signed in, so pages can show your signed-in view before they
+                            finish loading. It contains no personal data and expires with your session.
+                        </>,
                     ]}
                 />
             </LegalSection>
@@ -49,18 +58,35 @@ export default function CookiesPage() {
                 <p>
                     The &ldquo;Continue with Google&rdquo; button is loaded from Google, which may set its own cookies
                     under{' '}
-                    <a href="https://policies.google.com/technologies/cookies" className="text-primary hover:underline font-medium" target="_blank" rel="noopener noreferrer">
+                    <a
+                        href="https://policies.google.com/technologies/cookies"
+                        className="text-primary hover:underline font-medium"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                    >
                         Google&rsquo;s cookie policy
-                    </a>.
+                    </a>
+                    .
                 </p>
             </LegalSection>
 
             <LegalSection n={4} title="Other storage on your device">
                 <LegalList
                     items={[
-                        <><strong className="text-foreground">Drafts:</strong> while you write a story or chapter, your unsent draft is saved in your browser&rsquo;s local storage so it survives a closed tab. It never leaves your device until you publish, and it is removed when you do.</>,
-                        <><strong className="text-foreground">Read counts:</strong> session storage remembers which chapters you opened in the current tab, so a read isn&rsquo;t counted twice. It clears when you close the tab.</>,
-                        <><strong className="text-foreground">Offline copies:</strong> pages you visit are cached by our service worker so Kostry keeps working without a connection.</>,
+                        <>
+                            <strong className="text-foreground">Drafts:</strong> while you write a story or chapter,
+                            your unsent draft is saved in your browser&rsquo;s local storage so it survives a closed
+                            tab. It never leaves your device until you publish, and it is removed when you do.
+                        </>,
+                        <>
+                            <strong className="text-foreground">Read counts:</strong> session storage remembers which
+                            chapters you opened in the current tab, so a read isn&rsquo;t counted twice. It clears when
+                            you close the tab.
+                        </>,
+                        <>
+                            <strong className="text-foreground">Offline copies:</strong> pages you visit are cached by
+                            our service worker so Kostry keeps working without a connection.
+                        </>,
                     ]}
                 />
             </LegalSection>
@@ -74,7 +100,9 @@ export default function CookiesPage() {
             </LegalSection>
 
             <LegalSection n={6} title="Contact">
-                <p>Questions about cookies: <ContactLink />.</p>
+                <p>
+                    Questions about cookies: <ContactLink />.
+                </p>
             </LegalSection>
         </LegalPage>
     );

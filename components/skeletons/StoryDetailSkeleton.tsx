@@ -65,7 +65,10 @@ export function StoryDetailSkeleton() {
                     {/* Chapter Cards */}
                     <div className="space-y-2 sm:space-y-3">
                         {[1, 2, 3].map((i) => (
-                            <div key={i} className="rounded-xl sm:rounded-2xl border border-border bg-card/30 p-3 sm:p-5">
+                            <div
+                                key={i}
+                                className="rounded-xl sm:rounded-2xl border border-border bg-card/30 p-3 sm:p-5"
+                            >
                                 <div className="flex items-center justify-between gap-2 sm:gap-4">
                                     <div className="space-y-1 sm:space-y-2 flex-1">
                                         <Skeleton className="h-5 w-20 rounded bg-muted" />

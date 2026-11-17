@@ -1,4 +1,12 @@
-import { base64ToBytes, base64UrlToBytes, base64UrlToString, bytesToBase64Url, encodeUtf8, stringToBase64Url, toBufferSource } from '@/lib/auth/encoding';
+import {
+    base64ToBytes,
+    base64UrlToBytes,
+    base64UrlToString,
+    bytesToBase64Url,
+    encodeUtf8,
+    stringToBase64Url,
+    toBufferSource,
+} from '@/lib/auth/encoding';
 
 export type AuthTokenPayload = {
     sub: string;
@@ -61,7 +69,7 @@ async function decryptSecret(encryptedSecret: string, encryptionKey: string): Pr
         toBufferSource(parseKeyMaterial(encryptionKey)),
         'AES-GCM',
         false,
-        ['decrypt']
+        ['decrypt'],
     );
 
     const decrypted = await getCrypto().subtle.decrypt(
@@ -71,7 +79,7 @@ async function decryptSecret(encryptedSecret: string, encryptionKey: string): Pr
             tagLength: tag.length * 8,
         },
         key,
-        toBufferSource(combined)
+        toBufferSource(combined),
     );
 
     return new TextDecoder().decode(decrypted);
@@ -112,7 +120,7 @@ async function importHmacKey(secret: string) {
         toBufferSource(encodeUtf8(secret)),
         { name: 'HMAC', hash: 'SHA-256' },
         false,
-        ['sign', 'verify']
+        ['sign', 'verify'],
     );
 }
 
@@ -133,7 +141,7 @@ export async function signAuthToken(payload: AuthTokenPayload): Promise<string> 
 export async function verifyAuthToken(token: string): Promise<AuthTokenPayload | null> {
     if (token.length > 4096) return null;
     const segments = token.split('.');
-    if (segments.length !== 3 || segments.some(segment => !/^[A-Za-z0-9_-]+$/.test(segment))) {
+    if (segments.length !== 3 || segments.some((segment) => !/^[A-Za-z0-9_-]+$/.test(segment))) {
         return null;
     }
 
@@ -148,16 +156,26 @@ export async function verifyAuthToken(token: string): Promise<AuthTokenPayload |
         return null;
     }
 
-    if (!header || typeof header !== 'object' || Array.isArray(header) ||
-        header.alg !== JWT_ALGORITHM || header.typ !== JWT_TYPE) {
+    if (
+        !header ||
+        typeof header !== 'object' ||
+        Array.isArray(header) ||
+        header.alg !== JWT_ALGORITHM ||
+        header.typ !== JWT_TYPE
+    ) {
         return null;
     }
 
     if (
-        !payload || typeof payload !== 'object' || Array.isArray(payload) ||
-        typeof payload.sub !== 'string' || !/^[a-f\d]{24}$/i.test(payload.sub) ||
-        !Number.isSafeInteger(payload.iat) || payload.iat < 0 ||
-        !Number.isSafeInteger(payload.exp) || payload.exp <= payload.iat ||
+        !payload ||
+        typeof payload !== 'object' ||
+        Array.isArray(payload) ||
+        typeof payload.sub !== 'string' ||
+        !/^[a-f\d]{24}$/i.test(payload.sub) ||
+        !Number.isSafeInteger(payload.iat) ||
+        payload.iat < 0 ||
+        !Number.isSafeInteger(payload.exp) ||
+        payload.exp <= payload.iat ||
         (payload.v !== undefined && (!Number.isSafeInteger(payload.v) || payload.v < 0))
     ) {
         return null;
@@ -174,7 +192,7 @@ export async function verifyAuthToken(token: string): Promise<AuthTokenPayload |
         'HMAC',
         key,
         toBufferSource(base64UrlToBytes(encodedSignature)),
-        toBufferSource(encodeUtf8(`${encodedHeader}.${encodedPayload}`))
+        toBufferSource(encodeUtf8(`${encodedHeader}.${encodedPayload}`)),
     );
 
     return verified ? payload : null;

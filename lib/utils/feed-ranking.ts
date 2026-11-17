@@ -170,15 +170,42 @@ export interface Priors {
  */
 export function computePriors(stories: StorySignals[]): Priors {
     const sum = (pick: (s: StorySignals) => number) => stories.reduce((acc, s) => acc + pick(s), 0);
-    const reads = Math.max(sum((s) => Math.max(s.reads, s.likes)), 1);
+    const reads = Math.max(
+        sum((s) => Math.max(s.reads, s.likes)),
+        1,
+    );
     const readers = sum((s) => s.readers);
     const ratio = (num: number, den: number, fallback: number, lo: number, hi: number) =>
         den > 0 ? Math.min(hi, Math.max(lo, num / den)) : fallback;
     return {
-        like: ratio(sum((s) => s.likes), reads, 0.08, 0.01, 0.5),
-        bookmark: ratio(sum((s) => s.bookmarks), reads, 0.03, 0.005, 0.3),
-        readThrough: ratio(sum((s) => s.deepReaders), readers, 0.35, 0.05, 0.9),
-        branch: ratio(sum((s) => s.contributions), reads, 0.01, 0.001, 0.2),
+        like: ratio(
+            sum((s) => s.likes),
+            reads,
+            0.08,
+            0.01,
+            0.5,
+        ),
+        bookmark: ratio(
+            sum((s) => s.bookmarks),
+            reads,
+            0.03,
+            0.005,
+            0.3,
+        ),
+        readThrough: ratio(
+            sum((s) => s.deepReaders),
+            readers,
+            0.35,
+            0.05,
+            0.9,
+        ),
+        branch: ratio(
+            sum((s) => s.contributions),
+            reads,
+            0.01,
+            0.001,
+            0.2,
+        ),
     };
 }
 
@@ -216,12 +243,14 @@ export interface ScoreContext {
  * impressions → engagements are logged at volume, fit these per action
  * (logistic regression is enough) and keep the weights and re-rank as-is.
  */
-export function predictActions(story: StorySignals, viewer: ViewerSignals, ctx: ScoreContext): Record<FeedAction, number> {
+export function predictActions(
+    story: StorySignals,
+    viewer: ViewerSignals,
+    ctx: ScoreContext,
+): Record<FeedAction, number> {
     const ageDays = Math.max(0, (ctx.now - story.lastActivityAt) / DAY_MS);
     const freshness = 0.5 ** (ageDays / FRESHNESS_HALF_LIFE_DAYS);
-    const popularity = ctx.maxPoints > 0
-        ? Math.log10(1 + engagementPoints(story)) / Math.log10(1 + ctx.maxPoints)
-        : 0;
+    const popularity = ctx.maxPoints > 0 ? Math.log10(1 + engagementPoints(story)) / Math.log10(1 + ctx.maxPoints) : 0;
 
     const relevance = noisyOr([
         0.08,
@@ -234,7 +263,10 @@ export function predictActions(story: StorySignals, viewer: ViewerSignals, ctx: 
 
     // Serial fiction lives on updates (Royal Road's Rising Stars): a story
     // gaining chapters and likes this week is worth more than its age says.
-    const momentum = Math.min(1.8, 1 + 0.1 * Math.min(story.recentChapters, 5) + 0.03 * Math.min(story.recentLikes, 10));
+    const momentum = Math.min(
+        1.8,
+        1 + 0.1 * Math.min(story.recentChapters, 5) + 0.03 * Math.min(story.recentLikes, 10),
+    );
     let open = relevance * (0.3 + 0.7 * freshness) * momentum;
 
     // Already read: only worth showing again if it has grown since.
@@ -259,14 +291,16 @@ export function predictActions(story: StorySignals, viewer: ViewerSignals, ctx: 
         branch: story.openForContributions ? dwell * branchRate * (viewer.isWriter ? 2 : 0.5) : 0,
         notInterested: Math.min(
             0.5,
-            (1 - relevance) * 0.01 * (1 + viewer.unengagedServes) + 0.01 * Math.min(story.openReports, 5)
+            (1 - relevance) * 0.01 * (1 + viewer.unengagedServes) + 0.01 * Math.min(story.openReports, 5),
         ),
     };
 }
 
 export function weightedScore(predictions: Record<FeedAction, number>): number {
-    return (Object.keys(ACTION_WEIGHTS) as FeedAction[])
-        .reduce((acc, action) => acc + ACTION_WEIGHTS[action] * predictions[action], 0);
+    return (Object.keys(ACTION_WEIGHTS) as FeedAction[]).reduce(
+        (acc, action) => acc + ACTION_WEIGHTS[action] * predictions[action],
+        0,
+    );
 }
 
 export function isNewAuthorStory(story: StorySignals, now: number): boolean {
@@ -323,7 +357,8 @@ export function buildInterestProfile(entries: EngagementEntry[], now: number): I
         const decay = 0.5 ** (Math.max(0, now - entry.at) / (INTEREST_HALF_LIFE_DAYS * DAY_MS));
         const w = entry.weight * decay;
         bump(profile.genres, normalizeKey(entry.genre || ''), w);
-        for (const tag of entry.tags || []) bump(profile.tags, normalizeKey(tag), w / Math.max(1, entry.tags.length) * 2);
+        for (const tag of entry.tags || [])
+            bump(profile.tags, normalizeKey(tag), (w / Math.max(1, entry.tags.length)) * 2);
         bump(profile.authors, entry.authorId, w);
     }
     return profile;
@@ -341,9 +376,10 @@ export function affinity(profile: InterestProfile, story: { genre: string; tags:
     const t = maxPositive(profile.tags);
     const a = maxPositive(profile.authors);
     const genre = g > 0 ? (profile.genres.get(normalizeKey(story.genre || '')) || 0) / g : 0;
-    const tags = t > 0
-        ? (story.tags || []).reduce((acc, tag) => acc + (profile.tags.get(normalizeKey(tag)) || 0), 0) / t / 2
-        : 0;
+    const tags =
+        t > 0
+            ? (story.tags || []).reduce((acc, tag) => acc + (profile.tags.get(normalizeKey(tag)) || 0), 0) / t / 2
+            : 0;
     const author = a > 0 ? (profile.authors.get(story.authorId) || 0) / a : 0;
     return clamp01(0.5 * Math.min(1, genre) + 0.3 * Math.min(1, tags) + 0.2 * Math.min(1, author));
 }
@@ -351,7 +387,11 @@ export function affinity(profile: InterestProfile, story: { genre: string; tags:
 /** The viewer's strongest positive genres and tags, for candidate retrieval. */
 export function topInterests(profile: InterestProfile, genres = 3, tags = 8) {
     const top = (map: Map<string, number>, n: number) =>
-        [...map.entries()].filter(([, v]) => v > 0).sort((x, y) => y[1] - x[1]).slice(0, n).map(([k]) => k);
+        [...map.entries()]
+            .filter(([, v]) => v > 0)
+            .sort((x, y) => y[1] - x[1])
+            .slice(0, n)
+            .map(([k]) => k);
     return { genres: top(profile.genres, genres), tags: top(profile.tags, tags) };
 }
 
@@ -426,8 +466,9 @@ export function diversify<T extends RankItem>(items: T[], options: DiversifyOpti
 
     while (remaining.length > 0) {
         const recent = picked.slice(-window);
-        const owedTail = tailPicked < Math.floor(tailShare * (picked.length + 1))
-            && remaining.some(({ item }) => item.isTail && item.score > 0);
+        const owedTail =
+            tailPicked < Math.floor(tailShare * (picked.length + 1)) &&
+            remaining.some(({ item }) => item.isTail && item.score > 0);
         let bestIndex = -1;
         let best = -Infinity;
         for (let i = 0; i < remaining.length; i += 1) {
@@ -456,7 +497,7 @@ export function markLongTail<T extends { points: number }>(items: T[], headShare
             .filter((entry) => entry.points > 0)
             .sort((a, b) => b.points - a.points)
             .slice(0, Math.ceil(items.length * headShare))
-            .map((entry) => entry.index)
+            .map((entry) => entry.index),
     );
     return items.map((item, index) => ({ ...item, isTail: !head.has(index) }));
 }
@@ -493,9 +534,10 @@ export function pickReason(input: ReasonInput): FeedReason | null {
     if (input.isOwn) {
         return {
             kind: 'own',
-            text: story.recentChapters > 0
-                ? `Your story · ${story.recentChapters} new chapter${story.recentChapters === 1 ? '' : 's'} this week`
-                : 'Your story',
+            text:
+                story.recentChapters > 0
+                    ? `Your story · ${story.recentChapters} new chapter${story.recentChapters === 1 ? '' : 's'} this week`
+                    : 'Your story',
         };
     }
     if (viewer.lastSeenAt !== null && story.lastActivityAt > viewer.lastSeenAt) {

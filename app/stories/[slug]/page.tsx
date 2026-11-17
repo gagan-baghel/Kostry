@@ -29,7 +29,6 @@ export async function generateStaticParams() {
     return [];
 }
 
-
 const getStoryData = cache(async (slug: string) => {
     try {
         // Read directly from the data layer instead of an HTTP loopback to our
@@ -88,9 +87,7 @@ function buildDescription(text?: string) {
     return normalized.length > 160 ? `${normalized.slice(0, 157)}...` : normalized;
 }
 
-export async function generateMetadata(
-    { params }: { params: Promise<{ slug: string }> }
-): Promise<Metadata> {
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
     try {
         const { slug } = await params;
         const data = await getStoryData(slug);
@@ -118,15 +115,24 @@ export async function generateMetadata(
         const canonicalCount = allChapters.filter((chapter) => chapter.branchType === 'canonical').length;
         const alternateCount = allChapters.filter((chapter) => chapter.branchType === 'fanfiction').length;
         const genreWord = story.genre?.toLowerCase() || '';
-        const shape = alternateCount > 0
-            ? `A branching ${genreWord} story on Kostry: ${canonicalCount} chapters on the main path and ${alternateCount} alternate ${alternateCount === 1 ? 'path' : 'paths'} written by readers.`.replace(/\s+/g, ' ')
-            : `A branching ${genreWord} story on Kostry with ${canonicalCount} ${canonicalCount === 1 ? 'chapter' : 'chapters'} that any reader can continue.`.replace(/\s+/g, ' ');
+        const shape =
+            alternateCount > 0
+                ? `A branching ${genreWord} story on Kostry: ${canonicalCount} chapters on the main path and ${alternateCount} alternate ${alternateCount === 1 ? 'path' : 'paths'} written by readers.`.replace(
+                      /\s+/g,
+                      ' ',
+                  )
+                : `A branching ${genreWord} story on Kostry with ${canonicalCount} ${canonicalCount === 1 ? 'chapter' : 'chapters'} that any reader can continue.`.replace(
+                      /\s+/g,
+                      ' ',
+                  );
         const description = `${shape} ${buildDescription(story.description)}`.slice(0, 300);
 
         return {
             title: `${story.title} — branching ${story.genre?.toLowerCase() || 'story'} on Kostry`,
             description,
-            keywords: [story.genre, ...(story.tags || []), 'branching story', 'collaborative fiction'].filter(Boolean) as string[],
+            keywords: [story.genre, ...(story.tags || []), 'branching story', 'collaborative fiction'].filter(
+                Boolean,
+            ) as string[],
             authors: story.author?.displayName ? [{ name: story.author.displayName }] : undefined,
             alternates: {
                 // Absolute, matching the chapter page. A relative canonical here
@@ -163,7 +169,7 @@ export async function generateMetadata(
 
 function groupEpisodes(chapters: Chapter[]) {
     const groups: Record<string, Chapter[]> = {};
-    chapters.forEach(chapter => {
+    chapters.forEach((chapter) => {
         // The stored episode number, not a parse of the display string: "2.1"
         // is episode 2, and so is a promoted "2.A".
         const mainChapterNum = String(chapter.baseChapterNumber || chapter.chapterNumber.split('.')[0]);
@@ -175,11 +181,7 @@ function groupEpisodes(chapters: Chapter[]) {
     return groups;
 }
 
-export default async function StoryPage({
-    params
-}: {
-    params: Promise<{ slug: string }>;
-}) {
+export default async function StoryPage({ params }: { params: Promise<{ slug: string }> }) {
     const { slug } = await params;
     const data = await getStoryData(slug);
 
@@ -190,9 +192,8 @@ export default async function StoryPage({
     const { story, chapters, allChapters, chaptersError } = data;
     const groupedEpisodes = groupEpisodes(chapters);
     const storyAuthorName = story.author?.displayName || story.author?.username || 'Unknown Author';
-    const storyAuthorUsername = typeof story.author?.username === 'string' && story.author.username.trim()
-        ? story.author.username
-        : null;
+    const storyAuthorUsername =
+        typeof story.author?.username === 'string' && story.author.username.trim() ? story.author.username : null;
 
     // `CreativeWorkSeries` with no `@id` produced an isolated assertion: nothing
     // tied it to the chapter pages, to the author across their other work, or to
@@ -212,10 +213,7 @@ export default async function StoryPage({
                 </header>
 
                 <div className="p-2 sm:p-4 space-y-3 sm:space-y-6">
-                    <script
-                        type="application/ld+json"
-                        dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
-                    />
+                    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }} />
                     {/* Story Details Card */}
                     <div className="space-y-2 sm:space-y-4">
                         <div className="flex items-center gap-1 sm:gap-2 flex-wrap">
@@ -223,7 +221,11 @@ export default async function StoryPage({
                                 {story.genre}
                             </span>
                             {(story.tags || []).slice(0, 3).map((tag: string, i: number) => (
-                                <span key={tag} className="animate-pop px-1.5 py-0.5 rounded-full bg-card border border-border text-muted-foreground text-[8px] sm:text-[10px] uppercase tracking-wider font-bold" style={{ animationDelay: `${(i + 1) * 70}ms` }}>
+                                <span
+                                    key={tag}
+                                    className="animate-pop px-1.5 py-0.5 rounded-full bg-card border border-border text-muted-foreground text-[8px] sm:text-[10px] uppercase tracking-wider font-bold"
+                                    style={{ animationDelay: `${(i + 1) * 70}ms` }}
+                                >
                                     #{tag}
                                 </span>
                             ))}
@@ -247,8 +249,12 @@ export default async function StoryPage({
                                         {storyAuthorName.charAt(0).toUpperCase()}
                                     </div>
                                     <div className="min-w-0">
-                                        <div className="text-foreground font-black text-xs sm:text-[15px] group-hover:underline truncate">{storyAuthorName}</div>
-                                        <div className="text-[10px] sm:text-xs text-muted-foreground truncate">@{storyAuthorUsername}</div>
+                                        <div className="text-foreground font-black text-xs sm:text-[15px] group-hover:underline truncate">
+                                            {storyAuthorName}
+                                        </div>
+                                        <div className="text-[10px] sm:text-xs text-muted-foreground truncate">
+                                            @{storyAuthorUsername}
+                                        </div>
                                     </div>
                                 </Link>
                             ) : (
@@ -257,7 +263,9 @@ export default async function StoryPage({
                                         {storyAuthorName.charAt(0).toUpperCase()}
                                     </div>
                                     <div className="min-w-0">
-                                        <div className="text-foreground font-black text-xs sm:text-[15px] truncate">{storyAuthorName}</div>
+                                        <div className="text-foreground font-black text-xs sm:text-[15px] truncate">
+                                            {storyAuthorName}
+                                        </div>
                                     </div>
                                 </div>
                             )}
@@ -293,7 +301,10 @@ export default async function StoryPage({
                             <div className="flex gap-1 sm:gap-1.5 items-center">
                                 {/* Alternate branches, as in the metadata above:
                                     stats.totalBranches is just the chapter count. */}
-                                <CountUp value={allChapters.filter((chapter) => chapter.branchType === 'fanfiction').length} className="font-black text-foreground" />
+                                <CountUp
+                                    value={allChapters.filter((chapter) => chapter.branchType === 'fanfiction').length}
+                                    className="font-black text-foreground"
+                                />
                                 <span className="text-muted-foreground tracking-tight">Paths</span>
                             </div>
                         </div>
@@ -307,8 +318,16 @@ export default async function StoryPage({
                                 Episodes
                             </h2>
                             <div className="flex gap-1 sm:gap-2">
-                                <Button asChild variant="ghost" size="sm" className="text-primary hover:bg-primary/10 gap-1 sm:gap-1.5 font-bold h-7 sm:h-8 rounded-full px-2 sm:px-4 text-[10px] sm:text-xs">
-                                    <Link href={`/stories/${story.slug || story._id}/universe`} className="group/universe">
+                                <Button
+                                    asChild
+                                    variant="ghost"
+                                    size="sm"
+                                    className="text-primary hover:bg-primary/10 gap-1 sm:gap-1.5 font-bold h-7 sm:h-8 rounded-full px-2 sm:px-4 text-[10px] sm:text-xs"
+                                >
+                                    <Link
+                                        href={`/stories/${story.slug || story._id}/universe`}
+                                        className="group/universe"
+                                    >
                                         <GitBranch className="h-3 w-3 sm:h-3.5 sm:w-3.5 transition-[rotate,scale] duration-500 ease-spring group-hover/universe:rotate-12 group-hover/universe:scale-125" />
                                         <span className="hidden sm:inline">View Universe</span>
                                         <span className="sm:hidden">Universe</span>
@@ -326,7 +345,8 @@ export default async function StoryPage({
                                 </div>
                             )}
                             {Object.entries(groupedEpisodes).map(([mainChapterNum, groupEpisodes]) => {
-                                const hasSubEpisodes = groupEpisodes.length > 1 || groupEpisodes[0].chapterNumber.includes('.');
+                                const hasSubEpisodes =
+                                    groupEpisodes.length > 1 || groupEpisodes[0].chapterNumber.includes('.');
 
                                 return (
                                     <div key={mainChapterNum} className="space-y-2 sm:space-y-3">
@@ -341,13 +361,19 @@ export default async function StoryPage({
                                                             Episode {mainChapterNum}
                                                         </span>
                                                         <span className="text-[10px] sm:text-xs text-muted-foreground">
-                                                            ({groupEpisodes.length} {groupEpisodes.length === 1 ? 'path' : 'paths'})
+                                                            ({groupEpisodes.length}{' '}
+                                                            {groupEpisodes.length === 1 ? 'path' : 'paths'})
                                                         </span>
                                                     </span>
                                                 </summary>
                                                 <div className="space-y-2 sm:space-y-3 pt-2 sm:pt-3">
                                                     {groupEpisodes.map((chapter) => (
-                                                        <EpisodeCard key={chapter._id} chapter={chapter} story={story} index={episodeIndex++} />
+                                                        <EpisodeCard
+                                                            key={chapter._id}
+                                                            chapter={chapter}
+                                                            story={story}
+                                                            index={episodeIndex++}
+                                                        />
                                                     ))}
                                                 </div>
                                             </details>
@@ -355,7 +381,12 @@ export default async function StoryPage({
                                         {!hasSubEpisodes && (
                                             <div className="space-y-2 sm:space-y-3">
                                                 {groupEpisodes.map((chapter) => (
-                                                    <EpisodeCard key={chapter._id} chapter={chapter} story={story} index={episodeIndex++} />
+                                                    <EpisodeCard
+                                                        key={chapter._id}
+                                                        chapter={chapter}
+                                                        story={story}
+                                                        index={episodeIndex++}
+                                                    />
                                                 ))}
                                             </div>
                                         )}
@@ -367,7 +398,9 @@ export default async function StoryPage({
                                 <div className="relative flex flex-col items-center justify-center py-12 sm:py-20 rounded-xl sm:rounded-2xl bg-card/10 text-border">
                                     <MarchingBorder />
                                     <BookOpen className="h-8 w-8 sm:h-10 sm:w-10 text-muted-foreground/20 mb-3 sm:mb-4 animate-pop" />
-                                    <p className="text-muted-foreground text-xs sm:text-[15px]">The first page is yet to be written.</p>
+                                    <p className="text-muted-foreground text-xs sm:text-[15px]">
+                                        The first page is yet to be written.
+                                    </p>
                                 </div>
                             )}
                         </div>

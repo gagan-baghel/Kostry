@@ -15,7 +15,7 @@ export async function POST(request: NextRequest) {
     const limited = await rateLimitGuard(
         request,
         { key: 'client-errors', limit: 20, windowMs: 60_000 },
-        'Too many error reports.'
+        'Too many error reports.',
     ).catch(() => null);
     if (limited) return limited;
 

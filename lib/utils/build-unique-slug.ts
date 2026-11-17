@@ -11,7 +11,7 @@ export async function buildUniqueSlug(params: {
         const exists = await Chapter.findOne(
             { story: params.storyId, slug },
             undefined,
-            params.session ? { session: params.session } : undefined
+            params.session ? { session: params.session } : undefined,
         ).lean();
         if (!exists) {
             return slug;

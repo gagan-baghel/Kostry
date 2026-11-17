@@ -5,14 +5,16 @@ import { ContactLink, LegalList, LegalPage, LegalSection } from '@/components/le
 
 export const metadata = {
     title: 'Terms of Service | Kostry',
-    description: 'The rules for using Kostry: who can join, who owns what you write, what is not allowed, and how disputes work.',
+    description:
+        'The rules for using Kostry: who can join, who owns what you write, what is not allowed, and how disputes work.',
     alternates: { canonical: '/terms' },
     openGraph: {
         type: 'website',
         siteName: 'Kostry',
         url: '/terms',
         title: 'Terms of Service | Kostry',
-        description: 'The rules for using Kostry: who can join, who owns what you write, what is not allowed, and how disputes work.',
+        description:
+            'The rules for using Kostry: who can join, who owns what you write, what is not allowed, and how disputes work.',
         images: [DEFAULT_OG_IMAGE],
     },
 };
@@ -27,8 +29,10 @@ export default function TermsPage() {
                 <p>
                     These terms are the agreement between you and Kostry. By signing in or otherwise using Kostry, you
                     agree to them and to our{' '}
-                    <Link href="/privacy" className="text-primary hover:underline font-medium">Privacy Policy</Link>.
-                    If you don&rsquo;t agree, please don&rsquo;t use Kostry.
+                    <Link href="/privacy" className="text-primary hover:underline font-medium">
+                        Privacy Policy
+                    </Link>
+                    . If you don&rsquo;t agree, please don&rsquo;t use Kostry.
                 </p>
             }
         >
@@ -70,7 +74,10 @@ export default function TermsPage() {
             </LegalSection>
 
             <LegalSection n={4} title="What is not allowed">
-                <p>Fiction can explore dark themes, but these lines apply however a post is framed. Do not post or share:</p>
+                <p>
+                    Fiction can explore dark themes, but these lines apply however a post is framed. Do not post or
+                    share:
+                </p>
                 <LegalList
                     items={[
                         'Anything you don’t have the rights to, including other people’s writing.',
@@ -92,20 +99,24 @@ export default function TermsPage() {
                     or to protect people. We usually tell you why, but we may act without notice when safety or the law
                     requires it. To appeal a decision, email <ContactLink />.
                 </p>
-                <p>We don&rsquo;t review everything before it is posted, and we don&rsquo;t endorse what users write.</p>
+                <p>
+                    We don&rsquo;t review everything before it is posted, and we don&rsquo;t endorse what users write.
+                </p>
             </LegalSection>
 
             <LegalSection n={6} title="Reports and grievances">
                 <p>
-                    Use the Report option on any story, chapter, comment or profile, or write to our Grievance Officer at{' '}
-                    <ContactLink />. We acknowledge complaints within 24 hours and resolve them within 15 days. Intimate
-                    images shared without consent, and impersonation of that kind, are removed within 24 hours of a
-                    complaint.
+                    Use the Report option on any story, chapter, comment or profile, or write to our Grievance Officer
+                    at <ContactLink />. We acknowledge complaints within 24 hours and resolve them within 15 days.
+                    Intimate images shared without consent, and impersonation of that kind, are removed within 24 hours
+                    of a complaint.
                 </p>
             </LegalSection>
 
             <LegalSection n={7} title="Copyright complaints">
-                <p>If you believe something on Kostry copies your work, email <ContactLink /> with:</p>
+                <p>
+                    If you believe something on Kostry copies your work, email <ContactLink /> with:
+                </p>
                 <LegalList
                     items={[
                         'your name and contact details;',
@@ -124,8 +135,10 @@ export default function TermsPage() {
             <LegalSection n={8} title="Ending your account">
                 <p>
                     You can delete your account at any time in{' '}
-                    <Link href="/settings/profile" className="text-primary hover:underline font-medium">Settings</Link>;
-                    the Privacy Policy explains what is erased and what stays. We may suspend or close accounts as
+                    <Link href="/settings/profile" className="text-primary hover:underline font-medium">
+                        Settings
+                    </Link>
+                    ; the Privacy Policy explains what is erased and what stays. We may suspend or close accounts as
                     described in section 5. Sections 2 and 3 (for content that stays online) and 9 to 12 continue to
                     apply after your account ends.
                 </p>
@@ -133,9 +146,10 @@ export default function TermsPage() {
 
             <LegalSection n={9} title="Disclaimers">
                 <p>
-                    Kostry is provided &ldquo;as is&rdquo; and &ldquo;as available&rdquo;, without warranties of any kind,
-                    including merchantability, fitness for a particular purpose, non-infringement, or uninterrupted
-                    service. Content is the responsibility of the person who posted it; we don&rsquo;t verify it.
+                    Kostry is provided &ldquo;as is&rdquo; and &ldquo;as available&rdquo;, without warranties of any
+                    kind, including merchantability, fitness for a particular purpose, non-infringement, or
+                    uninterrupted service. Content is the responsibility of the person who posted it; we don&rsquo;t
+                    verify it.
                 </p>
             </LegalSection>
 
@@ -165,7 +179,9 @@ export default function TermsPage() {
             </LegalSection>
 
             <LegalSection n={13} title="Contact">
-                <p>Questions about these terms: <ContactLink />.</p>
+                <p>
+                    Questions about these terms: <ContactLink />.
+                </p>
             </LegalSection>
         </LegalPage>
     );

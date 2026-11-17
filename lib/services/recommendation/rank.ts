@@ -23,7 +23,12 @@ export interface Ranked extends RankItem {
     viewer: ViewerSignals;
 }
 
-export function rank(candidates: Candidate[], viewerFor: (c: Candidate) => ViewerSignals, now: number, rng?: Rng): Ranked[] {
+export function rank(
+    candidates: Candidate[],
+    viewerFor: (c: Candidate) => ViewerSignals,
+    now: number,
+    rng?: Rng,
+): Ranked[] {
     if (candidates.length === 0) return [];
     const priors = computePriors(candidates.map((c) => c.signals));
     const maxPoints = Math.max(...candidates.map((c) => engagementPoints(c.signals)));
@@ -47,19 +52,27 @@ export function rank(candidates: Candidate[], viewerFor: (c: Candidate) => Viewe
 export async function publicUsernames(ids: string[]): Promise<Map<string, string>> {
     if (ids.length === 0) return new Map();
     const users = await User.find({ _id: { $in: ids.map(oid) }, ...getPublicUserVisibilityFilter() })
-        .select('username').lean();
+        .select('username')
+        .lean();
     return new Map(users.map((u) => [str(u._id), u.username]));
 }
 
-export function present(item: Ranked, sources: Set<Source> | undefined, names: Map<string, string>, ctx: ViewerContext | null, now: number) {
+export function present(
+    item: Ranked,
+    sources: Set<Source> | undefined,
+    names: Map<string, string>,
+    ctx: ViewerContext | null,
+    now: number,
+) {
     const { candidate, viewer } = item;
     const firstNamed = (ids: string[]) => ids.map((id) => names.get(id)).find(Boolean) || null;
     const matchedTag = ctx
         ? candidate.signals.tags.find((tag) => (ctx.profile.tags.get(normalizeKey(tag)) || 0) > 0) || null
         : null;
-    const matchedGenre = ctx && (ctx.profile.genres.get(normalizeKey(candidate.signals.genre)) || 0) > 0
-        ? candidate.signals.genre
-        : null;
+    const matchedGenre =
+        ctx && (ctx.profile.genres.get(normalizeKey(candidate.signals.genre)) || 0) > 0
+            ? candidate.signals.genre
+            : null;
     const { collaborationSettings: _settings, ...doc } = candidate.doc;
     return {
         ...doc,

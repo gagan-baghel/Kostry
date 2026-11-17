@@ -47,7 +47,7 @@ export interface NewReport {
  */
 export async function createReport(reporterId: Types.ObjectId, input: NewReport) {
     const model = SUBJECT_MODELS[input.subjectType] as typeof Story;
-    if (!await model.exists({ _id: input.subjectId })) throw new HttpError(404, 'Reported item not found');
+    if (!(await model.exists({ _id: input.subjectId }))) throw new HttpError(404, 'Reported item not found');
 
     const existing = await Report.findOne({
         reporterUserId: reporterId,

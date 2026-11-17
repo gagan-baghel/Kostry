@@ -7,16 +7,30 @@ const valid = { _id: '507f1f77bcf86cd799439011', createdAt: '2026-10-01T00:00:00
 
 describe('cursor validation', () => {
     it('accepts a well-formed date cursor', () => expect(parseDateCursor(encode(valid))).toEqual(valid));
-    it.each([null, [], {}, { ...valid, _id: { $ne: null } }, { ...valid, createdAt: 'invalid' }])('rejects malformed date cursor %j', value => {
-        expect(() => parseDateCursor(encode(value))).toThrow('Invalid pagination cursor');
-    });
+    it.each([null, [], {}, { ...valid, _id: { $ne: null } }, { ...valid, createdAt: 'invalid' }])(
+        'rejects malformed date cursor %j',
+        (value) => {
+            expect(() => parseDateCursor(encode(value))).toThrow('Invalid pagination cursor');
+        },
+    );
     it('rejects missing sort fields', () => {
-        expect(() => parseStoryCursor(encode({ _id: valid._id, values: valid }), ['stats.totalLikes'])).toThrow('sort order');
+        expect(() => parseStoryCursor(encode({ _id: valid._id, values: valid }), ['stats.totalLikes'])).toThrow(
+            'sort order',
+        );
     });
     it('rejects operators in numeric cursor fields', () => {
-        expect(() => parseStoryCursor(encode({ _id: valid._id, values: { ...valid, 'stats.totalLikes': { $gt: 0 } } }), ['stats.totalLikes'])).toThrow();
+        expect(() =>
+            parseStoryCursor(encode({ _id: valid._id, values: { ...valid, 'stats.totalLikes': { $gt: 0 } } }), [
+                'stats.totalLikes',
+            ]),
+        ).toThrow();
     });
-    it.each([{ s: null, p: null }, { s: '0', p: '1' }, { s: Date.now() + 1_000_000, p: 0 }, { s: 0, p: 1e30 }])('rejects invalid recommendation cursor %j', value => {
+    it.each([
+        { s: null, p: null },
+        { s: '0', p: '1' },
+        { s: Date.now() + 1_000_000, p: 0 },
+        { s: 0, p: 1e30 },
+    ])('rejects invalid recommendation cursor %j', (value) => {
         expect(decodeFeedCursor(encode(value))).toBeNull();
     });
 });

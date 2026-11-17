@@ -44,7 +44,12 @@ export interface Candidate {
     interaction: ServedInteraction | null;
 }
 
-type ChapterActivityRow = { _id: { story: Types.ObjectId; author: Types.ObjectId }; n: number; last: Date; recent: number };
+type ChapterActivityRow = {
+    _id: { story: Types.ObjectId; author: Types.ObjectId };
+    n: number;
+    last: Date;
+    recent: number;
+};
 export type CountRow = { _id: Types.ObjectId; n: number };
 
 export async function hydrate(ids: string[], now: number, viewer?: ViewerContext): Promise<Candidate[]> {
@@ -53,59 +58,75 @@ export async function hydrate(ids: string[], now: number, viewer?: ViewerContext
     const weekAgo = new Date(now - 7 * DAY_MS);
     const following = viewer?.following ?? [];
 
-    const [stories, chapterRows, bookmarkRows, readRows, reportRows, recentLikeRows, followedLikes, interactions] = await Promise.all([
-        Story.find({ _id: { $in: oids }, status: 'published' }).select(STORY_FIELDS).populate('author', AUTHOR_FIELDS).lean<FeedStoryDoc[]>(),
-        Chapter.aggregate<ChapterActivityRow>([
-            { $match: { story: { $in: oids }, branchType: { $in: PUBLIC_BRANCHES }, isArchived: { $ne: true } } },
-            {
-                $group: {
-                    _id: { story: '$story', author: '$author' },
-                    n: { $sum: 1 },
-                    last: { $max: '$createdAt' },
-                    recent: { $sum: { $cond: [{ $gte: ['$createdAt', weekAgo] }, 1, 0] } },
+    const [stories, chapterRows, bookmarkRows, readRows, reportRows, recentLikeRows, followedLikes, interactions] =
+        await Promise.all([
+            Story.find({ _id: { $in: oids }, status: 'published' })
+                .select(STORY_FIELDS)
+                .populate('author', AUTHOR_FIELDS)
+                .lean<FeedStoryDoc[]>(),
+            Chapter.aggregate<ChapterActivityRow>([
+                { $match: { story: { $in: oids }, branchType: { $in: PUBLIC_BRANCHES }, isArchived: { $ne: true } } },
+                {
+                    $group: {
+                        _id: { story: '$story', author: '$author' },
+                        n: { $sum: 1 },
+                        last: { $max: '$createdAt' },
+                        recent: { $sum: { $cond: [{ $gte: ['$createdAt', weekAgo] }, 1, 0] } },
+                    },
                 },
-            },
-        ]),
-        Bookmark.aggregate<CountRow>([
-            { $match: { targetType: 'story', target: { $in: oids } } },
-            { $group: { _id: '$target', n: { $sum: 1 } } },
-        ]),
-        // Read-through: of the signed-in readers who opened a story, how many
-        // kept reading (stayed with a chapter, or went on to a second one).
-        StoryInteraction.aggregate<{ _id: Types.ObjectId; readers: number; deep: number }>([
-            { $match: { story: { $in: oids }, $or: [{ views: { $gt: 0 } }, { chapterReads: { $gt: 0 } }] } },
-            {
-                $group: {
-                    _id: '$story',
-                    readers: { $sum: 1 },
-                    deep: { $sum: { $cond: [{ $or: [{ $gt: ['$dwells', 0] }, { $gte: ['$chapterReads', 2] }] }, 1, 0] } },
+            ]),
+            Bookmark.aggregate<CountRow>([
+                { $match: { targetType: 'story', target: { $in: oids } } },
+                { $group: { _id: '$target', n: { $sum: 1 } } },
+            ]),
+            // Read-through: of the signed-in readers who opened a story, how many
+            // kept reading (stayed with a chapter, or went on to a second one).
+            StoryInteraction.aggregate<{ _id: Types.ObjectId; readers: number; deep: number }>([
+                { $match: { story: { $in: oids }, $or: [{ views: { $gt: 0 } }, { chapterReads: { $gt: 0 } }] } },
+                {
+                    $group: {
+                        _id: '$story',
+                        readers: { $sum: 1 },
+                        deep: {
+                            $sum: { $cond: [{ $or: [{ $gt: ['$dwells', 0] }, { $gte: ['$chapterReads', 2] }] }, 1, 0] },
+                        },
+                    },
                 },
-            },
-        ]),
-        Report.aggregate<{ _id: Types.ObjectId; reporters: unknown[] }>([
-            { $match: { subjectType: 'story', subjectId: { $in: oids }, state: { $in: ['open', 'triage', 'investigation'] } } },
-            { $group: { _id: '$subjectId', reporters: { $addToSet: '$reporterUserId' } } },
-        ]),
-        Like.aggregate<CountRow>([
-            { $match: { targetType: 'story', target: { $in: oids }, createdAt: { $gte: weekAgo } } },
-            { $group: { _id: '$target', n: { $sum: 1 } } },
-        ]),
-        following.length
-            ? Like.find({ targetType: 'story', target: { $in: oids }, user: { $in: following } }).select('user target').limit(2000).lean()
-            : [],
-        viewer
-            ? StoryInteraction.find({ user: viewer.id, story: { $in: oids } })
-                .select('story servedCount servedWindowStart lastServedAt').lean<ServedInteraction[]>()
-            : [],
-    ]);
+            ]),
+            Report.aggregate<{ _id: Types.ObjectId; reporters: unknown[] }>([
+                {
+                    $match: {
+                        subjectType: 'story',
+                        subjectId: { $in: oids },
+                        state: { $in: ['open', 'triage', 'investigation'] },
+                    },
+                },
+                { $group: { _id: '$subjectId', reporters: { $addToSet: '$reporterUserId' } } },
+            ]),
+            Like.aggregate<CountRow>([
+                { $match: { targetType: 'story', target: { $in: oids }, createdAt: { $gte: weekAgo } } },
+                { $group: { _id: '$target', n: { $sum: 1 } } },
+            ]),
+            following.length
+                ? Like.find({ targetType: 'story', target: { $in: oids }, user: { $in: following } })
+                      .select('user target')
+                      .limit(2000)
+                      .lean()
+                : [],
+            viewer
+                ? StoryInteraction.find({ user: viewer.id, story: { $in: oids } })
+                      .select('story servedCount servedWindowStart lastServedAt')
+                      .lean<ServedInteraction[]>()
+                : [],
+        ]);
 
     const live = stories.filter((s) => s.author && !isUserAccessBlocked(s.author));
     const authorIds = [...new Set(live.map((s) => str(s.author._id)))].map(oid);
     const followerRows = authorIds.length
         ? await Follow.aggregate<CountRow>([
-            { $match: { following: { $in: authorIds } } },
-            { $group: { _id: '$following', n: { $sum: 1 } } },
-        ])
+              { $match: { following: { $in: authorIds } } },
+              { $group: { _id: '$following', n: { $sum: 1 } } },
+          ])
         : [];
 
     const count = <T extends { _id: unknown }>(rows: T[]) => new Map(rows.map((r) => [str(r._id), r]));

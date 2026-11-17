@@ -84,10 +84,7 @@ async function rewindParentBranchCounter(chapter: ChapterDoc, session: mongoose.
 }
 
 /** Remove the engagement a chapter accumulated, including votes on its comments. */
-async function deleteChapterEngagement(
-    chapterId: mongoose.Types.ObjectId,
-    session: mongoose.ClientSession
-) {
+async function deleteChapterEngagement(chapterId: mongoose.Types.ObjectId, session: mongoose.ClientSession) {
     await Like.deleteMany({ targetType: 'chapter', target: chapterId }).session(session);
     await Bookmark.deleteMany({ targetType: 'chapter', target: chapterId }).session(session);
 
@@ -139,7 +136,7 @@ export async function deleteChapter(idOrSlug: string, user: AuthUser): Promise<C
                     reviewNotes: isChapterAuthor ? 'Submission withdrawn' : 'Removed by story author',
                     decidedAt: new Date(),
                 },
-                { session }
+                { session },
             );
 
             await Chapter.deleteOne({ _id: chapter._id }).session(session);
@@ -148,11 +145,13 @@ export async function deleteChapter(idOrSlug: string, user: AuthUser): Promise<C
                 storyId,
                 storySlug: story.slug,
                 rejectedSubmitters: [],
-                deletedAuthor: isChapterAuthor ? null : {
-                    author: chapter.author as mongoose.Types.ObjectId,
-                    chapterTitle: chapter.title,
-                    message: 'Your pending submission was removed by the story author.',
-                },
+                deletedAuthor: isChapterAuthor
+                    ? null
+                    : {
+                          author: chapter.author as mongoose.Types.ObjectId,
+                          chapterTitle: chapter.title,
+                          message: 'Your pending submission was removed by the story author.',
+                      },
             };
         }
 
@@ -176,7 +175,7 @@ export async function deleteChapter(idOrSlug: string, user: AuthUser): Promise<C
             await MergeRequest.findOneAndUpdate(
                 { chapter: pendingChapter._id, status: 'pending' },
                 { status: 'rejected', reviewNotes: 'Parent chapter deleted', decidedAt: new Date() },
-                { session }
+                { session },
             );
             rejectedSubmitters.push({
                 submitter: pendingChapter.author as mongoose.Types.ObjectId,
@@ -194,7 +193,7 @@ export async function deleteChapter(idOrSlug: string, user: AuthUser): Promise<C
             await Story.findByIdAndUpdate(
                 chapter.story,
                 { $inc: { 'stats.totalChapters': -1, 'stats.totalBranches': -1 } },
-                { session }
+                { session },
             );
         }
 
@@ -206,11 +205,13 @@ export async function deleteChapter(idOrSlug: string, user: AuthUser): Promise<C
             storyId,
             storySlug: story.slug,
             rejectedSubmitters,
-            deletedAuthor: isChapterAuthor ? null : {
-                author: chapter.author as mongoose.Types.ObjectId,
-                chapterTitle: chapter.title,
-                message: 'Your chapter was deleted by the story author.',
-            },
+            deletedAuthor: isChapterAuthor
+                ? null
+                : {
+                      author: chapter.author as mongoose.Types.ObjectId,
+                      chapterTitle: chapter.title,
+                      message: 'Your chapter was deleted by the story author.',
+                  },
         };
     });
 
@@ -222,18 +223,22 @@ export async function deleteChapter(idOrSlug: string, user: AuthUser): Promise<C
             message: `Your chapter "${n.chapterTitle}" was not accepted because its parent was deleted.`,
             metadata: { storyId: outcome.storyId },
         })),
-        'chapter delete: rejected submissions'
+        'chapter delete: rejected submissions',
     );
 
     await notifyBestEffort(
-        outcome.deletedAuthor ? [{
-            user: outcome.deletedAuthor.author,
-            type: 'chapter_deleted',
-            title: 'Chapter Deleted',
-            message: `${outcome.deletedAuthor.message} "${outcome.deletedAuthor.chapterTitle}".`,
-            metadata: { storyId: outcome.storyId },
-        }] : [],
-        'chapter delete: author notice'
+        outcome.deletedAuthor
+            ? [
+                  {
+                      user: outcome.deletedAuthor.author,
+                      type: 'chapter_deleted',
+                      title: 'Chapter Deleted',
+                      message: `${outcome.deletedAuthor.message} "${outcome.deletedAuthor.chapterTitle}".`,
+                      metadata: { storyId: outcome.storyId },
+                  },
+              ]
+            : [],
+        'chapter delete: author notice',
     );
 
     return { storyId: outcome.storyId.toString(), storySlug: outcome.storySlug };
@@ -306,7 +311,7 @@ export async function archiveChapter(idOrSlug: string, user: AuthUser): Promise<
 
             const branchInfo = await getNextFanfictionBranch(
                 pendingChapter.parentChapter as mongoose.Types.ObjectId,
-                session
+                session,
             );
 
             pendingChapter.chapterNumber = branchInfo.chapterNumber;
@@ -324,7 +329,7 @@ export async function archiveChapter(idOrSlug: string, user: AuthUser): Promise<
             await MergeRequest.findOneAndUpdate(
                 { chapter: pendingChapter._id, status: 'pending' },
                 { status: 'rejected', reviewNotes: 'Parent chapter archived', decidedAt: new Date() },
-                { session }
+                { session },
             );
 
             releasedSubmitters.push({
@@ -337,7 +342,7 @@ export async function archiveChapter(idOrSlug: string, user: AuthUser): Promise<
             await Story.findByIdAndUpdate(
                 chapter.story,
                 { $inc: { 'stats.totalChapters': -countToRemove, 'stats.totalBranches': -countToRemove } },
-                { session }
+                { session },
             );
         }
 
@@ -345,12 +350,14 @@ export async function archiveChapter(idOrSlug: string, user: AuthUser): Promise<
             .select('author')
             .session(session)
             .lean();
-        const archivedAuthorIds = Array.from(new Set(
-            authorDocs
-                .map((doc) => doc.author?.toString())
-                .filter((authorId): authorId is string => Boolean(authorId))
-                .filter((authorId) => authorId !== user._id.toString())
-        ));
+        const archivedAuthorIds = Array.from(
+            new Set(
+                authorDocs
+                    .map((doc) => doc.author?.toString())
+                    .filter((authorId): authorId is string => Boolean(authorId))
+                    .filter((authorId) => authorId !== user._id.toString()),
+            ),
+        );
 
         await archiveSubtree(chapter._id, user._id, session);
 
@@ -374,7 +381,7 @@ export async function archiveChapter(idOrSlug: string, user: AuthUser): Promise<
             message: `Your chapter "${n.chapterTitle}" was not accepted because its parent was archived. It is now published as archived fan-fiction.`,
             metadata: { storyId: outcome.storyId, storyTitle: outcome.storyTitle },
         })),
-        'chapter archive: released submissions'
+        'chapter archive: released submissions',
     );
 
     await notifyBestEffort(
@@ -385,7 +392,7 @@ export async function archiveChapter(idOrSlug: string, user: AuthUser): Promise<
             message: `A chapter branch you contributed to in "${outcome.storyTitle || 'a story'}" was archived.`,
             metadata: { storyId: outcome.storyId },
         })),
-        'chapter archive: subtree authors'
+        'chapter archive: subtree authors',
     );
 
     return { storyId: outcome.storyId.toString(), storySlug: outcome.storySlug };
@@ -445,10 +452,7 @@ export async function unarchiveChapter(idOrSlug: string, user: AuthUser): Promis
         const restoredFilter = {
             _id: { $in: subtreeIds },
             isArchived: true,
-            $or: [
-                { archivedExplicit: { $ne: true } },
-                { _id: chapter._id },
-            ],
+            $or: [{ archivedExplicit: { $ne: true } }, { _id: chapter._id }],
         };
 
         const countToAdd = await Chapter.countDocuments({
@@ -456,23 +460,22 @@ export async function unarchiveChapter(idOrSlug: string, user: AuthUser): Promis
             branchType: { $in: ['canonical', 'fanfiction'] },
         }).session(session);
 
-        const restoredAuthorDocs = await Chapter.find(restoredFilter)
-            .select('author')
-            .session(session)
-            .lean();
+        const restoredAuthorDocs = await Chapter.find(restoredFilter).select('author').session(session).lean();
 
-        const restoredAuthorIds = Array.from(new Set(
-            restoredAuthorDocs
-                .map((doc) => doc.author?.toString())
-                .filter((authorId): authorId is string => Boolean(authorId))
-                .filter((authorId) => authorId !== user._id.toString())
-        ));
+        const restoredAuthorIds = Array.from(
+            new Set(
+                restoredAuthorDocs
+                    .map((doc) => doc.author?.toString())
+                    .filter((authorId): authorId is string => Boolean(authorId))
+                    .filter((authorId) => authorId !== user._id.toString()),
+            ),
+        );
 
         if (countToAdd > 0) {
             await Story.findByIdAndUpdate(
                 chapter.story,
                 { $inc: { 'stats.totalChapters': countToAdd, 'stats.totalBranches': countToAdd } },
-                { session }
+                { session },
             );
         }
 
@@ -491,7 +494,7 @@ export async function unarchiveChapter(idOrSlug: string, user: AuthUser): Promis
             message: `A chapter branch you contributed to in "${outcome.storyTitle || 'a story'}" was unarchived and is visible again.`,
             metadata: { storyId: outcome.storyId },
         })),
-        'chapter unarchive: subtree authors'
+        'chapter unarchive: subtree authors',
     );
 
     return { storyId: outcome.storyId.toString(), storySlug: outcome.storySlug };
@@ -518,7 +521,7 @@ export async function promoteChapter(idOrSlug: string, user: AuthUser): Promise<
         if (chapter.branchType !== 'fanfiction') {
             throw new HttpError(400, 'Only fan-fiction chapters can be promoted to canon');
         }
-        if (chapter.isArchived || await hasArchivedAncestor(chapter._id, session)) {
+        if (chapter.isArchived || (await hasArchivedAncestor(chapter._id, session))) {
             throw new HttpError(400, 'Archived chapters must be unarchived before promotion');
         }
 
@@ -540,7 +543,7 @@ export async function promoteChapter(idOrSlug: string, user: AuthUser): Promise<
             storyTitle: outcome.story.title,
             promotedBy: user._id,
         }),
-        'chapter promote'
+        'chapter promote',
     );
 
     return { storyId: outcome.story._id.toString(), storySlug: outcome.story.slug };

@@ -48,7 +48,7 @@ export async function PUT(request: NextRequest) {
         const limited = await rateLimitGuard(
             request,
             { key: 'profile:update', limit: 20, windowMs: 60_000 },
-            'Too many profile updates. Please slow down.'
+            'Too many profile updates. Please slow down.',
         );
         if (limited) return limited;
 
@@ -70,7 +70,7 @@ export async function DELETE(request: NextRequest) {
         const limited = await rateLimitGuard(
             request,
             { key: 'account:delete', limit: 5, windowMs: 60_000 },
-            'Too many requests. Please slow down.'
+            'Too many requests. Please slow down.',
         );
         if (limited) return limited;
 

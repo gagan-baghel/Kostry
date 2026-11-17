@@ -23,7 +23,6 @@ export interface IChapter extends Document {
     canonicalBranchCounter: number; // Atomic counter for canonical children
     fanfictionBranchCounter: number; // Atomic counter for fan-fiction children
     stats: {
-
         likes: number;
         comments: number;
         reads: number;
@@ -168,7 +167,7 @@ const ChapterSchema = new Schema<IChapter>(
     },
     {
         timestamps: true,
-    }
+    },
 );
 
 // Indexes for efficient querying
@@ -196,14 +195,14 @@ ChapterSchema.index(
         name: 'story_1_root_unique',
         unique: true,
         partialFilterExpression: { parentChapter: null },
-    }
+    },
 );
 ChapterSchema.index(
     { story: 1, parentChapter: 1, titleNormalized: 1 },
     {
         unique: true,
         partialFilterExpression: { titleNormalized: { $type: 'string' } },
-    }
+    },
 ); // UNIQUE: Prevents duplicate titles under same parent
 ChapterSchema.index({ story: 1, baseChapterNumber: 1 });
 ChapterSchema.index({ story: 1, chapterNumber: 1 });
@@ -256,8 +255,6 @@ ChapterSchema.methods.lock = async function () {
     this.isLocked = true;
     return this.save();
 };
-
-
 
 // Prevent overwrite err in dev mode
 if (process.env.NODE_ENV === 'development' && mongoose.models.Chapter) {

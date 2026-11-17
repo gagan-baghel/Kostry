@@ -32,10 +32,7 @@ declare global {
                         context?: 'signin' | 'signup';
                         text?: 'signin_with' | 'signup_with' | 'continue_with' | 'signin';
                     }) => void;
-                    renderButton: (
-                        parent: HTMLElement,
-                        options: Record<string, string | number>
-                    ) => void;
+                    renderButton: (parent: HTMLElement, options: Record<string, string | number>) => void;
                 };
             };
         };
@@ -141,10 +138,15 @@ export function GoogleSignInButton({
             <Script
                 src="https://accounts.google.com/gsi/client"
                 strategy="afterInteractive"
-                onReady={() => { setScriptLoaded(true); setScriptFailed(false); }}
+                onReady={() => {
+                    setScriptLoaded(true);
+                    setScriptFailed(false);
+                }}
                 onError={() => {
                     setScriptFailed(true);
-                    onError?.('Google sign-in could not load. Please check your connection or content blocker, then reload.');
+                    onError?.(
+                        'Google sign-in could not load. Please check your connection or content blocker, then reload.',
+                    );
                 }}
             />
             {showDivider && (
@@ -162,26 +164,37 @@ export function GoogleSignInButton({
                     clientId={clientId}
                     ready={scriptLoaded && !scriptFailed}
                     account={account || null}
-                    onForgetAccount={() => { forgetAccount(); setAccount(null); }}
+                    onForgetAccount={() => {
+                        forgetAccount();
+                        setAccount(null);
+                    }}
                     onSuccess={onSuccess}
                     onError={onError}
                 />
-            ) : <div className="relative flex min-h-11 justify-center">
-                {/* Holds the button's place while Google's script loads. */}
-                {!scriptLoaded && !scriptFailed && (
-                    <div aria-hidden="true" className="absolute inset-y-0 left-1/2 w-[320px] max-w-full -translate-x-1/2 rounded-full bg-muted shimmer" />
-                )}
-                <div
-                    ref={buttonRef}
-                    style={{ colorScheme: 'light' }}
-                    className={`flex w-full max-w-[320px] justify-center ${submitting ? 'opacity-60 pointer-events-none' : ''}`}
-                    aria-busy={submitting}
-                />
-            </div>}
+            ) : (
+                <div className="relative flex min-h-11 justify-center">
+                    {/* Holds the button's place while Google's script loads. */}
+                    {!scriptLoaded && !scriptFailed && (
+                        <div
+                            aria-hidden="true"
+                            className="absolute inset-y-0 left-1/2 w-[320px] max-w-full -translate-x-1/2 rounded-full bg-muted shimmer"
+                        />
+                    )}
+                    <div
+                        ref={buttonRef}
+                        style={{ colorScheme: 'light' }}
+                        className={`flex w-full max-w-[320px] justify-center ${submitting ? 'opacity-60 pointer-events-none' : ''}`}
+                        aria-busy={submitting}
+                    />
+                </div>
+            )}
             {swipe && (
                 <button
                     type="button"
-                    onClick={() => { onError?.(''); setUseStandard(true); }}
+                    onClick={() => {
+                        onError?.('');
+                        setUseStandard(true);
+                    }}
                     className="mx-auto block text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
                 >
                     Trouble signing in? Use the standard Google button
@@ -195,9 +208,14 @@ export function GoogleSignInButton({
             {/* Sign-in is the only way in, so this is where the Terms are agreed to. */}
             <p className="mx-auto max-w-xs text-center text-xs text-muted-foreground">
                 By continuing, you agree to our{' '}
-                <Link href="/terms" className="underline hover:text-foreground">Terms</Link> and{' '}
-                <Link href="/privacy" className="underline hover:text-foreground">Privacy Policy</Link>, and confirm
-                you are 13 or older.
+                <Link href="/terms" className="underline hover:text-foreground">
+                    Terms
+                </Link>{' '}
+                and{' '}
+                <Link href="/privacy" className="underline hover:text-foreground">
+                    Privacy Policy
+                </Link>
+                , and confirm you are 13 or older.
             </p>
             {submitting && (
                 <div className="flex items-center justify-center gap-2 text-sm text-muted-foreground">

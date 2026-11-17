@@ -23,7 +23,7 @@ export async function GET(request: NextRequest, context: Context) {
         const limited = await rateLimitGuard(
             request,
             { key: 'chapters:read', limit: 120, windowMs: 60_000 },
-            'Too many requests. Please slow down.'
+            'Too many requests. Please slow down.',
         );
         if (limited) return limited;
 
@@ -48,7 +48,7 @@ export async function PUT(request: NextRequest, context: Context) {
         const limited = await rateLimitGuard(
             request,
             { key: 'chapters:update', limit: 20, windowMs: 60_000 },
-            'Too many edits. Please slow down.'
+            'Too many edits. Please slow down.',
         );
         if (limited) return limited;
 

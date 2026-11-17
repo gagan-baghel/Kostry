@@ -44,7 +44,7 @@ const CommentSchema = new Schema<IComment>(
     },
     {
         timestamps: true,
-    }
+    },
 );
 
 // Indexes

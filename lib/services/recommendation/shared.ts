@@ -16,7 +16,6 @@ export const PUBLIC_POOL_SIZE = 120;
 
 export type Source = 'network' | 'network_branch' | 'interest' | 'similar_readers' | 'popular' | 'fresh' | 'rising';
 
-
 /** What the feed needs to know about the signed-in viewer (an `AuthUser` fits). */
 export type FeedViewer = { _id: unknown; mutedAuthors?: unknown[] };
 

@@ -20,7 +20,7 @@ export async function GET(req: NextRequest) {
         const limited = await rateLimitGuard(
             req,
             { key: 'users:suggested', limit: 60, windowMs: 60_000 },
-            'Too many requests. Please slow down.'
+            'Too many requests. Please slow down.',
         );
         if (limited) return limited;
 
@@ -28,13 +28,17 @@ export async function GET(req: NextRequest) {
         const currentUser = await getAuthUser(req);
         const currentUserId = currentUser?._id?.toString();
 
-        const response = await unstable_cache(async () => ({
-            success: true,
-            users: await suggestFollows(currentUser, SUGGESTION_COUNT),
-        }), ['suggested-users-v2', currentUserId || 'anonymous'], {
-            revalidate: 300,
-            tags: [PUBLIC_IDENTITY_TAG, suggestionsTag(currentUserId || 'anonymous')],
-        })();
+        const response = await unstable_cache(
+            async () => ({
+                success: true,
+                users: await suggestFollows(currentUser, SUGGESTION_COUNT),
+            }),
+            ['suggested-users-v2', currentUserId || 'anonymous'],
+            {
+                revalidate: 300,
+                tags: [PUBLIC_IDENTITY_TAG, suggestionsTag(currentUserId || 'anonymous')],
+            },
+        )();
 
         return NextResponse.json(response, {
             headers: { 'Cache-Control': 'private, no-store', Vary: 'Cookie' },

@@ -41,7 +41,10 @@ const eslintConfig = [
         files: ['lib/**/*.ts', 'app/api/**/*.ts', 'app/**/route.ts', 'proxy.ts'],
         ignores: ['lib/log.ts', 'lib/client/**', 'lib/contexts/**', 'lib/reporting/client.ts', 'lib/client-errors.ts'],
         rules: {
-            'no-restricted-globals': ['error', { name: 'console', message: "Use `log` from '@/lib/log' (structured, levelled, PII-masked)." }],
+            'no-restricted-globals': [
+                'error',
+                { name: 'console', message: "Use `log` from '@/lib/log' (structured, levelled, PII-masked)." },
+            ],
         },
     },
     // Must stay last: flat config cascades, so an unscoped `rules` block

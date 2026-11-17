@@ -15,7 +15,9 @@ function makeSession() {
     log.started += 1;
     return {
         withTransaction: async <T>(fn: () => Promise<T>) => fn(),
-        endSession: async () => { log.ended += 1; },
+        endSession: async () => {
+            log.ended += 1;
+        },
     };
 }
 
@@ -44,9 +46,7 @@ describe('runInTransaction', () => {
     });
 
     it('re-runs the body when another writer won the key, then succeeds', async () => {
-        const attempt = vi.fn()
-            .mockRejectedValueOnce(duplicateKeyError())
-            .mockResolvedValueOnce('created on retry');
+        const attempt = vi.fn().mockRejectedValueOnce(duplicateKeyError()).mockResolvedValueOnce('created on retry');
 
         await expect(runInTransaction(attempt)).resolves.toBe('created on retry');
         expect(attempt).toHaveBeenCalledTimes(2);
@@ -81,7 +81,9 @@ describe('runInTransaction', () => {
 
     it('ends the session even when the body throws', async () => {
         await expect(
-            runInTransaction(async () => { throw new Error('boom'); })
+            runInTransaction(async () => {
+                throw new Error('boom');
+            }),
         ).rejects.toThrow('boom');
 
         expect(log.started).toBe(log.ended);

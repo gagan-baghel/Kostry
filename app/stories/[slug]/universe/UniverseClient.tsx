@@ -100,7 +100,9 @@ export default function UniverseClient({ initialChapters, initialStats }: Univer
 
     const fetchUniverseData = async () => {
         try {
-            const data = await apiFetch<{ chapters: Chapter[]; stats: UniverseStats }>(`/api/stories/${storySlug}/universe`);
+            const data = await apiFetch<{ chapters: Chapter[]; stats: UniverseStats }>(
+                `/api/stories/${storySlug}/universe`,
+            );
             setChapters(data.chapters);
             setStats(data.stats);
         } catch (error) {
@@ -113,7 +115,7 @@ export default function UniverseClient({ initialChapters, initialStats }: Univer
     // Filter chapters based on active filter
     const filteredChapters = useMemo(() => {
         if (activeFilter === 'all') return chapters;
-        return chapters.filter(ch => ch.branchType === activeFilter);
+        return chapters.filter((ch) => ch.branchType === activeFilter);
     }, [chapters, activeFilter]);
 
     const chapterById = useMemo(() => {
@@ -202,10 +204,10 @@ export default function UniverseClient({ initialChapters, initialStats }: Univer
                             <button
                                 onClick={() => setActiveFilter('all')}
                                 className={cn(
-                                    "px-2 sm:px-3 py-1 sm:py-1.5 rounded-full font-bold transition-[background-color,color,scale] duration-300 ease-spring active:scale-95 whitespace-nowrap text-[10px] sm:text-sm",
+                                    'px-2 sm:px-3 py-1 sm:py-1.5 rounded-full font-bold transition-[background-color,color,scale] duration-300 ease-spring active:scale-95 whitespace-nowrap text-[10px] sm:text-sm',
                                     activeFilter === 'all'
-                                        ? "bg-primary text-primary-foreground"
-                                        : "bg-card border border-border text-muted-foreground hover:text-foreground"
+                                        ? 'bg-primary text-primary-foreground'
+                                        : 'bg-card border border-border text-muted-foreground hover:text-foreground',
                                 )}
                             >
                                 All ({stats.total})
@@ -214,10 +216,10 @@ export default function UniverseClient({ initialChapters, initialStats }: Univer
                                 <button
                                     onClick={() => setActiveFilter('canonical')}
                                     className={cn(
-                                        "px-2 sm:px-3 py-1 sm:py-1.5 rounded-full font-bold transition-[background-color,color,scale] duration-300 ease-spring active:scale-95 whitespace-nowrap text-[10px] sm:text-sm",
+                                        'px-2 sm:px-3 py-1 sm:py-1.5 rounded-full font-bold transition-[background-color,color,scale] duration-300 ease-spring active:scale-95 whitespace-nowrap text-[10px] sm:text-sm',
                                         activeFilter === 'canonical'
-                                            ? "bg-primary text-primary-foreground"
-                                            : "bg-card border border-border text-muted-foreground hover:text-foreground"
+                                            ? 'bg-primary text-primary-foreground'
+                                            : 'bg-card border border-border text-muted-foreground hover:text-foreground',
                                     )}
                                 >
                                     ✓ Mainline ({stats.canonical})
@@ -227,10 +229,10 @@ export default function UniverseClient({ initialChapters, initialStats }: Univer
                                 <button
                                     onClick={() => setActiveFilter('fanfiction')}
                                     className={cn(
-                                        "px-2 sm:px-3 py-1 sm:py-1.5 rounded-full font-bold transition-[background-color,color,scale] duration-300 ease-spring active:scale-95 whitespace-nowrap text-[10px] sm:text-sm",
+                                        'px-2 sm:px-3 py-1 sm:py-1.5 rounded-full font-bold transition-[background-color,color,scale] duration-300 ease-spring active:scale-95 whitespace-nowrap text-[10px] sm:text-sm',
                                         activeFilter === 'fanfiction'
-                                            ? "bg-purple-500 text-white"
-                                            : "bg-card border border-border text-muted-foreground hover:text-foreground"
+                                            ? 'bg-purple-500 text-white'
+                                            : 'bg-card border border-border text-muted-foreground hover:text-foreground',
                                     )}
                                 >
                                     ★ Alternate ({stats.fanfiction})
@@ -240,10 +242,10 @@ export default function UniverseClient({ initialChapters, initialStats }: Univer
                                 <button
                                     onClick={() => setActiveFilter('pending')}
                                     className={cn(
-                                        "px-2 sm:px-3 py-1 sm:py-1.5 rounded-full font-bold transition-[background-color,color,scale] duration-300 ease-spring active:scale-95 whitespace-nowrap text-[10px] sm:text-sm",
+                                        'px-2 sm:px-3 py-1 sm:py-1.5 rounded-full font-bold transition-[background-color,color,scale] duration-300 ease-spring active:scale-95 whitespace-nowrap text-[10px] sm:text-sm',
                                         activeFilter === 'pending'
-                                            ? "bg-amber-500 text-white"
-                                            : "bg-card border border-border text-muted-foreground hover:text-foreground"
+                                            ? 'bg-amber-500 text-white'
+                                            : 'bg-card border border-border text-muted-foreground hover:text-foreground',
                                     )}
                                 >
                                     ⏳ Pending ({stats.pending})
@@ -261,7 +263,10 @@ export default function UniverseClient({ initialChapters, initialStats }: Univer
                             <div className="absolute left-3 sm:left-6 top-3 sm:top-4 bottom-3 sm:bottom-4 w-0.5 bg-gradient-to-b from-primary/70 via-border to-border origin-top animate-[grow-y_0.9s_var(--ease-out-expo)_backwards]" />
                             <div className="flex items-start gap-3 sm:gap-6">
                                 <div className="relative">
-                                    <span aria-hidden="true" className="absolute inset-0 rounded-full border-2 border-primary animate-ripple [animation-delay:0.5s]" />
+                                    <span
+                                        aria-hidden="true"
+                                        className="absolute inset-0 rounded-full border-2 border-primary animate-ripple [animation-delay:0.5s]"
+                                    />
                                     <div className="relative h-10 w-10 sm:h-14 sm:w-14 rounded-full border-2 border-primary bg-background text-primary font-black flex items-center justify-center text-[11px] sm:text-base shadow-[0_0_24px_-4px_rgb(255_107_53/0.6)] animate-[pop_0.7s_var(--ease-bounce)_backwards]">
                                         {currentNodeId ? chapterById.get(currentNodeId)?.chapterNumber || 'R' : 'R'}
                                     </div>
@@ -271,7 +276,8 @@ export default function UniverseClient({ initialChapters, initialStats }: Univer
                                         <div className="animate-rise [animation-delay:100ms]">
                                             <h2 className="text-base sm:text-lg font-black text-foreground">
                                                 {currentNodeId
-                                                    ? chapterById.get(currentNodeId)?.title || `Episode ${chapterById.get(currentNodeId)?.chapterNumber}`
+                                                    ? chapterById.get(currentNodeId)?.title ||
+                                                      `Episode ${chapterById.get(currentNodeId)?.chapterNumber}`
                                                     : 'Root'}
                                             </h2>
                                             <p className="text-[10px] sm:text-xs text-muted-foreground">
@@ -291,7 +297,11 @@ export default function UniverseClient({ initialChapters, initialStats }: Univer
                                             )}
                                             {currentNodeId && chapterById.get(currentNodeId)?.parentChapter && (
                                                 <button
-                                                    onClick={() => setCurrentNodeId(chapterById.get(currentNodeId)?.parentChapter || null)}
+                                                    onClick={() =>
+                                                        setCurrentNodeId(
+                                                            chapterById.get(currentNodeId)?.parentChapter || null,
+                                                        )
+                                                    }
                                                     className="text-xs font-bold text-muted-foreground hover:text-foreground"
                                                 >
                                                     Back to parent
@@ -310,22 +320,24 @@ export default function UniverseClient({ initialChapters, initialStats }: Univer
                                                     onClick={() => setCurrentNodeId(chapter._id)}
                                                     style={{ '--i': index + 2 } as React.CSSProperties}
                                                     className={cn(
-                                                        "stagger-item from-left w-full text-left rounded-xl border p-2.5 sm:p-4 transition-[translate,box-shadow,scale] duration-500 ease-spring hover:shadow-md hover:-translate-y-0.5 active:scale-[0.98]",
+                                                        'stagger-item from-left w-full text-left rounded-xl border p-2.5 sm:p-4 transition-[translate,box-shadow,scale] duration-500 ease-spring hover:shadow-md hover:-translate-y-0.5 active:scale-[0.98]',
                                                         config.bgColor,
                                                         config.borderColor,
-                                                        isFocused && "ring-2 ring-primary"
+                                                        isFocused && 'ring-2 ring-primary',
                                                     )}
                                                 >
                                                     <div className="flex items-center gap-2 mb-2 flex-wrap">
-                                                        <span className={cn(
-                                                            "px-2 py-0.5 rounded text-[9px] uppercase tracking-wider font-bold border",
-                                                            config.bgColor,
-                                                            config.color,
-                                                            config.borderColor
-                                                        )}>
+                                                        <span
+                                                            className={cn(
+                                                                'px-2 py-0.5 rounded text-[9px] uppercase tracking-wider font-bold border',
+                                                                config.bgColor,
+                                                                config.color,
+                                                                config.borderColor,
+                                                            )}
+                                                        >
                                                             {config.icon} Ep. {chapter.chapterNumber}
                                                         </span>
-                                                        <span className={cn("text-[9px] font-bold", config.color)}>
+                                                        <span className={cn('text-[9px] font-bold', config.color)}>
                                                             {config.label}
                                                         </span>
                                                         {chapter.isArchived && (
@@ -361,9 +373,7 @@ export default function UniverseClient({ initialChapters, initialStats }: Univer
                                         {(childrenByParent.get(currentNodeId) || []).length === 0 && (
                                             <div className="text-center py-10 sm:py-16 animate-fade [animation-delay:200ms]">
                                                 <GitBranch className="h-12 w-12 text-muted-foreground/20 mx-auto mb-4" />
-                                                <p className="text-muted-foreground">
-                                                    No paths from this episode.
-                                                </p>
+                                                <p className="text-muted-foreground">No paths from this episode.</p>
                                             </div>
                                         )}
                                     </div>

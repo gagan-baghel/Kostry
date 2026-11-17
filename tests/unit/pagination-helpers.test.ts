@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { Types } from 'mongoose';
-import { encodeDateCursor, encodeStoryCursor, parseDateCursor, parseStoryCursor, type SortField } from '@/lib/api/cursor';
+import {
+    encodeDateCursor,
+    encodeStoryCursor,
+    parseDateCursor,
+    parseStoryCursor,
+    type SortField,
+} from '@/lib/api/cursor';
 import { clampInt } from '@/lib/api/paginate';
 
 describe('clampInt', () => {
@@ -24,13 +30,26 @@ describe('cursors', () => {
             { field: '_id', dir: -1 },
         ];
         const raw = encodeStoryCursor({ _id, createdAt, stats: { totalLikes: 3, totalReads: 9 } } as never, fields);
-        expect(parseStoryCursor(raw, fields.map((f) => f.field))).toEqual({
+        expect(
+            parseStoryCursor(
+                raw,
+                fields.map((f) => f.field),
+            ),
+        ).toEqual({
             _id: _id.toString(),
-            values: { 'stats.totalLikes': 3, 'stats.totalReads': 9, createdAt: createdAt.toISOString(), _id: _id.toString() },
+            values: {
+                'stats.totalLikes': 3,
+                'stats.totalReads': 9,
+                createdAt: createdAt.toISOString(),
+                _id: _id.toString(),
+            },
         });
     });
 
     it('round-trips a date cursor', () => {
-        expect(parseDateCursor(encodeDateCursor({ _id, createdAt }))).toEqual({ createdAt: createdAt.toISOString(), _id: _id.toString() });
+        expect(parseDateCursor(encodeDateCursor({ _id, createdAt }))).toEqual({
+            createdAt: createdAt.toISOString(),
+            _id: _id.toString(),
+        });
     });
 });

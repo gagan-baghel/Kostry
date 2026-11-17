@@ -21,8 +21,8 @@ export function CommentForm({
     targetId,
     parentComment,
     onCommentAdded,
-    placeholder = "Add a comment...",
-    compact = false
+    placeholder = 'Add a comment...',
+    compact = false,
 }: CommentFormProps) {
     const { user } = useAuth();
     const [content, setContent] = useState('');
@@ -71,18 +71,16 @@ export function CommentForm({
     }
 
     return (
-        <form onSubmit={handleSubmit} className={compact ? "space-y-2" : "space-y-3"}>
+        <form onSubmit={handleSubmit} className={compact ? 'space-y-2' : 'space-y-3'}>
             <Textarea
                 value={content}
                 onChange={(e) => setContent(e.target.value)}
                 placeholder={placeholder}
                 rows={compact ? 2 : 3}
-                className={compact ? "bg-background/50 text-sm" : "bg-background/50"}
+                className={compact ? 'bg-background/50 text-sm' : 'bg-background/50'}
                 disabled={loading}
             />
-            {error && (
-                <p className="text-xs sm:text-sm text-destructive">{error}</p>
-            )}
+            {error && <p className="text-xs sm:text-sm text-destructive">{error}</p>}
             <div className="flex justify-end gap-2">
                 {compact && (
                     <Button
@@ -98,10 +96,10 @@ export function CommentForm({
                 <Button
                     type="submit"
                     disabled={loading || content.trim().length === 0}
-                    size={compact ? "sm" : "default"}
+                    size={compact ? 'sm' : 'default'}
                     className="bg-primary hover:bg-primary/90 text-primary-foreground"
                 >
-                    <Send className={compact ? "h-3 w-3 mr-1.5" : "h-4 w-4 mr-2"} />
+                    <Send className={compact ? 'h-3 w-3 mr-1.5' : 'h-4 w-4 mr-2'} />
                     {loading ? 'Posting...' : compact ? 'Reply' : 'Post Comment'}
                 </Button>
             </div>

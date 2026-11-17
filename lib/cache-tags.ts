@@ -81,12 +81,7 @@ export function revalidateStory(params: { storyId?: string | null; storySlug?: s
     safeRevalidate(CATALOG_TAG);
 
     if (params.storySlug) {
-        announce([
-            `/stories/${params.storySlug}`,
-            `/stories/${params.storySlug}/universe`,
-            '/explore',
-            '/genres',
-        ]);
+        announce([`/stories/${params.storySlug}`, `/stories/${params.storySlug}/universe`, '/explore', '/genres']);
     }
 }
 

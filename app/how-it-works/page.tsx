@@ -45,12 +45,12 @@ const GLOSSARY = [
     {
         term: 'Chapter address',
         definition:
-            'The identifier shown on every chapter, such as 1, 3.1, or 3.A. The leading number is the chapter\'s depth in the story — how many chapters deep this path runs. A dotted number such as 3.1 marks a canonical fork; a letter such as 3.A marks an alternate branch. Two different paths can end up with the same address, so the branch map is the way to see exactly where a chapter sits.',
+            "The identifier shown on every chapter, such as 1, 3.1, or 3.A. The leading number is the chapter's depth in the story — how many chapters deep this path runs. A dotted number such as 3.1 marks a canonical fork; a letter such as 3.A marks an alternate branch. Two different paths can end up with the same address, so the branch map is the way to see exactly where a chapter sits.",
     },
     {
         term: 'Canonical branch',
         definition:
-            'The official mainline of a story, controlled by the story\'s author. When a story author writes a chapter directly, or accepts a contributor\'s merge request, that chapter joins the canonical branch.',
+            "The official mainline of a story, controlled by the story's author. When a story author writes a chapter directly, or accepts a contributor's merge request, that chapter joins the canonical branch.",
     },
     {
         term: 'Alternate branch',
@@ -60,7 +60,7 @@ const GLOSSARY = [
     {
         term: 'Merge request',
         definition:
-            'A contributed chapter submitted for inclusion in a story\'s canonical branch. It stays pending and unlisted until the story author accepts it (promoting it to canon) or rejects it (leaving it published as an alternate branch).',
+            "A contributed chapter submitted for inclusion in a story's canonical branch. It stays pending and unlisted until the story author accepts it (promoting it to canon) or rejects it (leaving it published as an alternate branch).",
     },
     {
         term: 'Branch map (universe)',
@@ -77,28 +77,23 @@ const GLOSSARY = [
 const FAQ = [
     {
         question: 'What do the numbers in a Kostry chapter address mean?',
-        answer:
-            'The leading number is how many chapters deep the path runs — chapter 3 is the third chapter along its path. A dotted suffix such as 3.1 indicates a canonical fork, created when a chapter already has a canonical continuation and another is added. A letter suffix such as 3.A indicates an alternate branch written by a reader outside the mainline.',
+        answer: 'The leading number is how many chapters deep the path runs — chapter 3 is the third chapter along its path. A dotted suffix such as 3.1 indicates a canonical fork, created when a chapter already has a canonical continuation and another is added. A letter suffix such as 3.A indicates an alternate branch written by a reader outside the mainline.',
     },
     {
         question: 'Can I continue a story without permission from its author?',
-        answer:
-            'Yes. Writing an alternate branch from any published chapter requires no approval — it publishes immediately alongside the existing continuations. Approval is only involved when a contributor wants their chapter to become part of the canonical mainline, which happens through a merge request the story author reviews.',
+        answer: 'Yes. Writing an alternate branch from any published chapter requires no approval — it publishes immediately alongside the existing continuations. Approval is only involved when a contributor wants their chapter to become part of the canonical mainline, which happens through a merge request the story author reviews.',
     },
     {
         question: 'What happens to my chapter if the story author rejects my merge request?',
-        answer:
-            'Nothing is deleted. A rejected merge request means the chapter does not join the canonical mainline, but it remains published as an alternate branch under your name, readable by anyone and open for other readers to continue.',
+        answer: 'Nothing is deleted. A rejected merge request means the chapter does not join the canonical mainline, but it remains published as an alternate branch under your name, readable by anyone and open for other readers to continue.',
     },
     {
         question: 'Can an alternate branch have its own alternate branches?',
-        answer:
-            'Yes. Branching is recursive. Any chapter, canonical or alternate, can be continued by anyone, so an alternate branch can grow into a long path with its own forks. This is why a mature Kostry story is a tree rather than two or three variants.',
+        answer: 'Yes. Branching is recursive. Any chapter, canonical or alternate, can be continued by anyone, so an alternate branch can grow into a long path with its own forks. This is why a mature Kostry story is a tree rather than two or three variants.',
     },
     {
         question: 'How do I read only the main version of a story?',
-        answer:
-            'Follow the canonical branch. A story page lists canonical chapters in order by default, and every chapter page marks its continuations as either mainline or alternate, so reading only the mainline gives you the author-approved version of the story from beginning to end.',
+        answer: 'Follow the canonical branch. A story page lists canonical chapters in order by default, and every chapter page marks its continuations as either mainline or alternate, so reading only the mainline gives you the author-approved version of the story from beginning to end.',
     },
 ];
 
@@ -153,8 +148,12 @@ export default function HowItWorksPage() {
                         </Link>
                     </Button>
                     <div className="flex-1">
-                        <h1 className="text-base sm:text-lg font-bold text-foreground leading-tight">How branching works</h1>
-                        <p className="text-[10px] sm:text-xs text-muted-foreground">Canonical branches, alternates, merge requests</p>
+                        <h1 className="text-base sm:text-lg font-bold text-foreground leading-tight">
+                            How branching works
+                        </h1>
+                        <p className="text-[10px] sm:text-xs text-muted-foreground">
+                            Canonical branches, alternates, merge requests
+                        </p>
                     </div>
                     <GitBranch className="h-4 w-4 sm:h-5 sm:w-5 text-primary" />
                 </header>
@@ -163,8 +162,8 @@ export default function HowItWorksPage() {
                     <div className="bg-card/30 border border-border p-4 sm:p-6 rounded-2xl">
                         <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
                             On Kostry, a story is a tree of chapters rather than a sequence. This page explains how that
-                            tree is addressed, who controls which parts of it, and what happens when two people write the
-                            same chapter differently.
+                            tree is addressed, who controls which parts of it, and what happens when two people write
+                            the same chapter differently.
                         </p>
                     </div>
 
@@ -210,7 +209,9 @@ export default function HowItWorksPage() {
                             {GLOSSARY.map((entry) => (
                                 <div key={entry.term} className="space-y-1">
                                     <dt className="text-sm sm:text-base font-bold text-foreground">{entry.term}</dt>
-                                    <dd className="text-sm text-muted-foreground leading-relaxed">{entry.definition}</dd>
+                                    <dd className="text-sm text-muted-foreground leading-relaxed">
+                                        {entry.definition}
+                                    </dd>
                                 </div>
                             ))}
                         </dl>

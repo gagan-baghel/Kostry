@@ -115,13 +115,17 @@ const UserSchema = new Schema<IUser>(
             default: 'public',
             index: true,
         },
-        achievements: [{
-            type: String,
-        }],
-        mutedAuthors: [{
-            type: Schema.Types.ObjectId,
-            ref: 'User',
-        }],
+        achievements: [
+            {
+                type: String,
+            },
+        ],
+        mutedAuthors: [
+            {
+                type: Schema.Types.ObjectId,
+                ref: 'User',
+            },
+        ],
         moderation: {
             status: {
                 type: String,
@@ -157,14 +161,13 @@ const UserSchema = new Schema<IUser>(
     },
     {
         timestamps: true,
-    }
+    },
 );
 
 // Indexes for efficient querying
 UserSchema.index({ username: 1 }, { unique: true });
 UserSchema.index({ email: 1 }, { unique: true });
 UserSchema.index({ 'moderation.status': 1 });
-
 
 const User: Model<IUser> = mongoose.models.User || mongoose.model<IUser>('User', UserSchema);
 

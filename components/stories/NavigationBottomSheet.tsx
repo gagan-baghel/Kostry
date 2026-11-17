@@ -11,13 +11,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import {
-    GitBranch,
-    ArrowLeft,
-    ChevronDown,
-    ChevronUp,
-    X,
-} from 'lucide-react';
+import { GitBranch, ArrowLeft, ChevronDown, ChevronUp, X } from 'lucide-react';
 import Link from 'next/link';
 import type { BranchSummary, ReaderChapter } from '@/lib/types';
 import { useChapterManagement } from '@/hooks/useChapterManagement';
@@ -37,7 +31,7 @@ export function NavigationBottomSheet({
     chapter,
     branches,
     storySlug,
-    user
+    user,
 }: NavigationBottomSheetProps) {
     const authorLabel = chapter.author?.username || chapter.author?.displayName || 'Anonymous';
     const {
@@ -76,10 +70,7 @@ export function NavigationBottomSheet({
 
     const visibleCanonical = isExpanded ? canonicalBranches : canonicalBranches.slice(0, 2);
     const remainingSlots = 2 - visibleCanonical.length;
-    const visibleFan =
-        isExpanded || remainingSlots <= 0
-            ? fanBranches
-            : fanBranches.slice(0, remainingSlots);
+    const visibleFan = isExpanded || remainingSlots <= 0 ? fanBranches : fanBranches.slice(0, remainingSlots);
 
     return (
         <>
@@ -120,7 +111,9 @@ export function NavigationBottomSheet({
                 </div>
 
                 {/* Content */}
-                <div className={`p-6 space-y-4 overflow-y-auto overscroll-contain flex-1 ${isOpen ? 'sheet-open' : ''}`}>
+                <div
+                    className={`p-6 space-y-4 overflow-y-auto overscroll-contain flex-1 ${isOpen ? 'sheet-open' : ''}`}
+                >
                     {(canPromoteToCanon || promoted) && (
                         <div className="bg-white/[0.03] border border-amber-500/20 rounded-2xl p-4">
                             <div className="text-[10px] font-bold text-white/40 uppercase tracking-wider mb-2">
@@ -134,9 +127,7 @@ export function NavigationBottomSheet({
                                 {promoting ? 'Promoting...' : promoted ? 'Canonized' : 'Accept as Canon'}
                             </Button>
                             {promoted && (
-                                <div className="mt-2 text-[11px] text-amber-300/80">
-                                    Episode made mainline.
-                                </div>
+                                <div className="mt-2 text-[11px] text-amber-300/80">Episode made mainline.</div>
                             )}
                         </div>
                     )}
@@ -177,7 +168,8 @@ export function NavigationBottomSheet({
                                             <DialogHeader>
                                                 <DialogTitle>Delete Episode</DialogTitle>
                                                 <DialogDescription>
-                                                    This will permanently delete the episode. This action cannot be undone.
+                                                    This will permanently delete the episode. This action cannot be
+                                                    undone.
                                                 </DialogDescription>
                                             </DialogHeader>
                                             <DialogFooter>
@@ -253,9 +245,7 @@ export function NavigationBottomSheet({
                                     </div>
                                     <div className="text-[10px] text-white/40">
                                         Ep {chapter.parentChapter.chapterNumber} •{' '}
-                                        {chapter.parentChapter.chapterNumber === '1'
-                                            ? 'Story Start'
-                                            : 'Previous'}
+                                        {chapter.parentChapter.chapterNumber === '1' ? 'Story Start' : 'Previous'}
                                     </div>
                                 </div>
                             </div>
@@ -265,13 +255,13 @@ export function NavigationBottomSheet({
                     {/* Next Options */}
                     {!isPendingChapter && totalBranches > 0 && (
                         <div className="space-y-3">
-
                             {/* Header */}
                             <div className="flex items-center justify-between">
                                 <div className="flex items-center gap-1.5">
                                     <GitBranch className="h-3.5 w-3.5 text-amber-500" />
                                     <h4 className="text-[10px] font-bold text-white/60 uppercase tracking-wider">
-                                        Next Paths • {canonicalBranches.length} Mainline • {fanBranches.length} Alternate
+                                        Next Paths • {canonicalBranches.length} Mainline • {fanBranches.length}{' '}
+                                        Alternate
                                     </h4>
                                 </div>
 
@@ -300,9 +290,7 @@ export function NavigationBottomSheet({
                                 <div className="space-y-2">
                                     <h5 className="flex items-center justify-between text-[9px] font-bold text-amber-400/80 uppercase tracking-wider">
                                         <span>Mainline Path</span>
-                                        <span className="text-white/40">
-                                            {canonicalBranches.length}
-                                        </span>
+                                        <span className="text-white/40">{canonicalBranches.length}</span>
                                     </h5>
 
                                     {visibleCanonical.map((branch) => (
@@ -329,20 +317,17 @@ export function NavigationBottomSheet({
                                                 <div className="flex items-center gap-1.5 text-[10px] text-white/40">
                                                     <span>Ep {branch.chapterNumber}</span>
                                                     <span>•</span>
-                                                    <span className="truncate">
-                                                        {branch.author.displayName}
-                                                    </span>
+                                                    <span className="truncate">{branch.author.displayName}</span>
                                                 </div>
                                             </div>
                                         </Link>
                                     ))}
 
-                                    {!isExpanded &&
-                                        canonicalBranches.length > visibleCanonical.length && (
-                                            <div className="text-[10px] text-white/40 pl-3">
-                                                +{canonicalBranches.length - visibleCanonical.length} more mainline paths
-                                            </div>
-                                        )}
+                                    {!isExpanded && canonicalBranches.length > visibleCanonical.length && (
+                                        <div className="text-[10px] text-white/40 pl-3">
+                                            +{canonicalBranches.length - visibleCanonical.length} more mainline paths
+                                        </div>
+                                    )}
                                 </div>
                             )}
 
@@ -351,9 +336,7 @@ export function NavigationBottomSheet({
                                 <div className="space-y-2">
                                     <h5 className="flex items-center justify-between text-[9px] font-bold text-purple-400/80 uppercase tracking-wider">
                                         <span>Fan Extended</span>
-                                        <span className="text-white/40">
-                                            {fanBranches.length}
-                                        </span>
+                                        <span className="text-white/40">{fanBranches.length}</span>
                                     </h5>
 
                                     {visibleFan.map((branch) => (
@@ -380,20 +363,17 @@ export function NavigationBottomSheet({
                                                 <div className="flex items-center gap-1.5 text-[10px] text-white/40">
                                                     <span>Ep {branch.chapterNumber}</span>
                                                     <span>•</span>
-                                                    <span className="truncate">
-                                                        {branch.author.displayName}
-                                                    </span>
+                                                    <span className="truncate">{branch.author.displayName}</span>
                                                 </div>
                                             </div>
                                         </Link>
                                     ))}
 
-                                    {!isExpanded &&
-                                        fanBranches.length > visibleFan.length && (
-                                            <div className="text-[10px] text-white/40 pl-3">
-                                                +{fanBranches.length - visibleFan.length} more alternate paths
-                                            </div>
-                                        )}
+                                    {!isExpanded && fanBranches.length > visibleFan.length && (
+                                        <div className="text-[10px] text-white/40 pl-3">
+                                            +{fanBranches.length - visibleFan.length} more alternate paths
+                                        </div>
+                                    )}
                                 </div>
                             )}
                         </div>
@@ -402,12 +382,8 @@ export function NavigationBottomSheet({
                     {/* No continuation message */}
                     {!isPendingChapter && totalBranches === 0 && (
                         <div className="text-center py-6 px-4 bg-white/[0.02] rounded-xl border border-white/5">
-                            <div className="text-sm text-white/40 mb-2">
-                                No continuation yet
-                            </div>
-                            <div className="text-[10px] text-white/30">
-                                Be the first to write the next chapter
-                            </div>
+                            <div className="text-sm text-white/40 mb-2">No continuation yet</div>
+                            <div className="text-[10px] text-white/30">Be the first to write the next chapter</div>
                         </div>
                     )}
 
@@ -419,7 +395,10 @@ export function NavigationBottomSheet({
                                     asChild
                                     className="w-full bg-amber-500 hover:bg-amber-600 text-black font-bold h-11 text-sm tracking-wide uppercase active:scale-[0.98] transition-transform"
                                 >
-                                    <Link href={`/stories/${storySlug}/contribute?from=${chapter._id}`} onClick={onClose}>
+                                    <Link
+                                        href={`/stories/${storySlug}/contribute?from=${chapter._id}`}
+                                        onClick={onClose}
+                                    >
                                         <GitBranch className="h-4 w-4 mr-2" />
                                         Write Next Episode
                                     </Link>

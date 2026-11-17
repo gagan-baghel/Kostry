@@ -7,7 +7,7 @@ const RateLimitSchema = new Schema(
         resetAt: { type: Date, required: true },
         expiresAt: { type: Date, required: true },
     },
-    { timestamps: true }
+    { timestamps: true },
 );
 
 RateLimitSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });

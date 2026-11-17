@@ -38,9 +38,24 @@ const FUTURES = [
 
 // Whole root-to-leaf routes for the travelling light.
 const ROUTES = [
-    { d: 'M24 236 C 90 236, 118 176, 176 168 C 222 162, 236 104, 292 98 C 338 94, 356 52, 412 46', color: MAIN, begin: 2.3, dur: 3.8 },
-    { d: 'M24 236 C 90 236, 118 176, 176 168 C 226 176, 250 214, 306 216 C 350 218, 372 250, 430 252', color: ALT, begin: 3.6, dur: 4.4 },
-    { d: 'M24 236 C 90 236, 118 176, 176 168 C 222 162, 236 104, 292 98 C 340 102, 360 138, 420 140', color: ALT, begin: 5.0, dur: 4.1 },
+    {
+        d: 'M24 236 C 90 236, 118 176, 176 168 C 222 162, 236 104, 292 98 C 338 94, 356 52, 412 46',
+        color: MAIN,
+        begin: 2.3,
+        dur: 3.8,
+    },
+    {
+        d: 'M24 236 C 90 236, 118 176, 176 168 C 226 176, 250 214, 306 216 C 350 218, 372 250, 430 252',
+        color: ALT,
+        begin: 3.6,
+        dur: 4.4,
+    },
+    {
+        d: 'M24 236 C 90 236, 118 176, 176 168 C 222 162, 236 104, 292 98 C 340 102, 360 138, 420 140',
+        color: ALT,
+        begin: 5.0,
+        dur: 4.1,
+    },
 ];
 
 const at = (seconds: number, extra?: CSSProperties) => ({ '--at': `${seconds}s`, ...extra }) as CSSProperties;
@@ -52,13 +67,29 @@ export function BranchArt({ className }: { className?: string }) {
             fill="none"
             aria-hidden="true"
             focusable="false"
-            className={cn('pointer-events-none overflow-visible drop-shadow-[0_0_14px_rgb(255_107_53/0.25)]', className)}
+            className={cn(
+                'pointer-events-none overflow-visible drop-shadow-[0_0_14px_rgb(255_107_53/0.25)]',
+                className,
+            )}
         >
             {/* Soft under-glow, then the crisp line on top. */}
             {SEGMENTS.map((s) => (
                 <g key={s.d} stroke={s.color} strokeLinecap="round">
-                    <path d={s.d} pathLength={1} strokeWidth={7} strokeOpacity={0.16} className="branch-path" style={at(s.at, { '--dur': '0.7s' } as CSSProperties)} />
-                    <path d={s.d} pathLength={1} strokeWidth={1.75} className="branch-path" style={at(s.at, { '--dur': '0.7s' } as CSSProperties)} />
+                    <path
+                        d={s.d}
+                        pathLength={1}
+                        strokeWidth={7}
+                        strokeOpacity={0.16}
+                        className="branch-path"
+                        style={at(s.at, { '--dur': '0.7s' } as CSSProperties)}
+                    />
+                    <path
+                        d={s.d}
+                        pathLength={1}
+                        strokeWidth={1.75}
+                        className="branch-path"
+                        style={at(s.at, { '--dur': '0.7s' } as CSSProperties)}
+                    />
                 </g>
             ))}
 
@@ -76,15 +107,48 @@ export function BranchArt({ className }: { className?: string }) {
                 />
             ))}
 
-            <circle cx={24} cy={236} r={3.5} fill="var(--foreground)" fillOpacity={0.7} className="branch-node" style={at(0.05)} />
+            <circle
+                cx={24}
+                cy={236}
+                r={3.5}
+                fill="var(--foreground)"
+                fillOpacity={0.7}
+                className="branch-node"
+                style={at(0.05)}
+            />
 
             {NODES.map((n) => (
                 <g key={`${n.x}-${n.y}`}>
                     {n.leaf && (
-                        <circle cx={n.x} cy={n.y} r={5} stroke={n.color} strokeWidth={1.5} className="branch-ping" style={at(n.at + 0.4)} />
+                        <circle
+                            cx={n.x}
+                            cy={n.y}
+                            r={5}
+                            stroke={n.color}
+                            strokeWidth={1.5}
+                            className="branch-ping"
+                            style={at(n.at + 0.4)}
+                        />
                     )}
-                    <circle cx={n.x} cy={n.y} r={10} fill={n.color} fillOpacity={0.14} className="branch-node" style={at(n.at)} />
-                    <circle cx={n.x} cy={n.y} r={4.5} fill={n.color} stroke="var(--background)" strokeWidth={2} className="branch-node" style={at(n.at)} />
+                    <circle
+                        cx={n.x}
+                        cy={n.y}
+                        r={10}
+                        fill={n.color}
+                        fillOpacity={0.14}
+                        className="branch-node"
+                        style={at(n.at)}
+                    />
+                    <circle
+                        cx={n.x}
+                        cy={n.y}
+                        r={4.5}
+                        fill={n.color}
+                        stroke="var(--background)"
+                        strokeWidth={2}
+                        className="branch-node"
+                        style={at(n.at)}
+                    />
                 </g>
             ))}
 
@@ -119,8 +183,20 @@ export function BranchArt({ className }: { className?: string }) {
 /** A dashed outline that slowly marches: a path nobody has written yet. */
 export function MarchingBorder({ radius = 16, className }: { radius?: number; className?: string }) {
     return (
-        <svg aria-hidden="true" className={cn('pointer-events-none absolute inset-0 h-full w-full overflow-visible', className)}>
-            <rect width="100%" height="100%" rx={radius} fill="none" stroke="currentColor" strokeWidth={1} strokeDasharray="6 10" className="march" />
+        <svg
+            aria-hidden="true"
+            className={cn('pointer-events-none absolute inset-0 h-full w-full overflow-visible', className)}
+        >
+            <rect
+                width="100%"
+                height="100%"
+                rx={radius}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={1}
+                strokeDasharray="6 10"
+                className="march"
+            />
         </svg>
     );
 }
@@ -132,7 +208,11 @@ export function MarchingBorder({ radius = 16, className }: { radius?: number; cl
 export function CountUp({ value, className }: { value: number; className?: string }) {
     return (
         <>
-            <span aria-hidden="true" className={cn('count-up tabular-nums', className)} style={{ '--to': Math.round(value) || 0 } as CSSProperties} />
+            <span
+                aria-hidden="true"
+                className={cn('count-up tabular-nums', className)}
+                style={{ '--to': Math.round(value) || 0 } as CSSProperties}
+            />
             <span className="sr-only">{value}</span>
         </>
     );

@@ -30,9 +30,15 @@ function parseCreateChapterBody(body: Record<string, unknown>): CreateChapterInp
     if (typeof parentChapterId !== 'string' || !isValidObjectId(parentChapterId)) {
         throw new HttpError(400, 'Choose the chapter you are continuing from');
     }
-    const titleCheck = validateStringField(typeof title === 'string' ? normalizeUnicode(title) : title, { field: 'Title', max: API_LIMITS.story.chapterTitleMax });
+    const titleCheck = validateStringField(typeof title === 'string' ? normalizeUnicode(title) : title, {
+        field: 'Title',
+        max: API_LIMITS.story.chapterTitleMax,
+    });
     if (!titleCheck.ok) throw new HttpError(400, titleCheck.error);
-    const contentCheck = validateStringField(typeof content === 'string' ? normalizeUnicode(content) : content, { field: 'Content', max: API_LIMITS.story.chapterContentMax });
+    const contentCheck = validateStringField(typeof content === 'string' ? normalizeUnicode(content) : content, {
+        field: 'Content',
+        max: API_LIMITS.story.chapterContentMax,
+    });
     if (!contentCheck.ok) throw new HttpError(400, contentCheck.error);
     if (submitForMerge !== undefined && typeof submitForMerge !== 'boolean') {
         throw new HttpError(400, 'submitForMerge must be a boolean');
@@ -40,7 +46,14 @@ function parseCreateChapterBody(body: Record<string, unknown>): CreateChapterInp
     if (branchType !== undefined && branchType !== 'canonical' && branchType !== 'fanfiction') {
         throw new HttpError(400, 'branchType must be canonical or fanfiction');
     }
-    return { storyId, parentChapterId, title: titleCheck.value, content: contentCheck.value, submitForMerge, branchType };
+    return {
+        storyId,
+        parentChapterId,
+        title: titleCheck.value,
+        content: contentCheck.value,
+        submitForMerge,
+        branchType,
+    };
 }
 
 export async function POST(request: NextRequest) {
@@ -48,7 +61,7 @@ export async function POST(request: NextRequest) {
         const limited = await rateLimitGuard(
             request,
             { key: 'chapters:create', limit: 20, windowMs: 60_000 },
-            'Too many chapter submissions. Please slow down.'
+            'Too many chapter submissions. Please slow down.',
         );
         if (limited) return limited;
 

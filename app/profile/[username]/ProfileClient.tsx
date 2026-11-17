@@ -13,13 +13,7 @@ import { ContributionCard } from '@/components/profile/ContributionCard';
 import { UserListModal } from '@/components/profile/UserListModal';
 import { ProfileHeaderSkeleton } from '@/components/skeletons/ProfileHeaderSkeleton';
 import { cn } from '@/lib/utils';
-import {
-    Calendar,
-    MapPin,
-    Link as LinkIcon,
-    ArrowLeft,
-    Flag
-} from 'lucide-react';
+import { Calendar, MapPin, Link as LinkIcon, ArrowLeft, Flag } from 'lucide-react';
 import { useAuth } from '@/lib/contexts/AuthContext';
 import { useFollowActions, useIsFollowing } from '@/lib/contexts/FollowContext';
 import { useReportDialog } from '@/components/reporting/ReportDialogProvider';
@@ -29,7 +23,6 @@ import { apiFetch } from '@/lib/client/api';
 import { useFollowListModal } from '@/hooks/useFollowListModal';
 import { HiddenStoryRow } from '@/components/profile/HiddenStoryRow';
 import type { Story } from '@/lib/types';
-
 
 interface UserProfile {
     _id: string;
@@ -111,8 +104,7 @@ export default function ProfileClient() {
     const isFollowingProfile = useIsFollowing(profile?._id || '');
 
     const decodedUsername = decodeURIComponent(username);
-    const isOwnProfile =
-        currentUser?.username?.toLowerCase() === decodedUsername?.toLowerCase();
+    const isOwnProfile = currentUser?.username?.toLowerCase() === decodedUsername?.toLowerCase();
 
     useEffect(() => {
         const requestId = ++requestIdRef.current;
@@ -127,17 +119,16 @@ export default function ProfileClient() {
                 const storiesPromise = apiFetch<{ stories?: Story[] }>(`/api/stories?author=${username}`);
                 // Swallow its failure here; it is awaited (and handled) below.
                 storiesPromise.catch(() => undefined);
-                const profileData = await apiFetch<{ user: UserProfile & { isFollowing?: boolean } }>(`/api/users/${username}`);
+                const profileData = await apiFetch<{ user: UserProfile & { isFollowing?: boolean } }>(
+                    `/api/users/${username}`,
+                );
 
                 if (cancelled || requestId !== requestIdRef.current) return;
 
                 setProfile(profileData.user);
 
                 if (profileData.user?._id) {
-                    setFollowStatus(
-                        profileData.user._id,
-                        profileData.user.isFollowing || false
-                    );
+                    setFollowStatus(profileData.user._id, profileData.user.isFollowing || false);
                 }
 
                 setLoading(false);
@@ -179,7 +170,7 @@ export default function ProfileClient() {
         if (!profile) return;
         if (activeTab === 'contributions' && contributions.length === 0) {
             apiFetch<{ contributions?: Contribution[] }>(`/api/users/${username}/contributions`)
-                .then(data => {
+                .then((data) => {
                     if (data?.contributions) {
                         setContributions(data.contributions);
                     }
@@ -188,7 +179,7 @@ export default function ProfileClient() {
         }
         if (activeTab === 'published' && publishedWorks.length === 0) {
             apiFetch<{ publishedWorks?: Contribution[] }>(`/api/users/${username}/published-works`)
-                .then(data => {
+                .then((data) => {
                     if (data?.publishedWorks) {
                         setPublishedWorks(data.publishedWorks);
                     }
@@ -205,26 +196,26 @@ export default function ProfileClient() {
                 setProfile((prev) =>
                     prev
                         ? {
-                            ...prev,
-                            socialStats: {
-                                ...prev.socialStats,
-                                followers: data.followersCount!
-                            }
-                        }
-                        : null
+                              ...prev,
+                              socialStats: {
+                                  ...prev.socialStats,
+                                  followers: data.followersCount!,
+                              },
+                          }
+                        : null,
                 );
             }
             if (typeof data.followingCount === 'number' && currentUser) {
                 setProfile((prev) =>
                     prev
                         ? {
-                            ...prev,
-                            socialStats: {
-                                ...prev.socialStats,
-                                following: isOwnProfile ? data.followingCount! : prev.socialStats.following
-                            }
-                        }
-                        : null
+                              ...prev,
+                              socialStats: {
+                                  ...prev.socialStats,
+                                  following: isOwnProfile ? data.followingCount! : prev.socialStats.following,
+                              },
+                          }
+                        : null,
                 );
             }
         });
@@ -245,12 +236,14 @@ export default function ProfileClient() {
     const storyCards = useMemo(() => {
         if (stories.length === 0) return null;
         const markRestored = (id: string) =>
-            setStories(prev => prev.map(s => (s._id === id ? { ...s, status: 'published' } : s)));
-        return stories.map((story, i) => (
-            story.status && story.status !== 'published'
-                ? <HiddenStoryRow key={story._id} story={story} onRestored={markRestored} />
-                : <StoryCard key={story._id} story={story} variant="profile" index={i % 10} />
-        ));
+            setStories((prev) => prev.map((s) => (s._id === id ? { ...s, status: 'published' } : s)));
+        return stories.map((story, i) =>
+            story.status && story.status !== 'published' ? (
+                <HiddenStoryRow key={story._id} story={story} onRestored={markRestored} />
+            ) : (
+                <StoryCard key={story._id} story={story} variant="profile" index={i % 10} />
+            ),
+        );
     }, [stories]);
 
     const contributionCards = useMemo(() => {
@@ -262,9 +255,7 @@ export default function ProfileClient() {
 
     const publishedCards = useMemo(() => {
         if (publishedWorks.length === 0) return null;
-        return publishedWorks.map((work) => (
-            <ContributionCard key={work._id} contribution={work} />
-        ));
+        return publishedWorks.map((work) => <ContributionCard key={work._id} contribution={work} />);
     }, [publishedWorks]);
 
     if (loading) {
@@ -279,9 +270,7 @@ export default function ProfileClient() {
         return (
             <MainLayout>
                 <div className="p-8 text-center space-y-4">
-                    <h1 className="text-2xl font-bold text-foreground">
-                        {error || 'User not found'}
-                    </h1>
+                    <h1 className="text-2xl font-bold text-foreground">{error || 'User not found'}</h1>
                     <Button asChild variant="outline" className="border-border">
                         <Link href="/explore">Explore Stories</Link>
                     </Button>
@@ -307,7 +296,9 @@ export default function ProfileClient() {
                     </Button>
 
                     <div className="flex-1">
-                        <h1 className="text-base sm:text-lg font-bold text-foreground leading-tight">{profile.displayName}</h1>
+                        <h1 className="text-base sm:text-lg font-bold text-foreground leading-tight">
+                            {profile.displayName}
+                        </h1>
                         <p className="text-[10px] sm:text-xs text-muted-foreground">{stories.length} stories</p>
                     </div>
 
@@ -340,38 +331,50 @@ export default function ProfileClient() {
                                 </AvatarFallback>
                             </Avatar>
                             <div className="min-w-0">
-                                <h2 className="text-base sm:text-xl font-black text-foreground truncate">{profile.displayName || profile.username}</h2>
+                                <h2 className="text-base sm:text-xl font-black text-foreground truncate">
+                                    {profile.displayName || profile.username}
+                                </h2>
                                 <p className="text-xs sm:text-[15px] text-muted-foreground">@{profile.username}</p>
                             </div>
                         </div>
                         <div className="pt-0.5">
                             {isOwnProfile ? (
-                                <Button asChild variant="outline" className="rounded-full font-bold border-border text-foreground hover:bg-card/60 hover:text-foreground h-8 px-3 text-xs sm:h-9 sm:px-4 sm:text-sm">
-                                    <Link href="/settings/profile">
-                                        Edit profile
-                                    </Link>
+                                <Button
+                                    asChild
+                                    variant="outline"
+                                    className="rounded-full font-bold border-border text-foreground hover:bg-card/60 hover:text-foreground h-8 px-3 text-xs sm:h-9 sm:px-4 sm:text-sm"
+                                >
+                                    <Link href="/settings/profile">Edit profile</Link>
                                 </Button>
                             ) : (
                                 <div className="flex items-center gap-1">
-                                <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    onClick={() => openReportDialog({ subjectType: 'user', subjectId: profile._id, label: 'profile' })}
-                                    aria-label="Report profile"
-                                    className="rounded-full h-8 w-8 sm:h-9 sm:w-9 text-muted-foreground"
-                                >
-                                    <Flag className="h-4 w-4" />
-                                </Button>
-                                <Button
-                                    onClick={handleFollow}
-                                    disabled={!currentUser}
-                                    className={cn(
-                                        "rounded-full font-bold px-3 h-8 text-xs sm:h-9 sm:px-4 sm:text-sm",
-                                        isFollowingProfile ? "animate-boing bg-background border border-border text-foreground hover:border-destructive hover:text-destructive hover:bg-destructive/5" : "bg-foreground text-background hover:bg-foreground/90"
-                                    )}
-                                >
-                                    {!currentUser ? 'Login' : isFollowingProfile ? 'Following' : 'Follow'}
-                                </Button>
+                                    <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        onClick={() =>
+                                            openReportDialog({
+                                                subjectType: 'user',
+                                                subjectId: profile._id,
+                                                label: 'profile',
+                                            })
+                                        }
+                                        aria-label="Report profile"
+                                        className="rounded-full h-8 w-8 sm:h-9 sm:w-9 text-muted-foreground"
+                                    >
+                                        <Flag className="h-4 w-4" />
+                                    </Button>
+                                    <Button
+                                        onClick={handleFollow}
+                                        disabled={!currentUser}
+                                        className={cn(
+                                            'rounded-full font-bold px-3 h-8 text-xs sm:h-9 sm:px-4 sm:text-sm',
+                                            isFollowingProfile
+                                                ? 'animate-boing bg-background border border-border text-foreground hover:border-destructive hover:text-destructive hover:bg-destructive/5'
+                                                : 'bg-foreground text-background hover:bg-foreground/90',
+                                        )}
+                                    >
+                                        {!currentUser ? 'Login' : isFollowingProfile ? 'Following' : 'Follow'}
+                                    </Button>
                                 </div>
                             )}
                         </div>
@@ -393,14 +396,25 @@ export default function ProfileClient() {
                                 </div>
                             )}
                             {profile.website && (
-                                <a href={profile.website} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-primary hover:underline">
+                                <a
+                                    href={profile.website}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="flex items-center gap-1 text-primary hover:underline"
+                                >
                                     <LinkIcon className="h-4 w-4" />
                                     <span>{profile.website.replace(/^https?:\/\//, '')}</span>
                                 </a>
                             )}
                             <div className="flex items-center gap-1">
                                 <Calendar className="h-4 w-4" />
-                                <span>Joined {new Date(profile.createdAt).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</span>
+                                <span>
+                                    Joined{' '}
+                                    {new Date(profile.createdAt).toLocaleDateString('en-US', {
+                                        month: 'long',
+                                        year: 'numeric',
+                                    })}
+                                </span>
                             </div>
                         </div>
 
@@ -420,16 +434,17 @@ export default function ProfileClient() {
                 {/* Tabs */}
                 <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-1 w-full">
                     <TabsList className="bg-transparent border-b border-border w-full justify-start h-auto p-0 rounded-none overflow-x-auto no-scrollbar">
-                        {(isOwnProfile ? ['stories', 'contributions', 'activity'] : ['stories', 'published', 'activity']).map(tab => (
+                        {(isOwnProfile
+                            ? ['stories', 'contributions', 'activity']
+                            : ['stories', 'published', 'activity']
+                        ).map((tab) => (
                             <TabsTrigger
                                 key={tab}
                                 value={tab}
                                 className="flex-1 px-3 py-3 text-[13px] sm:text-[15px] font-bold capitalize transition-colors relative group data-[state=active]:bg-transparent dark:data-[state=active]:bg-transparent dark:data-[state=active]:border-transparent data-[state=active]:shadow-none data-[state=active]:text-foreground text-muted-foreground hover:bg-card/50"
                             >
                                 <span>{tab === 'published' ? 'Published Works' : tab}</span>
-                                {activeTab === tab && (
-                                    <Glide group="profile-tabs" stretch className={TAB_UNDERLINE} />
-                                )}
+                                {activeTab === tab && <Glide group="profile-tabs" stretch className={TAB_UNDERLINE} />}
                             </TabsTrigger>
                         ))}
                     </TabsList>
@@ -446,9 +461,7 @@ export default function ProfileClient() {
 
                     <TabsContent value="contributions" className="m-0 border-none">
                         {contributionCards ? (
-                            <div className="divide-y divide-border">
-                                {contributionCards}
-                            </div>
+                            <div className="divide-y divide-border">{contributionCards}</div>
                         ) : (
                             <div className="py-12 text-center text-muted-foreground">No contributions yet</div>
                         )}
@@ -456,9 +469,7 @@ export default function ProfileClient() {
 
                     <TabsContent value="published" className="m-0 border-none">
                         {publishedCards ? (
-                            <div className="divide-y divide-border">
-                                {publishedCards}
-                            </div>
+                            <div className="divide-y divide-border">{publishedCards}</div>
                         ) : (
                             <div className="py-12 text-center text-muted-foreground">No published works yet</div>
                         )}
@@ -471,7 +482,6 @@ export default function ProfileClient() {
             </div>
 
             <UserListModal {...followList.modalProps} />
-
         </MainLayout>
     );
 }

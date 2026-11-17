@@ -49,7 +49,7 @@ describe('vapidAuthorization', () => {
             { name: 'ECDSA', hash: 'SHA-256' },
             pair.publicKey,
             Buffer.from(signature, 'base64url'),
-            new TextEncoder().encode(`${head}.${claims}`)
+            new TextEncoder().encode(`${head}.${claims}`),
         );
         expect(verified).toBe(true);
     });

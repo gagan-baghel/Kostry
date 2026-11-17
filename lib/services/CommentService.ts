@@ -22,7 +22,8 @@ const SNIPPET_MAX = 120;
 /** Validates the target fields shared by listing and posting. */
 export function parseCommentTarget(targetType: unknown, targetId: unknown, parentComment: unknown): CommentTarget {
     if (!targetType || !targetId) throw new HttpError(400, 'targetType and targetId are required');
-    if (typeof targetType !== 'string' || !TARGET_TYPES.includes(targetType)) throw new HttpError(400, 'targetType is invalid');
+    if (typeof targetType !== 'string' || !TARGET_TYPES.includes(targetType))
+        throw new HttpError(400, 'targetType is invalid');
     if (!isValidObjectId(targetId)) throw new HttpError(400, 'targetId is invalid');
     if (parentComment && !isValidObjectId(parentComment)) throw new HttpError(400, 'parentComment is invalid');
     return {
@@ -47,12 +48,17 @@ async function requireVisibleTarget({ targetType, targetId }: CommentTarget, vie
         if (!chapter) throw new HttpError(404, 'Chapter not found');
         return { recipient: chapter.author as unknown, meta: { storyId: chapter.story, chapterId: chapter._id } };
     }
-    if (!await EngagementService.ensureCommentThreadVisible(targetId, viewerId)) throw new HttpError(404, 'Comment not found');
+    if (!(await EngagementService.ensureCommentThreadVisible(targetId, viewerId)))
+        throw new HttpError(404, 'Comment not found');
     return { recipient: null as unknown, meta: {} };
 }
 
 /** A page of comments on a target (or direct replies to `parentComment`), newest first, with the viewer's votes. */
-export async function listComments(target: CommentTarget, params: { limit: number; cursor: string | null }, viewer: AuthUser | null) {
+export async function listComments(
+    target: CommentTarget,
+    params: { limit: number; cursor: string | null },
+    viewer: AuthUser | null,
+) {
     await requireVisibleTarget(target, viewer?._id.toString());
 
     // Without parentComment this is every comment on the target, for building the tree.
@@ -71,9 +77,12 @@ export async function listComments(target: CommentTarget, params: { limit: numbe
         .lean();
     const page = docs.slice(0, params.limit);
 
-    const votes = viewer && page.length > 0
-        ? await CommentVote.find({ user: viewer._id, comment: { $in: page.map((c) => c._id) } }).select('comment value').lean()
-        : [];
+    const votes =
+        viewer && page.length > 0
+            ? await CommentVote.find({ user: viewer._id, comment: { $in: page.map((c) => c._id) } })
+                  .select('comment value')
+                  .lean()
+            : [];
     const voteMap = new Map(votes.map((vote) => [vote.comment.toString(), vote.value]));
 
     const last = page[page.length - 1];
@@ -83,7 +92,10 @@ export async function listComments(target: CommentTarget, params: { limit: numbe
             author: sanitizePublicAuthor(comment.author),
             userVote: voteMap.get(comment._id.toString()) || 0,
         })),
-        pagination: { limit: params.limit, nextCursor: docs.length > params.limit && last ? encodeDateCursor(last) : null },
+        pagination: {
+            limit: params.limit,
+            nextCursor: docs.length > params.limit && last ? encodeDateCursor(last) : null,
+        },
     };
 }
 
@@ -107,13 +119,18 @@ export async function createComment(target: CommentTarget, content: string, user
     }
 
     const comment = await runInTransaction(async (session) => {
-        const [created] = await Comment.create([{
-            targetType: target.targetType,
-            targetId: target.targetId,
-            author: user._id,
-            content,
-            parentComment: target.parentComment || undefined,
-        }], { session });
+        const [created] = await Comment.create(
+            [
+                {
+                    targetType: target.targetType,
+                    targetId: target.targetId,
+                    author: user._id,
+                    content,
+                    parentComment: target.parentComment || undefined,
+                },
+            ],
+            { session },
+        );
         if (target.targetType === 'chapter') {
             await EngagementService.incrementChapterComments(target.targetId, 1, session);
         }
@@ -122,13 +139,18 @@ export async function createComment(target: CommentTarget, content: string, user
 
     if (recipient && !sameId(recipient, user._id)) {
         const snippet = content.length > SNIPPET_MAX ? `${content.slice(0, SNIPPET_MAX - 3)}...` : content;
-        await notifyBestEffort([{
-            user: recipient as Types.ObjectId,
-            type: isReply ? 'comment_reply' : 'new_comment',
-            title: user.displayName || user.username,
-            message: `${isReply ? 'replied to your comment' : `commented on your ${target.targetType}`}: "${snippet}"`,
-            metadata: { fromUserId: user._id, ...meta },
-        }], 'comment create');
+        await notifyBestEffort(
+            [
+                {
+                    user: recipient as Types.ObjectId,
+                    type: isReply ? 'comment_reply' : 'new_comment',
+                    title: user.displayName || user.username,
+                    message: `${isReply ? 'replied to your comment' : `commented on your ${target.targetType}`}: "${snippet}"`,
+                    metadata: { fromUserId: user._id, ...meta },
+                },
+            ],
+            'comment create',
+        );
     }
 
     const populated = await Comment.findById(comment._id).populate('author', PUBLIC_AUTHOR_SELECT).lean();
@@ -144,7 +166,8 @@ export function deleteCommentThread(commentId: string, user: AuthUser) {
         const root = await Comment.findById(commentId).select('author targetType targetId').session(session).lean();
         if (!root) throw new HttpError(404, 'Comment not found');
         const isStaff = user.role === 'moderator' || user.role === 'admin';
-        if (!isStaff && !sameId(root.author, user._id)) throw new HttpError(403, 'You can only delete your own comments');
+        if (!isStaff && !sameId(root.author, user._id))
+            throw new HttpError(403, 'You can only delete your own comments');
 
         // Replies go with it: a reply to nothing has no context, and a moderator
         // removing abuse should not leave the pile-on behind. Both reply shapes
@@ -154,11 +177,11 @@ export function deleteCommentThread(commentId: string, user: AuthUser) {
         let frontier = [root._id];
         while (frontier.length > 0) {
             const children = await Comment.find({
-                $or: [
-                    { parentComment: { $in: frontier } },
-                    { targetType: 'comment', targetId: { $in: frontier } },
-                ],
-            }).select('targetType targetId').session(session).lean();
+                $or: [{ parentComment: { $in: frontier } }, { targetType: 'comment', targetId: { $in: frontier } }],
+            })
+                .select('targetType targetId')
+                .session(session)
+                .lean();
             const unseen = children.filter((child) => !visited.has(String(child._id)));
             unseen.forEach((child) => visited.add(String(child._id)));
             doomed.push(...unseen);
@@ -181,7 +204,7 @@ export function deleteCommentThread(commentId: string, user: AuthUser) {
 export async function voteOnComment(commentId: string, value: 1 | -1, user: AuthUser) {
     return runInTransaction(async (session) => {
         const comment = await Comment.findById(commentId).session(session);
-        if (!comment || !await EngagementService.ensureCommentThreadVisible(commentId, String(user._id), session)) {
+        if (!comment || !(await EngagementService.ensureCommentThreadVisible(commentId, String(user._id), session))) {
             throw new HttpError(404, 'Comment not found.');
         }
 

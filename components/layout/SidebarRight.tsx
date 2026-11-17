@@ -68,9 +68,15 @@ export const SidebarRight = React.memo(function SidebarRight() {
                         </div>
                     ) : trendingUniverses.length > 0 ? (
                         trendingUniverses.map((universe, index) => (
-                            <div key={universe._id} className="stagger-item group cursor-pointer" style={{ '--i': index } as React.CSSProperties}>
+                            <div
+                                key={universe._id}
+                                className="stagger-item group cursor-pointer"
+                                style={{ '--i': index } as React.CSSProperties}
+                            >
                                 <Link href={`/stories/${universe.slug}`}>
-                                    <p className="text-xs text-muted-foreground uppercase tracking-wider font-semibold">Story · Trending in {universe.genre}</p>
+                                    <p className="text-xs text-muted-foreground uppercase tracking-wider font-semibold">
+                                        Story · Trending in {universe.genre}
+                                    </p>
                                     <p className="text-base font-bold text-foreground group-hover:text-primary group-hover:translate-x-0.5 transition-[color,translate] duration-500 ease-spring line-clamp-2">
                                         {universe.title}
                                     </p>
@@ -79,7 +85,14 @@ export const SidebarRight = React.memo(function SidebarRight() {
                                             <MessageSquare className="h-3 w-3" />
                                             {universe.stats?.totalChapters || 0} episodes
                                         </span>
-                                        <span>{Math.max(0, (universe.stats?.totalBranches || 0) - (universe.stats?.totalChapters || 0))} contributions</span>
+                                        <span>
+                                            {Math.max(
+                                                0,
+                                                (universe.stats?.totalBranches || 0) -
+                                                    (universe.stats?.totalChapters || 0),
+                                            )}{' '}
+                                            contributions
+                                        </span>
                                         <span>{universe.stats?.totalLikes || 0} likes</span>
                                     </div>
                                 </Link>
@@ -88,9 +101,17 @@ export const SidebarRight = React.memo(function SidebarRight() {
                     ) : (
                         <p className="text-sm text-muted-foreground py-4 text-center">No universes trending yet</p>
                     )}
-                    <Link href="/explore" className="group/more inline-flex items-center gap-1 text-primary text-sm font-medium hover:underline pt-2">
+                    <Link
+                        href="/explore"
+                        className="group/more inline-flex items-center gap-1 text-primary text-sm font-medium hover:underline pt-2"
+                    >
                         Show more
-                        <span aria-hidden="true" className="transition-[translate] duration-500 ease-spring group-hover/more:translate-x-1">→</span>
+                        <span
+                            aria-hidden="true"
+                            className="transition-[translate] duration-500 ease-spring group-hover/more:translate-x-1"
+                        >
+                            →
+                        </span>
                     </Link>
                 </CardContent>
             </Card>
@@ -105,14 +126,26 @@ export const SidebarRight = React.memo(function SidebarRight() {
                 product is and where the catalogue branches out. */}
             <div className="px-4 text-[13px] text-muted-foreground leading-relaxed space-y-1.5">
                 <div className="flex flex-wrap gap-x-3 gap-y-1">
-                    <Link href="/about" className="hover:underline">About Kostry</Link>
-                    <Link href="/how-it-works" className="hover:underline">How branching works</Link>
-                    <Link href="/genres" className="hover:underline">Browse by genre</Link>
+                    <Link href="/about" className="hover:underline">
+                        About Kostry
+                    </Link>
+                    <Link href="/how-it-works" className="hover:underline">
+                        How branching works
+                    </Link>
+                    <Link href="/genres" className="hover:underline">
+                        Browse by genre
+                    </Link>
                 </div>
                 <div className="flex flex-wrap gap-x-3 gap-y-1">
-                    <Link href="/terms" className="hover:underline">Terms of Service</Link>
-                    <Link href="/privacy" className="hover:underline">Privacy Policy</Link>
-                    <Link href="/cookies" className="hover:underline">Cookie Policy</Link>
+                    <Link href="/terms" className="hover:underline">
+                        Terms of Service
+                    </Link>
+                    <Link href="/privacy" className="hover:underline">
+                        Privacy Policy
+                    </Link>
+                    <Link href="/cookies" className="hover:underline">
+                        Cookie Policy
+                    </Link>
                     <span>© 2026 Kostry Corp.</span>
                 </div>
             </div>

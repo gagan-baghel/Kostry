@@ -20,11 +20,7 @@ import { sameId } from '@/lib/utils/ids';
  * anything the current user may not decide. Used by accept and reject,
  * inside their transactions so the checks hold under concurrency.
  */
-async function loadDecidableMergeRequest(
-    id: string,
-    userId: mongoose.Types.ObjectId,
-    session: mongoose.ClientSession
-) {
+async function loadDecidableMergeRequest(id: string, userId: mongoose.Types.ObjectId, session: mongoose.ClientSession) {
     const mergeRequest = await MergeRequest.findById(id).session(session);
     if (!mergeRequest) {
         throw new HttpError(404, 'Merge request not found');
@@ -50,7 +46,6 @@ async function loadDecidableMergeRequest(
 
     return { mergeRequest, chapter, parent, story };
 }
-
 
 // Without a bound the list returns every merge request the user has ever been
 // party to, each carrying four populated documents. The cursor keeps older
@@ -95,7 +90,7 @@ export async function listMergeRequests(user: AuthUser, params: ListMergeRequest
         }
         query.story = params.storyId;
     } else if (params.submitter && params.submitter !== userId) {
-        throw new HttpError(403, 'Not authorized to view other users\' merge requests');
+        throw new HttpError(403, "Not authorized to view other users' merge requests");
     }
     if (params.submitter) query.submitter = params.submitter;
 
@@ -117,10 +112,18 @@ export async function listMergeRequests(user: AuthUser, params: ListMergeRequest
     // `query`, and the tab counts must not shrink as more pages load.
     const pageQuery = params.cursor ? { ...query, _id: { $lt: params.cursor } } : query;
     const docs = await MergeRequest.find(pageQuery)
-        .populate({ path: 'chapter', select: 'title slug story content chapterNumber author', populate: { path: 'author', select: 'username displayName avatar' } })
+        .populate({
+            path: 'chapter',
+            select: 'title slug story content chapterNumber author',
+            populate: { path: 'author', select: 'username displayName avatar' },
+        })
         .populate('targetParent', 'branchId title chapterNumber slug branchOwner')
         .populate('submitter', 'username displayName avatar')
-        .populate({ path: 'story', select: 'title _id author', populate: { path: 'author', select: '_id username displayName' } })
+        .populate({
+            path: 'story',
+            select: 'title _id author',
+            populate: { path: 'author', select: '_id username displayName' },
+        })
         .sort({ _id: -1 })
         .limit(PAGE_SIZE + 1)
         .lean<PopulatedRequest[]>();
@@ -186,7 +189,7 @@ export async function decideMergeRequest(id: string, user: AuthUser, decision: '
     const rules = DECISIONS[decision];
     const outcome = await runInTransaction(async (session) => {
         const { mergeRequest, chapter, parent, story } = await loadDecidableMergeRequest(id, user._id, session);
-        if (decision === 'accept' && (parent.isArchived || await hasArchivedAncestor(parent._id, session))) {
+        if (decision === 'accept' && (parent.isArchived || (await hasArchivedAncestor(parent._id, session)))) {
             throw new HttpError(409, 'Parent chapter is archived');
         }
 
@@ -205,12 +208,22 @@ export async function decideMergeRequest(id: string, user: AuthUser, decision: '
         });
         await chapter.save({ session });
 
-        await Chapter.findByIdAndUpdate(parent._id, { $inc: { 'stats.continuations': 1 }, $set: { isLocked: true } }, { session });
-        mergeRequest.set(decision === 'accept'
-            ? { status: rules.status, decidedAt: new Date() }
-            : { status: rules.status, reviewNotes, decidedAt: new Date() });
+        await Chapter.findByIdAndUpdate(
+            parent._id,
+            { $inc: { 'stats.continuations': 1 }, $set: { isLocked: true } },
+            { session },
+        );
+        mergeRequest.set(
+            decision === 'accept'
+                ? { status: rules.status, decidedAt: new Date() }
+                : { status: rules.status, reviewNotes, decidedAt: new Date() },
+        );
         await mergeRequest.save({ session });
-        await Story.findByIdAndUpdate(chapter.story, { $inc: { 'stats.totalChapters': 1, 'stats.totalBranches': 1 } }, { session });
+        await Story.findByIdAndUpdate(
+            chapter.story,
+            { $inc: { 'stats.totalChapters': 1, 'stats.totalBranches': 1 } },
+            { session },
+        );
 
         return {
             chapterId: chapter._id as Types.ObjectId,
@@ -224,16 +237,21 @@ export async function decideMergeRequest(id: string, user: AuthUser, decision: '
     });
 
     if (!sameId(outcome.submitter, user._id)) {
-        await notifyBestEffort([{
-            user: outcome.submitter,
-            ...rules.notification(outcome.chapterTitle, outcome.storyTitle || 'a story'),
-            metadata: {
-                storyId: outcome.storyId,
-                chapterId: outcome.chapterId,
-                mergeRequestId: outcome.mergeRequest._id,
-                fromUserId: user._id,
-            },
-        }], `merge request ${rules.status}`);
+        await notifyBestEffort(
+            [
+                {
+                    user: outcome.submitter,
+                    ...rules.notification(outcome.chapterTitle, outcome.storyTitle || 'a story'),
+                    metadata: {
+                        storyId: outcome.storyId,
+                        chapterId: outcome.chapterId,
+                        mergeRequestId: outcome.mergeRequest._id,
+                        fromUserId: user._id,
+                    },
+                },
+            ],
+            `merge request ${rules.status}`,
+        );
     }
 
     const chapter = await Chapter.findById(outcome.chapterId).populate('author', 'username displayName avatar').lean();

@@ -26,9 +26,7 @@ describe('ensureUniqueUsername', () => {
 
     it('appends the first free numeric suffix', async () => {
         // base taken, base+"1" taken, base+"2" free
-        exists.mockResolvedValueOnce({ _id: 'x' })
-            .mockResolvedValueOnce({ _id: 'x' })
-            .mockResolvedValue(null);
+        exists.mockResolvedValueOnce({ _id: 'x' }).mockResolvedValueOnce({ _id: 'x' }).mockResolvedValue(null);
 
         expect(await ensureUniqueUsername('john')).toBe('john2');
     });

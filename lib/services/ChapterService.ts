@@ -19,7 +19,8 @@ import { PUBLIC_AUTHOR_SELECT, sanitizePublicAuthor } from '@/lib/utils/anonymiz
 
 type ChapterFilter = QueryFilter<IChapter>;
 
-const UNIVERSE_SELECT = 'chapterNumber baseChapterNumber title slug branchType author parentChapter createdAt isArchived anonymization';
+const UNIVERSE_SELECT =
+    'chapterNumber baseChapterNumber title slug branchType author parentChapter createdAt isArchived anonymization';
 const TREE_ORDER = { baseChapterNumber: 1, chapterNumber: 1, createdAt: 1 } as const;
 
 /**
@@ -52,12 +53,20 @@ export async function getStoryUniverse(idOrSlug: string, viewer: AuthUser | null
         });
     }
 
-    const [visibleChapters, archivedChapters = []] = await Promise.all(queries.map((filter) =>
-        Chapter.find(filter).select(UNIVERSE_SELECT).populate('author', PUBLIC_AUTHOR_SELECT).sort(TREE_ORDER).lean()
-    ));
+    const [visibleChapters, archivedChapters = []] = await Promise.all(
+        queries.map((filter) =>
+            Chapter.find(filter)
+                .select(UNIVERSE_SELECT)
+                .populate('author', PUBLIC_AUTHOR_SELECT)
+                .sort(TREE_ORDER)
+                .lean(),
+        ),
+    );
     const seen = new Set(visibleChapters.map((chapter) => chapter._id.toString()));
-    const chapters = [...visibleChapters, ...archivedChapters.filter((chapter) => !seen.has(chapter._id.toString()))]
-        .map((chapter) => ({ ...chapter, author: sanitizePublicAuthor(chapter.author, chapter.anonymization) }));
+    const chapters = [
+        ...visibleChapters,
+        ...archivedChapters.filter((chapter) => !seen.has(chapter._id.toString())),
+    ].map((chapter) => ({ ...chapter, author: sanitizePublicAuthor(chapter.author, chapter.anonymization) }));
 
     const live = chapters.filter((chapter) => !chapter.isArchived);
     const groupedByType = {
@@ -103,11 +112,15 @@ async function resolveStoryScope(storyParam: string | null): Promise<string | nu
 export async function getChapterForViewer(idOrSlug: string, storyParam: string | null, viewer: AuthUser | null) {
     const filter = await resolveChapterFilter(idOrSlug, { storyId: await resolveStoryScope(storyParam) });
     const raw = await Chapter.findOne(filter)
-        .select('story author branchOwner parentChapter title slug content chapterNumber baseChapterNumber branchType stats createdAt isArchived anonymization')
+        .select(
+            'story author branchOwner parentChapter title slug content chapterNumber baseChapterNumber branchType stats createdAt isArchived anonymization',
+        )
         .populate('author', PUBLIC_AUTHOR_SELECT)
         .populate('branchOwner', PUBLIC_AUTHOR_SELECT)
         .populate('parentChapter', 'title slug _id chapterNumber')
-        .populate<{ story: { _id: Types.ObjectId; title: string; slug: string; status: string; author: unknown } | null }>({
+        .populate<{
+            story: { _id: Types.ObjectId; title: string; slug: string; status: string; author: unknown } | null;
+        }>({
             path: 'story',
             select: 'title slug author status',
             populate: { path: 'author', select: `_id ${PUBLIC_AUTHOR_SELECT}` },
@@ -116,7 +129,7 @@ export async function getChapterForViewer(idOrSlug: string, storyParam: string |
 
     const notFound = new HttpError(404, 'Chapter not found');
     if (!raw) throw notFound;
-    if (!raw.isArchived && await hasArchivedAncestor(raw._id)) throw notFound;
+    if (!raw.isArchived && (await hasArchivedAncestor(raw._id))) throw notFound;
 
     const viewerId = viewer ? viewer._id.toString() : null;
     const chapterAuthorId = idString(raw.author) || '';
@@ -124,7 +137,10 @@ export async function getChapterForViewer(idOrSlug: string, storyParam: string |
     const isInvolved = !!viewerId && (viewerId === chapterAuthorId || viewerId === storyAuthorId);
 
     if (raw.story?.status !== 'published' && !isInvolved) throw notFound;
-    if (raw.isArchived && !canViewArchivedChapter({ chapterAuthorId, storyAuthorId, branchType: raw.branchType, viewerId })) {
+    if (
+        raw.isArchived &&
+        !canViewArchivedChapter({ chapterAuthorId, storyAuthorId, branchType: raw.branchType, viewerId })
+    ) {
         throw notFound;
     }
     if (raw.branchType === 'pending' && !isInvolved) throw notFound;
@@ -143,12 +159,16 @@ export async function getChapterForViewer(idOrSlug: string, storyParam: string |
         hasChildren: children.length > 0,
     };
     const visibleChildren = children
-        .filter((child) => !child.isArchived || canViewArchivedChapter({
-            chapterAuthorId: idString(child.author) || '',
-            storyAuthorId,
-            branchType: child.branchType,
-            viewerId,
-        }))
+        .filter(
+            (child) =>
+                !child.isArchived ||
+                canViewArchivedChapter({
+                    chapterAuthorId: idString(child.author) || '',
+                    storyAuthorId,
+                    branchType: child.branchType,
+                    viewerId,
+                }),
+        )
         .map((child) => ({ ...child, author: sanitizePublicAuthor(child.author, child.anonymization) }));
 
     return { chapter, children: visibleChildren };
@@ -259,7 +279,9 @@ export async function listRecentChapters(params: RecentChaptersParams, viewer: A
     const chapters = await Chapter.find(query)
         .select('title slug chapterNumber stats createdAt author story anonymization')
         .populate('author', PUBLIC_AUTHOR_SELECT)
-        .populate<{ story: { _id: Types.ObjectId; title: string; slug: string; status: string; author: Types.ObjectId } | null }>('story', 'title slug status author')
+        .populate<{
+            story: { _id: Types.ObjectId; title: string; slug: string; status: string; author: Types.ObjectId } | null;
+        }>('story', 'title slug status author')
         .sort({ createdAt: -1, _id: -1 })
         .limit(params.limit)
         .lean();

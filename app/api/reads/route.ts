@@ -17,7 +17,7 @@ export async function POST(request: NextRequest) {
         const limited = await rateLimitGuard(
             request,
             { key: 'reads:track', limit: 120, windowMs: 60_000 },
-            'Too many read events. Please try again later.'
+            'Too many read events. Please try again later.',
         );
         if (limited) return limited;
 
@@ -29,17 +29,17 @@ export async function POST(request: NextRequest) {
         if (targetType !== 'story' && targetType !== 'chapter') {
             throw new HttpError(400, 'targetType must be either "story" or "chapter"');
         }
-        if (typeof targetId !== 'string' || !isValidObjectId(targetId)) throw new HttpError(400, 'Invalid targetId format');
+        if (typeof targetId !== 'string' || !isValidObjectId(targetId))
+            throw new HttpError(400, 'Invalid targetId format');
 
         const reads = await trackRead(
             { targetType, targetId, event: event === 'dwell' ? 'dwell' : undefined },
             getClientIp(request),
-            viewer?._id.toString()
+            viewer?._id.toString(),
         );
-        return NextResponse.json(
-            reads === undefined ? { success: true } : { success: true, reads },
-            { headers: { 'Cache-Control': 'no-store' } }
-        );
+        return NextResponse.json(reads === undefined ? { success: true } : { success: true, reads }, {
+            headers: { 'Cache-Control': 'no-store' },
+        });
     } catch (error) {
         return handleApiError(error, 'Failed to track read');
     }

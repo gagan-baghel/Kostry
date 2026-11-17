@@ -8,7 +8,14 @@ import StoryInteraction from '@/lib/models/StoryInteraction';
 import { EngagementService } from '@/lib/services/EngagementService';
 import { CATALOG_TAG } from '@/lib/cache-tags';
 import { log } from '@/lib/log';
-import { NO_VIEWER, affinity, decodeFeedCursor, encodeFeedCursor, type Rng, type ViewerSignals } from '@/lib/utils/feed-ranking';
+import {
+    NO_VIEWER,
+    affinity,
+    decodeFeedCursor,
+    encodeFeedCursor,
+    type Rng,
+    type ViewerSignals,
+} from '@/lib/utils/feed-ranking';
 import { FATIGUE_WINDOW_MS, MAX_FEED_PAGES, PUBLIC_POOL_SIZE, oid, type FeedViewer } from './shared';
 import { loadViewerContext } from './viewer-context';
 import { addAll, globalSources, retrieveCandidates, type Sources } from './candidates';
@@ -28,7 +35,10 @@ export interface FeedPage {
  * page request — which excludes everything served this session — cannot race
  * it.
  */
-export async function getForYouPage(viewer: FeedViewer | null, opts: { limit: number; cursor?: string | null; rng?: Rng }): Promise<FeedPage> {
+export async function getForYouPage(
+    viewer: FeedViewer | null,
+    opts: { limit: number; cursor?: string | null; rng?: Rng },
+): Promise<FeedPage> {
     await connectDB();
     const cursor = decodeFeedCursor(opts.cursor);
     if (!viewer) return getPublicForYouPage(opts.limit, cursor?.p ?? 0);
@@ -70,9 +80,8 @@ export async function getForYouPage(viewer: FeedViewer | null, opts: { limit: nu
         const seen = ctx.seenAt.get(c.signals.id) ?? null;
         const windowStart = c.interaction?.servedWindowStart ? new Date(c.interaction.servedWindowStart).getTime() : 0;
         const engagedSinceServed = seen !== null && seen >= windowStart;
-        const unengagedServes = windowStart > now - FATIGUE_WINDOW_MS && !engagedSinceServed
-            ? c.interaction?.servedCount || 0
-            : 0;
+        const unengagedServes =
+            windowStart > now - FATIGUE_WINDOW_MS && !engagedSinceServed ? c.interaction?.servedCount || 0 : 0;
         return {
             affinity: affinity(ctx.profile, c.signals),
             inNetwork: ctx.followingSet.has(c.signals.authorId),
@@ -93,7 +102,9 @@ export async function getForYouPage(viewer: FeedViewer | null, opts: { limit: nu
 
     const pageIds = pageItems.map((item) => item.id);
     const [names, flags] = await Promise.all([
-        publicUsernames([...new Set(pageItems.flatMap((i) => [...i.candidate.followedContributors, ...i.candidate.followedLikers]))]),
+        publicUsernames([
+            ...new Set(pageItems.flatMap((i) => [...i.candidate.followedContributors, ...i.candidate.followedLikers])),
+        ]),
         EngagementService.getEngagementFlags(ctx.idStr, 'story', pageIds),
         recordServed(ctx.id, pageIds, now),
     ]);
@@ -127,22 +138,26 @@ async function recordServed(user: Types.ObjectId, storyIds: string[], now: numbe
             storyIds.map((id) => ({
                 updateOne: {
                     filter: { user, story: oid(id) },
-                    update: [{
-                        $set: {
-                            servedCount: { $cond: [windowOpen, { $add: [{ $ifNull: ['$servedCount', 0] }, 1] }, 1] },
-                            servedWindowStart: { $cond: [windowOpen, '$servedWindowStart', at] },
-                            lastServedAt: at,
-                            views: { $ifNull: ['$views', 0] },
-                            chapterReads: { $ifNull: ['$chapterReads', 0] },
-                            dwells: { $ifNull: ['$dwells', 0] },
-                            createdAt: { $ifNull: ['$createdAt', at] },
-                            updatedAt: at,
+                    update: [
+                        {
+                            $set: {
+                                servedCount: {
+                                    $cond: [windowOpen, { $add: [{ $ifNull: ['$servedCount', 0] }, 1] }, 1],
+                                },
+                                servedWindowStart: { $cond: [windowOpen, '$servedWindowStart', at] },
+                                lastServedAt: at,
+                                views: { $ifNull: ['$views', 0] },
+                                chapterReads: { $ifNull: ['$chapterReads', 0] },
+                                dwells: { $ifNull: ['$dwells', 0] },
+                                createdAt: { $ifNull: ['$createdAt', at] },
+                                updatedAt: at,
+                            },
                         },
-                    }],
+                    ],
                     upsert: true,
                 },
             })),
-            { ordered: false }
+            { ordered: false },
         );
     } catch (error) {
         // Losing an impression only weakens fatigue and page de-duplication
@@ -163,11 +178,13 @@ const loadPublicRanking = async () => {
     const candidates = await hydrate([...sources.keys()], now);
     const ranked = rank(candidates, () => NO_VIEWER, now).slice(0, PUBLIC_POOL_SIZE);
     const names = new Map<string, string>();
-    return toPlain(ranked.map((item) => ({
-        ...present(item, sources.get(item.id), names, null, now),
-        isLiked: false,
-        isBookmarked: false,
-    })));
+    return toPlain(
+        ranked.map((item) => ({
+            ...present(item, sources.get(item.id), names, null, now),
+            isLiked: false,
+            isBookmarked: false,
+        })),
+    );
 };
 
 /**

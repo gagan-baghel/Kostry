@@ -15,30 +15,18 @@ interface StoryActionsClientProps {
     initialLikeCount: number;
 }
 
-export function StoryActionsClient({
-    storyId,
-    title,
-    initialLikeCount,
-}: StoryActionsClientProps) {
+export function StoryActionsClient({ storyId, title, initialLikeCount }: StoryActionsClientProps) {
     const [reporting, setReporting] = useState(false);
     const { openReportDialog } = useReportDialog();
     useReadTracking('story', storyId, true);
 
-    const {
-        liked,
-        bookmarked,
-        likeCount,
-        likeBurst,
-        bookmarkBurst,
-        handleLike,
-        handleBookmark,
-        handleShare,
-    } = useEngagement({
-        targetType: 'story',
-        targetId: storyId,
-        initialLikeCount,
-        shareTitle: title,
-    });
+    const { liked, bookmarked, likeCount, likeBurst, bookmarkBurst, handleLike, handleBookmark, handleShare } =
+        useEngagement({
+            targetType: 'story',
+            targetId: storyId,
+            initialLikeCount,
+            shareTitle: title,
+        });
 
     const onReport = async () => {
         if (reporting) {
@@ -63,28 +51,36 @@ export function StoryActionsClient({
                 variant="ghost"
                 size="icon"
                 className={cn(
-                    "rounded-full h-7 w-7 sm:h-9 sm:w-9 transition-colors",
-                    liked ? "text-red-500 bg-red-500/10" : "text-muted-foreground hover:text-red-500 hover:bg-red-500/10"
+                    'rounded-full h-7 w-7 sm:h-9 sm:w-9 transition-colors',
+                    liked
+                        ? 'text-red-500 bg-red-500/10'
+                        : 'text-muted-foreground hover:text-red-500 hover:bg-red-500/10',
                 )}
                 onClick={handleLike}
                 aria-label={liked ? 'Unlike story' : 'Like story'}
             >
                 <Burst count={likeBurst} active={liked} className="text-[13px] sm:text-[15px] [--spark-b:#ff9a62]">
-                    <Heart className={cn("h-4 w-4 sm:h-5 sm:w-5", liked && "fill-current")} />
+                    <Heart className={cn('h-4 w-4 sm:h-5 sm:w-5', liked && 'fill-current')} />
                 </Burst>
             </Button>
             <Button
                 variant="ghost"
                 size="icon"
                 className={cn(
-                    "rounded-full h-7 w-7 sm:h-9 sm:w-9 transition-colors",
-                    bookmarked ? "text-amber-500 bg-amber-500/10" : "text-muted-foreground hover:text-amber-500 hover:bg-amber-500/10"
+                    'rounded-full h-7 w-7 sm:h-9 sm:w-9 transition-colors',
+                    bookmarked
+                        ? 'text-amber-500 bg-amber-500/10'
+                        : 'text-muted-foreground hover:text-amber-500 hover:bg-amber-500/10',
                 )}
                 onClick={handleBookmark}
                 aria-label={bookmarked ? 'Remove bookmark' : 'Bookmark story'}
             >
-                <Burst count={bookmarkBurst} active={bookmarked} className="text-[13px] sm:text-[15px] [--spark-b:#fde68a]">
-                    <Bookmark className={cn("h-4 w-4 sm:h-5 sm:w-5", bookmarked && "fill-current")} />
+                <Burst
+                    count={bookmarkBurst}
+                    active={bookmarked}
+                    className="text-[13px] sm:text-[15px] [--spark-b:#fde68a]"
+                >
+                    <Bookmark className={cn('h-4 w-4 sm:h-5 sm:w-5', bookmarked && 'fill-current')} />
                 </Burst>
             </Button>
             <Button

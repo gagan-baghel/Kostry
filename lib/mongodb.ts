@@ -2,12 +2,12 @@ import mongoose, { type ConnectOptions } from 'mongoose';
 import { log } from '@/lib/log';
 
 type MongooseCache = {
-  conn: typeof mongoose | null;
-  promise: Promise<typeof mongoose> | null;
+    conn: typeof mongoose | null;
+    promise: Promise<typeof mongoose> | null;
 };
 
 declare global {
-  var mongoose: MongooseCache | undefined;
+    var mongoose: MongooseCache | undefined;
 }
 
 /**
@@ -20,19 +20,19 @@ const cached: MongooseCache = globalWithMongoose.mongoose ?? { conn: null, promi
 globalWithMongoose.mongoose = cached;
 
 function getMongoUri(): string {
-  const raw = process.env.MONGODB_URI;
-  if (!raw) {
-    throw new Error('Please define the MONGODB_URI environment variable');
-  }
+    const raw = process.env.MONGODB_URI;
+    if (!raw) {
+        throw new Error('Please define the MONGODB_URI environment variable');
+    }
 
-  const uri = raw.trim();
-  if (!uri.startsWith('mongodb://') && !uri.startsWith('mongodb+srv://')) {
-    throw new Error('MONGODB_URI must start with mongodb:// or mongodb+srv://');
-  }
-  if (/\s/.test(uri)) {
-    throw new Error('MONGODB_URI must not contain whitespace');
-  }
-  return uri;
+    const uri = raw.trim();
+    if (!uri.startsWith('mongodb://') && !uri.startsWith('mongodb+srv://')) {
+        throw new Error('MONGODB_URI must start with mongodb:// or mongodb+srv://');
+    }
+    if (/\s/.test(uri)) {
+        throw new Error('MONGODB_URI must not contain whitespace');
+    }
+    return uri;
 }
 
 /**
@@ -68,93 +68,91 @@ function getMongoUri(): string {
  * this module can be imported.
  */
 export function isProductionDeployment(): boolean {
-  return process.env.VERCEL_ENV
-    ? process.env.VERCEL_ENV === 'production'
-    : process.env.NODE_ENV === 'production';
+    return process.env.VERCEL_ENV ? process.env.VERCEL_ENV === 'production' : process.env.NODE_ENV === 'production';
 }
 
 export function getDbName(): string | undefined {
-  const name = process.env.MONGODB_DB?.trim();
-  if (name) return name;
+    const name = process.env.MONGODB_DB?.trim();
+    if (name) return name;
 
-  if (isProductionDeployment()) {
-    throw new Error(
-      'MONGODB_DB must be set in production. Without it Mongoose falls back to ' +
-      "the database literally named 'test'. Set it to the database that already " +
-      'holds your data — check the cluster before choosing, because setting it to ' +
-      'a new name points this deployment at an empty database.'
-    );
-  }
+    if (isProductionDeployment()) {
+        throw new Error(
+            'MONGODB_DB must be set in production. Without it Mongoose falls back to ' +
+                "the database literally named 'test'. Set it to the database that already " +
+                'holds your data — check the cluster before choosing, because setting it to ' +
+                'a new name points this deployment at an empty database.',
+        );
+    }
 
-  return undefined;
+    return undefined;
 }
 
 function warnIfDefaultDatabase(connectedDbName: string | undefined) {
-  if (connectedDbName !== 'test') return;
+    if (connectedDbName !== 'test') return;
 
-  // Production can no longer arrive here by accident — an unset MONGODB_DB
-  // throws — so `test` in production means it was named deliberately, because
-  // that is where the data already lives. The remaining risk is the name
-  // itself, so the nudge is to migrate rather than to set a variable.
-  if (isProductionDeployment()) {
-    log.warn('db.default_database_in_production', {
-      note: "Production uses the database named 'test'. Nothing is broken, but plan a migration to a named database, then update MONGODB_DB.",
+    // Production can no longer arrive here by accident — an unset MONGODB_DB
+    // throws — so `test` in production means it was named deliberately, because
+    // that is where the data already lives. The remaining risk is the name
+    // itself, so the nudge is to migrate rather than to set a variable.
+    if (isProductionDeployment()) {
+        log.warn('db.default_database_in_production', {
+            note: "Production uses the database named 'test'. Nothing is broken, but plan a migration to a named database, then update MONGODB_DB.",
+        });
+        return;
+    }
+
+    log.warn('db.default_database', {
+        note: "Connected to Mongoose's fallback database 'test'. Set MONGODB_DB (or add a database to MONGODB_URI).",
     });
-    return;
-  }
-
-  log.warn('db.default_database', {
-    note: "Connected to Mongoose's fallback database 'test'. Set MONGODB_DB (or add a database to MONGODB_URI).",
-  });
 }
 
 async function connectDB() {
-  const MONGODB_URI = getMongoUri();
+    const MONGODB_URI = getMongoUri();
 
-  if (cached.conn) {
-    if (cached.conn.connection.readyState === 1) {
-      return cached.conn;
+    if (cached.conn) {
+        if (cached.conn.connection.readyState === 1) {
+            return cached.conn;
+        }
+        log.warn('db.reconnecting', { readyState: cached.conn.connection.readyState });
+        cached.conn = null;
+        cached.promise = null;
     }
-    log.warn('db.reconnecting', { readyState: cached.conn.connection.readyState });
-    cached.conn = null;
-    cached.promise = null;
-  }
 
-  if (!cached.promise) {
-    const opts: ConnectOptions = {
-      bufferCommands: false,
-      // Connection pooling configuration.
-      // On serverless (Vercel), each concurrent function instance keeps its own
-      // pool, so total connections = maxPoolSize × live instances. A high value
-      // here can exhaust the Atlas connection limit under load. Keep the default
-      // small and let it be tuned per-environment without a code change.
-      maxPoolSize: parseInt(process.env.MONGODB_MAX_POOL_SIZE || '5', 10),
-      minPoolSize: parseInt(process.env.MONGODB_MIN_POOL_SIZE || '0', 10),
-      socketTimeoutMS: 45000, // Close sockets after 45 seconds of inactivity
-      serverSelectionTimeoutMS: 5000, // Timeout for selecting a server
-      family: 4, // Use IPv4, skip trying IPv6
-      // Explicit target database. Undefined when MONGODB_DB is unset, which
-      // leaves resolution to the URI path exactly as before.
-      dbName: getDbName(),
-    };
+    if (!cached.promise) {
+        const opts: ConnectOptions = {
+            bufferCommands: false,
+            // Connection pooling configuration.
+            // On serverless (Vercel), each concurrent function instance keeps its own
+            // pool, so total connections = maxPoolSize × live instances. A high value
+            // here can exhaust the Atlas connection limit under load. Keep the default
+            // small and let it be tuned per-environment without a code change.
+            maxPoolSize: parseInt(process.env.MONGODB_MAX_POOL_SIZE || '5', 10),
+            minPoolSize: parseInt(process.env.MONGODB_MIN_POOL_SIZE || '0', 10),
+            socketTimeoutMS: 45000, // Close sockets after 45 seconds of inactivity
+            serverSelectionTimeoutMS: 5000, // Timeout for selecting a server
+            family: 4, // Use IPv4, skip trying IPv6
+            // Explicit target database. Undefined when MONGODB_DB is unset, which
+            // leaves resolution to the URI path exactly as before.
+            dbName: getDbName(),
+        };
 
-    cached.promise = mongoose.connect(MONGODB_URI, opts).then((m) => {
-      const dbName = m.connection.db?.databaseName;
-      log.info('db.connected', { database: dbName ?? 'unknown' });
-      warnIfDefaultDatabase(dbName);
-      return m;
-    });
-  }
+        cached.promise = mongoose.connect(MONGODB_URI, opts).then((m) => {
+            const dbName = m.connection.db?.databaseName;
+            log.info('db.connected', { database: dbName ?? 'unknown' });
+            warnIfDefaultDatabase(dbName);
+            return m;
+        });
+    }
 
-  try {
-    cached.conn = await cached.promise;
-  } catch (e) {
-    cached.promise = null;
-    log.error('db.connection_failed', { error: e });
-    throw e;
-  }
+    try {
+        cached.conn = await cached.promise;
+    } catch (e) {
+        cached.promise = null;
+        log.error('db.connection_failed', { error: e });
+        throw e;
+    }
 
-  return cached.conn;
+    return cached.conn;
 }
 
 export default connectDB;

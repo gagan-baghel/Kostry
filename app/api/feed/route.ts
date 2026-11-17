@@ -15,7 +15,7 @@ export async function GET(request: NextRequest) {
         const limited = await rateLimitGuard(
             request,
             { key: 'feed:foryou', limit: 60, windowMs: 60_000 },
-            'Too many requests. Please slow down.'
+            'Too many requests. Please slow down.',
         );
         if (limited) return limited;
 
@@ -32,7 +32,7 @@ export async function GET(request: NextRequest) {
             { stories, pagination: { limit, nextCursor } },
             {
                 headers: { 'Cache-Control': 'private, no-store', Vary: 'Cookie' },
-            }
+            },
         );
     } catch (error) {
         return handleApiError(error, 'Failed to load your feed');

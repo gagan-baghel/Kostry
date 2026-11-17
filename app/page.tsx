@@ -18,12 +18,14 @@ export const metadata: Metadata = {
         siteName: 'Kostry',
         url: '/',
         title: 'Kostry — where stories branch into infinite universes',
-        description: 'Every reader becomes a co-author. Read, branch and write collaborative stories together on Kostry.',
+        description:
+            'Every reader becomes a co-author. Read, branch and write collaborative stories together on Kostry.',
     },
     twitter: {
         card: 'summary_large_image',
         title: 'Kostry — where stories branch into infinite universes',
-        description: 'Every reader becomes a co-author. Read, branch and write collaborative stories together on Kostry.',
+        description:
+            'Every reader becomes a co-author. Read, branch and write collaborative stories together on Kostry.',
     },
 };
 

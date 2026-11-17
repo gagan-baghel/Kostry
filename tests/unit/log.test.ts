@@ -27,6 +27,10 @@ describe('log', () => {
         log.info('skipped');
         log.error('api.failed', { route: '/x' });
         expect(info).not.toHaveBeenCalled();
-        expect(JSON.parse(error.mock.calls[0][0] as string)).toMatchObject({ level: 'error', event: 'api.failed', route: '/x' });
+        expect(JSON.parse(error.mock.calls[0][0] as string)).toMatchObject({
+            level: 'error',
+            event: 'api.failed',
+            route: '/x',
+        });
     });
 });

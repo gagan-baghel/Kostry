@@ -36,7 +36,12 @@ export default function ContributePage() {
     const storySlug = params.slug as string;
     const fromChapterId = searchParams.get('from');
 
-    const [story, setStory] = useState<{ _id: string, title: string, slug?: string, author: string | { _id: string } } | null>(null);
+    const [story, setStory] = useState<{
+        _id: string;
+        title: string;
+        slug?: string;
+        author: string | { _id: string };
+    } | null>(null);
     const [parentChapter, setParentChapter] = useState<Chapter | null>(null);
     const [loading, setLoading] = useState(true);
     const [submitting, setSubmitting] = useState(false);
@@ -56,19 +61,19 @@ export default function ContributePage() {
 
     // Determine if user is story author
     const isStoryAuthor = story?.author
-        ? (typeof story.author === 'string' ? story.author === user?._id : story.author._id === user?._id)
+        ? typeof story.author === 'string'
+            ? story.author === user?._id
+            : story.author._id === user?._id
         : false;
 
     // Determine submission mode based on parent chapter and user role
-    const submissionMode: 'canonical' | 'fanfiction-only' | 'choice' =
-        isStoryAuthor
-            ? 'canonical'  // Story author always creates canonical
-            : parentChapter?.branchType === 'fanfiction'
-                ? 'fanfiction-only'  // Extending fan-fiction = fan-fiction only
-                : 'choice';  // Non-author extending canonical = choice
+    const submissionMode: 'canonical' | 'fanfiction-only' | 'choice' = isStoryAuthor
+        ? 'canonical' // Story author always creates canonical
+        : parentChapter?.branchType === 'fanfiction'
+          ? 'fanfiction-only' // Extending fan-fiction = fan-fiction only
+          : 'choice'; // Non-author extending canonical = choice
 
     const isAuthorCanonical = isStoryAuthor && submissionType === 'merge';
-
 
     useEffect(() => {
         const init = async () => {
@@ -86,9 +91,9 @@ export default function ContributePage() {
     // Auto-set submission type based on mode
     useEffect(() => {
         if (submissionMode === 'canonical') {
-            setSubmissionType('merge');  // Story author creates canonical
+            setSubmissionType('merge'); // Story author creates canonical
         } else if (submissionMode === 'fanfiction-only') {
-            setSubmissionType('fanfiction');  // Extending fan-fiction
+            setSubmissionType('fanfiction'); // Extending fan-fiction
         }
     }, [submissionMode]);
 
@@ -97,7 +102,9 @@ export default function ContributePage() {
             const data = await apiFetch<{ story: NonNullable<typeof story> }>(`/api/stories/${storySlug}`);
             setStory(data.story);
         } catch (error) {
-            setError(error instanceof ApiError && error.status === 404 ? 'Story not found' : 'Failed to load story details');
+            setError(
+                error instanceof ApiError && error.status === 404 ? 'Story not found' : 'Failed to load story details',
+            );
         }
     };
 
@@ -105,7 +112,7 @@ export default function ContributePage() {
         try {
             // Scoped to the story: chapter slugs are only unique within one.
             const data = await apiFetch<{ chapter: Chapter }>(
-                `/api/chapters/${encodeURIComponent(fromChapterId!)}?story=${encodeURIComponent(storySlug)}`
+                `/api/chapters/${encodeURIComponent(fromChapterId!)}?story=${encodeURIComponent(storySlug)}`,
             );
             setParentChapter(data.chapter);
         } catch (error) {
@@ -159,9 +166,9 @@ export default function ContributePage() {
 
             await apiFetch(`/api/chapters/validate-title?${params.toString()}`);
         } catch (error) {
-            setError(error instanceof ApiError && error.status > 0
-                ? error.message
-                : 'Failed to validate episode title');
+            setError(
+                error instanceof ApiError && error.status > 0 ? error.message : 'Failed to validate episode title',
+            );
             return;
         }
 
@@ -211,7 +218,9 @@ export default function ContributePage() {
                 });
             }
         } catch (err) {
-            setError(errorMessage(err, submissionType === 'merge' ? 'Failed to submit pitch' : 'Failed to publish episode'));
+            setError(
+                errorMessage(err, submissionType === 'merge' ? 'Failed to submit pitch' : 'Failed to publish episode'),
+            );
         } finally {
             setSubmitting(false);
         }
@@ -245,10 +254,12 @@ export default function ContributePage() {
                     <p className="text-muted-foreground max-w-md mx-auto">
                         You need to be logged in to create paths and continue stories.
                     </p>
-                    <Button asChild className="bg-primary text-primary-foreground hover:bg-primary/90 font-bold px-8 rounded-full" suppressHydrationWarning>
-                        <Link href="/login">
-                            Login to Continue
-                        </Link>
+                    <Button
+                        asChild
+                        className="bg-primary text-primary-foreground hover:bg-primary/90 font-bold px-8 rounded-full"
+                        suppressHydrationWarning
+                    >
+                        <Link href="/login">Login to Continue</Link>
                     </Button>
                 </div>
             </MainLayout>
@@ -306,7 +317,9 @@ export default function ContributePage() {
                                 <GitBranch className="h-4 w-4 text-purple-400" />
                                 <h4 className="font-bold text-sm text-purple-400">Independent Timeline</h4>
                             </div>
-                            <p className="text-xs text-muted-foreground">Your episode will be published as alternate.</p>
+                            <p className="text-xs text-muted-foreground">
+                                Your episode will be published as alternate.
+                            </p>
                         </div>
                     ) : (
                         // Non-author extending canonical: Show choice
@@ -317,40 +330,64 @@ export default function ContributePage() {
                                 <div
                                     onClick={() => setSubmissionType('merge')}
                                     className={cn(
-                                        "cursor-pointer rounded-xl p-3 border transition-all duration-300",
+                                        'cursor-pointer rounded-xl p-3 border transition-all duration-300',
                                         submissionType === 'merge'
                                             ? 'bg-primary/5 border-primary/40'
-                                            : 'bg-card border-border'
+                                            : 'bg-card border-border',
                                     )}
                                 >
                                     <div className="flex items-center gap-2 mb-1">
-                                        <Send className={cn("h-4 w-4", submissionType === 'merge' ? "text-primary" : "text-muted-foreground")} />
-                                        {submissionType === 'merge' && <CheckCircle2 className="h-3 w-3 text-primary ml-auto" />}
+                                        <Send
+                                            className={cn(
+                                                'h-4 w-4',
+                                                submissionType === 'merge' ? 'text-primary' : 'text-muted-foreground',
+                                            )}
+                                        />
+                                        {submissionType === 'merge' && (
+                                            <CheckCircle2 className="h-3 w-3 text-primary ml-auto" />
+                                        )}
                                     </div>
-                                    <h4 className={cn(
-                                        "font-bold text-xs",
-                                        submissionType === 'merge' ? 'text-primary' : 'text-foreground'
-                                    )}>Pitch</h4>
+                                    <h4
+                                        className={cn(
+                                            'font-bold text-xs',
+                                            submissionType === 'merge' ? 'text-primary' : 'text-foreground',
+                                        )}
+                                    >
+                                        Pitch
+                                    </h4>
                                 </div>
 
                                 {/* Fanfic Option - Compact */}
                                 <div
                                     onClick={() => setSubmissionType('fanfiction')}
                                     className={cn(
-                                        "cursor-pointer rounded-xl p-3 border transition-all duration-300",
+                                        'cursor-pointer rounded-xl p-3 border transition-all duration-300',
                                         submissionType === 'fanfiction'
                                             ? 'bg-purple-500/5 border-purple-500/40'
-                                            : 'bg-card border-border'
+                                            : 'bg-card border-border',
                                     )}
                                 >
                                     <div className="flex items-center gap-2 mb-1">
-                                        <GitBranch className={cn("h-4 w-4", submissionType === 'fanfiction' ? "text-purple-400" : "text-muted-foreground")} />
-                                        {submissionType === 'fanfiction' && <CheckCircle2 className="h-3 w-3 text-purple-500 ml-auto" />}
+                                        <GitBranch
+                                            className={cn(
+                                                'h-4 w-4',
+                                                submissionType === 'fanfiction'
+                                                    ? 'text-purple-400'
+                                                    : 'text-muted-foreground',
+                                            )}
+                                        />
+                                        {submissionType === 'fanfiction' && (
+                                            <CheckCircle2 className="h-3 w-3 text-purple-500 ml-auto" />
+                                        )}
                                     </div>
-                                    <h4 className={cn(
-                                        "font-bold text-xs",
-                                        submissionType === 'fanfiction' ? 'text-purple-400' : 'text-foreground'
-                                    )}>Alternate</h4>
+                                    <h4
+                                        className={cn(
+                                            'font-bold text-xs',
+                                            submissionType === 'fanfiction' ? 'text-purple-400' : 'text-foreground',
+                                        )}
+                                    >
+                                        Alternate
+                                    </h4>
                                 </div>
                             </div>
                         </div>
@@ -359,7 +396,9 @@ export default function ContributePage() {
                     <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-6">
                         {/* Chapter Title */}
                         <div className="space-y-2">
-                            <Label htmlFor="title" className="text-[13px] font-bold text-muted-foreground ml-1">EPISODE NAME</Label>
+                            <Label htmlFor="title" className="text-[13px] font-bold text-muted-foreground ml-1">
+                                EPISODE NAME
+                            </Label>
                             <Input
                                 id="title"
                                 placeholder="Enter a compelling title..."
@@ -373,7 +412,9 @@ export default function ContributePage() {
 
                         {/* Story Content */}
                         <div className="space-y-2">
-                            <Label htmlFor="content" className="text-[13px] font-bold text-muted-foreground ml-1">EPISODE CONTENT</Label>
+                            <Label htmlFor="content" className="text-[13px] font-bold text-muted-foreground ml-1">
+                                EPISODE CONTENT
+                            </Label>
                             <div className="relative">
                                 <Textarea
                                     id="content"
@@ -408,24 +449,25 @@ export default function ContributePage() {
                                 {submitting
                                     ? 'Processing...'
                                     : isAuthorCanonical
-                                        ? 'Publish Mainline'
-                                        : submissionType === 'merge'
-                                            ? 'Submit for Review'
-                                            : 'Publish Immediately'}
-                                {!submitting && (
-                                    isAuthorCanonical
-                                        ? <FileText className="h-4 w-4" />
-                                        : submissionType === 'merge'
-                                            ? <Send className="h-4 w-4" />
-                                            : <GitBranch className="h-4 w-4" />
-                                )}
+                                      ? 'Publish Mainline'
+                                      : submissionType === 'merge'
+                                        ? 'Submit for Review'
+                                        : 'Publish Immediately'}
+                                {!submitting &&
+                                    (isAuthorCanonical ? (
+                                        <FileText className="h-4 w-4" />
+                                    ) : submissionType === 'merge' ? (
+                                        <Send className="h-4 w-4" />
+                                    ) : (
+                                        <GitBranch className="h-4 w-4" />
+                                    ))}
                             </Button>
                             <p className="text-xs text-muted-foreground text-right">
                                 {isAuthorCanonical
-                                    ? "Your episode will be published directly as mainline."
+                                    ? 'Your episode will be published directly as mainline.'
                                     : submissionType === 'merge'
-                                        ? "Your episode will be sent to the author for approval."
-                                        : "Your episode will be published instantly as an alternate path."}
+                                      ? 'Your episode will be sent to the author for approval.'
+                                      : 'Your episode will be published instantly as an alternate path.'}
                             </p>
                         </div>
                     </form>

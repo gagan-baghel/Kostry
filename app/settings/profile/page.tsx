@@ -23,10 +23,5 @@ export default async function ProfileSettingsPage({ searchParams }: ProfileSetti
     const onboardingValue = resolvedSearchParams.onboarding;
     const onboardingMode = (Array.isArray(onboardingValue) ? onboardingValue[0] : onboardingValue) === '1';
 
-    return (
-        <ProfileSettingsClient
-            onboardingMode={onboardingMode}
-            nextUrl={normalizeNext(resolvedSearchParams)}
-        />
-    );
+    return <ProfileSettingsClient onboardingMode={onboardingMode} nextUrl={normalizeNext(resolvedSearchParams)} />;
 }

@@ -17,7 +17,10 @@ function escapeXml(value: string): string {
 
 function excerpt(content: string | undefined, max = 400): string {
     if (!content) return '';
-    const text = content.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    const text = content
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
     return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
 
@@ -44,9 +47,7 @@ export async function GET() {
         });
     }
 
-    const lastBuild = chapters[0]?.createdAt
-        ? new Date(chapters[0].createdAt).toUTCString()
-        : new Date().toUTCString();
+    const lastBuild = chapters[0]?.createdAt ? new Date(chapters[0].createdAt).toUTCString() : new Date().toUTCString();
 
     const items = chapters.map((chapter) => {
         const url = `${base}/stories/${chapter.storySlug}/chapters/${chapter.slug}`;

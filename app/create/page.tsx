@@ -15,7 +15,6 @@ import { useDraft } from '@/hooks/use-draft';
 import { PublishedShareDialog, type PublishedWork } from '@/components/stories/PublishedShareDialog';
 import { apiFetch, errorMessage } from '@/lib/client/api';
 
-
 export default function CreateStoryPage() {
     const router = useRouter();
     const { user } = useAuth();
@@ -32,10 +31,8 @@ export default function CreateStoryPage() {
         chapterTitle: '',
         chapterContent: '',
     });
-    const clearDraft = useDraft(
-        user ? `kostry:draft:${user._id}:new-story` : null,
-        formData,
-        (draft) => setFormData((current) => ({ ...current, ...draft })),
+    const clearDraft = useDraft(user ? `kostry:draft:${user._id}:new-story` : null, formData, (draft) =>
+        setFormData((current) => ({ ...current, ...draft })),
     );
 
     const handleNext = (e: React.FormEvent) => {
@@ -64,7 +61,10 @@ export default function CreateStoryPage() {
                     title: formData.title,
                     description: formData.description,
                     genre: formData.genre,
-                    tags: formData.tags.split(',').map(tag => tag.trim()).filter(Boolean),
+                    tags: formData.tags
+                        .split(',')
+                        .map((tag) => tag.trim())
+                        .filter(Boolean),
                     chapterTitle: formData.chapterTitle,
                     chapterContent: formData.chapterContent,
                 },
@@ -128,7 +128,7 @@ export default function CreateStoryPage() {
                         variant="ghost"
                         size="icon"
                         className="rounded-full h-9 w-9"
-                        onClick={() => step === 1 ? router.back() : handleBack()}
+                        onClick={() => (step === 1 ? router.back() : handleBack())}
                         aria-label={step === 1 ? 'Go back' : 'Go to previous step'}
                     >
                         <ArrowLeft className="h-5 w-5" />
@@ -151,10 +151,18 @@ export default function CreateStoryPage() {
                     <div className="relative">
                         {/* Step 1: Story Details */}
                         {step === 1 && (
-                            <form onSubmit={handleNext} className="space-y-4 sm:space-y-6 animate-in slide-in-from-left-4 fade-in duration-300">
+                            <form
+                                onSubmit={handleNext}
+                                className="space-y-4 sm:space-y-6 animate-in slide-in-from-left-4 fade-in duration-300"
+                            >
                                 <div className="space-y-3 sm:space-y-5">
                                     <div className="space-y-2">
-                                        <Label htmlFor="title" className="text-[13px] font-bold text-muted-foreground ml-1">STORY NAME</Label>
+                                        <Label
+                                            htmlFor="title"
+                                            className="text-[13px] font-bold text-muted-foreground ml-1"
+                                        >
+                                            STORY NAME
+                                        </Label>
                                         <Input
                                             id="title"
                                             placeholder="The Chronicles of..."
@@ -167,7 +175,12 @@ export default function CreateStoryPage() {
                                     </div>
 
                                     <div className="space-y-2">
-                                        <Label htmlFor="description" className="text-[13px] font-bold text-muted-foreground ml-1">ABOUT</Label>
+                                        <Label
+                                            htmlFor="description"
+                                            className="text-[13px] font-bold text-muted-foreground ml-1"
+                                        >
+                                            ABOUT
+                                        </Label>
                                         <Textarea
                                             id="description"
                                             placeholder="What is your story about?"
@@ -180,7 +193,9 @@ export default function CreateStoryPage() {
                                     </div>
 
                                     <div className="space-y-3">
-                                        <Label className="text-[13px] font-bold text-muted-foreground ml-1">GENRE</Label>
+                                        <Label className="text-[13px] font-bold text-muted-foreground ml-1">
+                                            GENRE
+                                        </Label>
                                         <div className="flex flex-wrap gap-2">
                                             {GENRES.map((genre) => (
                                                 <Button
@@ -190,10 +205,10 @@ export default function CreateStoryPage() {
                                                     size="sm"
                                                     onClick={() => setFormData({ ...formData, genre })}
                                                     className={cn(
-                                                        "text-xs h-8 px-4 rounded-full transition-all duration-300",
+                                                        'text-xs h-8 px-4 rounded-full transition-all duration-300',
                                                         formData.genre === genre
-                                                            ? "bg-primary text-primary-foreground border-transparent hover:bg-primary/90"
-                                                            : "bg-transparent border-border text-muted-foreground hover:text-foreground hover:border-foreground/20 hover:bg-card"
+                                                            ? 'bg-primary text-primary-foreground border-transparent hover:bg-primary/90'
+                                                            : 'bg-transparent border-border text-muted-foreground hover:text-foreground hover:border-foreground/20 hover:bg-card',
                                                     )}
                                                 >
                                                     {genre}
@@ -203,7 +218,12 @@ export default function CreateStoryPage() {
                                     </div>
 
                                     <div className="space-y-2">
-                                        <Label htmlFor="tags" className="text-[13px] font-bold text-muted-foreground ml-1">TAGS</Label>
+                                        <Label
+                                            htmlFor="tags"
+                                            className="text-[13px] font-bold text-muted-foreground ml-1"
+                                        >
+                                            TAGS
+                                        </Label>
                                         <Input
                                             id="tags"
                                             placeholder="magic, adventure, dragons..."
@@ -231,7 +251,12 @@ export default function CreateStoryPage() {
                             <div className="space-y-4 sm:space-y-6 animate-in slide-in-from-right-4 fade-in duration-300">
                                 <div className="space-y-3 sm:space-y-5">
                                     <div className="space-y-2">
-                                        <Label htmlFor="chapterTitle" className="text-[13px] font-bold text-muted-foreground ml-1">EPISODE NAME</Label>
+                                        <Label
+                                            htmlFor="chapterTitle"
+                                            className="text-[13px] font-bold text-muted-foreground ml-1"
+                                        >
+                                            EPISODE NAME
+                                        </Label>
                                         <Input
                                             id="chapterTitle"
                                             placeholder="The New Beginning"
@@ -244,13 +269,20 @@ export default function CreateStoryPage() {
                                     </div>
 
                                     <div className="space-y-2">
-                                        <Label htmlFor="chapterContent" className="text-[13px] font-bold text-muted-foreground ml-1">EPISODE CONTENT</Label>
+                                        <Label
+                                            htmlFor="chapterContent"
+                                            className="text-[13px] font-bold text-muted-foreground ml-1"
+                                        >
+                                            EPISODE CONTENT
+                                        </Label>
                                         <div className="relative">
                                             <Textarea
                                                 id="chapterContent"
                                                 placeholder="Once upon a time..."
                                                 value={formData.chapterContent}
-                                                onChange={(e) => setFormData({ ...formData, chapterContent: e.target.value })}
+                                                onChange={(e) =>
+                                                    setFormData({ ...formData, chapterContent: e.target.value })
+                                                }
                                                 required
                                                 className="bg-transparent border-border text-foreground placeholder:text-muted-foreground/40 min-h-[400px] px-6 py-6 rounded-xl focus-visible:ring-1 focus-visible:ring-primary/20 leading-relaxed font-serif text-lg tracking-wide"
                                             />

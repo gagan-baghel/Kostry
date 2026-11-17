@@ -14,7 +14,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ us
         const limited = await rateLimitGuard(
             request,
             { key: 'follow:toggle', limit: 60, windowMs: 60_000 },
-            'Too many follow requests. Please slow down.'
+            'Too many follow requests. Please slow down.',
         );
         if (limited) return limited;
 

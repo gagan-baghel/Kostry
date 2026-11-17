@@ -1,6 +1,15 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef, startTransition } from 'react';
+import React, {
+    createContext,
+    useContext,
+    useState,
+    useEffect,
+    useCallback,
+    useMemo,
+    useRef,
+    startTransition,
+} from 'react';
 import type { AuthUserResponse } from '@/lib/auth/user';
 import { clearLocalAccountData } from '@/lib/auth/client-cleanup';
 import { rememberAccount } from '@/lib/client/remembered-account';
@@ -73,11 +82,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const googleLogin = useCallback(async (credential: string | { code: string }) => {
         ++authRevision.current;
-        const data = await apiFetch<{ user?: User; wasCreated?: boolean; needsOnboarding?: boolean }>('/api/auth/google', {
-            method: 'POST',
-            headers: typeof credential === 'string' ? undefined : { 'X-Requested-With': 'XmlHttpRequest' },
-            json: typeof credential === 'string' ? { credential } : credential,
-        });
+        const data = await apiFetch<{ user?: User; wasCreated?: boolean; needsOnboarding?: boolean }>(
+            '/api/auth/google',
+            {
+                method: 'POST',
+                headers: typeof credential === 'string' ? undefined : { 'X-Requested-With': 'XmlHttpRequest' },
+                json: typeof credential === 'string' ? { credential } : credential,
+            },
+        );
 
         const user = data.user || null;
         rememberAccount(user);
@@ -108,20 +120,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
     }, []);
 
-    const contextValue = useMemo(() => ({
-        user,
-        loading,
-        googleLogin,
-        refreshUser,
-        logout,
-        isAuthenticated: !!user,
-    }), [user, loading, googleLogin, refreshUser, logout]);
-
-    return (
-        <AuthContext.Provider value={contextValue}>
-            {children}
-        </AuthContext.Provider>
+    const contextValue = useMemo(
+        () => ({
+            user,
+            loading,
+            googleLogin,
+            refreshUser,
+            logout,
+            isAuthenticated: !!user,
+        }),
+        [user, loading, googleLogin, refreshUser, logout],
     );
+
+    return <AuthContext.Provider value={contextValue}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {
