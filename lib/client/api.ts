@@ -5,6 +5,8 @@
  * error bodies or type `catch (err: any)` themselves.
  */
 
+import { clearViewCache } from '@/lib/client/view-cache';
+
 /** Long enough for a cold serverless start plus a transaction; short enough that a hung request surfaces. */
 const DEFAULT_TIMEOUT_MS = 15_000;
 
@@ -57,6 +59,19 @@ function withTimeout(signal: AbortSignal | null | undefined, ms: number) {
             signal?.removeEventListener('abort', onAbort);
         },
     };
+}
+
+/**
+ * Writes after which a restored list could show stale content (a new story, an
+ * edit, a delete, a follow, dismissing a feed card). Likes, bookmarks, reads and
+ * votes are left out: lists refresh those flags themselves, and clearing on every
+ * like would make the feed refetch and reshuffle on the next visit.
+ */
+const FLAG_ONLY_WRITES = /^\/api\/(likes|bookmarks|reads|comments\/vote|client-errors)(\/|\?|$)/;
+
+function isContentWrite(url: string, method: string | undefined): boolean {
+    const verb = (method ?? 'GET').toUpperCase();
+    return verb !== 'GET' && verb !== 'HEAD' && !FLAG_ONLY_WRITES.test(url);
 }
 
 async function readBody(response: Response): Promise<unknown> {
@@ -125,5 +140,6 @@ async function send<T>(
                 : `Request failed (${response.status})`;
         throw new ApiError(message, response.status);
     }
+    if (isContentWrite(url, init.method)) clearViewCache();
     return data as T;
 }

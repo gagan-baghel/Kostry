@@ -6,6 +6,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useAuth } from '@/lib/contexts/AuthContext';
 import { Send } from 'lucide-react';
 import { apiFetch, errorMessage } from '@/lib/client/api';
+import { AuthSwitch } from '@/components/auth/AuthSwitch';
 
 interface CommentFormProps {
     targetType: 'story' | 'chapter' | 'comment';
@@ -63,10 +64,19 @@ export function CommentForm({
     };
 
     if (!user) {
+        // While the session check runs, a signed-in reader sees a disabled box, not "Please log in".
         return (
-            <div className="bg-card/30 rounded-lg p-3 sm:p-4 text-center text-xs sm:text-sm text-muted-foreground">
-                Please log in to comment
-            </div>
+            <AuthSwitch
+                signedIn={null}
+                signedInPending={
+                    <Textarea placeholder={placeholder} rows={compact ? 2 : 3} disabled className="bg-background/50" />
+                }
+                signedOut={
+                    <div className="bg-card/30 rounded-lg p-3 sm:p-4 text-center text-xs sm:text-sm text-muted-foreground">
+                        Please log in to comment
+                    </div>
+                }
+            />
         );
     }
 

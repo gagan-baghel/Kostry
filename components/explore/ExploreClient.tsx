@@ -8,7 +8,6 @@ import { Search, Settings2, X } from 'lucide-react';
 import { useDebounce } from '@/hooks/use-debounce';
 import { useIsMobile } from '@/hooks/use-is-mobile';
 import { cn } from '@/lib/utils';
-import { useAuth } from '@/lib/contexts/AuthContext';
 import { useFollowActions, useIsFollowing } from '@/lib/contexts/FollowContext';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import Link from 'next/link';
@@ -16,6 +15,7 @@ import { StoryList } from '@/components/stories/StoryList';
 import { Story } from '@/lib/types';
 import { Glide, TAB_UNDERLINE } from '@/components/motion/client';
 import { apiFetch, isAbortError } from '@/lib/client/api';
+import { AuthSwitch } from '@/components/auth/AuthSwitch';
 
 const GENRES = ['All', 'Fantasy', 'Sci-Fi', 'Mystery', 'Romance', 'Horror', 'Adventure', 'Thriller'];
 const SORT_OPTIONS = ['Hot', 'New', 'Top'] as const;
@@ -31,7 +31,6 @@ interface ExploreClientProps {
 }
 
 export default function ExploreClient({ initialStories, initialCursor }: ExploreClientProps) {
-    const { user } = useAuth();
     const { toggleFollow, setFollowStatus } = useFollowActions();
     const [selectedGenre, setSelectedGenre] = useState('All');
     const [selectedSort, setSelectedSort] = useState<(typeof SORT_OPTIONS)[number]>('Hot');
@@ -279,7 +278,7 @@ export default function ExploreClient({ initialStories, initialCursor }: Explore
                                 <div className="text-sm text-muted-foreground">No users found.</div>
                             )}
                             {people.map((u) => (
-                                <PersonRow key={u._id} user={u} currentUser={user} onToggle={toggleFollow} />
+                                <PersonRow key={u._id} user={u} onToggle={toggleFollow} />
                             ))}
                         </div>
                     )}
@@ -300,11 +299,9 @@ type PersonResult = {
 
 function PersonRow({
     user,
-    currentUser,
     onToggle,
 }: {
     user: PersonResult;
-    currentUser: { _id: string } | null;
     onToggle: (userId: string, username: string) => Promise<boolean>;
 }) {
     const isFollowing = useIsFollowing(user._id);
@@ -322,20 +319,23 @@ function PersonRow({
                     <p className="text-xs text-muted-foreground truncate">@{user.username}</p>
                 </div>
             </Link>
-            {currentUser && (
-                <Button
-                    size="sm"
-                    variant={isFollowing ? 'outline' : 'default'}
-                    onClick={() => onToggle(user._id, user.username)}
-                    className={
-                        isFollowing
-                            ? 'text-foreground border-border hover:bg-card/80'
-                            : 'bg-primary text-primary-foreground hover:bg-primary/90'
-                    }
-                >
-                    {isFollowing ? 'Following' : 'Follow'}
-                </Button>
-            )}
+            <AuthSwitch
+                signedIn={
+                    <Button
+                        size="sm"
+                        variant={isFollowing ? 'outline' : 'default'}
+                        onClick={() => onToggle(user._id, user.username)}
+                        className={
+                            isFollowing
+                                ? 'text-foreground border-border hover:bg-card/80'
+                                : 'bg-primary text-primary-foreground hover:bg-primary/90'
+                        }
+                    >
+                        {isFollowing ? 'Following' : 'Follow'}
+                    </Button>
+                }
+                signedOut={null}
+            />
         </div>
     );
 }

@@ -1,10 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, apiFetch, errorMessage, isAbortError } from '@/lib/client/api';
+import { readViewCache, writeViewCache } from '@/lib/client/view-cache';
 
+/** A fresh Response per call: a body can only be read once. */
 const respond = (status: number, body: unknown) =>
     vi
         .spyOn(globalThis, 'fetch')
-        .mockResolvedValue(new Response(body === null ? null : JSON.stringify(body), { status }));
+        .mockImplementation(async () => new Response(body === null ? null : JSON.stringify(body), { status }));
 
 afterEach(() => {
     vi.restoreAllMocks();
@@ -73,6 +75,18 @@ describe('apiFetch', () => {
         controller.abort();
         const error = await pending.catch((e) => e);
         expect(isAbortError(error)).toBe(true);
+    });
+});
+
+describe('view cache invalidation', () => {
+    it('clears restored lists after a content write, but not after a like or a read', async () => {
+        respond(200, { ok: true });
+        writeViewCache('feed', [1]);
+        await apiFetch('/api/likes', { method: 'POST', json: {} });
+        await apiFetch('/api/stories?limit=1');
+        expect(readViewCache('feed', 60_000)).toEqual([1]);
+        await apiFetch('/api/stories', { method: 'POST', json: {} });
+        expect(readViewCache('feed', 60_000)).toBeUndefined();
     });
 });
 

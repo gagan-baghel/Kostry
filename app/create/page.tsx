@@ -14,6 +14,8 @@ import { GENRES } from '@/lib/genres';
 import { useDraft } from '@/hooks/use-draft';
 import { PublishedShareDialog, type PublishedWork } from '@/components/stories/PublishedShareDialog';
 import { apiFetch, errorMessage } from '@/lib/client/api';
+import { AuthSwitch } from '@/components/auth/AuthSwitch';
+import { PageSkeleton } from '@/components/skeletons/PageSkeleton';
 
 export default function CreateStoryPage() {
     const router = useRouter();
@@ -79,14 +81,22 @@ export default function CreateStoryPage() {
     };
 
     if (!user) {
+        // Signed-in readers see a skeleton while the session check finishes, never the prompt.
         return (
             <MainLayout>
-                <div className="p-8 text-center space-y-4">
-                    <h1 className="text-2xl font-bold text-foreground">Please log in to create a story</h1>
-                    <Button onClick={() => router.push('/')} variant="outline" className="border-border">
-                        Go Home
-                    </Button>
-                </div>
+                <AuthSwitch
+                    signedIn={<PageSkeleton />}
+                    signedOut={
+                        <>
+                            <div className="p-8 text-center space-y-4">
+                                <h1 className="text-2xl font-bold text-foreground">Please log in to create a story</h1>
+                                <Button onClick={() => router.push('/')} variant="outline" className="border-border">
+                                    Go Home
+                                </Button>
+                            </div>
+                        </>
+                    }
+                />
             </MainLayout>
         );
     }

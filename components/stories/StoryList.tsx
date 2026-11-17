@@ -9,9 +9,33 @@ import { useAuth } from '@/lib/contexts/AuthContext';
 
 import type { FeedFeedbackKind, Story, StoryCardData } from '@/lib/types';
 import { apiFetch, errorMessage, isAbortError } from '@/lib/client/api';
+import { readViewCache, writeViewCache } from '@/lib/client/view-cache';
+import { cn } from '@/lib/utils';
 
 /** Where "Who to follow" is blended into the For You feed on small screens. */
 const WHO_TO_FOLLOW_SLOT = 4;
+/** How long a list survives navigating away: back within this, it is restored as it was. */
+const LIST_CACHE_TTL_MS = 5 * 60_000;
+/** /api/engagement/flags accepts this many ids per request. */
+const FLAGS_BATCH = 50;
+
+type ListSnapshot = { stories: Story[]; cursor: string | null; hasMore: boolean };
+
+/** Like/bookmark flags for `ids`, fetched in batches the flags API accepts. */
+async function fetchFlags(ids: string[], signal: AbortSignal) {
+    const liked = new Set<string>();
+    const bookmarked = new Set<string>();
+    for (let i = 0; i < ids.length; i += FLAGS_BATCH) {
+        const batch = ids.slice(i, i + FLAGS_BATCH).join(',');
+        const flags = await apiFetch<{ liked: string[]; bookmarked: string[] }>(
+            `/api/engagement/flags?type=story&ids=${batch}`,
+            { signal },
+        );
+        flags.liked.forEach((id) => liked.add(id));
+        flags.bookmarked.forEach((id) => bookmarked.add(id));
+    }
+    return { liked, bookmarked };
+}
 
 type Dismissal = { kind: FeedFeedbackKind; authorId?: string; label: string };
 
@@ -44,11 +68,21 @@ export function StoryList({
     variant = 'feed',
 }: StoryListProps) {
     const hasInitial = Array.isArray(initialStories) && initialStories.length > 0;
-    const [stories, setStories] = useState<Story[]>(initialStories || []);
-    const [loading, setLoading] = useState(!hasInitial);
+    const { user, loading: authLoading } = useAuth();
+    const userId = user?._id;
+    // The server-rendered For You page is the public ranking; once we know who
+    // is reading, fetch theirs. Other feeds are right from the first request.
+    const viewerKey = filter === 'foryou' ? (userId ?? null) : null;
+    // Everything that decides what this list contains, including who is looking.
+    const cacheKey = `stories:${filter}|${genre ?? ''}|${authorId ?? ''}|${search ?? ''}|${limit}|${userId ?? 'anon'}`;
+    const [snapshot] = useState(() => readViewCache<ListSnapshot>(cacheKey, LIST_CACHE_TTL_MS));
+    // Which list was restored from the cache (no fetch, no entrance animation).
+    const [restoredKey, setRestoredKey] = useState<string | null>(snapshot ? cacheKey : null);
+    const [stories, setStories] = useState<Story[]>(snapshot?.stories ?? initialStories ?? []);
+    const [loading, setLoading] = useState(!snapshot && !hasInitial);
     const [error, setError] = useState('');
-    const [cursor, setCursor] = useState<string | null>(initialCursor || null);
-    const [hasMore, setHasMore] = useState(initialCursor ? true : false);
+    const [cursor, setCursor] = useState<string | null>(snapshot ? snapshot.cursor : initialCursor || null);
+    const [hasMore, setHasMore] = useState(snapshot ? snapshot.hasMore : Boolean(initialCursor));
     const [loadingMore, setLoadingMore] = useState(false);
     // State, not a ref: when the list re-renders into a new node the observer
     // must move to it. A ref kept watching the detached one and scrolling
@@ -57,15 +91,10 @@ export function StoryList({
     const abortRef = useRef<AbortController | null>(null);
     const requestSeqRef = useRef(0);
     const skippedInitialFetchRef = useRef(false);
-    const { user, loading: authLoading } = useAuth();
-    const userId = user?._id;
-    // The server-rendered For You page is the public ranking; once we know who
-    // is reading, fetch theirs. Other feeds are right from the first request.
-    const viewerKey = filter === 'foryou' ? (userId ?? null) : null;
     const [dismissed, setDismissed] = useState<Record<string, Dismissal>>({});
     const [mutedAuthors, setMutedAuthors] = useState<Set<string>>(() => new Set());
     // Whose feed `stories` holds: null for the public list.
-    const [loadedFor, setLoadedFor] = useState<string | null>(null);
+    const [loadedFor, setLoadedFor] = useState<string | null>(snapshot ? viewerKey : null);
 
     // PERFORMANCE: Memoize fetchStories to prevent recreation on every render
     const fetchStories = useCallback(
@@ -131,6 +160,19 @@ export function StoryList({
     );
 
     useEffect(() => {
+        // Already showing exactly this list (restored on mount): nothing to fetch.
+        if (restoredKey === cacheKey) return;
+        // The viewer changed (sign-in resolved) and we have their list from earlier.
+        const cached = readViewCache<ListSnapshot>(cacheKey, LIST_CACHE_TTL_MS);
+        if (cached) {
+            setStories(cached.stories);
+            setCursor(cached.cursor);
+            setHasMore(cached.hasMore);
+            setLoadedFor(viewerKey);
+            setLoading(false);
+            setRestoredKey(cacheKey);
+            return;
+        }
         if (hasInitial && !skippedInitialFetchRef.current) {
             skippedInitialFetchRef.current = true;
             // Server-rendered stories are the public list. Keep them only while
@@ -139,35 +181,45 @@ export function StoryList({
             if (!viewerKey) return;
         }
         fetchStories({ append: false });
-    }, [fetchStories, hasInitial, viewerKey]);
+    }, [fetchStories, hasInitial, viewerKey, cacheKey, restoredKey]);
+
+    // Remember what is on screen, so coming back restores it instead of refetching.
+    useEffect(() => {
+        if (loading || error || stories.length === 0) return;
+        if (viewerKey && loadedFor !== viewerKey) return;
+        writeViewCache<ListSnapshot>(cacheKey, { stories, cursor, hasMore });
+    }, [cacheKey, stories, cursor, hasMore, loading, error, viewerKey, loadedFor]);
 
     // Server-rendered first pages come from a cache shared by every visitor, so
-    // they carry no personal like/bookmark state. Fill it in with one batched
-    // request once we know who is looking. Later pages come from /api/stories,
-    // which already includes it.
+    // they carry no personal like/bookmark state, and a restored list may be a
+    // few minutes old. Refresh the flags once we know who is looking; cards only
+    // change if a flag did. Pages fetched here already carry them.
+    const flagsSource = restoredKey === cacheKey ? 'restored' : hasInitial ? 'initial' : null;
     useEffect(() => {
-        if (!userId || !hasInitial || !initialStories) return;
-        const ids = initialStories.map((s) => s._id).join(',');
+        if (!userId || !flagsSource) return;
+        const ids = (flagsSource === 'restored' ? stories : (initialStories ?? [])).map((s) => s._id);
+        if (ids.length === 0) return;
         const controller = new AbortController();
-        apiFetch<{ liked: string[]; bookmarked: string[] }>(`/api/engagement/flags?type=story&ids=${ids}`, {
-            signal: controller.signal,
-        })
-            .then((flags) => {
-                const liked = new Set(flags.liked);
-                const bookmarked = new Set(flags.bookmarked);
+        fetchFlags(ids, controller.signal)
+            .then(({ liked, bookmarked }) => {
+                const wanted = new Set(ids);
                 setStories((prev) =>
-                    prev.map((s) =>
-                        initialStories.some((i) => i._id === s._id)
-                            ? { ...s, isLiked: liked.has(s._id), isBookmarked: bookmarked.has(s._id) }
-                            : s,
-                    ),
+                    prev.map((s) => {
+                        if (!wanted.has(s._id)) return s;
+                        const isLiked = liked.has(s._id);
+                        const isBookmarked = bookmarked.has(s._id);
+                        return s.isLiked === isLiked && s.isBookmarked === isBookmarked
+                            ? s
+                            : { ...s, isLiked, isBookmarked };
+                    }),
                 );
             })
             .catch(() => {
-                /* flags are a nicety; the feed is already shown */
+                /* flags are a nicety; the list is already shown */
             });
         return () => controller.abort();
-    }, [userId, hasInitial, initialStories]);
+        // Once per list shown, not on every change to `stories`.
+    }, [userId, flagsSource, cacheKey]);
 
     useEffect(() => {
         if (!sentinel || loading || loadingMore || !hasMore || !cursor) return;
@@ -400,7 +452,8 @@ export function StoryList({
     const authPending = filter === 'foryou' && authLoading && !user;
     return (
         <>
-            <div className={authPending ? 'auth-out' : undefined}>{renderList()}</div>
+            {/* A restored list was already seen: no entrance animation on the way back. */}
+            <div className={cn(authPending && 'auth-out', restoredKey === cacheKey && 'no-enter')}>{renderList()}</div>
             {authPending && <div className="auth-in">{skeleton}</div>}
         </>
     );

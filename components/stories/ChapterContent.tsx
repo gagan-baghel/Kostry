@@ -13,6 +13,7 @@ import { ChapterActions } from './ChapterActions';
 import { MarchingBorder } from '@/components/motion/BranchArt';
 import type { BranchSummary, ReaderChapter } from '@/lib/types';
 import type { ChapterActionHandlers, ChapterActionStats } from './ChapterActions';
+import { AuthSwitch } from '@/components/auth/AuthSwitch';
 
 interface ChapterContentProps {
     chapter: ReaderChapter;
@@ -270,26 +271,33 @@ export function ChapterContent({
                                 </div>
                                 {!isArchived && (
                                     <div className="mt-4">
-                                        {user ? (
-                                            <Button
-                                                asChild
-                                                variant="outline"
-                                                className="border-amber-500/30 text-amber-300 hover:bg-amber-500/10 hover:text-amber-200"
-                                            >
-                                                <Link href={contributeHref}>
-                                                    <GitBranch className="h-4 w-4 mr-2" />
-                                                    Add your own path
-                                                </Link>
-                                            </Button>
-                                        ) : (
-                                            <Button
-                                                asChild
-                                                variant="outline"
-                                                className="border-white/10 text-white/60 hover:text-white hover:bg-white/5"
-                                            >
-                                                <Link href="/login">Log in to add a path</Link>
-                                            </Button>
-                                        )}
+                                        <AuthSwitch
+                                            signedIn={
+                                                <>
+                                                    <Button
+                                                        asChild
+                                                        variant="outline"
+                                                        className="border-amber-500/30 text-amber-300 hover:bg-amber-500/10 hover:text-amber-200"
+                                                    >
+                                                        <Link href={contributeHref}>
+                                                            <GitBranch className="h-4 w-4 mr-2" />
+                                                            Add your own path
+                                                        </Link>
+                                                    </Button>
+                                                </>
+                                            }
+                                            signedOut={
+                                                <>
+                                                    <Button
+                                                        asChild
+                                                        variant="outline"
+                                                        className="border-white/10 text-white/60 hover:text-white hover:bg-white/5"
+                                                    >
+                                                        <Link href="/login">Log in to add a path</Link>
+                                                    </Button>
+                                                </>
+                                            }
+                                        />
                                     </div>
                                 )}
                             </>
@@ -311,22 +319,32 @@ export function ChapterContent({
                             <p className="text-xs sm:text-sm text-white/50 mb-4 max-w-sm mx-auto">
                                 No one has written what happens next. Be the first to continue the story.
                             </p>
-                            {user ? (
-                                <Button asChild className="bg-amber-500 hover:bg-amber-600 text-black font-bold">
-                                    <Link href={contributeHref}>
-                                        <GitBranch className="h-4 w-4 mr-2" />
-                                        Write the next episode
-                                    </Link>
-                                </Button>
-                            ) : (
-                                <Button
-                                    asChild
-                                    variant="outline"
-                                    className="border-white/10 text-white/70 hover:text-white hover:bg-white/5"
-                                >
-                                    <Link href="/login">Log in to continue this story</Link>
-                                </Button>
-                            )}
+                            <AuthSwitch
+                                signedIn={
+                                    <>
+                                        <Button
+                                            asChild
+                                            className="bg-amber-500 hover:bg-amber-600 text-black font-bold"
+                                        >
+                                            <Link href={contributeHref}>
+                                                <GitBranch className="h-4 w-4 mr-2" />
+                                                Write the next episode
+                                            </Link>
+                                        </Button>
+                                    </>
+                                }
+                                signedOut={
+                                    <>
+                                        <Button
+                                            asChild
+                                            variant="outline"
+                                            className="border-white/10 text-white/70 hover:text-white hover:bg-white/5"
+                                        >
+                                            <Link href="/login">Log in to continue this story</Link>
+                                        </Button>
+                                    </>
+                                }
+                            />
                         </div>
                     </section>
                 )}

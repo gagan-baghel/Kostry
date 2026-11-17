@@ -467,6 +467,10 @@
         animation: rise 0.6s var(--ease-out-expo) backwards;
         animation-delay: calc(min(var(--i, 0), 10) * 45ms + var(--stagger-offset, 0ms));
     }
+    /* A list restored after navigating back was already seen: show it at once. */
+    .no-enter .stagger-item {
+        animation: none;
+    }
 
     /* One light band sweeps across every skeleton block on screen at once:
      the gradient is fixed to the viewport, not to each block. */

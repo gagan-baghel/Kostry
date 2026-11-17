@@ -6,15 +6,15 @@ import connectDB from '@/lib/mongodb';
 import { isUserAccessBlocked } from '@/lib/utils/anonymization';
 
 /** The signed-in user as loaded by `getAuthUser` (a lean User document). */
-export type AuthUser = NonNullable<Awaited<ReturnType<typeof getAuthUser>>>;
+export type AuthUser = NonNullable<Awaited<ReturnType<typeof getUserFromSessionToken>>>;
 
 /**
- * Helper to get authenticated user from request
- * SECURITY: We intentionally fetch current moderation state from DB every time.
- * This guarantees disabled/banned users are blocked immediately.
+ * The user a session cookie value belongs to, or null.
+ * SECURITY: current moderation state and session generation are read from the
+ * DB every time, so a ban or a logout elsewhere takes effect on the next request.
  */
-export async function getAuthUser(request: NextRequest) {
-    const session = await readSessionToken(getSessionCookie(request));
+export async function getUserFromSessionToken(token: string | null | undefined) {
+    const session = await readSessionToken(token);
     if (!session?.sub) {
         return null;
     }
@@ -34,6 +34,11 @@ export async function getAuthUser(request: NextRequest) {
         return null;
     }
     return user;
+}
+
+/** The signed-in user for an API request, or null. */
+export function getAuthUser(request: NextRequest) {
+    return getUserFromSessionToken(getSessionCookie(request));
 }
 
 /** Like `getAuthUser`, but throws a 401 `HttpError` (mapped by `handleApiError`) when nobody is signed in. */
