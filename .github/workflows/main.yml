@@ -24,7 +24,14 @@ jobs:
         run: npm ci
 
       - name: Lint
-        run: npm run lint
+        run: npm run lint -- --max-warnings=0
+
+      - name: Formatting
+        run: npm run format:check
+
+      # Fails on high or critical advisories in what ships to production.
+      - name: Dependency audit
+        run: npm audit --omit=dev --audit-level=high
 
       - name: Typecheck
         run: npm run typecheck
